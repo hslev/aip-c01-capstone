@@ -1,0 +1,22 @@
+version = 1
+agents = ["claude"]
+
+[trust]
+allow_all = true
+
+[[skills]]
+name = "*"
+source = "mattpocock/skills"
+exclude = [
+    "claude-handoff", 
+    "ea", 
+    "loop-me", 
+    "perfect-docs", 
+    "setup-ts-deep-modules", 
+    "software-factory", 
+    "writing-beats", 
+    "writing-fragments", 
+    "writing-shape", 
+    "migrate-to-shoehorn", 
+    "scaffold-exercises"
+]
