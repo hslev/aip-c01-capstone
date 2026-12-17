@@ -66,7 +66,7 @@ Not verified: bun is not mentioned in the release notes. dependency-cruiser is a
 | Cycle ban | **`acyclic_siblings`** (2.6): drills down generations, reports minimal edges to remove | `forbid_circular_dependencies = true` | no |
 | External deps | `include_external_packages` + `forbidden`/`protected` (e.g. "only `foo.adapters` imports boto3") | `tach check-external` | `banned-api` |
 | Engine / speed | grimp (Python + Rust core), file cache `.import_linter_cache` | Rust, own cache | Rust |
-| Monorepo / uv | `root_packages = [...]`; graph built from importable packages, so run via `uv run` in the workspace venv (uv installs workspace members into it) | `source_roots = ["pkgA/src", ...]`, scans source directly | n/a |
+| Monorepo / uv | `root_packages = [...]`; graph built from importable packages, so run via `uv run` after `uv sync --all-packages` so every workspace member is importable | `source_roots = ["pkgA/src", ...]`, scans source directly | n/a |
 | prek / CI | ships `.pre-commit-hooks.yaml` (`lint-imports`, `pass_filenames: false`) | pre-commit hook documented | already in stack |
 | Config | `pyproject.toml`, `.importlinter`, or (2.18) `importlinter.toml` | `tach.toml` (+ per-folder domain files) | `pyproject.toml` |
 | Maintenance | Very active: 2.18 on 2026-12-17, 2.17 on 2026-11-18, moved to an `import-linter` GitHub org; BSD-2 | Gauge abandoned it in 2025; transferred to `tach-org` with one community maintainer (DetachHead, basedpyright author); v0.35.3 on 2026-10-06 | Astral |
@@ -160,7 +160,7 @@ source_modules = ["*.domain"]
 forbidden_modules = ["pydantic", "boto3"]
 ```
 
-Mapping to the TS rules: entry-point boundary -> `private_modules`; intra-package freedom -> built in (siblings and parent may import `_internal`); tests through entry points -> keep tests outside the package (`tests/` beside `src/`), so `private_modules` covers them automatically; no-circular -> `acyclic_siblings`; layering / context independence -> `layers` / `independence`. The wildcard forms (`*.adapters`, `*.domain`) must be checked against import-linter's wildcard rules when wiring; the layer names depend on the structure ADR.
+Mapping to the TS rules: entry-point boundary -> `private_modules`; intra-package freedom -> built in (siblings and parent may import `_internal`); tests through entry points -> **not enforced**: tests in a top-level `tests/` are outside `root_packages`, so import-linter never analyses them (add `tests` as a root package or accept the gap); no-circular -> `acyclic_siblings`; layering / context independence -> `layers` / `independence`. The wildcard forms (`*.adapters`, `*.domain`) must be checked against import-linter's wildcard rules when wiring; the layer names depend on the structure ADR.
 
 ## Open questions surfaced
 
