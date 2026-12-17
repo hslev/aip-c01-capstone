@@ -1,88 +1,103 @@
 # Modern lint, format and type-check tooling for Python and TypeScript (2026)
 
-Research for [#25](https://github.com/hslev/aws-learning-journey/issues/25), child of map [#20](https://github.com/hslev/aws-learning-journey/issues/20). Snapshot taken 2026-12-17. Versions come from PyPI/npm registry metadata and GitHub Releases on that date.
+Research for [#25](https://github.com/hslev/aws-learning-journey/issues/25), a child of map [#20](https://github.com/hslev/aws-learning-journey/issues/20).
+Checked on 2026-12-17 against PyPI, the npm registry, GitHub releases and official docs. Versions come from the registries on that date.
 
-## TL;DR: recommended pick per slot
+## Recommendation
 
-| Slot | Pick | Runner-up / fallback | Why |
+| Slot | Pick | Fallback | Why |
 |---|---|---|---|
-| Python lint | **ruff** 0.17.8 | none needed | Production/Stable on PyPI, the de facto standard, ships an official hook |
-| Python format | **ruff format** | none | Same binary, Black-compatible |
-| Python type check | **ty** 1.5.0 (`all = "error"`) | pyrefly 1.5.3 | Reached 1.0 stable on 2026-12-01. Same vendor as uv/ruff. Built-in Pydantic v2 support. Official hook |
-| TS lint | **oxlint** 1.98 + type-aware (`--type-aware`) | Biome 2.6 lint | Covers 60 of 62 typescript-eslint type-aware rules using the real TS 7 checker |
-| TS format | **oxfmt** 0.83 | Biome format | ~99% Prettier conformance, built-in Tailwind class sorting and import sorting |
-| TS type check | **tsc from `typescript@7`** (native Go port) | none | TS 7.0 stable since Jul 2026 and now `latest` on npm, about 10x faster |
+| Python lint | **Ruff** 0.17.x | none needed | The de facto standard, Production/Stable, and the same binary also formats |
+| Python format | **Ruff formatter** (`ruff format`) | none needed | Same tool and config as the linter, Black-compatible |
+| Python type check | **ty** 1.x (strict: `all = "error"`) | Pyrefly 1.5.x | Stable since 1.0.0 (2026-12-01), from Astral (uv/Ruff), built-in Pydantic v2 model support, LSP included |
+| TS lint | **Oxlint** 1.x with type-aware linting (`oxlint-tsgolint` or `tsrs` backend) | Biome 2.6 | Type-aware linting stable since 2026-07; 59-60 of typescript-eslint's ~61 type-aware rules; React rules; 12-18x faster than typescript-eslint |
+| TS format | **Oxfmt** (0.x, beta) | Biome formatter (stable) | 100% Prettier JS/TS conformance, built-in Tailwind class and import sorting, faster than Biome |
+| TS type check | **`tsc` from TypeScript 7** (`typescript@7.0.x`, native Go compiler) | none needed | TS 7.0 is the stable `latest` on npm; 8-12x faster full builds; `strict` on by default |
 
-Alternative TS pick: **Biome 2.6** handles both lint and format in one tool and one config. It loses on type-aware rules (Biome uses its own inference engine, not tsc) and on Tailwind sorting (`useTailwindSortedClasses` is still nursery). Choose it if "one binary, one config" matters more than full type-aware coverage.
+Hook runner: **prek** (v0.6.1). Every pick has an official pre-commit hook repo that prek can consume, or can run as a `local` hook via `uv run` / `bunx`.
 
 ## Python
 
-### Lint and format: ruff
+### Ruff (lint + format)
+- **Version:** 0.17.8 (2026-12-17), PyPI classifier `Production/Stable`. [PyPI](https://pypi.org/project/ruff/), [releases](https://github.com/astral-sh/ruff/releases)
+- Still 0.x, and minor releases change preview behaviour. 0.17.8 moved 224 rules between categories and changed which rules are on by default, all of it under *preview*. Pin the version and do not enable `preview` in CI without reason. [releases](https://github.com/astral-sh/ruff/releases)
+- **Rule selection:** prefer an explicit `select` over `ALL`. The docs warn that `ALL` implicitly enables new rules whenever you upgrade. [Ruff linter docs](https://docs.astral.sh/ruff/linter/)
+- **Suggested explicit `select`** for this repo's async-first, pydantic/dataclass style (proposed here, not taken from a source): `E, F, W, I, UP, B, A, C4, SIM, RUF, ASYNC, S, PT, PTH, RET, TRY, PERF, PL, N, ERA, T20, TID, TC, FBT, DTZ, ARG`. `ASYNC` catches blocking calls inside async code (relevant for plain boto3 calls inside async handlers). Turn on `flake8-tidy-imports` banned-api to enforce bans such as `aioboto3`/`aiobotocore`.
+- **Hook:** [`astral-sh/ruff-pre-commit`](https://github.com/astral-sh/ruff-pre-commit), active, updated 2026-12-17.
 
-- Latest is 0.17.8, released 2026-12-17. PyPI classifier: `Development Status :: 5 - Production/Stable` ([PyPI](https://pypi.org/project/ruff/), [releases](https://github.com/astral-sh/ruff/releases)).
-- The 0.17.8 notes are mostly preview changes: rule categories were reorganised (224 rules moved, the `security` category was removed) and some new defaults were added. Pin the minor version, because ruff stays 0.x and minor bumps can change rules ([releases](https://github.com/astral-sh/ruff/releases)).
-- Official hook: [astral-sh/ruff-pre-commit](https://github.com/astral-sh/ruff-pre-commit) (active, pushed 2026-12-17).
-- Suggested rule sets for this repo's goals (DDD, async-first, pydantic/dataclasses): `E, W, F, I, B, UP, SIM, RUF, ASYNC, S, PT, N, C4, PL, TID` (use `TID251/TID252` for banned imports, which also enforces the "no aioboto3/aiobotocore" preference), `ARG`, `PTH`, `TC`, `ERA`, `FBT`, `DTZ`. This list is my recommendation, not vendor guidance. Start from `select = ["ALL"]` with targeted ignores only if the team wants maximum strictness.
+### Type checkers compared
 
-### Type check: options compared
+| Tool | Version / status | Pydantic | LSP | Notes |
+|---|---|---|---|---|
+| **ty** (Astral) | 1.5.0, 2026-12-17; 1.0.0 shipped 2026-12-01 as "the first stable release"; `Production/Stable` | Built-in v2 support: constructors, `Field`/`Annotated` aliases, strict/lax, `extra`, frozen, generics, `RootModel`, `BaseSettings`, pydantic dataclasses | Yes (VS Code, PyCharm, Neovim) | Patch releases are bug fixes only; **minor releases may add new type errors**, so pin. Claims 10-100x faster than mypy/Pyright |
+| **Pyrefly** (Meta) | 1.5.3, 2026-12-08; `Production/Stable` | `model_validate`/`model_construct` checking, lax-mode coercion (1.5.0) | Yes | Reads existing mypy/Pyright config; strong runner-up |
+| basedpyright | 1.40.2 (PyPI 2026-10-04), active repo | Via dataclass_transform only | Yes (Pylance features) | Mature, but Node-based and slower; the legacy-generation option |
+| zuban | 0.11.2, PyPI classifier `Planning` | Not documented | Yes | **AGPL**; mypy-compatible mode; too early |
+| mypy | 2.5.0 | Plugin | No first-party LSP | Legacy default; slow |
+| pyright | 1.1.414 (2026-09) | dataclass_transform | Yes | Superseded by basedpyright/ty for this use |
 
-| Tool | Version (date) | Status | Notes |
-|---|---|---|---|
-| **ty** (Astral, Rust) | 1.5.0 (2026-12-17) | 1.0.0 shipped 2026-12-01 as "the first stable release". PyPI: Production/Stable | Claims 10-100x faster than mypy/pyright. LSP included (VS Code, PyCharm, Neovim). Built-in Pydantic, attrs, Django, pytest support. Minor releases may add new errors, so pin the minor version. [releases](https://github.com/astral-sh/ty/releases), [docs](https://docs.astral.sh/ty/) |
-| **pyrefly** (Meta, Rust) | 1.5.3 (2026-12-08) | Production/Stable | Pydantic `model_validate`/`model_construct` checking added in 1.5.0. Reads mypy/pyright config for migration. [releases](https://github.com/facebook/pyrefly/releases), [docs](https://pyrefly.org/en/docs/) |
-| basedpyright | 1.40.2 (2026-10-04) | No status classifier, active repo | Strict pyright fork with Pylance features. Node-based and slower. A mature fallback. [repo](https://github.com/DetachHead/basedpyright) |
-| zuban | 0.11.2 (2026-12-07) | PyPI: `1 - Planning` | Too early. [repo](https://github.com/zubanls/zuban) |
-| mypy | 2.5.0 (2026-12-16) | Stable | Legacy baseline and slow. Not first choice under the modern-tooling preference |
-| pyright | 1.1.414 (2026-09-10) | Stable | Superseded by basedpyright/ty for this use |
+Sources: [ty releases](https://github.com/astral-sh/ty/releases), [ty docs](https://docs.astral.sh/ty/), [ty Pydantic support](https://docs.astral.sh/ty/features/third-party/pydantic/), [ty rules / severity](https://docs.astral.sh/ty/rules/), [Pyrefly releases](https://github.com/facebook/pyrefly/releases), [Pyrefly docs](https://pyrefly.org/en/docs/), [zuban docs](https://docs.zubanls.com/), and PyPI JSON for each package.
 
-**Why ty over pyrefly:** both are stable and fast. ty wins on this stack because:
-1. It comes from the same vendor as uv and ruff (`uvx ty check`, `[tool.ty]` in `pyproject.toml`).
-2. It documents Pydantic v2 support in detail: required fields, defaults, `Field`/`Annotated` aliases, strict vs lax mode, `extra`, `frozen`, generic/nested models, `RootModel`, `pydantic_settings.BaseSettings`, and Pydantic dataclasses ([ty pydantic docs](https://docs.astral.sh/ty/features/third-party/pydantic/)).
-3. It has an official hook ([astral-sh/ty-pre-commit](https://github.com/astral-sh/ty-pre-commit)).
+**ty strictness:** each rule is `error`, `warn` or `ignore`. You can make everything an error with `[tool.ty.rules] all = "error"` (or `--error all`). Warnings already fail the run (exit 1) unless you pass `--exit-zero-on-warning`. [ty rules](https://docs.astral.sh/ty/rules/)
 
-ty's documented Pydantic limitations: it does no runtime validation and no `Field(gt=0)` constraint checks, alias handling is incomplete (`AliasChoices`/`AliasPath`), dict contents for `model_validate` are checked only shallowly, and custom validator input types are not modelled.
+**ty limitations for Pydantic:** no runtime validation semantics (it accepts `Field(gt=0)` violations, and lax mode accepts `"thirty"` for `int`). Alias handling is partial (`AliasChoices`/`AliasPath`). `model_validate` dict contents get only a shallow check, and custom validator input types are not fully modelled. These limits are acceptable because Pydantic sits only at the boundaries and tests cover validation. [ty Pydantic](https://docs.astral.sh/ty/features/third-party/pydantic/)
 
-**Strictness:** ty rule levels are `error`/`warn`/`ignore`. Set `all = "error"` under `[tool.ty.rules]` (or pass `--error all`) to get strict mode ([ty rules](https://docs.astral.sh/ty/rules/)).
+**Dataclasses:** recent ty releases handle `dataclass_transform`, `kw_only`, and `__replace__` on 3.13+. [ty releases](https://github.com/astral-sh/ty/releases)
+
+**uv integration:** `uvx ty check` / `uv run ty check`. Configure it in `[tool.ty]` in `pyproject.toml`. **Hook:** [`astral-sh/ty-pre-commit`](https://github.com/astral-sh/ty-pre-commit), active, updated 2026-12-17.
+
+**Why ty over Pyrefly:** both are stable, Rust-based and fast, with LSP and Pydantic support. ty wins on its single-vendor fit with uv and Ruff and on its more fully documented Pydantic model. The risk is that ty 1.0 is only 17 days old. Mitigate by pinning it, and keep Pyrefly as the documented fallback.
 
 ## TypeScript
 
-### Type check: TypeScript 7 (native)
+### TypeScript 7 (type check)
+- TypeScript 7.0, the native Go port, was announced stable on 2026-07-08. `typescript@latest` on npm is **7.0.2**, and 7.1 is at RC. It ships under the `typescript` package with the `tsc` entry point. `strict` is on by default and the flags deprecated in 6.0 are now hard errors (`baseUrl` and similar). Full builds are typically 8-12x faster. [Announcing TypeScript 7.0](https://devblogs.microsoft.com/typescript/announcing-typescript-7-0/), [typescript-go releases](https://github.com/microsoft/typescript-go/releases) (archived 2026-09-01 and folded back into `microsoft/TypeScript`), npm registry.
+- `@typescript/native-preview` (`tsgo`) is now obsolete. Use `typescript@7`.
+- Run `tsc --noEmit` (or `tsc -b` with project references) per package in CI. Oxlint's `--type-check` only reports on files that Oxlint lints, so the docs still recommend `tsc --noEmit` for a full-project check. [Oxlint type-aware docs](https://oxc.rs/docs/guide/usage/linter/type-aware.html)
 
-- TypeScript 7.0 (the Go port, "Project Corsa") was announced stable on about 2026-07-08 ([announcement](https://devblogs.microsoft.com/typescript/announcing-typescript-7-0/)). It ships under the `typescript` package with the `tsc` entry point. npm `latest` is `7.0.2`, with `7.1.1-rc` and a 7.2 nightly also published ([npm](https://www.npmjs.com/package/typescript)).
-- Speedups are typically 8-12x on full builds. `strict` is on by default, and options deprecated in 6.0 (for example `baseUrl`) are now hard errors.
-- `microsoft/typescript-go` was archived on 2026-09-01. Development continues in `microsoft/TypeScript`. The `@typescript/native-preview`/`tsgo` package is obsolete, so use `typescript@7`.
+### Linters compared
 
-### Lint: options compared
-
-| Tool | Version | Type-aware | Tailwind / React | Notes |
+| Tool | Version / status | Type-aware | React / Tailwind | Notes |
 |---|---|---|---|---|
-| **oxlint** | 1.98.0 (2026-12-14) | Yes. `--type-aware` covers 60 of 62 typescript-eslint type-aware rules through `tsgolint` (TS 7.0 Go) or the newer `tsrs` (Rust port of TS 7.1). Optional `--type-check` reports TS errors, but only for linted files | React and hooks rules are built in | The docs still describe type-aware mode as having incomplete coverage and high memory use on very large repos. 1.x minor releases still carry "BREAKING CHANGES" sections. [type-aware docs](https://oxc.rs/docs/guide/usage/linter/type-aware.html), [releases](https://github.com/oxc-project/oxc/releases) |
-| **Biome lint** | 2.6.11 (2026-12-12) | Partial, through Biome's own inference engine (rewritten on salsa in 2.6), not tsc. Rules include `noFloatingPromises`, `noMisusedPromises`, `noUnsafeMemberAccess` (nursery) | React domain auto-enables from `react` dependency. Tailwind domain rules (`useTailwindSortedClasses`, `noTailwindConflictingClasses`) are all **nursery** | 500+ rules. JS plugins are a developer preview. [v2.6 blog](https://biomejs.dev/blog/biome-v2-6/), [domains](https://biomejs.dev/linter/domains/) |
-| ESLint + typescript-eslint | 10.17.0 / 8.76.0 | Yes (full, via TS program) | Mature plugins | Flat config only in v10. Legacy-generation speed. Use only if a plugin is missing elsewhere |
+| **Oxlint** | 1.98.0 (2026-12-14) | **Stable** since 2026-07-22 (tsgolint v7 on TS 7.0.2): 59 of 61 typescript-eslint type-aware rules; docs now say 60/62. `--type-check` adds TS errors from the same program. New `tsrs` Rust backend (2026-11-17) is up to 5x faster than tsgolint | React rules (e.g. `react/exhaustive-deps`), import, jsx-a11y; JS plugins (alpha, 2026-03) | Breaking changes still ship in minors, so pin. Legacy `tsconfig` options such as `baseUrl` are unsupported |
+| Biome lint | 2.6.11 (2026-12-12), stable | Own inference engine (`types` domain), not tsc; rewritten in 2.6 to run on demand. Growing rule set (`noMisusedPromises`, `noFloatingPromises`, ...) | `react` domain auto-enables from deps; Tailwind rules all **nursery** | 500+ rules; one tool for lint and format |
+| ESLint + typescript-eslint | ESLint 10.17.0, typescript-eslint 8.76.0 | Full, via the TS compiler API | Widest plugin ecosystem | Legacy generation; 12-18x slower than tsgolint on large repos |
 
-### Format: options compared
+Sources: [oxc releases](https://github.com/oxc-project/oxc/releases), [Type-Aware Linting Stable](https://oxc.rs/blog/2026-07-22-type-aware-linting-stable), [Faster type-aware linting with tsrs](https://oxc.rs/blog/2026-11-17-faster-type-aware-linting-with-tsrs.html), [Oxlint type-aware docs](https://oxc.rs/docs/guide/usage/linter/type-aware.html), [Biome releases](https://github.com/biomejs/biome/releases), [Biome v2.6 post](https://biomejs.dev/blog/biome-v2-6/), [Biome domains](https://biomejs.dev/linter/domains/), [Biome rules](https://biomejs.dev/linter/rules/), npm registry.
 
-| Tool | Version | Prettier parity | Tailwind sort | Notes |
-|---|---|---|---|---|
-| **oxfmt** | 0.83.0 (2026-12-14) | About 99% of conformance suite | Built in (`sortTailwindcss`) | Import sorting built in. Handles JS/TS/JSON/CSS/SCSS/YAML/Markdown/HTML. Still 0.x, with no stability label in the docs ([formatter docs](https://oxc.rs/docs/guide/usage/formatter.html)) |
-| Biome format | 2.6.11 | High for JS/TS. Markdown about 92%, YAML 100% | Only through a nursery lint rule | Mature formatter |
-| Prettier + prettier-plugin-tailwindcss | 3.10.3 / 0.8.1 | Reference | Yes | Legacy-generation speed |
+### Formatters compared
 
-### shadcn/ui, React, Tailwind, bun compatibility
+| Tool | Version / status | Tailwind class sorting | Notes |
+|---|---|---|---|
+| **Oxfmt** | 0.83.0 (2026-12-14); **beta** since 2026-02-24, no 1.0 yet | **Built-in**, no plugin (`sortTailwindcss` option) | 100% Prettier JS/TS conformance (about 99% across all files); built-in import sorting; also CSS/SCSS/JSON/MD/YAML/HTML; >30x Prettier, about 3x Biome |
+| Biome formatter | 2.6.11, stable | `useTailwindSortedClasses` is a **nursery lint rule** (Tailwind v4 semantics), not a formatter feature | Markdown about 92% Prettier-compatible, YAML 100% |
+| Prettier + `prettier-plugin-tailwindcss` | 3.10.3 / 0.8.1 | Official Tailwind plugin | Legacy generation; slow |
 
-- The shadcn changelog (latest entry Oct 2026) does not mention any linter or formatter ([changelog](https://ui.shadcn.com/docs/changelog)), so the tooling choice does not affect shadcn.
-- Tailwind v4 class sorting is the deciding factor: oxfmt does it inside the formatter (stable path), while Biome does it in a nursery lint rule.
-- bun: all the picks are plain npm packages or native binaries and run with `bunx oxlint` / `bunx oxfmt` / `bunx tsc`. No bun-specific integration is needed.
+Sources: [Oxfmt docs](https://oxc.rs/docs/guide/usage/formatter.html), [Oxfmt Beta](https://oxc.rs/blog/2026-02-24-oxfmt-beta), [Biome v2.6 post](https://biomejs.dev/blog/biome-v2-6/), npm registry.
 
-## prek hooks and CI
+### Why oxlint + oxfmt over Biome
+- The type-aware rules run on the real TypeScript 7 checker (tsgolint/tsrs) instead of Biome's own partial inference. That gives typescript-eslint parity on the rules that matter most for async code (`no-floating-promises`, `no-misused-promises`, `no-unnecessary-condition`).
+- Tailwind class sorting is a first-class formatter feature in Oxfmt, while in Biome it is still a nursery lint rule. shadcn/ui code is dense with Tailwind classes.
+- The trade-off is that Oxfmt is still beta (0.x) and Oxlint ships breaking changes in minors. Pin both. If Oxfmt churn bites, the fallback is Biome as a single stable tool for both lint and format, accepting weaker type-aware linting.
 
-- prek is a Rust drop-in replacement for pre-commit. It reads `.pre-commit-config.yaml` or native `prek.toml`, supports workspace/monorepo mode with per-project configs, has a `repo: builtin` set of offline hooks, and uses uv for Python environments. Latest is v0.6.1 (2026-12-07) ([docs](https://prek.j178.dev/), [repo](https://github.com/j178/prek)).
-- Official hook repos: `astral-sh/ruff-pre-commit`, `astral-sh/ty-pre-commit`, `biomejs/pre-commit`. I found no dedicated official oxc hook repo, so wire oxlint/oxfmt/tsc as `repo: local` hooks with `language: system` (running the workspace's bun-installed binaries). That also keeps versions in one place, `package.json`.
-- CI speed: every pick except tsc is a Rust native binary, and tsc 7 is native Go. Lint, format and type check across both languages should take seconds, not minutes. Run the same prek config in GitHub Actions (`prek run --all-files`) so CI and local stay identical.
+### bun / shadcn / React compatibility
+- All three tools are plain npm packages and run under `bunx`/`bun run`. None of them depends on Node-specific APIs in its CLI path. (This was inferred from their native-binary distribution and not tested here.)
+- The shadcn/ui changelog does not mention a preferred linter or formatter. [shadcn changelog](https://ui.shadcn.com/docs/changelog)
+- TS 7 drops `baseUrl`. shadcn's documented `@/*` alias must therefore be declared with `paths` only (no `baseUrl`), which TS 7 and both Oxlint backends require.
 
-## Open points / risks
+## Hooks (prek) and CI
 
-- oxfmt is 0.x and oxlint 1.x minors can break: pin exact versions and upgrade deliberately.
-- ty minor releases can add new diagnostics by policy: pin `ty~=1.5.0` and bump on purpose.
-- TS 7 hard-errors on 6.0-deprecated tsconfig options. Templates generated by shadcn/Vite may need `baseUrl` removed and `paths` kept.
-- Type-aware oxlint in a monorepo may need dependent packages' `.d.ts` built first.
+- **prek** v0.6.1 (2026-12-07) is a Rust drop-in for pre-commit. It reads `.pre-commit-config.yaml` or native `prek.toml`, has built-in workspace/monorepo support, and provides `repo: builtin` offline hooks. It uses uv for Python hook environments. [prek docs](https://prek.j178.dev/)
+- Official hook repos, all active in Dec 2026:
+  - [`astral-sh/ruff-pre-commit`](https://github.com/astral-sh/ruff-pre-commit) (`ruff-check`, `ruff-format`)
+  - [`astral-sh/ty-pre-commit`](https://github.com/astral-sh/ty-pre-commit)
+  - [`oxc-project/mirrors-oxlint`](https://github.com/oxc-project/mirrors-oxlint) (`language: node`, pinned `oxlint@1.98.0`)
+  - [`oxc-project/mirrors-oxfmt`](https://github.com/oxc-project/mirrors-oxfmt)
+  - [`biomejs/pre-commit`](https://github.com/biomejs/pre-commit) (fallback)
+- Recommendation (proposed here): use `local` hooks (`uv run ruff ...`, `bunx oxlint ...`) so that hooks, editor and CI share one pinned version from `uv.lock`/`bun.lock`. Mirror repos duplicate the version pin.
+- Whole-project type checks (`ty check`, `tsc --noEmit`) belong in CI, and in pre-push at most. Every tool here is native Rust or Go, so even full-repo runs take seconds. The vendors' own benchmarks put ty at 10-100x faster than mypy/Pyright, tsgolint at 12-18x faster than typescript-eslint, and Oxfmt at >30x faster than Prettier.
+
+## Open questions surfaced
+- **Oxfmt Tailwind sorting inside `cn()`/`cva()` calls:** whether Oxfmt sorts classes inside shadcn's `cn(...)` helper arguments, or only inside `className` attributes, is not confirmed from the docs. Verify this in a prototype before locking it in.
+- **ty version-bump policy:** ty minor releases may add new errors. Decide whether dependency bumps (Renovate/Dependabot) are allowed to break CI or should be gated.
+- **Ruff preview mode:** decide whether to adopt the preview rule categories (correctness/suspicious/...) or stay on explicit codes until they stabilize.
