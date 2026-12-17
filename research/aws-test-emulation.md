@@ -1,116 +1,160 @@
-# Floci vs LocalStack vs a real sandbox account for testing serverless AWS (#24)
+# Floci vs LocalStack vs a real sandbox account for testing serverless AWS
 
-Researched 2026-12-17 against primary sources. Service set from #7's resolution (us-east-1). Statements about "not documented" mean the vendor's own docs page for that service doesn't mention the feature; they are not proof that it is missing.
+Research for [#24](https://github.com/hslev/aws-learning-journey/issues/24) (child of map [#20](https://github.com/hslev/aws-learning-journey/issues/20)). The decision itself belongs to [#29](https://github.com/hslev/aws-learning-journey/issues/29).
+Researched 2026-12-17 against the Floci docs and repo, LocalStack's docs, pricing page and announcements, the moto docs, and AWS docs and pricing pages. The service set comes from the [#7 resolution](https://github.com/hslev/aws-learning-journey/issues/7#issuecomment-7806281253). Both emulators move quickly: Floci releases twice a month. Re-check the per-service pages before relying on a row.
 
 ## TL;DR
 
-- **Floci** ([floci-io/floci](https://github.com/floci-io/floci)) is real: an MIT-licensed, Java/Quarkus (GraalVM native) AWS emulator, a drop-in for LocalStack on port 4566, no account or token. Repo created 2026-02-18, about 32.6k stars, 7.7k+ commits, 100+ contributors, releases twice a month (latest 2.7.0, 2026-12-15). Claims 138 services, about 24 ms startup, about 13 MiB idle, a ~90 MB image.
-- **LocalStack** now needs an account and auth token for every image since 2026.03.0 (2026-03-23); the open-source repo is archived. The free **Hobby** plan is non-commercial and **excludes Cognito, RDS/RDS Data API, AppConfig, Athena, Glue, Lake Formation, Bedrock and X-Ray**. Getting those needs Base ($39–45/licence/month) or Ultimate ($89). Either costs more than the whole $30 AWS budget.
-- **Neither emulator covers the AI core.** On both, Bedrock inference is a stub or a proxy to a local OpenAI-compatible model. There is no Knowledge Base Retrieve, ApplyGuardrail, BDA or Prompt Management. AgentCore is a control-plane registry with canned `InvokeAgentRuntime` on Floci and absent on LocalStack. Lake Formation fine-grained filters are not enforced on Athena by either. Bedrock, BDA, AgentCore, Guardrails, KB, Lake Formation cell filters and Cognito Identity Pool → Athena credentials must be tested against **real AWS**.
-- **Recommendation:** a three-tier pyramid.
-  1. **Unit:** pure domain code behind ports (no AWS), plus **moto** for boto3 adapter fakes and the **Step Functions TestState API** (mocked, real AWS validation) for ASL logic.
-  2. **Local integration:** **Floci** in CI and locally for the "plumbing" services: S3, EventBridge (incl. S3 → EventBridge), Step Functions with task tokens, Lambda (real Docker runtimes), DynamoDB, API Gateway REST + Lambda proxy, Cognito user pools/JWT, Secrets Manager, AppConfig, Scheduler, RDS Data API on Aurora PostgreSQL (real Postgres container), Athena/Glue Iceberg basics.
-  3. **Real sandbox:** a small, tagged set of end-to-end/contract tests in a dedicated AWS account, run on demand or nightly (not on every push), for everything AI and authorization-related. It fits in $30/month if Aurora stays paused and Bedrock calls are kept small.
-  LocalStack is not worth it here: the free tier lacks half the set, and the paid tiers cost more than the AWS budget while still not emulating the AI services.
+- **Floci is real, and it is the strongest local option.** It is an MIT-licensed, Java/Quarkus AWS emulator (`floci/floci` image, port 4566). The repo was created on 2026-02-18, has about 32.6k stars, and released 2.7.0 on 2026-12-15. It needs no account and no token. It claims about 24 ms startup, about 13 MiB idle memory and a roughly 90 MB image.
+  - It emulates the **plumbing** of this capstone with real behaviour: S3 → EventBridge → Step Functions with task tokens, Lambda in real AWS base images, DynamoDB, the Aurora PostgreSQL Data API against a real Postgres container, API Gateway REST with authorizers, Cognito user pools issuing RS256 JWTs (groups claim, pre-token V2 trigger), Athena on a DuckDB engine over Iceberg, Secrets Manager, AppConfig and Scheduler.
+- **Floci only stubs the parts the exam is about.** Bedrock inference, Guardrails evaluation, Knowledge Bases, BDA, AgentCore Runtime/Gateway/Policy, Comprehend PII, Lake Formation cell-filter enforcement and Identity Pool credential vending all need real AWS. So do API Gateway response streaming and Iceberg CTAS/`OPTIMIZE`.
+- **LocalStack is a poor fit now.**
+  - Since 2026-03-23 every image needs an auth token, and the open-source repo is archived.
+  - The free **Hobby** plan is non-commercial only, and it **excludes Cognito, RDS/Data API, Athena, Glue, Lake Formation, AppConfig, Bedrock and IAM enforcement**.
+  - The Base plan ($39/licence/month on an annual plan, $45 monthly) costs more than the whole $30 AWS budget, and it still lacks Athena, Glue, Lake Formation and Bedrock (Ultimate tier only).
+- **moto** still fits for in-process unit tests of thin boto3 adapters (S3, DynamoDB, EventBridge, Step Functions API calls). It does **not** execute Athena or RDS Data SQL; it returns canned results.
+- **A real sandbox account** is required anyway for the Bedrock/AgentCore half. It fits the budget: a light dev workload costs about $15–28/month per the [#3 budget research](https://github.com/hslev/aws-learning-journey/blob/research/budget-fit-services/research/budget-fit-services.md). Test traffic is mostly inside free tiers. Model tokens and BDA pages are the main cost drivers.
+- **Recommendation (input to #29):** use three layers.
+  1. Unit tests on fakes at the domain seams, plus moto where a boto3 call shape matters.
+  2. **Floci** for local and per-PR integration tests of the plumbing, including `tofu apply` against it.
+  3. The **real sandbox** for the AI services and the access-control guarantees, run on demand or nightly, plus the Step Functions **TestState API** with mocks for state-machine logic.
 
-## 1. Per-service coverage
+  Drop LocalStack.
 
-Legend: ✅ documented as working; ◐ partial / with caveats; ✗ not emulated, or stub only; n/a = not offered on the plan.
+## What Floci is (verified)
 
-| Service (from #7) | Floci (free, MIT) | LocalStack Hobby (free, non-commercial) | LocalStack paid | moto | Real AWS needed? |
-|---|---|---|---|---|---|
-| S3 (presigned upload, lifecycle) | ✅ presigned GET/PUT/POST; lifecycle expiration applied by a background sweep, transitions stored but not applied [F-S3] | ✅ [LS-lic] | ✅ | ✅ | No |
-| S3 → EventBridge notifications | ✅ `EventBridgeConfiguration` handled in `S3Controller`, with dedicated integration tests (`S3EventBridgeIntegrationTest`, event-shape test); feature issue #140 closed [F-src] | ✅ (not re-verified) | ✅ | ◐ | No |
-| EventBridge (rules → Step Functions, `ClaimSettled` on default bus) | ✅ rules start an unqualified state machine ARN; `Input`/`InputPath`/`InputTransformer`; aliases and versions not supported as targets; pending retries in memory [F-EB] | ✅ [LS-lic] | ✅ | ◐ (no real delivery to SFN) | No |
-| EventBridge Scheduler (`OPTIMIZE` trigger) | ✅ groups, flexible windows, retry, DLQ [F-repo] | ✅ | ✅ | ✅ API only | No |
-| Step Functions Standard + `.waitForTaskToken` | ✅ ASL execution, task tokens, `SendTaskSuccess/Failure/Heartbeat`, JSONata, Map/Parallel, `SFN_MOCK_CONFIG` mocks. Caveats: waits/retry delays capped at 30 s by default; `dynamodb:query` integration unsupported; only `rdsdata:executeStatement` routed; no Bedrock integration documented [F-SFN] | ✅ `.waitForTaskToken` on Lambda/SNS/SQS/EventBridge/SDK integrations; mocked integrations via `SFN_MOCK_CONFIG`; JSONata; 35/37 ops [LS-SFN] | ✅ | ◐ executes ASL only with `execute_state_machine: True`; `SendTaskSuccess` implemented [moto-SFN] | No (ASL logic also testable with TestState) |
-| Lambda (Python, Powertools) | ✅ real AWS runtime images in Docker, warm pool [F-repo] | ✅ | ✅ | ◐ (needs Docker) | No |
-| DynamoDB | ✅ GSI/LSI, transactions, TTL, Streams → Lambda [F-repo] | ✅ | ✅ | ✅ | No |
-| API Gateway REST (Cognito authorizer, validation, throttling, **response streaming**) | ◐ Lambda proxy ✅; request validation ✅; usage-plan key throttles ✅; Cognito authorizer rejects bad/missing tokens (401); **response streaming not implemented** (`STREAM` accepted but buffered); stage/method throttles not enforced [F-APIGW] | ✅ REST (not re-verified in depth) | ✅ | ◐ API only | Streaming: yes |
-| Cognito user pools (groups, pre-token V2) | ✅ RS256 JWTs + JWKS, `cognito:groups` in access token, pre-token-generation V2 trigger, hosted login with PKCE; no refresh-token rotation, in-memory sessions [F-Cog] | n/a (Base+) [LS-lic] | ◐ JWKS documented; `cognito:groups` claim and pre-token V2 not documented [LS-Cog] | ◐ | No (but final check on real) |
-| Cognito Identity Pools → user-scoped Athena credentials | ◐ `cognitoidentity` service page exists; role mapping → Lake Formation enforcement not emulated (see LF) | n/a | ◐ | ◐ | **Yes** |
-| Aurora PostgreSQL via **RDS Data API** + Secrets Manager | ◐ PostgreSQL and Aurora PostgreSQL run on a real Postgres container; Execute/BatchExecute/transactions; credentials from a local secret. No `arrayValue`, no `formatRecordsAs=JSON`, one statement per call, no `generatedFields` on PG; pgvector not mentioned [F-RDS] | n/a (Base+) | ✅ (not re-verified) | ✗ SQL not executed; returns queued canned results [moto-RDS] | Pause/resume (`DatabaseResumingException`) behaviour: yes |
-| Secrets Manager | ✅ [F-repo] | ✅ | ✅ | ✅ | No |
-| AppConfig (+ AppConfigData) | ✅ [F-repo] | n/a (Base+) | ✅ | ✅ | No |
-| Athena v3 + Glue Catalog + **Iceberg** | ◐ DuckDB sidecar runs real SQL; Iceberg v2 `CREATE TABLE`, `INSERT INTO`/`MERGE`; **Iceberg CTAS and `OPTIMIZE` not supported yet** [F-Ath] | n/a (Ultimate) | ◐ (not re-verified) | ◐ API only, no query engine | CTAS/OPTIMIZE: yes |
-| **Lake Formation** data cell filters (row/column) | ✗ state stored, enforcement only for Redshift Spectrum behind a flag; "Column grants, LF-Tags and data cells filters are not evaluated" [F-LF] | n/a | ✗ `CreateDataCellsFilter` not implemented; 9/69 ops [LS-LF] | ◐ API only | **Yes** |
-| Bedrock Runtime (Claude Converse, prompt caching) | ◐ stub, OpenAI-compatible proxy (Converse/ConverseStream only), or local CLI; `guardrailConfig` not evaluated [F-BR] | n/a | ◐ Ultimate: mock / proxy to Ollama etc.; Converse + InvokeModel; no ConverseStream, no ApplyGuardrail [LS-BR] | ◐ | **Yes** |
-| Bedrock KB Retrieve, Guardrails `ApplyGuardrail`, Prompt Management, BDA | ✗ KBs out of scope; guardrail lifecycle (control plane) only [F-BR] | n/a | ✗ [LS-BR] | ◐ control-plane APIs | **Yes** |
-| AgentCore Runtime/Gateway/Policy/Identity/Memory/Web Search | ✗ control-plane registry; `InvokeAgentRuntime` returns a fixed body; Memory events stored but no memory-record extraction; JWT not validated; Web Search, Observability and Cedar evaluation not mentioned [F-AC] | n/a | ✗ not listed | ◐ `bedrock-agentcore` control-plane mocks | **Yes** |
-| Comprehend DetectPiiEntities | ✗ canned, "always report no PII found" [F-Comp] | n/a | — | ◐ | **Yes** (or fake behind the seam) |
-| Observability (X-Ray, CloudWatch) | ◐ services listed | CloudWatch ✅, X-Ray n/a | ✅ | ◐ | Yes for GenAI Observability |
+| Fact | Value | Source |
+|---|---|---|
+| Repo | `floci-io/floci`: Java (Quarkus + GraalVM native), **MIT** | [GitHub](https://github.com/floci-io/floci), GitHub API `repos/floci-io/floci` |
+| Age / activity | Created 2026-02-18. Last push 2026-12-17. About 7.7k commits, 100+ contributors, 141 open issues + PRs | GitHub API |
+| Releases | 2.5.0 (2026-11-15), 2.6.0 (2026-11-30), 2.7.0 (2026-12-15). Stable releases ship on the 15th and the last day of each month | GitHub releases, README |
+| Services | 138 claimed, including Lake Formation (since 2.0.0), Comprehend (2.0.0), AgentCore (1.7.0), Athena/Glue/Bedrock (1.5.4) | [floci.io/aws](https://floci.io/aws/) |
+| Footprint | About 24 ms startup, about 13 MiB idle memory, about 90 MB image (LocalStack: about 3.3 s, about 143 MiB, about 1.0 GB). These are Floci's own benchmark figures. | README, [floci.io/aws](https://floci.io/aws/) |
+| Usage | `docker run -p 4566:4566 floci/floci:latest`, with dummy credentials and `AWS_ENDPOINT_URL=http://localhost:4566`. Storage modes: `memory`, `persistent`, `hybrid`, `wal` | README, [quick start](https://floci.io/floci/getting-started/quick-start/) |
+| Testcontainers | Python `testcontainers-floci` 0.1.1, Node `@floci/testcontainers` 0.1.0, Java and .NET (Go in progress) | README |
+| IaC | Works through the standard `hashicorp/aws` provider (~> 6.0) with an `endpoints` block and skip flags. "The endpoint must be configured for every AWS service used." Compatibility test suites: Terraform 67, OpenTofu 41, CDK 20. No `tflocal`-style wrapper is documented. | [Terraform guide](https://floci.io/floci/getting-started/terraform/), README |
+| Lambda + Docker | The default executor needs the Docker socket. Functions run in `public.ecr.aws/lambda/<runtime>` images. A Kubernetes executor exists for CI without docker.sock. The process executor only runs `provided.*` runtimes. | [Lambda](https://floci.io/floci/services/lambda/) |
 
-**What must hit real AWS regardless:** Bedrock models (Claude Sonnet/Haiku, Titan embeddings, Cohere Rerank), Bedrock Knowledge Base on Aurora pgvector, Guardrails (incl. `ApplyGuardrail` and contextual grounding), Prompt Management, BDA blueprints, all of AgentCore (Runtime, Gateway + Cedar Policy, Identity, Memory strategies, Web Search, Observability), Lake Formation cell filters through Athena with Identity Pool credentials, API Gateway response streaming, Comprehend PII, Macie, Aurora auto-pause/resume behaviour.
+Maturity caveat: Floci is about 10 months old, ships fast, and its fidelity claims come from its own docs. Treat a green Floci test as "the wiring is right", not "AWS will behave the same".
 
-## 2. Licensing, cost and maturity
+## LocalStack today (verified)
 
-| | Floci | LocalStack | moto | Real sandbox |
+- **Auth token mandatory:** "Starting March 23, 2026, LocalStack for AWS will ship as a single, unified container image." Access to the latest releases requires authentication, CI included. CI should use a CI Auth Token stored as `LOCALSTACK_AUTH_TOKEN`. ([announcement](https://blog.localstack.cloud/localstack-single-image-next-steps/))
+- **Repo archived:** the `localstack/localstack` README says "this repository is now archived and read-only". The GitHub API confirms `archived: true` (last push 2026-03-23). You can pin a pre-2026.03 image, but it gets no updates or security patches.
+- **Plans** ([pricing](https://www.localstack.cloud/pricing)):
+  - **Hobby:** free, "for hobbyists & other non-commercial usage", 30+ services, CI allowed under Fair Usage.
+  - **Base:** $39/licence/month annual ($45 monthly), 55+ services.
+  - **Ultimate:** $89/licence/month, 110+ services.
+- **Hobby coverage against our set** ([licensing](https://docs.localstack.cloud/aws/licensing/)):
+  - Included: S3, Lambda, DynamoDB, Step Functions, EventBridge, Scheduler, API Gateway REST, Secrets Manager.
+  - **Not included:** Cognito (user pools and identity pools), RDS + Data API, Athena, Glue, Lake Formation, Bedrock, AppConfig, IAM policy enforcement.
+  - Base adds Cognito, RDS and AppConfig. Athena, Glue, Lake Formation and Bedrock are Ultimate only.
+- **Where LocalStack is good:**
+  - Step Functions: `.waitForTaskToken` support, `SendTaskSuccess` and `TestState` implemented, `SFN_MOCK_CONFIG` mocked integrations ([docs](https://docs.localstack.cloud/aws/services/stepfunctions/)).
+  - Bedrock (Ultimate): mock mode, or a proxy to an OpenAI-compatible server. `ApplyGuardrail` and the guardrail operations are not implemented ([docs](https://docs.localstack.cloud/aws/services/bedrock/)).
+
+## Per-service coverage
+
+Legend: **Real** = behaves like AWS (executes). **Partial** = works with documented gaps. **Stub** = API shape only, canned results. **No** = not available. "LS Hobby" is the only LocalStack tier that fits the budget.
+
+| Capability (#7) | Floci | LocalStack Hobby | moto | Real sandbox cost |
 |---|---|---|---|---|
-| Licence | MIT [F-repo] | Proprietary unified image; OSS repo archived 2026-03-23 [LS-repo] | Apache-2.0 | n/a |
-| Account / token | None; dummy credentials | `LOCALSTACK_AUTH_TOKEN` required since 2026.03.0 (2026-03-23); CI should use a CI auth token in a secret [LS-blog] | None | AWS account; GitHub OIDC role |
-| Price | $0 | Hobby $0 (non-commercial, 30+ services); Base $39/licence/month annual ($45 monthly), 55+ services; Ultimate $89, 110+ services; "no longer differentiates plans using CI credits" [LS-price] | $0 | Usage-based (see §4) |
-| Maturity | Young (Feb 2026) but very active: twice-monthly releases, 7.7k+ commits, 141 open issues; per-service docs list exact gaps | Mature emulation, but the free path has shrunk | Mature; in-process Python | The reference |
+| S3: presigned upload, lifecycle, EventBridge notifications | **Real.** Presigned PUT/POST validated. Lifecycle *expiration* runs on a 60 s sweep; transitions are stored but not applied. S3 → EventBridge is in source with integration tests (`S3EventBridgeIntegrationTest`), but the docs page doesn't describe it. [S3](https://floci.io/floci/services/s3/) | Real | Real-ish (in-process) | Cents |
+| EventBridge: S3 events → SFN, `ClaimSettled` on the default bus | **Real.** Rules can start an unqualified SFN ARN; `Input`/`InputPath`/`InputTransformer` work. Aliases and versions are not valid targets. Retries are in memory. [EventBridge](https://floci.io/floci/services/eventbridge/) | Real | Partial | AWS service events free; custom $1/M |
+| Step Functions Standard + task tokens | **Real.** `.waitForTaskToken`, `SendTaskSuccess/Failure/Heartbeat`, Map/Parallel, JSONata, `SFN_MOCK_CONFIG`. Gaps: waits and retry delays **capped at 30 s** (configurable); `dynamodb:query` unsupported; `rdsdata` only `executeStatement`; no Bedrock integration described. [SFN](https://floci.io/floci/services/step-functions/) | Real (+ TestState, mocks) | Opt-in execution (`execute_state_machine`); `send_task_success` implemented; task-token flow undocumented. [moto SFN](https://docs.getmoto.org/en/latest/docs/services/stepfunctions.html) | 4,000 transitions/month free, then $0.025/1K |
+| Lambda (Python, Powertools) | **Real.** AWS base images in Docker; host architecture by default (honouring `arm64` is opt-in); response streaming supported; code signing not enforced | Real | Partial | Free tier (1M requests) |
+| DynamoDB | **Real** (GSI/LSI, TTL, transactions, Streams) | Real | Real-ish | Effectively $0 |
+| Aurora PostgreSQL via Data API + Secrets Manager | **Real.** Real Postgres container. "Aurora PostgreSQL resources resolve to the same PostgreSQL execution path." Transactions supported. Gaps: no `arrayValue` params, no `formatRecordsAs=JSON`, one statement per call, 64 KB row cap. pgvector not mentioned. **No pause/resume or `DatabaseResumingException` simulation.** [RDS Data](https://floci.io/floci/services/rds-data/) | **No** (Base+) | **Stub**: "SQL statements are not executed by Moto". Only `execute_statement`. [moto](https://docs.getmoto.org/en/latest/docs/services/rds-data.html) | Storage $0.10/GB-month; $0.12/ACU-hr awake; Data API $0.35/M |
+| API Gateway REST: Cognito authorizer, validation, throttling, **streaming** | **Partial.** Lambda proxy, TOKEN/REQUEST Lambda authorizers, Cognito authorizer (401 on missing, invalid or wrong-pool tokens), request validation, usage-plan throttling. **Response streaming is not implemented** ("execution responses are still buffered"). Stage/method throttles not enforced. [APIGW](https://floci.io/floci/services/api-gateway/) | Real (authorizer depth not documented) | Partial | $3.50/M (1M/month free for 12 months for new customers) |
+| Cognito user pools: groups, pre-token V2 | **Real.** RS256 JWTs + JWKS, `cognito:groups` claim, pre-token-generation V2 trigger, hosted login with PKCE. Gaps: no refresh-token rotation, in-memory sessions. [Cognito](https://floci.io/floci/services/cognito/) | **No** (Base+) | Partial | Essentials: 10k MAU free |
+| Cognito Identity Pool role mapping → user-scoped Athena creds | **No.** `GetCredentialsForIdentity` returns `UnknownOperationException`; role mappings are stored but not evaluated. [Cognito Identity](https://floci.io/floci/services/cognitoidentity/) | **No** | Partial | $0 |
+| Athena v3 + Glue + Iceberg (`INSERT INTO`, CTAS, `OPTIMIZE`) | **Partial.** DuckDB sidecar runs real SQL; Iceberg `INSERT/UPDATE/DELETE/MERGE`, workgroups. **Iceberg CTAS and `OPTIMIZE` "not supported yet."** SQL dialect is DuckDB, not Trino. [Athena](https://floci.io/floci/services/athena/) | **No** (Ultimate) | **Stub**: "Queries are not executed by Moto". [moto](https://docs.getmoto.org/en/latest/docs/services/athena.html) | $5/TB scanned, 10 MB minimum per query |
+| Lake Formation data cell filters | **Stub.** Grants and LF-Tags CRUD only; enforcement is only for Redshift Spectrum, behind a flag; "data cells filters are not evaluated". [LF](https://floci.io/floci/services/lakeformation/) | **No** | API only | $0 (Athena cost only) |
+| Secrets Manager / AppConfig / Scheduler | **Real** | SM and Scheduler yes; **AppConfig no** | Real-ish | SM $0.40/secret/month; others about $0 |
+| Comprehend DetectPiiEntities | **Stub.** Always "no PII found". [Comprehend](https://floci.io/floci/services/comprehend/) | Not listed | Has a service page | $0.0001/100 chars |
+| Bedrock Converse (Sonnet/Haiku), prompt caching | **Stub**, or a proxy to an OpenAI-compatible endpoint (Converse/ConverseStream only), or a host CLI command. [Bedrock Runtime](https://floci.io/floci/services/bedrock-runtime/) | **No** (Ultimate: mock or proxy) | Control-plane pages only | Tokens (main cost driver) |
+| Guardrails / `ApplyGuardrail` / grounding | **No evaluation**: "`guardrailConfig` and the guardrail headers are not evaluated"; control-plane CRUD only | **No** | — | $0.10–0.15/1K text units |
+| Bedrock KB (Aurora pgvector, rerank), Prompt Management, BDA, batch inference | **No** (KB listed out of scope; BDA and Prompt Management not covered) | **No** | — | Per #3 |
+| AgentCore Runtime / Gateway / Policy (Cedar) / Identity / Memory / Web Search / Observability | **Stub.** Runtime reaches `READY` and `InvokeAgentRuntime` returns a fixed body; Gateway is a registry only; no Cedar evaluation; JWTs not validated; Memory *events* are stored but memory records are not extracted; Web Search and Observability not covered. [AgentCore](https://floci.io/floci/services/bedrock-agentcore/) | **No** | — | About $1.50/month (per #3) |
 
-Pinning an old token-free LocalStack image (≤ 4.14.0, Feb 2026) still works but gets no updates or security fixes.
+## moto: where it still fits
 
-## 3. Startup, CI fit, IaC
+- It runs in-process with no Docker and patches botocore, so it works with plain boto3 (the project rule). This makes it the fastest option for unit tests of a **thin adapter** whose value lies in the request shape: S3 keys and metadata, DynamoDB conditions, EventBridge `PutEvents` entries, `SendTaskSuccess` payloads.
+- It should not be the source of truth for anything that executes logic:
+  - Athena and RDS Data return queued canned results.
+  - Step Functions execution is opt-in.
+  - It has pages for bedrock, bedrock-agent, bedrock-agentcore, comprehend and lakeformation, but these are API shapes only. ([moto services](https://docs.getmoto.org/en/latest/docs/services/index.html))
+- Overlap with Floci: Floci via `testcontainers-floci` covers the same adapters with more behaviour, at the cost of Docker. moto is optional. Pick one per layer so the test suite doesn't carry two emulators for the same thing.
 
-- **Startup/footprint:** Floci claims ~24 ms startup, ~13 MiB idle and a ~90 MB image, against its own measurement of LocalStack at ~3.3 s, ~143 MiB and ~1.0 GB [F-repo]. These are vendor numbers; I did not benchmark them.
-- **GitHub Actions:** Floci runs as a plain service container (`floci/floci:<pinned>`, port 4566) with no secrets. Docker-backed services (Lambda, RDS) need the Docker socket mounted, which means running via `docker run` in a step, or Testcontainers, rather than a `services:` block. Use `memory` storage for speed, a pinned tag for reproducibility, and `latest-compat` if init hooks need the AWS CLI or boto3 [F-repo]. Testcontainers packages exist for Python (`testcontainers-floci` 0.1.1) and Node (`@floci/testcontainers` 0.1.0), both early versions. LocalStack in CI needs `LOCALSTACK_AUTH_TOKEN` as a repo secret, and on Hobby the non-commercial terms apply.
-- **Terraform/OpenTofu:** Floci works with the standard `hashicorp/aws` provider pointed at its endpoint; the repo runs Terraform (67), OpenTofu (41) and CDK (20) compatibility tests [F-repo]. LocalStack offers `tflocal`. Either way, you apply the same modules with an endpoint override; plan for a provider-endpoint override file per environment.
+## Step Functions without an emulator: AWS's own answer
 
-## 4. Real sandbox spend profile (≤ $30/month)
+- **Step Functions Local is unsupported.** AWS says it "does not provide feature parity" and suggests third-party emulators or the TestState API instead ([AWS](https://docs.aws.amazon.com/step-functions/latest/dg/sfn-local.html)).
+- **TestState API**, enhanced in November 2025 ([AWS](https://docs.aws.amazon.com/step-functions/latest/dg/test-state-isolation.html)):
+  - It tests one state, or a state inside a full definition (`stateName`), against the real service.
+  - It accepts mocks validated against AWS API models (`fieldValidationMode` STRICT by default). With a mock, no IAM role is needed.
+  - It supports `.waitForTaskToken`, `.sync`, Map and Parallel, **but only when mocked**.
+  - It asserts Retry/Catch selection (`retryIndex`, `catchIndex`, `retryBackoffIntervalSeconds`).
+  - It needs real AWS credentials (`states:TestState`). I didn't verify whether TestState calls are billed.
 
-Figures from the earlier budget research (branch `research/budget-fit-services`) and AWS pricing pages:
+## Real sandbox account: spend profile within $30/month
 
-- **Free or near-zero at test scale:** Lambda, Step Functions Standard (4,000 free transitions/month, then $0.000025 each [AWS-SFN-price]), DynamoDB on-demand, EventBridge, S3, Cognito Essentials (10k MAU free), Glue Catalog, AppConfig, AgentCore Gateway/Policy/Identity (cents).
-- **Fixed:** Secrets Manager $0.40/secret/month; Aurora storage $0.10/GB-month while paused (0 ACU), $0.12/ACU-hour while awake.
-- **Variable (the real risk):** Bedrock tokens (Claude Haiku 4.5 $1/$5 per 1M in/out; Sonnet much more), BDA custom output $0.04/page, Comprehend PII $0.0001/100 chars (3-unit minimum), Athena $5/TB (10 MB minimum per query), AgentCore Runtime per vCPU-second.
-- **Avoid:** NAT gateways (~$33/month), public IPv4 ($3.65/month each), anything that keeps Aurora awake (open connections, RDS Proxy).
-- **New-account free plan:** $100 of credits (up to $200), but the account closes after 6 months or when credits run out, and the free plan is limited to select services [AWS-free]. A Paid-plan account is needed for the full service set.
-- **Guardrails for tests:** an AWS Budgets alert at $20/$30; run the real-AWS suite on demand or nightly, not on every push; use Haiku and tiny fixtures in tests; tear down ephemeral stacks; keep Aurora at auto-pause. Expect about $10–20/month in total at light dev and test volume.
+- Baseline (from [#3](https://github.com/hslev/aws-learning-journey/blob/research/budget-fit-services/research/budget-fit-services.md)): about $15/month for the leanest light-dev combination, and about $28 with Aurora plus a Redshift-backed structured KB. The #7 set uses Aurora but not Redshift, so it lands in between.
+- **Test-specific traffic is mostly free-tier:**
+  - Step Functions: 4,000 transitions/month free.
+  - Lambda: 1M requests free.
+  - Cognito Essentials: 10k MAU free.
+  - EventBridge: AWS service events free.
+  - DynamoDB and S3: pennies.
+- **Costs that scale with how often tests run:**
+  1. Bedrock tokens, especially Sonnet. Use Haiku or Nova in tests, and keep fixtures small.
+  2. BDA custom blueprints at $0.04/page. Cache extraction outputs, and re-run BDA only in a dedicated test.
+  3. Aurora wake-ups. Each run that touches the Data API resumes the cluster (about 15 s) and keeps it awake until the auto-pause timeout (minimum 5 min), at $0.12/ACU-hr from 0.5 ACU. That is roughly a cent per wake, but a CI job that holds a connection open stops the pause.
+  4. Guardrails text units and AgentCore Runtime seconds: cents.
+- **Free Tier for new accounts** (post 2025-07-15): up to $200 credits over 6 months on the Free plan ([AWS Free Tier](https://aws.amazon.com/free/)). Useful runway, but don't design around it.
+- **Guards:**
+  - AWS Budgets alerts at $20 and $30 (from #3).
+  - Real-AWS test jobs run on demand or nightly, not on every push.
+  - A per-run resource prefix plus teardown, or one long-lived dev stack.
+- **CI wiring** (GitHub OIDC deploy role) is already listed as built directly in the epic, so it isn't decided here.
 
-Also useful against real AWS: the **Step Functions TestState API** unit-tests individual states or a state within a full definition, with **mocked** integrations validated against AWS API models (STRICT mode). It covers Map, Parallel, `.sync` and `.waitForTaskToken` when mocked. AWS lists Step Functions Local as "unsupported" with no feature parity [AWS-SFN-local, AWS-TestState]. TestState needs AWS credentials, but a mock removes the need for an execution role.
+## CI fit (GitHub Actions)
 
-## 5. Where moto still fits
+| | Floci | LocalStack Hobby | moto | Real sandbox |
+|---|---|---|---|---|
+| Secret needed | None | `LOCALSTACK_AUTH_TOKEN` (CI token, per user) | None | OIDC role |
+| Start cost | About 90 MB pull, about 24 ms start (vendor figures). Docker socket needed for Lambda; GitHub-hosted Ubuntu runners have Docker | About 1 GB image, about 3.3 s start (Floci's figures) | pip install | Deploy time (minutes) |
+| Terraform/OpenTofu | `hashicorp/aws` provider with an endpoints block for every service used; OpenTofu suite (41 tests) in repo | `tflocal` (not re-verified) | N/A | Native |
+| Licence risk | MIT | Non-commercial terms; repo archived | Apache-2.0 (not re-verified) | AWS pay-as-you-go |
 
-moto is in-process (no container) and covers every boto3 client in the set at the API level, including `bedrock-agentcore`, `lakeformation` and `rds-data` [moto-idx]. It is the right tool for fast **adapter unit tests** (does my repository call `PutItem` with the right shape, does my handler cope with `ConditionalCheckFailed`). It is wrong for behaviour that crosses services: rds-data doesn't execute SQL (canned queue) [moto-RDS], and Step Functions only executes when explicitly enabled [moto-SFN]. Use it under the ports-and-adapters seams; let Floci cover cross-service flows.
+## Recommendation (facts for #29 to decide on)
 
-## Open questions surfaced
+1. **Unit layer (every push, no Docker):** domain core against in-memory fakes at the seams #7 already defines (extraction returns fields with confidence; PII returns entities with positions), plus fakes for "model", "retriever" and "agent tool" ports. Use moto only where a boto3 request shape is the thing under test. Step Functions definitions are unit-tested with the TestState API and mocks, which needs AWS credentials but no deployed resources. Alternatively, use Floci's `SFN_MOCK_CONFIG` if staying fully offline matters.
+2. **Local and per-PR integration layer: Floci.** Run `tofu apply` of the plumbing stack against Floci, then drive these flows:
+   - S3 upload → EventBridge → Standard state machine → task-token human-review callback.
+   - The Aurora Data API repository against real Postgres.
+   - API Gateway REST + Cognito authorizer + Lambda.
+   - The `ClaimSettled` event → Athena Iceberg `INSERT INTO`.
 
-1. **Plain boto3 async + emulators:** the standing preference is async-first Python on plain boto3 (no aioboto3). How tests switch endpoints (`AWS_ENDPOINT_URL` vs per-client config) and how moto's in-process mocking interacts with the async wrapper (threads/executors) should be settled in the coding standards.
-2. **Real-AWS test account topology:** same account as dev with a prefix, or a separate sandbox account under Organizations? This affects the OIDC deploy role, budget alerts and cleanup.
-3. **Cadence and gating of the real-AWS suite:** on demand, nightly or pre-merge with a label? It drives cost predictability.
-4. **Floci Cognito Identity Pools and API Gateway Cognito authorizer depth** were only partially verified from the docs; a spike against the actual flow would confirm them.
+   Bedrock, BDA, Comprehend and AgentCore stay behind their ports, replaced by fakes in this layer.
+3. **Real sandbox layer (on demand or nightly, with budget alarms):** everything Floci stubs or skips:
+   - Bedrock inference + prompt caching, Guardrails including contextual grounding, Bedrock KB on Aurora pgvector, Prompt Management, BDA blueprints.
+   - AgentCore Runtime, Gateway, Policy (Cedar), Identity, Memory and Web Search; Comprehend.
+   - The **Lake Formation cell filters** and **Identity Pool role mapping**. The access guarantee must be proven on real AWS.
+   - API Gateway **response streaming**, Iceberg **CTAS/`OPTIMIZE`**, Aurora **pause/resume** with `DatabaseResumingException` retries, and step-level time-outs longer than Floci's 30 s wait cap.
 
-## Sources
+   The evaluation suite also lives here.
+4. **LocalStack: don't adopt.** Hobby lacks Cognito, RDS/Data API, Athena, Glue, Lake Formation and AppConfig. Paid tiers cost more than the entire AWS budget. It also adds a token secret and non-commercial licence terms. A pinned pre-2026 Community image is frozen and unpatched.
 
-- [F-repo] Floci README: https://github.com/floci-io/floci ; services overview: https://floci.io/aws/ ; repo metadata via GitHub API (created 2026-02-18, releases 2.5.0–2.7.0 on 2026-11-15, 11-30, 12-15).
-- [F-src] Floci source: `src/main/java/io/floci/aws/services/s3/S3Controller.java`, `src/test/java/io/floci/aws/services/s3/S3EventBridgeIntegrationTest.java`; issues floci-io/floci#140, #9135.
-- [F-S3] https://floci.io/floci/services/s3/
-- [F-EB] https://floci.io/floci/services/eventbridge/
-- [F-SFN] https://floci.io/floci/services/step-functions/
-- [F-APIGW] https://floci.io/floci/services/api-gateway/
-- [F-Cog] https://floci.io/floci/services/cognito/
-- [F-RDS] https://floci.io/floci/services/rds-data/
-- [F-Ath] https://floci.io/floci/services/athena/
-- [F-LF] https://floci.io/floci/services/lakeformation/
-- [F-BR] https://floci.io/floci/services/bedrock-runtime/
-- [F-AC] https://floci.io/floci/services/bedrock-agentcore/
-- [F-Comp] https://floci.io/floci/services/comprehend/
-- [LS-repo] https://github.com/localstack/localstack (archived; README notice)
-- [LS-blog] https://blog.localstack.cloud/localstack-single-image-next-steps/
-- [LS-price] https://www.localstack.cloud/pricing
-- [LS-lic] https://docs.localstack.cloud/aws/licensing/
-- [LS-SFN] https://docs.localstack.cloud/aws/services/stepfunctions/
-- [LS-Cog] https://docs.localstack.cloud/aws/services/cognito-idp/
-- [LS-LF] https://docs.localstack.cloud/aws/services/lakeformation/
-- [LS-BR] https://docs.localstack.cloud/aws/services/bedrock/
-- [moto-idx] https://docs.getmoto.org/en/latest/docs/services/index.html
-- [moto-SFN] https://docs.getmoto.org/en/latest/docs/services/stepfunctions.html
-- [moto-RDS] https://docs.getmoto.org/en/latest/docs/services/rds-data.html
-- [AWS-SFN-local] https://docs.aws.amazon.com/step-functions/latest/dg/sfn-local.html
-- [AWS-TestState] https://docs.aws.amazon.com/step-functions/latest/dg/test-state-isolation.html
-- [AWS-SFN-price] https://aws.amazon.com/step-functions/pricing/
-- [AWS-free] https://aws.amazon.com/free/
-- Budget figures: `research/budget-fit-services.md` on branch `research/budget-fit-services`.
+## Open points / not verified
+
+- Whether the Postgres image behind Floci's RDS emulation ships **pgvector**. This affects only local tests of the Policy KB's raw SQL, since the KB itself isn't emulated. The likely fallback is a pgvector image config; not checked.
+- Whether TestState API calls are billed.
+- LocalStack Base/Ultimate depth for Cognito authorizers, pre-token V2 and Lake Formation enforcement. Not pursued, because those tiers exceed the budget.
+- moto's licence and S3 → EventBridge support; `tflocal` behaviour on current LocalStack.
+- Floci's benchmark numbers (startup, memory, image size) are self-reported.
+
+## Newly surfaced questions (for the map, not decided here)
+
+- **Async plain-boto3 + emulators:** how tests switch endpoints (`AWS_ENDPOINT_URL` env vs per-client config), and how moto's in-process patching interacts with the async wrapper around boto3 (executor threads). Belongs in the coding standards.
+- **Real-AWS test account topology:** same account as dev with a per-run prefix, or a separate sandbox account under Organizations. This affects the OIDC role, budget alarms and teardown.
+- **Gating of the real-AWS suite:** on demand, nightly, or pre-merge behind a label. This drives cost predictability.
