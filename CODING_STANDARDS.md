@@ -340,6 +340,8 @@ Rules no tool can check, grouped by area. `/code-review` holds every change to t
   *Why:* tokens never touch persistent JS-readable storage. [review]
 - The build emits no inline scripts or styles, and every new UI dependency is checked for injected `<style>` tags or `eval`.
   *Why:* the strict CSP forbids both. [review]
+- Faked Playwright journeys run on the production build under the production CSP (`frontend/web/security-headers.json`) and fail on any `securitypolicyviolation` event or a serious/critical axe finding.
+  *Why:* the CSP and basic accessibility are tested, not hoped for. [tool: `test:e2e` in `check`]
 
 ### Security
 
@@ -389,7 +391,7 @@ Rules no tool can check, grouped by area. `/code-review` holds every change to t
 - Tests go through the public interface only; a colocated `_internal/test_*.py` is rare and carries a one-line why.
   *Why:* refactoring `_internal/` should never change a test. [review]
 - Fakes over mocks: an allowlisted `unittest.mock` or `mock.module` use carries an inline justification and only covers a third-party edge no fake can.
-  *Why:* mocks assert on calls, fakes on behaviour. [review]
+  *Why:* mocks assert on calls, fakes on behaviour. [review; tool: Oxlint `no-restricted-imports` bans `mock`/`jest`/`vi` from `bun:test`]
 - Each port has one abstract contract suite, covering its error categories, parametrised over the in-memory fake and the real adapter.
   *Why:* it proves the fake behaves like the real thing. [review]
 - Test data comes from each context's `builders` module of plain functions with valid defaults and keyword overrides; no factory_boy or polyfactory.

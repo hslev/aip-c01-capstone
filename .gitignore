@@ -26,3 +26,7 @@ dist/
 # Frontend dependencies and build output
 node_modules/
 frontend/*/dist/
+
+# Playwright run output
+frontend/*/test-results/
+frontend/*/playwright-report/
