@@ -1,0 +1,4 @@
+why = "CLAUDE.md is a symlink to its sibling AGENTS.md, never a file of its own (#38)"
+task = "//:check-agent-docs"
+rule = "agent-docs-claude-not-symlink"
+hook = "check-agent-docs"
