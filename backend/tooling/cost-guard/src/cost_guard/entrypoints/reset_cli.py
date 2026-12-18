@@ -11,28 +11,20 @@ carries no Project tag, so the deny never reaches it).
 import argparse
 import json
 import sys
-from typing import TYPE_CHECKING, Any, Protocol
+from typing import TYPE_CHECKING, Any
 
 import boto3
 from botocore.config import Config
 
 if TYPE_CHECKING:
-    from collections.abc import Mapping
+    from types_boto3_lambda import LambdaClient
 
 
 class ResetFailedError(RuntimeError):
     """The guard raised: some roles may still carry the deny."""
 
 
-class LambdaInvoker(Protocol):
-    """The slice of a boto3 Lambda client the reset uses."""
-
-    def invoke(self, **kwargs: str | bytes) -> Mapping[str, Any]:
-        """Invoke a function (``lambda:InvokeFunction``)."""
-        ...
-
-
-def request_reset(client: LambdaInvoker, function_name: str) -> dict[str, Any]:
+def request_reset(client: LambdaClient, function_name: str) -> dict[str, Any]:
     """Run the guard's reset synchronously and return its result.
 
     Raises:
@@ -62,7 +54,7 @@ def main(argv: list[str] | None = None) -> int:
     config = Config(
         read_timeout=90, retries={"mode": "standard", "total_max_attempts": 1}
     )
-    client = boto3.session.Session().client("lambda", config=config)
+    client: LambdaClient = boto3.session.Session().client("lambda", config=config)
     try:
         result = request_reset(client, args.function_name)
     except ResetFailedError as error:

@@ -6,18 +6,17 @@ responses against the service model (moto runs Lambda code only in Docker).
 
 import io
 import json
-from typing import cast
+from typing import TYPE_CHECKING
 
 import boto3
 import pytest
 from botocore.response import StreamingBody
 from botocore.stub import Stubber
 
-from cost_guard.entrypoints.reset_cli import (
-    LambdaInvoker,
-    ResetFailedError,
-    request_reset,
-)
+from cost_guard.entrypoints.reset_cli import ResetFailedError, request_reset
+
+if TYPE_CHECKING:
+    from types_boto3_lambda import LambdaClient
 
 FUNCTION = "aip-c01-capstone-dev-cost-guard"
 # No moto server here, so the root conftest's moto budget doesn't apply, but
@@ -31,8 +30,8 @@ def _payload(body: object) -> StreamingBody:
     return StreamingBody(io.BytesIO(raw), len(raw))
 
 
-def _stubbed_lambda(response: dict[str, object]) -> tuple[LambdaInvoker, Stubber]:
-    client = boto3.session.Session().client("lambda")
+def _stubbed_lambda(response: dict[str, object]) -> tuple[LambdaClient, Stubber]:
+    client: LambdaClient = boto3.session.Session().client("lambda")
     stubber = Stubber(client)
     stubber.add_response(
         "invoke",
@@ -43,8 +42,7 @@ def _stubbed_lambda(response: dict[str, object]) -> tuple[LambdaInvoker, Stubber
             "Payload": b'{"action": "reset"}',
         },
     )
-    # No Lambda type stubs are installed; the real client has this invoke().
-    return cast("LambdaInvoker", client), stubber
+    return client, stubber
 
 
 @AWS_CLIENT_TIMEOUT

@@ -36,8 +36,8 @@ def compose(settings: Settings) -> UseCases:
     )
     iam = IamRoles(
         client=boto3.session.Session().client("iam", config=config),
-        tag_key=settings.project_tag_key,
-        tag_value=settings.project_tag_value,
+        tag_key=settings.tag_key,
+        tag_value=settings.project,
         policy_name=settings.policy_name,
         limit=asyncio.Semaphore(settings.concurrency),
     )

@@ -19,7 +19,7 @@ dev = [
     "pytest-xdist==3.9.0",
     "pyyaml==6.0.4",
     "testcontainers-floci==0.4.0",
-    "types-boto3[iam]==1.44.23",
+    "types-boto3[iam,lambda]==1.44.23",
 ]
 
 [tool.uv]
