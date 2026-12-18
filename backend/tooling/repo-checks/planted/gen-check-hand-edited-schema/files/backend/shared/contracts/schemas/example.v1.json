@@ -1,0 +1,23 @@
+{
+  "description": "Hand-edited: this field was added without touching the model.",
+  "properties": {
+    "amount_cents": {
+      "title": "Amount Cents",
+      "type": "integer"
+    },
+    "example_id": {
+      "format": "uuid",
+      "title": "Example Id",
+      "type": "string"
+    },
+    "region": {
+      "type": "string"
+    }
+  },
+  "required": [
+    "example_id",
+    "amount_cents"
+  ],
+  "title": "ExampleEventV1",
+  "type": "object"
+}
