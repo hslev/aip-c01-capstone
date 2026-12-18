@@ -126,7 +126,7 @@ def moto_server() -> Iterator[str]:
     Sync on purpose: no session-scoped async fixtures (#33).
     """
     # Imported here so test runs that never touch moto don't pay for Flask.
-    from moto.server import ThreadedMotoServer  # noqa: PLC0415
+    from moto.server import ThreadedMotoServer  # noqa: PLC0415 -- lazy import keeps Flask out of moto-free runs (expires 2027-06-30)
 
     server = ThreadedMotoServer(ip_address="127.0.0.1", port=0, verbose=False)
     server.start()
