@@ -1,3 +1,5 @@
 """Cross-cutting technical helpers shared by every context."""
 
-__all__: list[str] = []
+from capstone_platform.handler_runner import HandlerRunner
+
+__all__ = ["HandlerRunner"]

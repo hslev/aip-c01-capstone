@@ -19,6 +19,7 @@ dev = [
     "pytest-xdist==3.9.0",
     "pyyaml==6.0.4",
     "testcontainers-floci==0.4.0",
+    "types-boto3[iam]==1.44.23",
 ]
 
 [tool.uv]
@@ -74,6 +75,7 @@ skip_covered = true
 # reach modules only through their interfaces. A new package adds itself here.
 root_packages = [
   "capstone_platform",
+  "capstone_platform_tests",
   "contracts",
   "contracts_tests",
   "claims_handling",
@@ -84,6 +86,8 @@ root_packages = [
   "claimgen",
   "repo_checks",
   "repo_checks_tests",
+  "cost_guard",
+  "cost_guard_tests",
 ]
 # Needed to forbid third-party packages (boto3, pydantic, ...) at all.
 include_external_packages = true
@@ -118,13 +122,18 @@ ancestors = [
   "evals",
   "claimgen",
   "repo_checks",
+  "cost_guard",
 ]
 unmatched_ignore_imports_alerting = "error"
 
 [[tool.importlinter.contracts]]
 name = "Domain stays free of I/O and framework libraries"
 type = "forbidden"
-source_modules = ["claims_handling.domain", "portfolio_analytics.domain"]
+source_modules = [
+  "claims_handling.domain",
+  "portfolio_analytics.domain",
+  "cost_guard.domain",
+]
 forbidden_modules = [
   "boto3",
   "botocore",
@@ -137,7 +146,11 @@ unmatched_ignore_imports_alerting = "error"
 [[tool.importlinter.contracts]]
 name = "Application layer does not use pydantic"
 type = "forbidden"
-source_modules = ["claims_handling.application", "portfolio_analytics.application"]
+source_modules = [
+  "claims_handling.application",
+  "portfolio_analytics.application",
+  "cost_guard.application",
+]
 forbidden_modules = ["pydantic"]
 unmatched_ignore_imports_alerting = "error"
 
@@ -149,6 +162,8 @@ source_modules = [
   "claims_handling.application",
   "portfolio_analytics.domain",
   "portfolio_analytics.application",
+  "cost_guard.domain",
+  "cost_guard.application",
 ]
 forbidden_modules = ["contracts", "capstone_platform"]
 unmatched_ignore_imports_alerting = "error"
@@ -157,7 +172,13 @@ unmatched_ignore_imports_alerting = "error"
 name = "Shared packages never import a context"
 type = "forbidden"
 source_modules = ["capstone_platform", "contracts"]
-forbidden_modules = ["claims_handling", "portfolio_analytics", "evals", "claimgen"]
+forbidden_modules = [
+  "claims_handling",
+  "portfolio_analytics",
+  "evals",
+  "claimgen",
+  "cost_guard",
+]
 unmatched_ignore_imports_alerting = "error"
 
 [[tool.importlinter.contracts]]
@@ -167,18 +188,34 @@ source_modules = ["capstone_platform"]
 forbidden_modules = ["contracts"]
 unmatched_ignore_imports_alerting = "error"
 
-# Deployables layer (#30): no deployable package exists yet. The first one
-# (#12, or #55 for cost-guard) adds itself to root_packages and to:
-#   layers   "<ctx> deployables sit above core": ["<ctx>_a | <ctx>_b", "<ctx>"]
-#   forbidden "Deployables call application, never domain": source the
-#            deployables, forbidden "<ctx>.domain", allow_indirect_imports = true
-# and to the tooling contracts below.
+# Deployables layer (#30). A context deployable (#12 onward) adds itself to
+# root_packages, to a layers contract "<ctx> deployables sit above core" with
+# layers ["<ctx>_a | <ctx>_b", "<ctx>"], to the forbidden contract below (source
+# the deployable, forbid "<ctx>.domain"), and to the tooling contracts.
+# cost-guard is a tooling deployable that carries its own core, so its
+# entrypoints are the layer above that core.
+[[tool.importlinter.contracts]]
+name = "Deployable entrypoints sit above their core"
+type = "layers"
+containers = ["cost_guard"]
+layers = ["entrypoints", "adapters", "application", "domain"]
+exhaustive = true
+unmatched_ignore_imports_alerting = "error"
+
+[[tool.importlinter.contracts]]
+name = "Deployables call application, never domain"
+type = "forbidden"
+source_modules = ["cost_guard.entrypoints"]
+forbidden_modules = ["cost_guard.domain"]
+# Reaching the domain through a use case is the point; only direct imports fail.
+allow_indirect_imports = true
+unmatched_ignore_imports_alerting = "error"
 
 # Tooling contracts (#39).
 [[tool.importlinter.contracts]]
 name = "Tooling never imports a context or deployable"
 type = "forbidden"
-source_modules = ["evals", "claimgen"]
+source_modules = ["evals", "claimgen", "cost_guard"]
 forbidden_modules = ["claims_handling", "portfolio_analytics"]
 unmatched_ignore_imports_alerting = "error"
 
@@ -186,13 +223,13 @@ unmatched_ignore_imports_alerting = "error"
 name = "Contexts and deployables never import tooling"
 type = "forbidden"
 source_modules = ["claims_handling", "portfolio_analytics"]
-forbidden_modules = ["evals", "claimgen"]
+forbidden_modules = ["evals", "claimgen", "cost_guard"]
 unmatched_ignore_imports_alerting = "error"
 
 [[tool.importlinter.contracts]]
-name = "evals and claimgen are independent"
+name = "Tooling packages are independent"
 type = "independence"
-modules = ["evals", "claimgen"]
+modules = ["evals", "claimgen", "cost_guard"]
 unmatched_ignore_imports_alerting = "error"
 
 [[tool.importlinter.contracts]]

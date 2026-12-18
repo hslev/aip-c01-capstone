@@ -1,0 +1,3 @@
+why = "depcruise passes vacuously when it cruises nothing (e.g. no TypeScript compiler it supports); the gate must fail instead"
+task = "//frontend/web:depcruise"
+rule = "depcruise cruised 0 modules"

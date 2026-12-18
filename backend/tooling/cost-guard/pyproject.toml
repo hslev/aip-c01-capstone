@@ -1,0 +1,18 @@
+[project]
+name = "cost-guard"
+version = "0.0.0"
+description = "Spending kill switch: denies every Project-tagged IAM role (#37)."
+requires-python = "==3.14.*"
+dependencies = ["boto3", "capstone-platform"]
+
+# The Lambda handler(s) this deployable ships. The generic `build` task
+# smoke-imports each one from the zip; IaC uses `<module>.<attr>` as the handler.
+[project.entry-points."capstone.lambda"]
+handler = "cost_guard.entrypoints.handler:handler"
+
+[tool.uv.sources]
+capstone-platform = { workspace = true }
+
+[build-system]
+requires = ["uv_build>=0.13,<0.15"]
+build-backend = "uv_build"
