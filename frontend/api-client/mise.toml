@@ -1,0 +1,4 @@
+[tasks.test]
+run = "echo api-client: no tests"
+[tasks.lint]
+run = "echo api-client: lint"

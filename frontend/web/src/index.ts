@@ -1,0 +1,1 @@
+export { claimLabel } from "./claims";

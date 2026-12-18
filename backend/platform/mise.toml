@@ -1,0 +1,4 @@
+[tasks.test]
+run = "uv run --package capstone-platform pytest -q tests"
+[tasks.lint]
+run = "uv run ruff check src tests"

@@ -1,0 +1,4 @@
+[tasks.test]
+run = "echo 'contracts: no tests'"
+[tasks.lint]
+run = "uv run ruff check src"

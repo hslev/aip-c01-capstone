@@ -1,0 +1,2 @@
+{ "name": "capstone-root", "private": true, "workspaces": ["frontend/*"],
+  "devDependencies": { "dependency-cruiser": "^17", "typescript": "^5" } }

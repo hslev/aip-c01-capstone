@@ -1,0 +1,2 @@
+{ "name": "@capstone/web", "private": true, "type": "module", "main": "src/index.ts",
+  "dependencies": { "@capstone/api-client": "workspace:*" } }

@@ -1,0 +1,4 @@
+[tasks.test]
+run = "bun test"
+[tasks.lint]
+run = "bunx depcruise --config .dependency-cruiser.cjs src"

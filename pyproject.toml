@@ -1,0 +1,41 @@
+[project]
+name = "capstone-root"
+version = "0"
+requires-python = ">=3.13"
+
+[tool.uv]
+package = false
+
+[tool.uv.workspace]
+members = ["backend/*"]
+
+[dependency-groups]
+dev = ["pytest>=8", "ruff>=0.8", "import-linter>=2.17"]
+
+[tool.importlinter]
+root_packages = ["capstone_platform", "claims_handling", "contracts", "claims_handling_tests", "capstone_platform_tests"]
+include_external_packages = true
+
+[[tool.importlinter.contracts]]
+name = "claims_handling layers"
+type = "layers"
+containers = ["claims_handling"]
+layers = ["entrypoints", "adapters", "application", "domain"]
+exhaustive = true
+
+[[tool.importlinter.contracts]]
+name = "platform never imports a context or contracts"
+type = "forbidden"
+source_modules = ["capstone_platform"]
+forbidden_modules = ["claims_handling", "contracts"]
+
+[[tool.importlinter.contracts]]
+name = "domain stays pure"
+type = "forbidden"
+source_modules = ["claims_handling.domain", "claims_handling.application"]
+forbidden_modules = ["capstone_platform", "contracts", "boto3"]
+allow_indirect_imports = true
+
+[[tool.importlinter.contracts]]
+name = "_internal is private"
+type = "private_modules"

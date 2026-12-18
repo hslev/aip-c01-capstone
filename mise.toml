@@ -1,0 +1,33 @@
+# PROTOTYPE (wayfinder #30), throwaway: variant A, by language
+monorepo_root = true
+
+[monorepo]
+config_roots = ["backend/*", "frontend/*", "infra"]
+
+[tools]
+python = "3.13"
+uv = "latest"
+bun = "1.4"
+
+[settings]
+python.uv_venv_auto = "create|source"
+
+[env]
+_.python.venv = { path = ".venv", create = true }
+
+[monorepo.task_defaults.test]
+sources = ["src/**/*", "tests/**/*", "pyproject.toml"]
+
+[tasks.sync]
+run = "uv sync --all-packages"
+
+[tasks.test]
+description = "test every package"
+depends = ["//...:test"]
+
+[tasks.lint]
+description = "lint every package + boundary contracts"
+depends = ["//...:lint", "boundaries"]
+
+[tasks.boundaries]
+run = 'PYTHONPATH="$(printf "%s:" backend/*/tests)" uv run --all-packages lint-imports'
