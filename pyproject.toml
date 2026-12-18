@@ -4,7 +4,20 @@
 members = ["backend/*/*"]
 
 [dependency-groups]
-dev = ["import-linter==2.17", "pytest==9.2.0"]
+dev = [
+    "boto3==1.44.23",
+    "coverage==7.18.0",
+    "hypothesis==6.173.0",
+    "import-linter==2.17",
+    "moto[server]==5.2.7",
+    "pytest==9.2.0",
+    "pytest-asyncio==1.5.0",
+    "pytest-cov==7.1.0",
+    "pytest-randomly==5.1.0",
+    "pytest-socket==0.8.1",
+    "pytest-timeout==2.4.0",
+    "pytest-xdist==3.9.0",
+]
 
 [tool.uv]
 required-version = "==0.14.0"
@@ -13,8 +26,41 @@ required-version = "==0.14.0"
 # with a commented per-package entry in `exclude-newer-package`.
 exclude-newer = "7 days"
 
+# Repo-wide test harness (#33/#46). Tiers are markers: unmarked tests are `unit`;
+# every other test carries exactly one of the markers below (root conftest.py
+# enforces "exactly one" and sets per-tier timeouts and network access).
 [tool.pytest]
-addopts = ["-ra"]
+addopts = [
+  "-ra",
+  "--strict-markers",
+  "--numprocesses=auto",
+  # Loopback only at `unit`; non-unit tiers get the network back in conftest.py.
+  "--allow-hosts=127.0.0.0/8,::1",
+]
+markers = [
+  "integration: real adapters against Floci (needs Docker)",
+  "cloud: against the deployed dev stack in AWS (SSO locally, OIDC in CI)",
+  "eval: quality evals against real models",
+]
+xfail_strict = true
+filterwarnings = ["error"]
+# The `unit` budget; conftest.py raises it for the other tiers.
+timeout = "1"
+asyncio_mode = "auto"
+asyncio_default_fixture_loop_scope = "function"
+asyncio_default_test_loop_scope = "function"
+# pytest's defaults plus the planted-violation fixtures, which are broken on purpose.
+norecursedirs = [
+  "*.egg", ".*", "_darcs", "build", "CVS", "dist", "node_modules", "venv", "{arch}",
+  "planted",
+]
+
+[tool.coverage.run]
+branch = true
+
+[tool.coverage.report]
+show_missing = true
+skip_covered = true
 
 # Architecture gates (#28, #30, #39), run by `mise run lint-imports`. Each
 # contract name is the rule CODING_STANDARDS.md states. No baseline: every

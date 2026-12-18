@@ -4,6 +4,7 @@ fmt = {}
 lint = {}
 typecheck = {}
 test = {}
+"test:cloud" = {}
 check = {}
 
 [tasks.guard]

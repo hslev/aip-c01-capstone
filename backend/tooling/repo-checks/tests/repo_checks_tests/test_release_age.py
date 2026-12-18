@@ -11,10 +11,16 @@ from datetime import UTC, datetime, timedelta
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from typing import TYPE_CHECKING, override
 
+import pytest
+
 from repo_checks.scratch import scratch_repo
 
 if TYPE_CHECKING:
     from collections.abc import Generator
+
+# Unmarked (so `check` runs it) but drives uv in a scratch repo: well past the
+# 1 s unit budget.
+pytestmark = pytest.mark.timeout(600)
 
 _PACKAGE = "planted-fresh-package"
 _JSON = "application/vnd.pypi.simple.v1+json"

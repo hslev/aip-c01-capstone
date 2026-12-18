@@ -1,0 +1,6 @@
+why = "Outside `cloud`, a test must never see real AWS credentials"
+task = "//backend/claims-handling/core:test"
+rule = "Real AWS credentials are visible"
+
+[env]
+AWS_ACCESS_KEY_ID = "planted-not-the-dummy-key"

@@ -23,6 +23,8 @@ BETTERLEAKS_CONFIG = "{{config_root}}/.betterleaks.toml"
 UV_MALWARE_CHECK = "1"
 # Opting into the preview feature only silences its "experimental" warning.
 UV_PREVIEW_FEATURES = "malware-check"
+# Coverage reads the root pyproject (branch = true) from any package dir.
+COVERAGE_RCFILE = "{{config_root}}/pyproject.toml"
 
 [settings]
 python.uv_venv_auto = "create|source"
@@ -38,8 +40,18 @@ description = "Lint this package"
 run = ["ruff check --no-fix .", "ruff format --check ."]
 
 [monorepo.task_defaults.test]
-description = "Run this package's unit tests"
-run = "uv run --frozen --all-packages pytest"
+description = "Run this package's unit tests (unmarked), with branch coverage"
+run = "uv run --frozen --all-packages pytest -m 'not (integration or cloud or eval)' --cov=src --cov-report="
+
+[monorepo.task_defaults."test:cloud"]
+description = "Run this package's `cloud` tests against the deployed dev stack"
+# pytest exits 5 when the package has no `cloud` tests yet; that is a pass.
+run = "uv run --frozen --all-packages pytest -m cloud || [ $? -eq 5 ]"
+
+[monorepo.task_defaults.coverage]
+description = "Gate: >= 95 % branch coverage of domain + application at the unit tier"
+depends = [":test"]
+run = "uv run --frozen --all-packages coverage report --include='*/domain/*,*/application/*' --fail-under=95"
 
 [monorepo.task_defaults.typecheck]
 description = "Type-check this package"
@@ -57,6 +69,7 @@ depends = [
   { task = ":lint", optional = true },
   { task = ":typecheck", optional = true },
   { task = ":test", optional = true },
+  { task = ":coverage", optional = true },
   # One repo-wide import graph; mise runs it once however many packages ask.
   "//:lint-imports",
 ]

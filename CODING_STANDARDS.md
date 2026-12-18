@@ -107,6 +107,12 @@ Each rule below is an import-linter contract in the root `pyproject.toml`, named
 
 - A gate counts only once a planted-violation fixture proves it fails and names the rule.
   *Why:* a gate that can't fail is decoration. [tool: `repo-checks` planted-violation suite]
+- Unmarked tests are `unit` (1 s, loopback only); any other test carries exactly one of `integration`, `cloud`, `eval`.
+  *Why:* `mise run test` / `test:cloud` select tiers by marker, so a test's tier must be unambiguous. [tool: root `conftest.py`, `--strict-markers`]
+- Outside `cloud`, tests see only dummy AWS credentials and a local endpoint; adapter tests use the `moto` fixture, never `mock_aws` patching.
+  *Why:* a unit test must never reach real AWS. [tool: root `conftest.py` credential guard]
+- `domain` + `application` keep ≥ 95 % branch coverage per package at `unit`.
+  *Why:* the functional core is where behaviour lives. [tool: `mise run :coverage`]
 
 ## Contracts
 

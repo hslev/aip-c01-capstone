@@ -16,7 +16,7 @@ from pathlib import Path
 from typing import TYPE_CHECKING
 
 if TYPE_CHECKING:
-    from collections.abc import Generator
+    from collections.abc import Generator, Mapping
 
 _TASK_TIMEOUT_SECONDS = 600
 
@@ -48,17 +48,22 @@ class ScratchRepo:
         """Copy ``files`` over the repo, keeping their repo-relative paths."""
         shutil.copytree(files, self.path, dirs_exist_ok=True, symlinks=True)
 
-    def run(self, *args: str) -> RunResult:
-        """Run ``mise run <args>`` in the scratch repo."""
-        return self.run_command("mise", "run", *args)
+    def run(self, *args: str, env: Mapping[str, str] | None = None) -> RunResult:
+        """Run ``mise run <args>`` in the scratch repo, with ``env`` added."""
+        return self.run_command("mise", "run", *args, env=env)
 
-    def run_command(self, *command: str, stdin: str | None = None) -> RunResult:
+    def run_command(
+        self,
+        *command: str,
+        stdin: str | None = None,
+        env: Mapping[str, str] | None = None,
+    ) -> RunResult:
         """Run any command in the scratch repo, outside the outer mise context."""
         completed = subprocess.run(  # noqa: S603 -- fixed argv from this module, no shell (expires 2027-06-30)
             command,
             input=stdin,
             cwd=self.path,
-            env=self._env(),
+            env={**self._env(), **(env or {})},
             capture_output=True,
             text=True,
             timeout=_TASK_TIMEOUT_SECONDS,

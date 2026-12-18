@@ -1,0 +1,3 @@
+why = "pytest-socket keeps unit tests on loopback; a non-loopback connect fails"
+task = "//backend/claims-handling/core:test"
+rule = "SocketConnectBlockedError"

@@ -1,6 +1,12 @@
 """`mise run --affected //...:check` selects a changed package and its dependents."""
 
+import pytest
+
 from repo_checks.scratch import scratch_repo
+
+# Unmarked (so `check` runs it) but drives mise in a scratch repo: well past the
+# 1 s unit budget.
+pytestmark = pytest.mark.timeout(600)
 
 
 def test_change_in_platform_selects_platform_and_both_context_cores() -> None:
