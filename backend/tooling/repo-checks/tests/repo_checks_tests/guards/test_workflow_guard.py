@@ -1,0 +1,151 @@
+"""Workflows never hold AWS keys, and only environment-gated jobs reach AWS (#29, #54).
+
+PR CI runs untrusted branch code, so it must not be able to touch the account;
+the OIDC roles trust only `environment:` subjects, and this guard keeps every
+other job from even asking for a token.
+"""
+
+from typing import TYPE_CHECKING
+
+from repo_checks.repo import repo_root
+from repo_checks.workflow_guard import workflow_violations
+
+if TYPE_CHECKING:
+    from pathlib import Path
+
+
+def _workflow(root: Path, text: str, name: str = "wf.yml") -> None:
+    path = root / ".github" / "workflows" / name
+    path.parent.mkdir(parents=True, exist_ok=True)
+    path.write_text(text)
+
+
+def test_the_repo_workflows_hold_no_aws_credentials() -> None:
+    """The committed workflows pass the guard."""
+    assert workflow_violations(repo_root()) == []
+
+
+def test_a_static_access_key_secret_is_a_violation(tmp_path: Path) -> None:
+    """Long-lived keys are banned outright: CI gets AWS only through OIDC."""
+    _workflow(
+        tmp_path,
+        """
+jobs:
+  deploy:
+    runs-on: ubuntu-latest
+    env:
+      AWS_SECRET_ACCESS_KEY: ${{ secrets.KEY }}
+    steps: [{run: "true"}]
+""",
+    )
+
+    assert workflow_violations(tmp_path) == [
+        ".github/workflows/wf.yml: workflow-static-aws-keys: AWS_SECRET_ACCESS_KEY"
+    ]
+
+
+def test_an_oidc_token_outside_a_dev_environment_is_a_violation(
+    tmp_path: Path,
+) -> None:
+    """A job without a `dev-*` environment can't be trusted with an AWS role."""
+    _workflow(
+        tmp_path,
+        """
+permissions:
+  id-token: write
+jobs:
+  check:
+    runs-on: ubuntu-latest
+    steps: [{run: "true"}]
+""",
+    )
+
+    assert workflow_violations(tmp_path) == [
+        ".github/workflows/wf.yml: workflow-aws-outside-environment: job `check`"
+    ]
+
+
+def test_configure_aws_credentials_outside_a_dev_environment_is_a_violation(
+    tmp_path: Path,
+) -> None:
+    """Assuming a role is AWS access even when the token comes from elsewhere."""
+    _workflow(
+        tmp_path,
+        """
+jobs:
+  check:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: aws-actions/configure-aws-credentials@v5
+""",
+    )
+
+    assert workflow_violations(tmp_path) == [
+        ".github/workflows/wf.yml: workflow-aws-outside-environment: job `check`"
+    ]
+
+
+def test_write_all_permissions_grant_an_oidc_token(tmp_path: Path) -> None:
+    """`write-all` includes `id-token: write`, so it counts as AWS access."""
+    _workflow(
+        tmp_path,
+        """
+jobs:
+  check:
+    runs-on: ubuntu-latest
+    permissions: write-all
+    steps: [{run: "true"}]
+""",
+    )
+
+    assert workflow_violations(tmp_path) == [
+        ".github/workflows/wf.yml: workflow-aws-outside-environment: job `check`"
+    ]
+
+
+def test_an_oidc_job_in_a_dev_environment_passes(tmp_path: Path) -> None:
+    """The plan/apply/test-runner jobs (#61) are how CI is meant to reach AWS."""
+    _workflow(
+        tmp_path,
+        """
+permissions: {}
+jobs:
+  plan:
+    runs-on: ubuntu-latest
+    environment: dev-plan
+    permissions:
+      id-token: write
+    steps:
+      - uses: aws-actions/configure-aws-credentials@v5
+  apply:
+    runs-on: ubuntu-latest
+    environment:
+      name: dev-apply
+    permissions:
+      id-token: write
+    steps: [{run: "true"}]
+""",
+    )
+
+    assert workflow_violations(tmp_path) == []
+
+
+def test_a_job_level_permission_overrides_the_workflow_default(
+    tmp_path: Path,
+) -> None:
+    """GitHub applies job permissions instead of, not on top of, workflow ones."""
+    _workflow(
+        tmp_path,
+        """
+permissions:
+  id-token: write
+jobs:
+  check:
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+    steps: [{run: "true"}]
+""",
+    )
+
+    assert workflow_violations(tmp_path) == []

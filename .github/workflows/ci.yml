@@ -1,0 +1,164 @@
+# PR gate (#60): exactly what runs locally (prek + `check`), plus the checks
+# that need history or the network. No AWS access: no job here may mint an
+# OIDC token or hold keys (repo_checks.workflow_guard enforces it). Plan/apply
+# live in their own workflows (#61).
+name: ci
+
+on:
+  pull_request:
+  push:
+    branches: [main]
+
+permissions: {}
+
+concurrency:
+  group: ci-${{ github.ref }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
+
+env:
+  MISE_ENV: ci
+  # Tools come only from mise; this pins mise itself (mise.toml's min_version).
+  MISE_VERSION: "2026.12.10"
+
+jobs:
+  check:
+    name: prek + check
+    runs-on: ubuntu-latest
+    timeout-minutes: 45
+    permissions:
+      contents: read
+    steps:
+      - uses: actions/checkout@v7.0.1
+        with:
+          # --affected diffs against the base branch.
+          fetch-depth: 0
+          persist-credentials: false
+      - uses: jdx/mise-action@v5.6.0
+        with:
+          version: ${{ env.MISE_VERSION }}
+      - name: Cache Playwright browsers
+        uses: actions/cache@v6.1.0
+        with:
+          path: ~/.cache/ms-playwright
+          # The Playwright version is pinned in bun.lock.
+          key: playwright-${{ runner.os }}-${{ hashFiles('bun.lock') }}
+      - name: Install Playwright Chromium and its system libraries
+        # `check` runs the e2e journeys; the download is a no-op on a cache hit,
+        # the apt packages aren't cached.
+        run: |
+          mise run //frontend/web:e2e:browsers
+          cd frontend/web && mise x -- bunx --no-install playwright install-deps chromium
+      - name: prek (every hook, every file)
+        run: mise x -- prek run --all-files --show-diff-on-failure
+      - name: check
+        env:
+          BASE_REF: ${{ github.base_ref }}
+        run: |
+          if [ "$GITHUB_EVENT_NAME" = pull_request ]; then
+            # Flags go before the task pattern (else mise forwards them to the tasks).
+            mise run --affected --affected-base "origin/$BASE_REF" '//...:check'
+          else
+            mise run check
+          fi
+
+  integration:
+    name: integration tests (Floci)
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    permissions:
+      contents: read
+    steps:
+      - uses: actions/checkout@v7.0.1
+        with:
+          fetch-depth: 0
+          persist-credentials: false
+      - uses: jdx/mise-action@v5.6.0
+        with:
+          version: ${{ env.MISE_VERSION }}
+      - name: test:integration
+        env:
+          BASE_REF: ${{ github.base_ref }}
+          # Prefixes every test resource name, so leftovers trace back to a run.
+          TEST_RUN_ID: ${{ github.run_id }}-${{ github.run_attempt }}
+        run: |
+          if [ "$GITHUB_EVENT_NAME" = pull_request ]; then
+            mise run --affected --affected-base "origin/$BASE_REF" '//...:test:integration'
+          else
+            mise run test:integration
+          fi
+
+  secrets-history:
+    name: Betterleaks (full history)
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    permissions:
+      contents: read
+    steps:
+      - uses: actions/checkout@v7.0.1
+        with:
+          fetch-depth: 0
+          persist-credentials: false
+      - uses: jdx/mise-action@v5.6.0
+        with:
+          version: ${{ env.MISE_VERSION }}
+          install_args: betterleaks
+      - run: mise run scan-secrets:history
+
+  audit:
+    name: uv audit + bun audit
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    permissions:
+      contents: read
+    steps:
+      - uses: actions/checkout@v7.0.1
+        with:
+          persist-credentials: false
+      - uses: jdx/mise-action@v5.6.0
+        with:
+          version: ${{ env.MISE_VERSION }}
+          install_args: python uv bun
+      - run: mise run audit
+
+  workflows:
+    name: zizmor (online) + actions lockfile
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    permissions:
+      contents: read
+    steps:
+      - uses: actions/checkout@v7.0.1
+        with:
+          persist-credentials: false
+      - uses: jdx/mise-action@v5.6.0
+        with:
+          version: ${{ env.MISE_VERSION }}
+          install_args: zizmor
+      - name: zizmor (online audits)
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: mise run zizmor:online
+      - name: Verify .github/workflows/actions.lock
+        uses: github/gh-actions-lock@verify/v0.5.1
+
+  compat:
+    name: contract compat-check
+    if: github.event_name == 'pull_request'
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    permissions:
+      contents: read
+    steps:
+      - uses: actions/checkout@v7.0.1
+        with:
+          # compat-check diffs against the merge-base with the base branch.
+          fetch-depth: 0
+          persist-credentials: false
+      - uses: jdx/mise-action@v5.6.0
+        with:
+          version: ${{ env.MISE_VERSION }}
+          install_args: python github:oasdiff/oasdiff
+      - name: compat-check
+        env:
+          BASE_REF: ${{ github.base_ref }}
+        run: COMPAT_BASE="origin/$BASE_REF" mise run compat-check
