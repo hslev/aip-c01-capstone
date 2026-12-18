@@ -1,0 +1,3 @@
+why = "Every AGENTS.md has a sibling CLAUDE.md symlink, so Claude Code loads it (#38)"
+task = "//:check-agent-docs"
+rule = "agent-docs-missing-claude-symlink"

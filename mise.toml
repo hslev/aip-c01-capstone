@@ -54,6 +54,13 @@ description = "Run this package's `cloud` tests against the deployed dev stack"
 # pytest exits 5 when the package has no `cloud` tests yet; that is a pass.
 run = "uv run --frozen --all-packages pytest -m cloud || [ $? -eq 5 ]"
 
+[monorepo.task_defaults."test:integration"]
+description = "Run this package's `integration` tests against Floci (needs Docker, or FLOCI_ENDPOINT)"
+# Pulls first, so a cold image cache doesn't eat a test's 60 s budget.
+depends = ["//:floci:pull"]
+# pytest exits 5 when the package has no `integration` tests yet; that is a pass.
+run = "uv run --frozen --all-packages pytest -m integration || [ $? -eq 5 ]"
+
 [monorepo.task_defaults.coverage]
 description = "Gate: >= 95 % branch coverage of domain + application at the unit tier"
 depends = [":test"]
@@ -87,7 +94,7 @@ description = "Every offline gate in the repo; for a change, run: mise run --aff
 # so a `depends` aggregate would re-run every package (#30). Under --affected
 # each package's own `check` is selected directly, so this one steps aside.
 # Root-only gates (whole-tree scans) are root tasks, so `depends` is safe here.
-depends = ["scan-secrets", "zizmor"]
+depends = ["scan-secrets", "zizmor", "check-agent-docs"]
 run = '''
 if [ "${MISE_AFFECTED:-}" = 1 ]; then exit 0; fi
 exec mise run '//backend/...:check' ::: '//frontend/...:check' ::: '//infra:check'
@@ -105,8 +112,49 @@ if [ ! -d .github/workflows ]; then echo "no workflows to audit"; exit 0; fi
 exec zizmor --offline --min-severity medium .github
 '''
 
+[tasks.check-agent-docs]
+description = "AGENTS.md line budgets and CLAUDE.md symlinks (#38); takes paths, none = whole tree"
+# Thresholds are constants in repo_checks/agent_docs.py. Args (prek's staged
+# files) are appended to the command.
+run = "uv run --frozen --all-packages python -m repo_checks.agent_docs"
+
 [tasks.lint-imports]
 description = "Architecture gates: import-linter contracts from the root pyproject"
 # The *_tests root packages live in each package's tests/ dir, which no venv
 # installs, so import-linter only finds them on PYTHONPATH (one glob, #30).
 run = 'PYTHONPATH="$(printf "%s:" backend/*/*/tests)" uv run --frozen --all-packages lint-imports'
+
+[tasks."test:integration"]
+description = "Every package's `integration` tests on Floci; for a change: mise run --affected //...:test:integration"
+# A nested run, not `depends`, for the same --affected reason as `check`.
+run = '''
+if [ "${MISE_AFFECTED:-}" = 1 ]; then exit 0; fi
+exec mise run '//backend/...:test:integration'
+'''
+
+# Floci for the `integration` tier (#47). Tests start one container per xdist
+# worker unless FLOCI_ENDPOINT names a running one, which these tasks provide.
+[tasks."floci:up"]
+description = "Start a shared Floci on :4566; then export FLOCI_ENDPOINT=http://127.0.0.1:4566"
+run = '''
+docker compose -f compose.floci.yaml up --detach floci
+for _ in $(seq 60); do
+  if curl -fsS http://127.0.0.1:4566/_floci/health >/dev/null 2>&1; then
+    echo "Floci is up. Reuse it in tests: export FLOCI_ENDPOINT=http://127.0.0.1:4566"
+    exit 0
+  fi
+  sleep 1
+done
+echo "Floci did not become healthy in 60 s" >&2; exit 1
+'''
+
+[tasks."floci:down"]
+description = "Stop the shared Floci started by floci:up"
+run = "docker compose -f compose.floci.yaml down"
+
+[tasks."floci:pull"]
+description = "Pull every pinned Floci-tier image (no-op when FLOCI_ENDPOINT is set)"
+run = '''
+if [ -n "${FLOCI_ENDPOINT:-}" ]; then exit 0; fi
+exec docker compose -f compose.floci.yaml --profile pins pull --quiet
+'''
