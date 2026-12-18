@@ -26,7 +26,7 @@ exhaustive = true
 [[tool.importlinter.contracts]]
 name = "claims_handling deployables sit on top of core"
 type = "layers"
-layers = ["claims_handling_intake : claims_handling_agent", "claims_handling"]
+layers = ["claims_handling_intake | claims_handling_agent", "claims_handling"]
 
 [[tool.importlinter.contracts]]
 name = "deployables call application, never domain directly"
