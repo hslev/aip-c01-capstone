@@ -7,4 +7,7 @@ repo = "local"
 hooks = [
   { id = "ruff-check", name = "ruff check", language = "system", entry = "mise x -- ruff check --no-fix --force-exclude", types = ["python"] },
   { id = "ruff-format", name = "ruff format", language = "system", entry = "mise x -- ruff format --check --force-exclude", types = ["python"] },
+  # Checks the whole import graph, so it ignores the staged file list; the mise
+  # task carries the PYTHONPATH import-linter needs.
+  { id = "lint-imports", name = "import-linter", language = "system", entry = "mise run lint-imports", types = ["python"], pass_filenames = false },
 ]

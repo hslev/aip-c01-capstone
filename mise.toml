@@ -45,6 +45,8 @@ depends = [
   { task = ":lint", optional = true },
   { task = ":typecheck", optional = true },
   { task = ":test", optional = true },
+  # One repo-wide import graph; mise runs it once however many packages ask.
+  "//:lint-imports",
 ]
 
 [tasks.check]
@@ -57,3 +59,9 @@ run = '''
 if [ "${MISE_AFFECTED:-}" = 1 ]; then exit 0; fi
 exec mise run '//backend/...:check'
 '''
+
+[tasks.lint-imports]
+description = "Architecture gates: import-linter contracts from the root pyproject"
+# The *_tests root packages live in each package's tests/ dir, which no venv
+# installs, so import-linter only finds them on PYTHONPATH (one glob, #30).
+run = 'PYTHONPATH="$(printf "%s:" backend/*/*/tests)" uv run --frozen --all-packages lint-imports'
