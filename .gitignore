@@ -3,3 +3,4 @@ node_modules/
 build/
 __pycache__/
 .import_linter_cache/
+.lock

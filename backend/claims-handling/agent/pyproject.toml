@@ -1,0 +1,11 @@
+[project]
+name = "claims-handling-agent"
+version = "0"
+requires-python = ">=3.13"
+dependencies = ["claims-handling", "capstone-platform", "attrs"]
+[tool.uv.sources]
+claims-handling = { workspace = true }
+capstone-platform = { workspace = true }
+[build-system]
+requires = ["uv_build>=0.9"]
+build-backend = "uv_build"

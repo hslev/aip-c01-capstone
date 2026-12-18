@@ -1,0 +1,17 @@
+[tasks.test]
+run = "uv run --package claims-handling-agent pytest -q tests"
+[tasks.lint]
+run = "uv run ruff check src tests"
+[tasks.package]
+description = "Lambda zip: only this deployable's dependency closure"
+run = '''
+B="$MISE_PROJECT_ROOT/build"; rm -rf "$B" && mkdir -p "$B/pkg"
+cd "$MISE_MONOREPO_ROOT"
+uv export -q --frozen --no-dev --no-editable --package claims-handling-agent -o "$B/requirements.txt"
+uv pip install -q --no-deps --no-installer-metadata --no-compile-bytecode --python-platform aarch64-manylinux2014 --python 3.13 --target "$B/pkg" -r "$B/requirements.txt"
+cd "$B/pkg" && zip -qrX ../lambda.zip . && echo "zip top-level: $(ls | grep -v dist-info | tr '\n' ' ')"
+'''
+[tasks.smoke]
+env = { SMOKE_MOD = "claims_handling_agent" }
+depends = [":package"]
+run = 'cd build/pkg && env -i PYTHONPATH=. "$(uv python find 3.13)" -I -c "import sys; sys.path.insert(0, \".\"); import importlib; m = importlib.import_module(\"$SMOKE_MOD\"); print(\"isolated import ok:\", m.__name__, \"| zip:\", sorted(n for n in __import__(\"os\").listdir(\".\") if not n.endswith(\"dist-info\")))"'
