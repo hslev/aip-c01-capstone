@@ -5,6 +5,7 @@ lint = {}
 typecheck = {}
 test = {}
 "test:cloud" = {}
+"test:integration" = {}
 check = {}
 
 [tasks.guard]
