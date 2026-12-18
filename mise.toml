@@ -3,7 +3,7 @@ monorepo_root = true
 
 [monorepo]
 # One glob per area; every backend package sits at exactly backend/<group>/<package>.
-config_roots = ["backend/*/*"]
+config_roots = ["backend/*/*", "infra"]
 
 [tools]
 python = "3.14.11"
@@ -13,6 +13,9 @@ ruff = "0.17.8"
 ty = "1.5.0"
 betterleaks = "2.0.3"
 zizmor = "1.33.1"
+opentofu = "1.13.11"
+tflint = "0.66.0"
+trivy = "0.77.0"
 
 [env]
 # Interpreters come only from mise, so local and CI run the same Python.
@@ -84,7 +87,7 @@ description = "Every offline gate in the repo; for a change, run: mise run --aff
 depends = ["scan-secrets", "zizmor"]
 run = '''
 if [ "${MISE_AFFECTED:-}" = 1 ]; then exit 0; fi
-exec mise run '//backend/...:check'
+exec mise run '//backend/...:check' ::: '//infra:check'
 '''
 
 [tasks.scan-secrets]

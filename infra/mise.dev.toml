@@ -1,0 +1,9 @@
+# MISE_ENV=dev profile: the only environment so far (#37). It picks the state
+# key (early-evaluated backend) and keeps this env's init in its own data dir.
+# The `check` tasks set their own TF_DATA_DIR and pass variables themselves, so
+# they are unaffected by this file.
+[env]
+TF_VAR_environment = "dev"
+TF_DATA_DIR = ".terraform-dev"
+# TF_VAR_aws_account_id (12 digits, not a secret) is set by the first apply
+# (#57); until then plan/apply stop with "No value for required variable".

@@ -17,6 +17,7 @@ hooks = [
   # Checks the whole import graph, so it ignores the staged file list; the mise
   # task carries the PYTHONPATH import-linter needs.
   { id = "lint-imports", name = "import-linter", language = "system", entry = "mise run lint-imports", types = ["python"], pass_filenames = false },
+  { id = "tofu-fmt", name = "tofu fmt", language = "system", entry = "mise x -- tofu fmt -check -diff", files = '\.(tf|tftest\.hcl)$' },
 ]
 
 # Security gates (#32). Betterleaks reads .betterleaks.toml via BETTERLEAKS_CONFIG;
