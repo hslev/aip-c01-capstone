@@ -1,4 +1,7 @@
 # Fast, offline pre-commit subset of `mise run check`. Install with `prek install`.
+# Planted-violation fixtures are broken on purpose (fake secrets, keys).
+exclude = "^backend/tooling/repo-checks/planted/"
+
 # Hooks are `repo = "local"` and call tools through `mise x`, so the version
 # pinned in mise.toml is the only pin, whether or not the shell is mise-activated.
 
@@ -10,4 +13,20 @@ hooks = [
   # Checks the whole import graph, so it ignores the staged file list; the mise
   # task carries the PYTHONPATH import-linter needs.
   { id = "lint-imports", name = "import-linter", language = "system", entry = "mise run lint-imports", types = ["python"], pass_filenames = false },
+]
+
+# Security gates (#32). Betterleaks reads .betterleaks.toml via BETTERLEAKS_CONFIG;
+# zizmor stays offline here and goes online in CI.
+[[repos]]
+repo = "local"
+hooks = [
+  { id = "betterleaks", name = "betterleaks", language = "system", entry = "mise x -- betterleaks fs --no-banner --no-color" },
+  { id = "zizmor", name = "zizmor (offline)", language = "system", entry = "mise x -- zizmor --offline --min-severity medium", files = "^\\.github/(workflows/.*\\.ya?ml|actions/.*/action\\.ya?ml|dependabot\\.ya?ml)$" },
+]
+
+[[repos]]
+repo = "builtin"
+hooks = [
+  { id = "detect-private-key" },
+  { id = "check-added-large-files" },
 ]

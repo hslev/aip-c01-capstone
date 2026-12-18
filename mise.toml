@@ -10,10 +10,18 @@ python = "3.14.11"
 uv = "0.14.0"
 prek = "0.6.1"
 ruff = "0.17.8"
+betterleaks = "2.0.3"
+zizmor = "1.33.1"
 
 [env]
 # Interpreters come only from mise, so local and CI run the same Python.
 UV_PYTHON_DOWNLOADS = "never"
+# Betterleaks loads no config on its own; this one extends the embedded default.
+BETTERLEAKS_CONFIG = "{{config_root}}/.betterleaks.toml"
+# uv asks OSV before installing anything and refuses known-malicious packages (#32).
+UV_MALWARE_CHECK = "1"
+# Opting into the preview feature only silences its "experimental" warning.
+UV_PREVIEW_FEATURES = "malware-check"
 
 [settings]
 python.uv_venv_auto = "create|source"
@@ -55,9 +63,23 @@ description = "Every offline gate in the repo; for a change, run: mise run --aff
 # under --affected mise selects any task whose `depends` reach an affected task,
 # so a `depends` aggregate would re-run every package (#30). Under --affected
 # each package's own `check` is selected directly, so this one steps aside.
+# Root-only gates (whole-tree scans) are root tasks, so `depends` is safe here.
+depends = ["scan-secrets", "zizmor"]
 run = '''
 if [ "${MISE_AFFECTED:-}" = 1 ]; then exit 0; fi
 exec mise run '//backend/...:check'
+'''
+
+[tasks.scan-secrets]
+description = "Betterleaks over the working tree; any finding fails (#32)"
+run = "betterleaks fs --no-banner --no-color ."
+
+[tasks.zizmor]
+description = "zizmor offline over GitHub workflows; medium severity and up fails (#32)"
+run = '''
+# zizmor exits non-zero when it finds nothing to audit; no workflows is a pass.
+if [ ! -d .github/workflows ]; then echo "no workflows to audit"; exit 0; fi
+exec zizmor --offline --min-severity medium .github
 '''
 
 [tasks.lint-imports]
