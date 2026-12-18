@@ -14,9 +14,10 @@ mock_provider "aws" {
 }
 
 variables {
-  environment    = "dev"
-  aws_account_id = "123456789012"
-  region         = "us-east-1"
+  environment             = "dev"
+  aws_account_id          = "123456789012"
+  region                  = "us-east-1"
+  sso_permission_set_name = "AdministratorAccess"
 }
 
 run "apply_then_cleanup_must_be_refused" {

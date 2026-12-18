@@ -78,6 +78,33 @@ data "aws_iam_policy_document" "state_bucket" {
       values   = ["false"]
     }
   }
+
+  # Story 61: only the owner's SSO role and the CI roles that run tofu reach
+  # state. Root stays as break-glass if the SSO name is wrong. ARN strings
+  # (not role references) so the policy survives a role being recreated.
+  statement {
+    sid       = "DenyAllButStateUsers"
+    effect    = "Deny"
+    actions   = ["s3:*"]
+    resources = [aws_s3_bucket.state.arn, "${aws_s3_bucket.state.arn}/*"]
+
+    principals {
+      type        = "*"
+      identifiers = ["*"]
+    }
+
+    condition {
+      test     = "ArnNotLike"
+      variable = "aws:PrincipalArn"
+      values = [
+        "arn:aws:iam::${var.aws_account_id}:root",
+        # With or without the region segment Identity Center adds to the path.
+        "arn:aws:iam::${var.aws_account_id}:role/aws-reserved/sso.amazonaws.com/*AWSReservedSSO_${var.sso_permission_set_name}_*",
+        "arn:aws:iam::${var.aws_account_id}:role/${local.ci_roles.plan.name}",
+        "arn:aws:iam::${var.aws_account_id}:role/${local.ci_roles.apply.name}",
+      ]
+    }
+  }
 }
 
 resource "aws_s3_bucket_policy" "state" {
