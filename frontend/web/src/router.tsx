@@ -37,7 +37,7 @@ export const router = createRouter({
 
 // Registers the route tree with TanStack Router, so links and params are type-checked.
 declare module "@tanstack/react-router" {
-  // oxlint-disable-next-line typescript/consistent-type-definitions -- module augmentation needs interface merging
+  // oxlint-disable-next-line typescript/consistent-type-definitions -- module augmentation needs interface merging (expires 2027-06-30)
   interface Register {
     router: typeof router;
   }

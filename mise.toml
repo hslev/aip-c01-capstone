@@ -144,8 +144,15 @@ run = "betterleaks git --no-banner --no-color ."
 description = "uv audit + bun audit over the lockfiles; any advisory fails (CI, weekly)"
 # Stricter than #32's threshold (no-fix advisories below HIGH should pass):
 # uv's JSON carries fix_versions but no severity, so the split can't be made
-# from tool output. Exceptions: `--ignore <id>` here, with a reason + expiry.
-run = ["uv audit --locked --preview-features audit-command", "bun audit"]
+# from tool output. Exceptions live in audit-ignores.toml (rule, reason,
+# expiry), which the suppression guard checks.
+run = '''
+uv_ignores="$(uv run --frozen --all-packages python -m repo_checks.audit_ignores uv)"
+bun_ignores="$(uv run --frozen --all-packages python -m repo_checks.audit_ignores bun)"
+# Word-splitting the flag lists is intended (one --ignore=<id> per line).
+uv audit --locked --preview-features audit-command $uv_ignores
+bun audit $bun_ignores
+'''
 
 [tasks."zizmor:online"]
 description = "zizmor with online audits (needs GH_TOKEN); medium severity and up fails (CI)"

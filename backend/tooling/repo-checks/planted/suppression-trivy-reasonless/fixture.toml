@@ -1,0 +1,3 @@
+why = "The suppression guard covers trivy inline ignores: one without a reason fails"
+task = "//backend/tooling/repo-checks:guard"
+rule = "suppression-no-reason"

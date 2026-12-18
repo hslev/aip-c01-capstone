@@ -13,7 +13,7 @@ hooks = [
   # ty is fast enough to check the whole workspace, which covers every changed
   # package and its dependents; the root ty.toml excludes planted fixtures.
   { id = "ty", name = "ty check", language = "system", entry = "mise x -- uv run --frozen --all-packages ty check", types = ["python"], pass_filenames = false },
-  { id = "config-guards", name = "config and suppression guards", language = "system", entry = "mise run //backend/tooling/repo-checks:guard", files = '(\.py|(^|/)(ruff|ty|pyproject)\.toml)$', pass_filenames = false },
+  { id = "config-guards", name = "config and suppression guards", language = "system", entry = "mise run //backend/tooling/repo-checks:guard", files = '(\.(py|tf|tftest\.hcl|ts|tsx|cjs|mjs)|(^|/)(ruff|ty|pyproject|audit-ignores)\.toml|(^|/)\.(trivyignore(\.yaml)?|gitleaksignore|betterleaksignore))$', pass_filenames = false },
   # Checks the whole import graph, so it ignores the staged file list; the mise
   # task carries the PYTHONPATH import-linter needs.
   { id = "lint-imports", name = "import-linter", language = "system", entry = "mise run lint-imports", types = ["python"], pass_filenames = false },
