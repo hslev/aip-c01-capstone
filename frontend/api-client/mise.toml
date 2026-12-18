@@ -24,4 +24,4 @@ depends = [":install"]
 run = "bunx --no-install tsc -p ."
 
 [tasks.check]
-depends = [":lint", ":typecheck"]
+depends = [":lint", ":typecheck", "//:root-config"]

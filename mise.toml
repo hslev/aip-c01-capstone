@@ -92,6 +92,8 @@ depends = [
   { task = ":coverage", optional = true },
   # One repo-wide import graph; mise runs it once however many packages ask.
   "//:lint-imports",
+  # Root-file changes re-run every package under --affected.
+  "//:root-config",
 ]
 
 [tasks.check]
@@ -101,11 +103,21 @@ description = "Every offline gate in the repo; for a change, run: mise run --aff
 # so a `depends` aggregate would re-run every package (#30). Under --affected
 # each package's own `check` is selected directly, so this one steps aside.
 # Root-only gates (whole-tree scans) are root tasks, so `depends` is safe here.
-depends = ["scan-secrets", "zizmor", "check-agent-docs", "gen-check"]
+# gen-check is a dependency of the contracts package's `check` instead, so a
+# contracts-only change runs it under --affected too.
+depends = ["scan-secrets", "zizmor", "check-agent-docs"]
 run = '''
 if [ "${MISE_AFFECTED:-}" = 1 ]; then exit 0; fi
 exec mise run '//backend/...:check' ::: '//frontend/...:check' ::: '//infra:check'
 '''
+
+[tasks.root-config]
+description = "No-op anchor: every project `check` depends on it, so a root-file change re-runs them all under --affected"
+# mise's --affected marks only the root project affected when a root file
+# (mise.toml, pyproject.toml, prek.toml, docs, ...) changes; it does not fan
+# out to the other projects. It does select every task whose `depends` reach
+# an affected task, so each project's `check` depends on this root task.
+run = "true"
 
 [tasks.scan-secrets]
 description = "Betterleaks over the working tree; any finding fails (#32)"
