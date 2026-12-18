@@ -1,0 +1,3 @@
+why = "Oxfmt sorts Tailwind classes inside cn(); a wrong stylesheet path would switch sorting off silently"
+task = "//frontend/web:lint"
+rule = "Format issues found"

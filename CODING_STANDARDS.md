@@ -74,7 +74,40 @@ Each rule below is an import-linter contract in the root `pyproject.toml`, named
 
 ## TypeScript
 
-<!-- Filled by the frontend gates ticket. -->
+- TypeScript is frontend only: Vite + React 19 + TanStack Router/Query, React Compiler on; one folder per context (`claims/`, `portfolio/`), shadcn components in `shared/ui/`.
+  *Why:* a static SPA suits CloudFront and the strict CSP; Router type-checks routes and search params; Query is the one server-data cache. [review]
+- Every package extends `frontend/tsconfig.base.json` (`strict`, `noUncheckedIndexedAccess`, `exactOptionalPropertyTypes`, `noImplicitOverride`, `noFallthroughCasesInSwitch`, `verbatimModuleSyntax`, `erasableSyntaxOnly`) and passes `tsc`.
+  *Why:* out-of-range reads, `undefined`-vs-missing and type-only imports become compile errors; no `enum`/`namespace` runtime code. [tool: `tsc` in `check`]
+- Code passes Oxlint type-aware with `--deny-warnings` and `frontend/.oxlintrc.json` (explicit categories and plugins, complexity rules as errors).
+  *Why:* an explicit select, like Ruff's, so upgrades never silently add or drop rules. [tool: Oxlint in `check` and prek]
+- Never `any`; take `unknown` at edges and narrow or parse it.
+  *Why:* `any` switches the type checker off. [tool: Oxlint `no-explicit-any`]
+- Named exports only; tool config files (`*.config.ts`) are the one exception.
+  *Why:* names stay identical wherever they're imported, so search, rename and auto-import work. [tool: Oxlint `import/no-default-export`]
+- No non-null assertions (`x!`), floating promises or non-exhaustive `switch`es over unions; end a `switch` with `satisfies never`.
+  *Why:* each hides a runtime failure the compiler could have caught. [tool: Oxlint]
+- `type` over `interface` (module augmentation excepted).
+  *Why:* one way to declare shapes; `interface` merges same-named declarations silently. [tool: Oxlint `consistent-type-definitions`]
+- No `dangerouslySetInnerHTML`.
+  *Why:* model output is untrusted; raw HTML is an XSS hole. [tool: Oxlint `react/no-danger`]
+- kebab-case filenames.
+  *Why:* matches shadcn's files and is safe on case-insensitive filesystems. [tool: Oxlint `unicorn/filename-case`]
+- Every inline `oxlint-disable` names its rule and gives a reason after `--`.
+  *Why:* an exception without a reason can't be reviewed or removed. [review]
+- Code passes `oxfmt --check`; Tailwind classes are sorted, also inside `cn()`, `cva()` and `clsx()`.
+  *Why:* class order never shows up in diffs. [tool: Oxfmt in `check` and prek]
+- shadcn components in `shared/ui/` are our code: same rules; if one trips a rule, add a narrow per-folder override with a reason in `.oxlintrc.json`, never inline disables. Add them with the mise-pinned `shadcn` CLI.
+  *Why:* we edit these components; unchecked code is where bugs hide. [review]
+- No manual `useMemo`/`useCallback`/`React.memo` unless a profile shows the need.
+  *Why:* the React Compiler memoizes automatically. [review]
+- No `React.FC`; type props on the function parameter.
+  *Why:* plain functions are simpler to read and type. [review]
+- Branded IDs (`type ClaimId = string & { __brand: "ClaimId" }`) and discriminated unions over loose strings.
+  *Why:* passing a `PolicyId` where a `ClaimId` is expected becomes a compile error. [review]
+- Exact versions only, pinned through the root `package.json` catalog; one committed `bun.lock`; packages younger than 7 days aren't installed; install scripts run only for packages in the reviewed `trustedDependencies` allowlist.
+  *Why:* reproducible installs, and a window for malicious releases to be caught before we take them. [tool: `bunfig.toml` `exact`, `minimumReleaseAge`; `bun install --frozen-lockfile` in `check`]
+
+Named fallbacks: Biome (lint and format), Valibot (if Zod's bundle size hurts).
 
 ## IaC
 
@@ -155,13 +188,11 @@ Named fallback: an allowlist script over `source =` lines if tflint-ruleset-opa 
 
 ## Contracts
 
-- `contracts` holds only cross-context events: one module per event, frozen Pydantic models with `extra="ignore"`, the version in the class name (`ClaimSettledV1`) and a `schema_version: Literal[N]` const. Each model is listed in `contracts.EVENT_SCHEMAS`.
-  *Why:* events are a fact, consumers are tolerant readers, and the registry is what `gen` exports (#41). [review]
-- Contract fields are JSON-native only; money is integer `*_cents`, never `Decimal` or `float`.
-  *Why:* `Decimal` constraints vanish from the exported schema, so it would lie. [tool: contracts test "validation schema equals serialization schema"]
+- Every event model is listed in `contracts.EVENT_SCHEMAS`, and its validation-mode JSON Schema equals its serialization-mode one.
+  *Why:* the registry is what `gen` exports, and types like `Decimal` export differently per mode, so the schema would lie. [tool: contracts test `test_validation_schema_equals_serialization_schema`]
 - Every generated artefact is committed and has a mise `gen` task; never hand-edit one.
   *Why:* reviewers and consumers read the committed file, so it must match its source. [tool: `//:gen-check` in `check`]
-- Within a version, schema changes are additive only (new optional fields); a breaking change is a new version file, dual-published until consumers move.
+- Within a version, event schema changes are additive only (new optional fields).
   *Why:* context stacks deploy independently, so a removed or narrowed field breaks a consumer silently. [tool: `//:compat-check` (oasdiff `--fail-on WARN` vs the merge-base), CI only]
 
 ## Cost

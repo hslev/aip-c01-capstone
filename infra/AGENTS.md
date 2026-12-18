@@ -1,0 +1,11 @@
+# infra/
+
+OpenTofu for every AWS resource: one state per `stacks/<stack>/`, reusable concepts in a flat `modules/<module>/`.
+
+- Before writing IaC: `CODING_STANDARDS.md` > IaC.
+- Stacks apply in this order, and each reads only stacks before it: `bootstrap` (state bucket, OIDC, budget) → `foundation` (Cognito, shared event bus, account-level logging) → `claims-handling`, `portfolio-analytics` → `web`.
+- Cross-stack values: the producer writes SSM parameters; a consumer reads its data-only `<stack>-contract` module. Contexts read only `foundation-contract`; only `web` reads a context's contract.
+- Run gates with `mise run //infra:<task>`; new stacks and modules are found automatically.
+- New stateful resource: `prevent_destroy`, and its address in the stack's `tests/destroy_guard/must_survive.txt`.
+- New provider: rerun `tofu providers lock -platform=darwin_arm64 -platform=linux_amd64` in the stack, or `validate` fails on the read-only lockfile.
+- Real applies need `MISE_ENV=dev` (sets `TF_VAR_environment` and a separate `TF_DATA_DIR`).
