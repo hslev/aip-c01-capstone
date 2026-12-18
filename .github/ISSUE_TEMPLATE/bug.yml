@@ -1,0 +1,42 @@
+name: Bug report
+description: Something in the capstone app or its infrastructure isn't working.
+title: "Bug: "
+labels: ["bug", "needs-triage"]
+body:
+  - type: dropdown
+    id: context
+    attributes:
+      label: Affected area
+      options:
+        - Claims Handling
+        - Portfolio Analytics
+        - Frontend
+        - Infrastructure / CI
+        - Evals
+    validations:
+      required: true
+  - type: textarea
+    id: repro
+    attributes:
+      label: Steps to reproduce
+      placeholder: "1. ...\n2. ..."
+    validations:
+      required: true
+  - type: textarea
+    id: expected
+    attributes:
+      label: Expected behaviour
+    validations:
+      required: true
+  - type: textarea
+    id: actual
+    attributes:
+      label: Actual behaviour
+      description: Include error messages, trace IDs, or CloudWatch log links.
+    validations:
+      required: true
+  - type: input
+    id: version
+    attributes:
+      label: Commit / deployment
+      placeholder: e.g. main@abc1234

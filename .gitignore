@@ -2,3 +2,6 @@
 agents.lock
 .agents/.gitignore
 .claude/.gitignore
+
+# Local exam-coverage tracker (AIP-C01), never versioned
+.study/

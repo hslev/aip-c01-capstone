@@ -1,0 +1,73 @@
+# Claims Handling
+
+Working residential flood **Claims**: from the documents a **Claimant** submits, through extraction and human review, to an approved settlement.
+
+## Language
+
+### Parties and roles
+
+**Claimant**:
+The policyholder who suffered the flood loss and is owed a settlement. Appears only as data on a **Claim**; never a user of the system.
+_Avoid_: Customer, insured, user
+
+**Adjuster**:
+Staff member who works the **Claims** assigned to them and settles them up to their **Settlement Authority**.
+_Avoid_: Agent, handler, examiner
+
+**Claims Supervisor**:
+Staff member who manages the **Adjusters** of one **Region** and approves what exceeds an **Adjuster's** **Settlement Authority**. Never adjusts **Claims** themselves.
+_Avoid_: Manager, reviewer, approver
+
+**Analyst**:
+Staff member who studies the claims portfolio in aggregate, never as identifiable **Claimants**.
+_Avoid_: Actuary, BI user
+
+**Admin**:
+Staff member who manages users and their roles; has no special access to **Claims**.
+_Avoid_: Superuser, operator
+
+Every staff member holds exactly one of these roles.
+
+**Region**:
+One US state; the unit a **Claims Supervisor** oversees and **Claims** are grouped by.
+_Avoid_: Territory, area, branch
+
+### Claims
+
+**Claim**:
+A **Claimant's** request for payment for one flood loss under their policy.
+_Avoid_: Case, ticket, file
+
+**Claim Lifecycle**:
+The sequence of states a **Claim** passes through, from its documents arriving to it becoming a **Settled Claim**.
+_Avoid_: Workflow, pipeline, status flow
+
+**Settlement Authority**:
+The highest settlement amount an **Adjuster** may approve without a **Claims Supervisor**.
+_Avoid_: Approval limit, threshold
+
+**Settlement Recommendation**:
+A proposed payout for a **Claim**, itemised as covered, excluded or depreciated against the **Policy**, which an **Adjuster** accepts or edits.
+_Avoid_: Quote, estimate, offer
+
+**Policy**:
+The Standard Flood Insurance Policy (Dwelling Form) whose coverage terms, exclusions and limits every **Claim** is judged against.
+_Avoid_: Contract, coverage document
+
+**Settled Claim**:
+A **Claim** whose settlement has been approved; the only form in which a **Claim** leaves this context.
+_Avoid_: Closed claim, paid claim
+
+### Knowledge
+
+**Claims Graph**:
+The entities named in **Claims** (**Claimant**, property, contractor, inspector, flood event) and how they link across **Claims**.
+_Avoid_: Knowledge graph, entity graph
+
+**Related Claims**:
+The **Claims** that share an entity with a given **Claim** in the **Claims Graph**.
+_Avoid_: Similar claims, linked claims
+
+**Policy Graph**:
+The clauses, definitions, exclusions and limits of the **Policy** and how they refer to one another.
+_Avoid_: Policy tree, clause graph
