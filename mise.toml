@@ -48,5 +48,12 @@ depends = [
 ]
 
 [tasks.check]
-description = "Every offline gate in the repo (CI runs //...:check --affected)"
-depends = ["//backend/...:check"]
+description = "Every offline gate in the repo; for a change, run: mise run --affected //...:check"
+# Named `check`, not `test`, and fans out with a nested run instead of `depends`:
+# under --affected mise selects any task whose `depends` reach an affected task,
+# so a `depends` aggregate would re-run every package (#30). Under --affected
+# each package's own `check` is selected directly, so this one steps aside.
+run = '''
+if [ "${MISE_AFFECTED:-}" = 1 ]; then exit 0; fi
+exec mise run '//backend/...:check'
+'''
