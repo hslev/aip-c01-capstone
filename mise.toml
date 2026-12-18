@@ -1,0 +1,52 @@
+min_version = "2026.12.10"
+monorepo_root = true
+
+[monorepo]
+# One glob per area; every backend package sits at exactly backend/<group>/<package>.
+config_roots = ["backend/*/*"]
+
+[tools]
+python = "3.14.11"
+uv = "0.14.0"
+prek = "0.6.1"
+ruff = "0.17.8"
+
+[env]
+# Interpreters come only from mise, so local and CI run the same Python.
+UV_PYTHON_DOWNLOADS = "never"
+
+[settings]
+python.uv_venv_auto = "create|source"
+
+# Every package answers to the same task names; a package's own mise.toml only
+# overrides what differs.
+[monorepo.task_defaults.fmt]
+description = "Format this package"
+run = "ruff format ."
+
+[monorepo.task_defaults.lint]
+description = "Lint this package"
+run = ["ruff check --no-fix .", "ruff format --check ."]
+
+[monorepo.task_defaults.test]
+description = "Run this package's unit tests"
+run = "uv run --frozen --all-packages pytest"
+
+[monorepo.task_defaults.typecheck]
+description = "Type-check this package (wired by #45)"
+
+[monorepo.task_defaults.build]
+description = "Build this package's deployable artefact (deployables only)"
+
+[monorepo.task_defaults.check]
+description = "Every offline gate for this package"
+# Optional: a package only declares the tasks that apply to it.
+depends = [
+  { task = ":lint", optional = true },
+  { task = ":typecheck", optional = true },
+  { task = ":test", optional = true },
+]
+
+[tasks.check]
+description = "Every offline gate in the repo (CI runs //...:check --affected)"
+depends = ["//backend/...:check"]
