@@ -1,0 +1,3 @@
+why = "domain + application must keep >= 95 % branch coverage at the unit tier"
+task = "//backend/claims-handling/core:coverage"
+rule = "Coverage failure"

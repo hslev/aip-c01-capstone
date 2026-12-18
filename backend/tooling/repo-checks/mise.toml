@@ -3,4 +3,5 @@
 fmt = {}
 lint = {}
 test = {}
+"test:cloud" = {}
 check = {}

@@ -10,7 +10,7 @@ import os
 import shutil
 import subprocess
 import tempfile
-from collections.abc import Iterator
+from collections.abc import Iterator, Mapping
 from contextlib import contextmanager
 from dataclasses import dataclass
 from pathlib import Path
@@ -36,12 +36,12 @@ class ScratchRepo:
         """Copy ``files`` over the repo, keeping their repo-relative paths."""
         shutil.copytree(files, self.path, dirs_exist_ok=True, symlinks=True)
 
-    def run(self, *args: str) -> RunResult:
-        """Run ``mise run <args>`` in the scratch repo."""
+    def run(self, *args: str, env: Mapping[str, str] | None = None) -> RunResult:
+        """Run ``mise run <args>`` in the scratch repo, with ``env`` added."""
         completed = subprocess.run(
             ["mise", "run", *args],
             cwd=self.path,
-            env=self._env(),
+            env={**self._env(), **(env or {})},
             capture_output=True,
             text=True,
             timeout=_TASK_TIMEOUT_SECONDS,

@@ -3,4 +3,6 @@
 fmt = {}
 lint = {}
 test = {}
+"test:cloud" = {}
+coverage = {}
 check = {}
