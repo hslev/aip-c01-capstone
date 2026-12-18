@@ -25,6 +25,10 @@ select = [
 [lint.pydocstyle]
 convention = "google"
 
+[lint.flake8-type-checking]
+# Pydantic reads field annotations at runtime; TC must not move them (#41).
+runtime-evaluated-base-classes = ["pydantic.BaseModel"]
+
 [lint.flake8-tidy-imports.banned-api]
 "anyio".msg = "Use stdlib asyncio; it is the house async API (#31)."
 "unittest.mock".msg = "Use an in-memory fake (#33). Unavoidable third-party edge? `# noqa: TID251 -- <why> (expires YYYY-MM-DD)`."

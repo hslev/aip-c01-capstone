@@ -188,7 +188,12 @@ Named fallback: an allowlist script over `source =` lines if tflint-ruleset-opa 
 
 ## Contracts
 
-<!-- Filled by the contracts ticket. -->
+- Every event model is listed in `contracts.EVENT_SCHEMAS`, and its validation-mode JSON Schema equals its serialization-mode one.
+  *Why:* the registry is what `gen` exports, and types like `Decimal` export differently per mode, so the schema would lie. [tool: contracts test `test_validation_schema_equals_serialization_schema`]
+- Every generated artefact is committed and has a mise `gen` task; never hand-edit one.
+  *Why:* reviewers and consumers read the committed file, so it must match its source. [tool: `//:gen-check` in `check`]
+- Within a version, event schema changes are additive only (new optional fields).
+  *Why:* context stacks deploy independently, so a removed or narrowed field breaks a consumer silently. [tool: `//:compat-check` (oasdiff `--fail-on WARN` vs the merge-base), CI only]
 
 ## Cost
 

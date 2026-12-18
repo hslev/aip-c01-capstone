@@ -75,6 +75,7 @@ skip_covered = true
 root_packages = [
   "capstone_platform",
   "contracts",
+  "contracts_tests",
   "claims_handling",
   "claims_handling_tests",
   "portfolio_analytics",

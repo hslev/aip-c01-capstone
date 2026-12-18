@@ -1,7 +1,11 @@
 # Bodies come from [monorepo.task_defaults] in the root mise.toml.
-# No `test` task until this package has tests: pytest fails when it collects none.
 [tasks]
 fmt = {}
 lint = {}
 typecheck = {}
+test = {}
 check = {}
+
+[tasks.gen]
+description = "Export event JSON Schemas (draft 2020-12) to schemas/"
+run = "uv run --frozen --all-packages python scripts/export_schemas.py"

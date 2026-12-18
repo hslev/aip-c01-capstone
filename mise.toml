@@ -16,6 +16,8 @@ zizmor = "1.33.1"
 opentofu = "1.13.11"
 tflint = "0.66.0"
 trivy = "0.77.0"
+# Contract breaking-change check (#41); the aqua: and ubi: backends fail for it.
+"github:oasdiff/oasdiff" = "1.46.0"
 bun = "1.4.5"
 # shadcn CLI: run `shadcn add <component>` from frontend/web to copy a component into src/shared/ui.
 "npm:shadcn" = "4.24.1"
@@ -94,7 +96,7 @@ description = "Every offline gate in the repo; for a change, run: mise run --aff
 # so a `depends` aggregate would re-run every package (#30). Under --affected
 # each package's own `check` is selected directly, so this one steps aside.
 # Root-only gates (whole-tree scans) are root tasks, so `depends` is safe here.
-depends = ["scan-secrets", "zizmor", "check-agent-docs"]
+depends = ["scan-secrets", "zizmor", "check-agent-docs", "gen-check"]
 run = '''
 if [ "${MISE_AFFECTED:-}" = 1 ]; then exit 0; fi
 exec mise run '//backend/...:check' ::: '//frontend/...:check' ::: '//infra:check'
@@ -157,4 +159,57 @@ description = "Pull every pinned Floci-tier image (no-op when FLOCI_ENDPOINT is 
 run = '''
 if [ -n "${FLOCI_ENDPOINT:-}" ]; then exit 0; fi
 exec docker compose -f compose.floci.yaml --profile pins pull --quiet
+'''
+
+[tasks.gen]
+description = "Regenerate every committed generated artefact (each package's `gen`)"
+# Package scope only: `//...:gen` would match this task and recurse.
+run = "mise run '//backend/...:gen'"
+
+[tasks.gen-check]
+description = "Fail if a committed generated file differs from what `gen` produces (#41)"
+# Hashes the generated paths before and after regenerating instead of reading
+# `git status --porcelain`: same verdict on a clean CI checkout, but locally it
+# also catches an uncommitted hand edit (which `gen` would silently overwrite)
+# and doesn't fail on freshly regenerated files that aren't committed yet.
+# A new `gen` task adds its output paths to GEN_PATHS.
+env = { GEN_PATHS = "backend/shared/contracts/schemas" }
+run = '''
+snapshot() { find $GEN_PATHS -type f 2>/dev/null | LC_ALL=C sort | xargs shasum; }
+before="$(snapshot)"
+mise run '//backend/...:gen'
+after="$(snapshot)"
+if [ "$before" != "$after" ]; then
+  echo "gen-check: generated files are out of date; run 'mise run gen' and commit:" >&2
+  printf 'before:\n%s\nafter:\n%s\n' "$before" "$after" >&2
+  exit 1
+fi
+'''
+
+[tasks.compat-check]
+description = "oasdiff: fail on breaking contract changes vs the merge-base (CI; runnable locally)"
+# Not in `check` or prek: it needs the base branch's history (#41). Compares
+# only files present on both sides, so a new version file or deleting a retired
+# one passes. --fail-on WARN: a removed property is only WARN.
+# COMPAT_BASE overrides the base ref (e.g. `COMPAT_BASE=main`).
+run = '''
+set -eu
+base="$(git merge-base HEAD "${COMPAT_BASE:-origin/main}")"
+tmp="$(mktemp -d)"
+trap 'rm -rf "$tmp"' EXIT
+status=0
+for head in backend/shared/contracts/schemas/*.json; do
+  [ -e "$head" ] || continue
+  if ! git cat-file -e "$base:$head" 2>/dev/null; then
+    echo "compat-check: $head is new since $base; skipped"
+    continue
+  fi
+  echo "compat-check: $head"
+  git show "$base:$head" > "$tmp/base.schema.json"
+  # Event schemas become request bodies so oasdiff checks them at all.
+  python -I backend/shared/contracts/scripts/wrap_as_openapi.py "$tmp/base.schema.json" "$tmp/base.json"
+  python -I backend/shared/contracts/scripts/wrap_as_openapi.py "$head" "$tmp/head.json"
+  oasdiff breaking "$tmp/base.json" "$tmp/head.json" --fail-on WARN || status=1
+done
+exit "$status"
 '''
