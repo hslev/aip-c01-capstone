@@ -30,3 +30,26 @@ variable "region" {
   # us-east-1 for everything: cheapest, and every AgentCore feature is there.
   default = "us-east-1"
 }
+
+variable "github" {
+  description = "Repo CI runs in. The OIDC sub uses the IDs: this repo gets GitHub's immutable ID-based format (#26)."
+  type = object({
+    owner    = optional(string, "hslev")
+    owner_id = optional(number, 314636875)
+    repo     = optional(string, "aip-c01-capstone")
+    repo_id  = optional(number, 1499851060)
+  })
+  default = {}
+}
+
+variable "sso_permission_set_name" {
+  description = "IAM Identity Center permission set the account owner applies with; its AWSReservedSSO_<name>_* role keeps state bucket access."
+  type        = string
+  # No default on purpose: a wrong name locks the owner out of state (the
+  # root user still gets in).
+
+  validation {
+    condition     = can(regex("^[A-Za-z0-9+=,.@-]{1,32}$", var.sso_permission_set_name))
+    error_message = "sso_permission_set_name must be a permission set name (1-32 chars, no wildcards)."
+  }
+}

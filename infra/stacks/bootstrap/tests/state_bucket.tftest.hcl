@@ -1,12 +1,19 @@
 # Offline: every run plans against a mocked AWS provider, so no credentials
 # and no AWS calls are needed.
 
-mock_provider "aws" {}
+mock_provider "aws" {
+  # aws_iam_role_policy validates its JSON at plan; a mocked random string
+  # fails that. Assertions read the documents' statements, not this JSON.
+  mock_data "aws_iam_policy_document" {
+    defaults = { json = "{}" }
+  }
+}
 
 variables {
-  environment    = "dev"
-  aws_account_id = "123456789012"
-  region         = "us-east-1"
+  environment             = "dev"
+  aws_account_id          = "123456789012"
+  region                  = "us-east-1"
+  sso_permission_set_name = "AdministratorAccess"
 }
 
 run "state_bucket_is_encrypted_with_its_own_kms_key" {
@@ -61,6 +68,33 @@ run "state_bucket_denies_requests_without_tls" {
       ])
     ])
     error_message = "The bucket policy must deny every request with aws:SecureTransport = false."
+  }
+}
+
+run "state_bucket_is_limited_to_the_sso_admin_and_tofu_ci_roles" {
+  command = plan
+
+  # Story 61: deny everyone except the owner's SSO role, the CI roles that
+  # run tofu (plan, apply) and the root user as break-glass. The test-runner
+  # never touches state.
+  assert {
+    condition = anytrue([
+      for s in data.aws_iam_policy_document.state_bucket.statement :
+      s.effect == "Deny"
+      && s.actions == toset(["s3:*"])
+      && anytrue([
+        for c in s.condition :
+        c.test == "ArnNotLike"
+        && c.variable == "aws:PrincipalArn"
+        && toset(c.values) == toset([
+          "arn:aws:iam::123456789012:root",
+          "arn:aws:iam::123456789012:role/aws-reserved/sso.amazonaws.com/*AWSReservedSSO_AdministratorAccess_*",
+          "arn:aws:iam::123456789012:role/aip-c01-capstone-dev-ci-plan",
+          "arn:aws:iam::123456789012:role/aip-c01-capstone-dev-ci-apply",
+        ])
+      ])
+    ])
+    error_message = "The bucket policy must deny every principal except root, the SSO admin role, and the plan and apply CI roles."
   }
 }
 

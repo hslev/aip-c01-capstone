@@ -1,0 +1,140 @@
+# Offline: GitHub OIDC trust and CI role rights, planned against a mocked
+# AWS provider. Expected values come from the spec (#42 stories 61-62, #26,
+# #29, #32), not from the stack's locals.
+
+mock_provider "aws" {
+  # aws_iam_role_policy validates its JSON at plan; a mocked random string
+  # fails that. Assertions read the documents' statements, not this JSON.
+  mock_data "aws_iam_policy_document" {
+    defaults = { json = "{}" }
+  }
+}
+
+variables {
+  environment             = "dev"
+  aws_account_id          = "123456789012"
+  region                  = "us-east-1"
+  sso_permission_set_name = "AdministratorAccess"
+}
+
+run "each_ci_role_trusts_only_its_own_github_environment" {
+  command = plan
+
+  assert {
+    condition = alltrue([
+      for role, env in {
+        plan        = "dev-plan"
+        apply       = "dev-apply"
+        test_runner = "dev-test"
+        } : anytrue([
+          for s in data.aws_iam_policy_document.ci_trust[role].statement :
+          s.effect == "Allow"
+          && s.actions == toset(["sts:AssumeRoleWithWebIdentity"])
+          && anytrue([
+            for c in s.condition :
+            c.test == "StringEquals"
+            && c.variable == "token.actions.githubusercontent.com:sub"
+            && c.values == tolist(["repo:hslev@314636875/aip-c01-capstone@1499851060:environment:${env}"])
+          ])
+          && anytrue([
+            for c in s.condition :
+            c.test == "StringEquals"
+            && c.variable == "token.actions.githubusercontent.com:aud"
+            && c.values == tolist(["sts.amazonaws.com"])
+          ])
+      ])
+    ])
+    error_message = "Each CI role must trust exactly the ID-based sub of its own GitHub environment (dev-plan, dev-apply, dev-test), with aud sts.amazonaws.com."
+  }
+}
+
+run "plan_role_can_read_but_not_change_infrastructure" {
+  command = plan
+
+  # Read verbs, KMS use for reading state, and the state lock: tofu plan
+  # takes the S3 lockfile, so it may write and delete only *.tflock objects.
+  assert {
+    condition = alltrue(flatten([
+      for s in data.aws_iam_policy_document.ci_plan.statement : [
+        for a in s.actions :
+        can(regex("^[a-z0-9-]+:(Get|List|Describe|View)", a))
+        || contains(["kms:Decrypt", "kms:GenerateDataKey"], a)
+        || (
+          contains(["s3:PutObject", "s3:DeleteObject"], a)
+          && alltrue([for r in s.resources : endswith(r, ".tflock")])
+        )
+      ] if s.effect == "Allow"
+    ]))
+    error_message = "The plan role may only read; its only writes are the state lockfile (*.tflock)."
+  }
+
+  assert {
+    condition     = aws_iam_role_policy.ci["plan"].role == "aip-c01-capstone-dev-ci-plan"
+    error_message = "The plan role's read-only policy must be attached to the plan role."
+  }
+}
+
+run "test_runner_can_invoke_and_touch_test_data_but_not_deploy" {
+  command = plan
+
+  # #29: invoke services and write or delete test-scoped data; no deploy or
+  # stack-delete rights. Data-plane writes are allowed only under test-runs/.
+  assert {
+    condition = alltrue(flatten([
+      for s in data.aws_iam_policy_document.ci_test_runner.statement : [
+        for a in s.actions :
+        can(regex("^[a-z0-9-]+:(Get|List|Describe|View)", a))
+        || contains([
+          "lambda:InvokeFunction",
+          "states:StartExecution",
+          "states:StartSyncExecution",
+          "states:StopExecution",
+        ], a)
+        || (
+          contains(["s3:PutObject", "s3:PutObjectTagging", "s3:DeleteObject"], a)
+          && alltrue([for r in s.resources : endswith(r, "/test-runs/*")])
+        )
+      ] if s.effect == "Allow"
+    ]))
+    error_message = "The test-runner may only read, invoke, and write or delete test-runs/ data."
+  }
+
+  assert {
+    condition     = aws_iam_role_policy.ci["test_runner"].role == "aip-c01-capstone-dev-ci-test-runner"
+    error_message = "The test-runner policy must be attached to the test-runner role."
+  }
+}
+
+run "ci_policies_name_every_action_and_constrain_pass_role" {
+  command = plan
+
+  assert {
+    condition = alltrue(flatten([
+      for doc in [
+        data.aws_iam_policy_document.ci_plan,
+        data.aws_iam_policy_document.ci_apply,
+        data.aws_iam_policy_document.ci_test_runner,
+        ] : [
+        for s in doc.statement : [
+          for a in s.actions : !strcontains(a, "*")
+        ]
+      ]
+    ]))
+    error_message = "CI policies must not use * in actions (#32)."
+  }
+
+  assert {
+    condition = alltrue(flatten([
+      for doc in [
+        data.aws_iam_policy_document.ci_plan,
+        data.aws_iam_policy_document.ci_apply,
+        data.aws_iam_policy_document.ci_test_runner,
+        ] : [
+        for s in doc.statement : anytrue([
+          for c in s.condition : c.variable == "iam:PassedToService"
+        ]) if contains(s.actions, "iam:PassRole")
+      ]
+    ]))
+    error_message = "Every iam:PassRole must be constrained by iam:PassedToService (#32)."
+  }
+}
