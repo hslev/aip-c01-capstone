@@ -18,8 +18,11 @@ fi
 scratch="$(mktemp -d)"
 trap 'rm -rf "$scratch"' EXIT
 # Work on a copy: a failed cleanup writes errored_test.tfstate next to the config.
-cp -R . "$scratch/stack"
-cd "$scratch/stack"
+# Copy all of infra/ so relative module sources (../../modules/...) resolve.
+infra="$(cd "$(dirname "$0")/.." && pwd)"
+stack="$(pwd)"
+cp -R "$infra" "$scratch/infra"
+cd "$scratch/infra/${stack#"$infra"/}"
 
 # tofu test exits 0 even when its cleanup fails, so judge by the output.
 output="$(tofu test -no-color -test-directory=tests/destroy_guard 2>&1 || true)"

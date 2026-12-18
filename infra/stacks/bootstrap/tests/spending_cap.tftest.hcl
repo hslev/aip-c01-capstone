@@ -1,0 +1,207 @@
+# Offline: the $30 budget and the cost-guard kill switch (#37, #42 stories
+# 64-66), planned against a mocked AWS provider. Expected values come from the
+# spec, not from the stack's locals.
+
+mock_provider "aws" {
+  # aws_iam_role_policy validates its JSON at plan; a mocked random string
+  # fails that. Assertions read the documents' statements, not this JSON.
+  mock_data "aws_iam_policy_document" {
+    defaults = { json = "{}" }
+  }
+  # Attributes the provider validates as ARNs need ARN-shaped mock values.
+  mock_resource "aws_sns_topic" {
+    defaults = { arn = "arn:aws:sns:us-east-1:123456789012:aip-c01-capstone-dev-budget-alarm" }
+  }
+  mock_resource "aws_ce_anomaly_monitor" {
+    defaults = { arn = "arn:aws:ce::123456789012:anomalymonitor/mock" }
+  }
+  mock_resource "aws_iam_role" {
+    defaults = { arn = "arn:aws:iam::123456789012:role/mock" }
+  }
+  mock_resource "aws_lambda_function" {
+    defaults = { arn = "arn:aws:lambda:us-east-1:123456789012:function:aip-c01-capstone-dev-cost-guard" }
+  }
+}
+
+variables {
+  environment             = "dev"
+  aws_account_id          = "123456789012"
+  region                  = "us-east-1"
+  sso_permission_set_name = "AdministratorAccess"
+  budget_alert_email      = "owner@example.com"
+  # Stand-in for the built zip: the provider is mocked, only its hash is read.
+  cost_guard_zip = "tests/fixtures/cost-guard.zip"
+}
+
+run "budget_caps_monthly_cost_at_30_usd" {
+  command = plan
+
+  assert {
+    condition = (
+      aws_budgets_budget.monthly.budget_type == "COST"
+      && aws_budgets_budget.monthly.time_unit == "MONTHLY"
+      && tonumber(aws_budgets_budget.monthly.limit_amount) == 30
+      && aws_budgets_budget.monthly.limit_unit == "USD"
+    )
+    error_message = "The account budget must be a $30/month COST budget."
+  }
+}
+
+run "budget_emails_at_50_and_80_percent_actual_and_100_percent_forecast" {
+  command = plan
+
+  assert {
+    condition = alltrue([
+      for want in [
+        { type = "ACTUAL", threshold = 50 },
+        { type = "ACTUAL", threshold = 80 },
+        { type = "FORECASTED", threshold = 100 },
+        ] : anytrue([
+          for n in aws_budgets_budget.monthly.notification :
+          n.notification_type == want.type
+          && n.threshold == want.threshold
+          && n.threshold_type == "PERCENTAGE"
+          && n.comparison_operator == "GREATER_THAN"
+          && contains(n.subscriber_email_addresses, "owner@example.com")
+      ])
+    ])
+    error_message = "The budget must email the owner at 50 % and 80 % of actual and 100 % of forecast spend."
+  }
+}
+
+run "budget_at_100_percent_actual_notifies_the_kill_switch_topic" {
+  command = plan
+
+  assert {
+    condition = anytrue([
+      for n in aws_budgets_budget.monthly.notification :
+      n.notification_type == "ACTUAL"
+      && n.threshold == 100
+      && n.threshold_type == "PERCENTAGE"
+      && contains(n.subscriber_sns_topic_arns, aws_sns_topic.budget_alarm.arn)
+    ])
+    error_message = "At 100 % of actual spend the budget must notify the kill-switch SNS topic."
+  }
+
+  assert {
+    condition = anytrue([
+      for s in data.aws_iam_policy_document.budget_alarm_topic.statement :
+      s.effect == "Allow"
+      && s.actions == toset(["SNS:Publish"])
+      && anytrue([for p in s.principals : p.type == "Service" && contains(p.identifiers, "budgets.amazonaws.com")])
+    ])
+    error_message = "The topic policy must let AWS Budgets publish to the kill-switch topic."
+  }
+}
+
+run "cost_anomaly_detection_watches_spend_by_service" {
+  command = plan
+
+  assert {
+    condition = (
+      aws_ce_anomaly_monitor.services.monitor_type == "DIMENSIONAL"
+      && aws_ce_anomaly_monitor.services.monitor_dimension == "SERVICE"
+    )
+    error_message = "A Cost Anomaly Detection monitor must watch spend per service."
+  }
+
+  assert {
+    condition = (
+      contains(aws_ce_anomaly_subscription.owner.monitor_arn_list, aws_ce_anomaly_monitor.services.arn)
+      && anytrue([
+        for s in aws_ce_anomaly_subscription.owner.subscriber :
+        s.type == "EMAIL" && s.address == "owner@example.com"
+      ])
+    )
+    error_message = "Anomalies from the monitor must be emailed to the owner."
+  }
+}
+
+run "budget_alarm_topic_invokes_cost_guard" {
+  command = plan
+
+  assert {
+    condition = (
+      aws_sns_topic_subscription.cost_guard.protocol == "lambda"
+      && aws_sns_topic_subscription.cost_guard.topic_arn == aws_sns_topic.budget_alarm.arn
+      && aws_sns_topic_subscription.cost_guard.endpoint == module.cost_guard.function_arn
+    )
+    error_message = "The kill-switch topic must deliver to the cost-guard Lambda."
+  }
+
+  assert {
+    condition = (
+      aws_lambda_permission.cost_guard_from_budget_alarm.principal == "sns.amazonaws.com"
+      && aws_lambda_permission.cost_guard_from_budget_alarm.action == "lambda:InvokeFunction"
+      && aws_lambda_permission.cost_guard_from_budget_alarm.function_name == module.cost_guard.function_name
+      && aws_lambda_permission.cost_guard_from_budget_alarm.source_arn == aws_sns_topic.budget_alarm.arn
+    )
+    error_message = "Only the kill-switch topic may invoke cost-guard."
+  }
+}
+
+run "cost_guard_runs_the_built_handler" {
+  command = plan
+
+  assert {
+    condition = (
+      module.cost_guard.function_name == "aip-c01-capstone-dev-cost-guard"
+      && module.cost_guard.handler == "cost_guard.entrypoints.handler.handler"
+      && module.cost_guard.runtime == "python3.14"
+      && module.cost_guard.architectures == tolist(["arm64"])
+      && module.cost_guard.source_code_hash == filebase64sha256("tests/fixtures/cost-guard.zip")
+    )
+    error_message = "cost-guard must run cost_guard.entrypoints.handler.handler from the built zip on python3.14/arm64 (#55)."
+  }
+}
+
+run "cost_guard_spares_the_deploy_roles_and_itself" {
+  command = plan
+
+  # #37: every Project-tagged role is denied except the bootstrap deploy roles
+  # (plan, apply) and the guard itself. The test-runner deploys nothing and
+  # runs paid workloads (evals), so it is denied too.
+  assert {
+    condition = (
+      module.cost_guard.environment_variables["COST_GUARD_PROJECT"] == "aip-c01-capstone"
+      && toset(jsondecode(module.cost_guard.environment_variables["COST_GUARD_EXCLUDED_ROLES"])) == toset([
+        "aip-c01-capstone-dev-ci-plan",
+        "aip-c01-capstone-dev-ci-apply",
+        "aip-c01-capstone-dev-cost-guard",
+      ])
+    )
+    error_message = "cost-guard must match the Project tag and exclude exactly the plan, apply and cost-guard roles."
+  }
+
+  assert {
+    condition     = module.cost_guard.role_name == "aip-c01-capstone-dev-cost-guard"
+    error_message = "The excluded cost-guard role name must be the guard's actual role."
+  }
+}
+
+run "cost_guard_may_only_list_roles_and_manage_inline_policies" {
+  command = plan
+
+  # #55: ListRoles (no resource-level support), ListRoleTags, PutRolePolicy,
+  # DeleteRolePolicy on roles. Nothing else.
+  assert {
+    condition = toset(flatten([
+      for s in data.aws_iam_policy_document.cost_guard.statement : s.actions if s.effect == "Allow"
+      ])) == toset([
+      "iam:ListRoles",
+      "iam:ListRoleTags",
+      "iam:PutRolePolicy",
+      "iam:DeleteRolePolicy",
+    ])
+    error_message = "cost-guard's policy must grant exactly iam:ListRoles, ListRoleTags, PutRolePolicy and DeleteRolePolicy."
+  }
+
+  assert {
+    condition = alltrue(flatten([
+      for s in data.aws_iam_policy_document.cost_guard.statement : [
+        for r in s.resources : r == "arn:aws:iam::123456789012:role/*"
+      ] if length(setsubtract(s.actions, ["iam:ListRoles"])) > 0
+    ]))
+    error_message = "cost-guard's role-changing actions must be limited to this account's roles."
+  }
+}

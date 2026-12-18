@@ -53,3 +53,24 @@ variable "sso_permission_set_name" {
     error_message = "sso_permission_set_name must be a permission set name (1-32 chars, no wildcards)."
   }
 }
+
+variable "budget_alert_email" {
+  description = "Where budget, anomaly and kill-switch alerts are emailed (the account owner)."
+  type        = string
+
+  validation {
+    condition     = can(regex("^[^@\\s]+@[^@\\s]+\\.[^@\\s]+$", var.budget_alert_email))
+    error_message = "budget_alert_email must be an email address."
+  }
+}
+
+variable "cost_guard_zip" {
+  description = "cost-guard Lambda zip, relative to this stack. Build it first: mise run //backend/tooling/cost-guard:build."
+  type        = string
+  default     = "../../../backend/tooling/cost-guard/dist/cost-guard.zip"
+
+  validation {
+    condition     = fileexists(var.cost_guard_zip)
+    error_message = "cost_guard_zip doesn't exist; build it first: mise run //backend/tooling/cost-guard:build."
+  }
+}
