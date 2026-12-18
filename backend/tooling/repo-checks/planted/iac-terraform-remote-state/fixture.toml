@@ -1,0 +1,3 @@
+why = "Stacks wire through SSM contract modules, never terraform_remote_state"
+task = "//infra:lint"
+rule = "opa_deny_terraform_remote_state"

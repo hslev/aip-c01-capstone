@@ -3,13 +3,16 @@ monorepo_root = true
 
 [monorepo]
 # One glob per area; every backend package sits at exactly backend/<group>/<package>.
-config_roots = ["backend/*/*"]
+config_roots = ["backend/*/*", "infra"]
 
 [tools]
 python = "3.14.11"
 uv = "0.14.0"
 prek = "0.6.1"
 ruff = "0.17.8"
+opentofu = "1.13.11"
+tflint = "0.66.0"
+trivy = "0.77.0"
 
 [env]
 # Interpreters come only from mise, so local and CI run the same Python.
@@ -55,5 +58,5 @@ description = "Every offline gate in the repo; for a change, run: mise run --aff
 # each package's own `check` is selected directly, so this one steps aside.
 run = '''
 if [ "${MISE_AFFECTED:-}" = 1 ]; then exit 0; fi
-exec mise run '//backend/...:check'
+exec mise run '//backend/...:check' ::: '//infra:check'
 '''

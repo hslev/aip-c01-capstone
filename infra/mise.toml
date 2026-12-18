@@ -1,0 +1,45 @@
+# IaC gates (#35, #37). Every task here runs offline against AWS: no
+# credentials, no AWS API calls. First runs download providers and tflint
+# plugins (cached afterwards).
+
+[env]
+TFLINT_OPA_POLICY_DIR = "{{config_root}}/policies"
+# Shared provider cache, so every stack and every scratch copy inits fast.
+TF_PLUGIN_CACHE_DIR = "{{env.HOME}}/.cache/opentofu/plugin-cache"
+TF_IN_AUTOMATION = "1"
+TF_INPUT = "0"
+
+[tasks.fmt]
+description = "Format all OpenTofu code"
+run = "tofu fmt -recursive"
+
+[tasks.lint]
+description = "IaC lint: .tofu ban, tofu fmt -check, tflint (recommended + aws + opa direction rules)"
+run = [
+  "mkdir -p \"$TF_PLUGIN_CACHE_DIR\"",
+  "scripts/ban-tofu-files.sh",
+  "tofu fmt -check -recursive -diff",
+  "tflint --init",
+  "tflint --recursive --config={{config_root}}/.tflint.hcl --format=compact",
+]
+
+[tasks.validate]
+description = "tofu validate every stack and module (backend disabled)"
+# Own data dir per task: validate and test run in parallel in the same stacks.
+env = { TF_DATA_DIR = ".terraform-validate" }
+run = "scripts/validate-all.sh"
+
+[tasks.scan]
+description = "trivy config: fail on HIGH/CRITICAL misconfigurations"
+# --skip-check-update: use the checks embedded in the pinned trivy binary, so
+# the result only changes when the mise pin does.
+run = "trivy config --quiet --skip-check-update --severity HIGH,CRITICAL --exit-code 1 --skip-dirs '**/.terraform*' ."
+
+[tasks.test]
+description = "tofu test (mock providers) and the prevent_destroy guard for every stack"
+env = { TF_DATA_DIR = ".terraform-test" }
+run = "scripts/test-all.sh"
+
+[tasks.check]
+description = "Every offline IaC gate"
+depends = [":lint", ":validate", ":scan", ":test"]

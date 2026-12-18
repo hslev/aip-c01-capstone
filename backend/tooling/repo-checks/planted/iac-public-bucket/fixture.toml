@@ -1,0 +1,3 @@
+why = "trivy fails HIGH/CRITICAL findings such as a publicly readable bucket"
+task = "//infra:scan"
+rule = "AWS-0092"

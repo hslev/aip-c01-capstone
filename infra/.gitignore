@@ -1,0 +1,6 @@
+# OpenTofu working dirs (.terraform, per-env .terraform-<env>, .terraform-check)
+# and local state. The provider lock file IS committed.
+.terraform*/
+*.tfstate
+*.tfstate.*
+*.tfplan

@@ -7,4 +7,5 @@ repo = "local"
 hooks = [
   { id = "ruff-check", name = "ruff check", language = "system", entry = "mise x -- ruff check --no-fix --force-exclude", types = ["python"] },
   { id = "ruff-format", name = "ruff format", language = "system", entry = "mise x -- ruff format --check --force-exclude", types = ["python"] },
+  { id = "tofu-fmt", name = "tofu fmt", language = "system", entry = "mise x -- tofu fmt -check -diff", files = '\.(tf|tftest\.hcl)$' },
 ]
