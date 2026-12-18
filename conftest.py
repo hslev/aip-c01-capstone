@@ -20,7 +20,9 @@ if TYPE_CHECKING:
 
 # Unmarked tests are `unit`. Each value is that tier's per-test timeout (seconds).
 TIER_TIMEOUTS = {"integration": 60, "cloud": 300, "eval": 900}
-UNIT_TIMEOUT_WITH_MOTO = 5  # plain `unit` is 1 s (`timeout` in pyproject.toml)
+# Plain `unit` is 1 s (`timeout` in pyproject.toml). 5 s flaked under a full
+# parallel `check` (importing moto/Flask + server start under load, #46/#50).
+UNIT_TIMEOUT_WITH_MOTO = 30
 
 DUMMY_CREDENTIALS = {"AWS_ACCESS_KEY_ID": "testing", "AWS_SECRET_ACCESS_KEY": "testing"}
 # Any of these set to a non-dummy value means real credentials are reachable.
