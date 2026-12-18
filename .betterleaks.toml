@@ -7,13 +7,14 @@ title = "aip-c01-capstone"
 # them to their real paths in a scratch repo, where they are scanned.
 # `fs` does not honour .gitignore, so also skip git's object store (it holds
 # those fixtures' blobs) and local-only ignored trees: agent worktrees and
-# OpenTofu provider caches.
+# OpenTofu provider caches, and deployable zips (third-party code from the lock).
 prefilter = '''
 matchesAny(attributes["path"], [
   `(?:^|/)backend/tooling/repo-checks/planted/`,
   `(?:^|/)\.git/`,
   `(?:^|/)\.claude/worktrees/`,
   `(?:^|/)\.terraform/`,
+  `(?:^|/)backend/[^/]+/[^/]+/dist/`,
 ])
 '''
 

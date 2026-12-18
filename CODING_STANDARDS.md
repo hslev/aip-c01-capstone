@@ -36,9 +36,9 @@ Each rule below is an import-linter contract in the root `pyproject.toml`, named
   *Why:* the domain is pure and synchronous; validation libraries belong at the edges. [tool: import-linter]
 - "Only adapters and entrypoints import contracts and capstone_platform"; "Shared packages never import a context"; "capstone_platform never imports contracts".
   *Why:* published language and technical helpers stay at the edges and never grow domain knowledge. [tool: import-linter]
-- Deployables sit in a layer above their context's `core` as independent siblings and never import `<ctx>.domain` directly; each new deployable adds itself to `root_packages` and those contracts (template in the root `pyproject.toml`).
-  *Why:* entrypoints call use cases, so domain changes don't ripple into handlers. [review until the first deployable exists, then tool: import-linter]
-- Tooling (`evals`, `claimgen`) never imports a context or deployable, and contexts and deployables never import tooling; `evals` and `claimgen` are independent; `claimgen` never imports `contracts`.
+- "Deployable entrypoints sit above their core"; "Deployables call application, never domain": deployables sit in a layer above their context's `core` as independent siblings and never import `<ctx>.domain` directly (a tooling deployable such as `cost_guard` carries its own core, with `entrypoints` on top); each new deployable adds itself to `root_packages` and those contracts (recipe in the root `pyproject.toml`).
+  *Why:* entrypoints call use cases, so domain changes don't ripple into handlers. [tool: import-linter]
+- Tooling (`evals`, `claimgen`, `cost_guard`) never imports a context or deployable, and contexts and deployables never import tooling; "Tooling packages are independent"; `claimgen` never imports `contracts`.
   *Why:* evals measure what is deployed (black-box), and claimgen's Source Record stays its own model. [tool: import-linter]
 - No baseline: `ignore_imports` starts empty, each entry carries an inline comment saying why, and `unmatched_ignore_imports_alerting = "error"` fails stale entries.
   *Why:* exceptions stay visible and die with the code that needed them. [tool: import-linter]

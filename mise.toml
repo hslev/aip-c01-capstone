@@ -76,6 +76,10 @@ run = "uv run --frozen --all-packages ty check ."
 
 [monorepo.task_defaults.build]
 description = "Build this package's deployable artefact (deployables only)"
+# Writes dist/<package>.zip: `uv export --no-editable` + `uv pip install --no-deps
+# --target` from the monorepo root, then a `python -I -S` import of each declared
+# handler with only the zip on the path. Recipe and whys: repo_checks/deployable_zip.py.
+run = "uv run --frozen --all-packages python -m repo_checks.deployable_zip ."
 
 [monorepo.task_defaults.check]
 description = "Every offline gate for this package"
