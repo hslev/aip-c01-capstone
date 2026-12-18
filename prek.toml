@@ -42,4 +42,7 @@ hooks = [
 repo = "local"
 hooks = [
   { id = "frontend-web-lint", name = "oxlint + oxfmt (frontend/web)", language = "system", entry = "mise run //frontend/web:lint", pass_filenames = false, files = "^frontend/" },
+  { id = "frontend-api-client-lint", name = "oxlint + oxfmt (frontend/api-client)", language = "system", entry = "mise run //frontend/api-client:lint", pass_filenames = false, files = "^frontend/" },
+  # Module boundary rules: the import graph needs the whole package, not just staged files.
+  { id = "frontend-web-depcruise", name = "dependency-cruiser (frontend/web)", language = "system", entry = "mise run //frontend/web:depcruise", pass_filenames = false, files = "^frontend/" },
 ]

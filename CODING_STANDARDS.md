@@ -102,6 +102,23 @@ Each rule below is an import-linter contract in the root `pyproject.toml`, named
   *Why:* the React Compiler memoizes automatically. [review]
 - No `React.FC`; type props on the function parameter.
   *Why:* plain functions are simpler to read and type. [review]
+
+### Import boundaries (TypeScript)
+
+Each rule below is a dependency-cruiser rule in `frontend/web/.dependency-cruiser.cjs`, named as quoted, all at `error` with no baseline; `mise run //frontend/web:depcruise` runs them from `check` and prek.
+
+- "no-deep-import": a folder is a deep module; its interface is its root files (`index.ts` and other root files), its subfolders are private to it. `src/` and `src/shared/` are containers: `shared/ui/` is a module.
+  *Why:* callers depend on the interface, so the implementation can change freely. [tool: dependency-cruiser]
+- "features-independent": feature folders (every top-level `src/` folder except `shared/` and `styles/`) never import each other; "shared-not-to-features": `shared/` never imports a feature.
+  *Why:* contexts stay independent in the UI too; shared code can't grow feature knowledge. [tool: dependency-cruiser]
+- "layers-ui-state-api": inside a feature, `ui/` → `state/` or `hooks/` → `api/`; never upward, and `ui/` never skips to `api/`. "only-api-imports-api-client": only `api/` imports `@capstone/api-client` (generated clients, contract types).
+  *Why:* server data flows through TanStack Query hooks, and API responses are parsed in one layer. [tool: dependency-cruiser]
+- "no-runtime-cycle": no import cycles, except through `import type`.
+  *Why:* a runtime cycle means two modules are really one; type imports are erased. [tool: dependency-cruiser]
+- The gate fails if depcruise cruised 0 modules. depcruise needs a TypeScript compiler with a JS API (it supports `<7` and `>=7.1`): root `package.json` `packageExtensions` gives it `typescript@6.0.3`, since the workspace's TS 7.0 has none.
+  *Why:* without a compiler depcruise skips every `.ts` file and passes vacuously. [tool: `depcruise` task]
+- Code shared by two or more deployables (generated clients, contract types) lives in a bun workspace package such as `frontend/api-client`; everything else is a folder module in `web`.
+  *Why:* packages cost config; folders are enough inside one app (#28 §8). [review]
 - Branded IDs (`type ClaimId = string & { __brand: "ClaimId" }`) and discriminated unions over loose strings.
   *Why:* passing a `PolicyId` where a `ClaimId` is expected becomes a compile error. [review]
 - Exact versions only, pinned through the root `package.json` catalog; one committed `bun.lock`; packages younger than 7 days aren't installed; install scripts run only for packages in the reviewed `trustedDependencies` allowlist.

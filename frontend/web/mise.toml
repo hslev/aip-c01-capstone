@@ -28,5 +28,22 @@ description = "Build the app to static files in dist/"
 depends = [":install"]
 run = "bunx --no-install vite build"
 
+[tasks.depcruise]
+description = "Module boundary rules (.dependency-cruiser.cjs); fails if it cruised 0 modules"
+depends = [":install"]
+# depcruise passes when it cruises nothing: if it can't load a TypeScript
+# compiler it silently skips every .ts/.tsx file. So the run also fails unless
+# the summary reports at least one module.
+run = '''
+status=0
+out=$(bunx --no-install depcruise --config .dependency-cruiser.cjs --output-type err-long src 2>&1) || status=$?
+printf '%s\n' "$out"
+[ "$status" -eq 0 ] || exit "$status"
+printf '%s\n' "$out" | grep -Eq '\(([1-9][0-9]*) modules' || {
+  echo "depcruise cruised 0 modules: is a TypeScript compiler it supports installed? (see package.json packageExtensions)" >&2
+  exit 1
+}
+'''
+
 [tasks.check]
-depends = [":lint", ":typecheck", ":build"]
+depends = [":lint", ":typecheck", ":build", ":depcruise"]

@@ -17,6 +17,7 @@
       "babel-plugin-react-compiler": "1.0.0",
       "class-variance-authority": "0.7.1",
       "cn": "0.5.2",
+      "dependency-cruiser": "18.9.1",
       "lucide-react": "1.90.0",
       "oxfmt": "0.82.0",
       "oxlint": "1.97.0",
@@ -29,6 +30,9 @@
       "typescript": "7.0.2",
       "vite": "8.4.2"
     }
+  },
+  "packageExtensions": {
+    "dependency-cruiser": { "dependencies": { "typescript": "6.0.3" } }
   },
   "trustedDependencies": []
 }

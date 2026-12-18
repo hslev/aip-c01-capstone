@@ -1,0 +1,4 @@
+why = "Feature folders are independent: claims/ never imports portfolio/ (#28 §8)"
+task = "//frontend/web:depcruise"
+rule = "features-independent"
+hook = "frontend-web-depcruise"

@@ -1,0 +1,3 @@
+why = "Only a feature's api/ layer imports the generated clients and contract types (#28 §8)"
+task = "//frontend/web:depcruise"
+rule = "only-api-imports-api-client"
