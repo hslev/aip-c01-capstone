@@ -1,0 +1,3 @@
+why = "Runtime import cycles are banned; type-only cycles vanish at runtime and are allowed (#28 §11)"
+task = "//frontend/web:depcruise"
+rule = "no-runtime-cycle"
