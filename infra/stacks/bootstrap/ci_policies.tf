@@ -13,6 +13,13 @@ locals {
   project_role_arns = "arn:aws:iam::${var.aws_account_id}:role/${var.project}-${var.environment}-*"
   github_oidc_arn   = "arn:aws:iam::${var.aws_account_id}:oidc-provider/${local.github_oidc_host}"
 
+  # Spending cap (budget.tf, cost_guard.tf).
+  budget_arns            = "arn:aws:budgets::${var.aws_account_id}:budget/${var.project}-${var.environment}-*"
+  anomaly_arns           = ["arn:aws:ce::${var.aws_account_id}:anomalymonitor/*", "arn:aws:ce::${var.aws_account_id}:anomalysubscription/*"]
+  project_topic_arns     = "arn:aws:sns:${local.account_arn_part}:${var.project}-${var.environment}-*"
+  project_function_arns  = "arn:aws:lambda:${local.account_arn_part}:function:${var.project}-${var.environment}-*"
+  function_log_group_arn = "arn:aws:logs:${local.account_arn_part}:log-group:/aws/lambda/${var.project}-${var.environment}-*"
+
   # What `tofu plan` needs to refresh the bootstrap stack. Shared by plan and apply.
   ci_infra_read = {
     StateBucketConfigRead = {
@@ -71,6 +78,46 @@ locals {
     GitHubOidcProviderRead = {
       resources = [local.github_oidc_arn]
       actions   = ["iam:GetOpenIDConnectProvider"]
+    }
+    BudgetRead = {
+      resources = [local.budget_arns]
+      actions   = ["budgets:ListTagsForResource", "budgets:ViewBudget"]
+    }
+    AnomalyDetectionRead = {
+      resources = local.anomaly_arns
+      actions   = ["ce:GetAnomalyMonitors", "ce:GetAnomalySubscriptions", "ce:ListTagsForResource"]
+    }
+    AlarmTopicRead = {
+      # Subscription ARNs are <topic arn>:<id>, so this pattern covers them too.
+      resources = [local.project_topic_arns]
+      actions   = ["sns:GetSubscriptionAttributes", "sns:GetTopicAttributes", "sns:ListTagsForResource"]
+    }
+    FunctionsRead = {
+      resources = [local.project_function_arns]
+      actions = [
+        "lambda:GetFunction",
+        "lambda:GetFunctionCodeSigningConfig",
+        "lambda:GetPolicy",
+        "lambda:ListVersionsByFunction",
+      ]
+    }
+    LogGroupsList = {
+      # DescribeLogGroups authorises against the log-group:* pattern.
+      resources = ["arn:aws:logs:${local.account_arn_part}:log-group:*"]
+      actions   = ["logs:DescribeLogGroups"]
+    }
+    FunctionLogGroupsRead = {
+      resources = [local.function_log_group_arn]
+      actions   = ["logs:ListTagsForResource"]
+    }
+    AlertsKeyRead = {
+      resources = [aws_kms_key.alerts.arn]
+      actions = [
+        "kms:DescribeKey",
+        "kms:GetKeyPolicy",
+        "kms:GetKeyRotationStatus",
+        "kms:ListResourceTags",
+      ]
     }
   }
 
@@ -188,6 +235,105 @@ data "aws_iam_policy_document" "ci_apply" {
       "iam:UpdateOpenIDConnectProviderThumbprint",
     ]
     resources = [local.github_oidc_arn]
+  }
+
+  # Spending cap (budget.tf, cost_guard.tf). Deleting a budget is ModifyBudget.
+  statement {
+    sid       = "BudgetManage"
+    effect    = "Allow"
+    actions   = ["budgets:ModifyBudget", "budgets:TagResource", "budgets:UntagResource"]
+    resources = [local.budget_arns]
+  }
+
+  statement {
+    sid    = "AnomalyDetectionManage"
+    effect = "Allow"
+    actions = [
+      "ce:CreateAnomalyMonitor",
+      "ce:CreateAnomalySubscription",
+      "ce:DeleteAnomalyMonitor",
+      "ce:DeleteAnomalySubscription",
+      "ce:TagResource",
+      "ce:UntagResource",
+      "ce:UpdateAnomalyMonitor",
+      "ce:UpdateAnomalySubscription",
+    ]
+    resources = local.anomaly_arns
+  }
+
+  statement {
+    sid    = "AlarmTopicManage"
+    effect = "Allow"
+    actions = [
+      "sns:CreateTopic",
+      "sns:DeleteTopic",
+      "sns:SetSubscriptionAttributes",
+      "sns:SetTopicAttributes",
+      "sns:Subscribe",
+      "sns:TagResource",
+      "sns:Unsubscribe",
+      "sns:UntagResource",
+    ]
+    resources = [local.project_topic_arns]
+  }
+
+  statement {
+    sid    = "FunctionsManage"
+    effect = "Allow"
+    actions = [
+      "lambda:AddPermission",
+      "lambda:CreateFunction",
+      "lambda:DeleteFunction",
+      "lambda:RemovePermission",
+      "lambda:TagResource",
+      "lambda:UntagResource",
+      "lambda:UpdateFunctionCode",
+      "lambda:UpdateFunctionConfiguration",
+    ]
+    resources = [local.project_function_arns]
+  }
+
+  statement {
+    sid    = "FunctionLogGroupsManage"
+    effect = "Allow"
+    actions = [
+      "logs:CreateLogGroup",
+      "logs:DeleteLogGroup",
+      "logs:DeleteRetentionPolicy",
+      "logs:PutRetentionPolicy",
+      "logs:TagResource",
+      "logs:UntagResource",
+    ]
+    resources = [local.function_log_group_arn]
+  }
+
+  # kms:CreateKey supports no resource-level permissions. Needed only if the
+  # alerts key is ever replaced.
+  statement {
+    sid       = "AlertsKeyCreate"
+    effect    = "Allow"
+    actions   = ["kms:CreateKey"]
+    resources = ["*"]
+  }
+
+  # The alerts key only; the state key's policy stays out of CI's reach.
+  statement {
+    sid    = "AlertsKeyManage"
+    effect = "Allow"
+    actions = [
+      "kms:CreateAlias",
+      "kms:DeleteAlias",
+      "kms:EnableKeyRotation",
+      "kms:PutKeyPolicy",
+      "kms:TagResource",
+      "kms:UntagResource",
+      "kms:UpdateAlias",
+      "kms:UpdateKeyDescription",
+    ]
+    resources = [
+      aws_kms_key.alerts.arn,
+      "arn:aws:kms:${local.account_arn_part}:${aws_kms_alias.alerts.name}",
+    ]
   }
 
   # Lambda execution roles (cost-guard, #37) are project roles handed to Lambda.

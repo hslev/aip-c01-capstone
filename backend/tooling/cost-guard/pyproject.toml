@@ -10,6 +10,10 @@ dependencies = ["boto3", "capstone-platform"]
 [project.entry-points."capstone.lambda"]
 handler = "cost_guard.entrypoints.handler:handler"
 
+# The manual reset; run it through `mise run //infra:cost-guard:reset`.
+[project.scripts]
+cost-guard-reset = "cost_guard.entrypoints.reset_cli:main"
+
 [tool.uv.sources]
 capstone-platform = { workspace = true }
 

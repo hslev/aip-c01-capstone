@@ -8,6 +8,16 @@ mock_provider "aws" {
   mock_data "aws_iam_policy_document" {
     defaults = { json = "{}" }
   }
+  # Attributes the provider validates as ARNs need ARN-shaped mock values.
+  mock_resource "aws_sns_topic" {
+    defaults = { arn = "arn:aws:sns:us-east-1:123456789012:mock" }
+  }
+  mock_resource "aws_ce_anomaly_monitor" {
+    defaults = { arn = "arn:aws:ce::123456789012:anomalymonitor/mock" }
+  }
+  mock_resource "aws_iam_role" {
+    defaults = { arn = "arn:aws:iam::123456789012:role/mock" }
+  }
 }
 
 variables {
@@ -15,6 +25,9 @@ variables {
   aws_account_id          = "123456789012"
   region                  = "us-east-1"
   sso_permission_set_name = "AdministratorAccess"
+  budget_alert_email      = "owner@example.com"
+  # Stand-in for the built zip: the provider is mocked, only its hash is read.
+  cost_guard_zip = "tests/fixtures/cost-guard.zip"
 }
 
 run "each_ci_role_trusts_only_its_own_github_environment" {
@@ -71,6 +84,73 @@ run "plan_role_can_read_but_not_change_infrastructure" {
   assert {
     condition     = aws_iam_role_policy.ci["plan"].role == "aip-c01-capstone-dev-ci-plan"
     error_message = "The plan role's read-only policy must be attached to the plan role."
+  }
+}
+
+run "plan_and_apply_roles_can_refresh_the_spending_cap" {
+  command = plan
+
+  # tofu plan refreshes every resource the stack manages; without these reads
+  # the CI plan of the budget and kill switch fails with AccessDenied.
+  assert {
+    condition = alltrue([
+      for doc in [data.aws_iam_policy_document.ci_plan, data.aws_iam_policy_document.ci_apply] :
+      length(setsubtract([
+        "budgets:ViewBudget",
+        "ce:GetAnomalyMonitors",
+        "ce:GetAnomalySubscriptions",
+        "sns:GetTopicAttributes",
+        "sns:GetSubscriptionAttributes",
+        "lambda:GetFunction",
+        "lambda:GetPolicy",
+        "logs:DescribeLogGroups",
+        "kms:GetKeyPolicy",
+      ], flatten([for s in doc.statement : s.actions if s.effect == "Allow"]))) == 0
+    ])
+    error_message = "The plan and apply roles must be able to read the budget, anomaly monitor, topic, Lambda, log group and alerts key."
+  }
+}
+
+run "apply_role_can_change_the_spending_cap" {
+  command = plan
+
+  # Distinct key ARNs, so the state-key assertion below can tell them apart.
+  override_resource {
+    target = aws_kms_key.state
+    values = { arn = "arn:aws:kms:us-east-1:123456789012:key/state" }
+  }
+  override_resource {
+    target = aws_kms_key.alerts
+    values = { arn = "arn:aws:kms:us-east-1:123456789012:key/alerts" }
+  }
+
+  assert {
+    condition = length(setsubtract([
+      "budgets:ModifyBudget",
+      "ce:CreateAnomalyMonitor",
+      "ce:CreateAnomalySubscription",
+      "sns:CreateTopic",
+      "sns:SetTopicAttributes",
+      "sns:Subscribe",
+      "lambda:CreateFunction",
+      "lambda:UpdateFunctionCode",
+      "lambda:AddPermission",
+      "logs:CreateLogGroup",
+      "logs:PutRetentionPolicy",
+      "kms:PutKeyPolicy",
+      ], flatten([
+        for s in data.aws_iam_policy_document.ci_apply.statement : s.actions if s.effect == "Allow"
+    ]))) == 0
+    error_message = "The apply role must be able to create and update the budget, anomaly monitor, topic, Lambda, log group and alerts key."
+  }
+
+  # The state key stays out of CI's reach (#54): PutKeyPolicy only on the alerts key.
+  assert {
+    condition = alltrue([
+      for s in data.aws_iam_policy_document.ci_apply.statement :
+      !contains(s.resources, aws_kms_key.state.arn) if contains(s.actions, "kms:PutKeyPolicy")
+    ])
+    error_message = "The apply role must not be able to change the state key's policy."
   }
 }
 

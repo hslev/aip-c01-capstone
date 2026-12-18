@@ -8,4 +8,5 @@ TF_DATA_DIR = ".terraform-dev"
 # TF_VAR_aws_account_id (12 digits, not a secret) is set by the first apply
 # (#57); until then plan/apply stop with "No value for required variable".
 # Same for TF_VAR_sso_permission_set_name (the owner's Identity Center
-# permission set; it keeps state bucket access).
+# permission set; it keeps state bucket access) and TF_VAR_budget_alert_email
+# (budget, anomaly and kill-switch emails).

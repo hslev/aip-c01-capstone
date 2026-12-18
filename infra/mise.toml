@@ -40,6 +40,14 @@ description = "tofu test (mock providers) and the prevent_destroy guard for ever
 env = { TF_DATA_DIR = ".terraform-test" }
 run = "scripts/test-all.sh"
 
+[tasks."cost-guard:reset"]
+description = "Lift the cost-guard deny from every Project-tagged role: the ONLY way back after the kill switch fired (real AWS, SSO credentials)"
+# Not offline and not part of `check`: invokes the deployed guard with
+# {"action": "reset"} and prints the released roles; exits non-zero if any
+# role still carries the deny (rerun it). Function name follows bootstrap's
+# <project>-<env>-cost-guard; MISE_ENV=dev sets TF_VAR_environment.
+run = 'uv run --frozen --package cost-guard cost-guard-reset --function-name "aip-c01-capstone-${TF_VAR_environment:-dev}-cost-guard"'
+
 [tasks.check]
 description = "Every offline IaC gate"
 depends = [":lint", ":validate", ":scan", ":test"]
