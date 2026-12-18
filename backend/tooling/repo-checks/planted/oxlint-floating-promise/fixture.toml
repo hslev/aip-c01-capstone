@@ -1,0 +1,3 @@
+why = "Type-aware Oxlint bans floating promises"
+task = "//frontend/web:lint"
+rule = "no-floating-promises"

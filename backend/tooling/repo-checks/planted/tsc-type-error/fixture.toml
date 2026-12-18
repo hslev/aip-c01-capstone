@@ -1,0 +1,3 @@
+why = "tsc type-checks the frontend in check; a type error fails it"
+task = "//frontend/web:typecheck"
+rule = "TS2322"

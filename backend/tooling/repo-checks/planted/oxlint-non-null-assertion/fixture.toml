@@ -1,0 +1,3 @@
+why = "Oxlint bans non-null assertions; narrow instead"
+task = "//frontend/web:lint"
+rule = "no-non-null-assertion"

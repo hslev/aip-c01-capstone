@@ -3,13 +3,16 @@ monorepo_root = true
 
 [monorepo]
 # One glob per area; every backend package sits at exactly backend/<group>/<package>.
-config_roots = ["backend/*/*"]
+config_roots = ["backend/*/*", "frontend/*"]
 
 [tools]
 python = "3.14.11"
 uv = "0.14.0"
 prek = "0.6.1"
 ruff = "0.17.8"
+bun = "1.4.5"
+# shadcn CLI: run `shadcn add <component>` from frontend/web to copy a component into src/shared/ui.
+"npm:shadcn" = "4.24.1"
 
 [env]
 # Interpreters come only from mise, so local and CI run the same Python.
@@ -55,5 +58,5 @@ description = "Every offline gate in the repo; for a change, run: mise run --aff
 # each package's own `check` is selected directly, so this one steps aside.
 run = '''
 if [ "${MISE_AFFECTED:-}" = 1 ]; then exit 0; fi
-exec mise run '//backend/...:check'
+exec mise run '//backend/...:check' ::: '//frontend/...:check'
 '''
