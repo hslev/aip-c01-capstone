@@ -1,0 +1,4 @@
+[tasks.test]
+run = "uv run --package claims-handling pytest -q tests"
+[tasks.lint]
+run = "uv run ruff check src tests"

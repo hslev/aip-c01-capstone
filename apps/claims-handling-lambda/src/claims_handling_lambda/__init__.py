@@ -1,5 +1,4 @@
 from capstone_platform import run_handler
-
 from claims_handling.adapters import InMemoryPublisher
 from claims_handling.application import settle
 

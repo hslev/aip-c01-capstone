@@ -9,20 +9,20 @@
         "typescript": "^5",
       },
     },
-    "frontend/api-client": {
-      "name": "@capstone/api-client",
-    },
-    "frontend/web": {
+    "apps/web": {
       "name": "@capstone/web",
       "dependencies": {
         "@capstone/api-client": "workspace:*",
       },
     },
+    "packages/api-client": {
+      "name": "@capstone/api-client",
+    },
   },
   "packages": {
-    "@capstone/api-client": ["@capstone/api-client@workspace:frontend/api-client"],
+    "@capstone/api-client": ["@capstone/api-client@workspace:packages/api-client"],
 
-    "@capstone/web": ["@capstone/web@workspace:frontend/web"],
+    "@capstone/web": ["@capstone/web@workspace:apps/web"],
 
     "acorn": ["acorn@8.16.0", "", { "bin": { "acorn": "bin/acorn" } }, "sha512-UVJyE9MttOsBQIDKw1skb9nAwQuR5wuGD3+82K6JgJlm/Y+KI92oNsMNGZCYdDsVtRHSak0pcV5Dno5+4jh9sw=="],
 

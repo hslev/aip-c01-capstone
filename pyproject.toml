@@ -7,21 +7,20 @@ requires-python = ">=3.13"
 package = false
 
 [tool.uv.workspace]
-members = ["backend/*"]
+members = ["apps/*", "packages/*"]
+exclude = ["apps/web", "packages/api-client"]
 
 [dependency-groups]
 dev = ["pytest>=8", "ruff>=0.8", "import-linter>=2.17"]
 
 [tool.importlinter]
-root_packages = ["capstone_platform", "claims_handling", "contracts", "claims_handling_tests", "capstone_platform_tests"]
+root_packages = ["capstone_platform", "claims_handling", "contracts", "claims_handling_lambda", "claims_handling_tests", "capstone_platform_tests", "claims_handling_lambda_tests"]
 include_external_packages = true
 
 [[tool.importlinter.contracts]]
 name = "claims_handling layers"
 type = "layers"
-containers = ["claims_handling"]
-layers = ["entrypoints", "adapters", "application", "domain"]
-exhaustive = true
+layers = ["claims_handling_lambda", "claims_handling.adapters", "claims_handling.application", "claims_handling.domain"]
 
 [[tool.importlinter.contracts]]
 name = "platform never imports a context or contracts"

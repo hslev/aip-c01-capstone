@@ -1,4 +1,4 @@
-from claims_handling.entrypoints import handler
+from claims_handling_lambda import handler
 
 
 def test_handler_settles():

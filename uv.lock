@@ -7,13 +7,14 @@ members = [
     "capstone-platform",
     "capstone-root",
     "claims-handling",
+    "claims-handling-lambda",
     "contracts",
 ]
 
 [[package]]
 name = "capstone-platform"
 version = "0"
-source = { editable = "backend/platform" }
+source = { editable = "packages/platform" }
 
 [[package]]
 name = "capstone-root"
@@ -39,7 +40,7 @@ dev = [
 [[package]]
 name = "claims-handling"
 version = "0"
-source = { editable = "backend/claims-handling" }
+source = { editable = "packages/claims-handling" }
 dependencies = [
     { name = "capstone-platform" },
     { name = "contracts" },
@@ -47,8 +48,23 @@ dependencies = [
 
 [package.metadata]
 requires-dist = [
-    { name = "capstone-platform", editable = "backend/platform" },
-    { name = "contracts", editable = "backend/contracts" },
+    { name = "capstone-platform", editable = "packages/platform" },
+    { name = "contracts", editable = "packages/contracts" },
+]
+
+[[package]]
+name = "claims-handling-lambda"
+version = "0"
+source = { editable = "apps/claims-handling-lambda" }
+dependencies = [
+    { name = "capstone-platform" },
+    { name = "claims-handling" },
+]
+
+[package.metadata]
+requires-dist = [
+    { name = "capstone-platform", editable = "packages/platform" },
+    { name = "claims-handling", editable = "packages/claims-handling" },
 ]
 
 [[package]]
@@ -72,7 +88,7 @@ wheels = [
 [[package]]
 name = "contracts"
 version = "0"
-source = { editable = "backend/contracts" }
+source = { editable = "packages/contracts" }
 
 [[package]]
 name = "grimp"
