@@ -1,0 +1,10 @@
+# Fast, offline pre-commit subset of `mise run check`. Install with `prek install`.
+# Hooks are `repo = "local"` and call tools through `mise x`, so the version
+# pinned in mise.toml is the only pin, whether or not the shell is mise-activated.
+
+[[repos]]
+repo = "local"
+hooks = [
+  { id = "ruff-check", name = "ruff check", language = "system", entry = "mise x -- ruff check --no-fix --force-exclude", types = ["python"] },
+  { id = "ruff-format", name = "ruff format", language = "system", entry = "mise x -- ruff format --check --force-exclude", types = ["python"] },
+]
