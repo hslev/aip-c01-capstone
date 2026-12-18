@@ -1,0 +1,4 @@
+[tasks.test]
+run = "echo 'infra: tofu test would run here'"
+[tasks.lint]
+run = "echo 'infra: tofu fmt/validate + tflint would run here'"

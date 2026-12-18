@@ -1,8 +1,8 @@
-# PROTOTYPE (wayfinder #30), throwaway: variant A, by language
+# PROTOTYPE (wayfinder #30), throwaway: variant B, by context
 monorepo_root = true
 
 [monorepo]
-config_roots = ["backend/*", "frontend/*", "infra"]
+config_roots = ["contexts/*/*", "shared/*", "frontend/*", "infra"]
 
 [tools]
 python = "3.13"
@@ -30,4 +30,4 @@ description = "lint every package + boundary contracts"
 depends = ["//...:lint", "boundaries"]
 
 [tasks.boundaries]
-run = 'PYTHONPATH="$(printf "%s:" backend/*/tests)" uv run --all-packages lint-imports'
+run = 'PYTHONPATH="$(printf "%s:" contexts/*/service/tests shared/*/tests)" uv run --all-packages lint-imports'

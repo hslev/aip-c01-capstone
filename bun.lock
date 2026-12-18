@@ -9,18 +9,18 @@
         "typescript": "^5",
       },
     },
-    "frontend/api-client": {
-      "name": "@capstone/api-client",
-    },
     "frontend/web": {
       "name": "@capstone/web",
       "dependencies": {
         "@capstone/api-client": "workspace:*",
       },
     },
+    "shared/api-client": {
+      "name": "@capstone/api-client",
+    },
   },
   "packages": {
-    "@capstone/api-client": ["@capstone/api-client@workspace:frontend/api-client"],
+    "@capstone/api-client": ["@capstone/api-client@workspace:shared/api-client"],
 
     "@capstone/web": ["@capstone/web@workspace:frontend/web"],
 

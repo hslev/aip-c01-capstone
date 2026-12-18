@@ -7,7 +7,7 @@ requires-python = ">=3.13"
 package = false
 
 [tool.uv.workspace]
-members = ["backend/*"]
+members = ["contexts/*/service", "shared/platform", "shared/contracts"]
 
 [dependency-groups]
 dev = ["pytest>=8", "ruff>=0.8", "import-linter>=2.17"]
