@@ -13,6 +13,7 @@ ruff = "0.17.8"
 ty = "1.5.0"
 betterleaks = "2.0.3"
 zizmor = "1.33.1"
+osv-scanner = "2.7.1"
 opentofu = "1.13.11"
 tflint = "0.66.0"
 trivy = "0.77.0"
@@ -109,6 +110,29 @@ exec mise run '//backend/...:check' ::: '//frontend/...:check' ::: '//infra:chec
 [tasks.scan-secrets]
 description = "Betterleaks over the working tree; any finding fails (#32)"
 run = "betterleaks fs --no-banner --no-color ."
+
+# CI-only gates (#26, #32): they need full history or the network, so they sit
+# outside `check` and prek. Runnable locally with the same command CI uses.
+[tasks."scan-secrets:history"]
+description = "Betterleaks over every commit in git history; any finding fails (CI)"
+# Same .betterleaks.toml (via BETTERLEAKS_CONFIG): the planted fixtures' fake
+# secrets are committed, and only its prefilter hides them.
+run = "betterleaks git --no-banner --no-color ."
+
+[tasks.audit]
+description = "uv audit + bun audit over the lockfiles; any advisory fails (CI, weekly)"
+# Stricter than #32's threshold (no-fix advisories below HIGH should pass):
+# uv's JSON carries fix_versions but no severity, so the split can't be made
+# from tool output. Exceptions: `--ignore <id>` here, with a reason + expiry.
+run = ["uv audit --locked --preview-features audit-command", "bun audit"]
+
+[tasks."zizmor:online"]
+description = "zizmor with online audits (needs GH_TOKEN); medium severity and up fails (CI)"
+run = "zizmor --min-severity medium .github"
+
+[tasks.osv-scan]
+description = "osv-scanner over uv.lock and bun.lock (weekly CI backstop)"
+run = "osv-scanner scan source --lockfile uv.lock --lockfile bun.lock"
 
 [tasks.zizmor]
 description = "zizmor offline over GitHub workflows; medium severity and up fails (#32)"

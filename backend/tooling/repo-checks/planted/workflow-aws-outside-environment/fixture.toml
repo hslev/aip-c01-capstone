@@ -1,0 +1,3 @@
+why = "the workflow guard fails a PR-style job that can mint an OIDC token without a dev-* environment"
+task = "//backend/tooling/repo-checks:guard"
+rule = "workflow-aws-outside-environment"

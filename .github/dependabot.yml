@@ -1,0 +1,43 @@
+# Version updates wait 7 days after a release, matching uv `exclude-newer` and
+# bun `minimumReleaseAge` (#32): a bump Dependabot proposes is one the lockfile
+# tools will accept. Security updates ignore the cooldown.
+version: 2
+
+updates:
+  - package-ecosystem: uv
+    directory: /
+    schedule:
+      interval: weekly
+    cooldown:
+      default-days: 7
+
+  - package-ecosystem: bun
+    directory: /
+    schedule:
+      interval: weekly
+    cooldown:
+      default-days: 7
+
+  # Also bumps .github/workflows/actions.lock (gh actions-lock).
+  - package-ecosystem: github-actions
+    directory: /
+    schedule:
+      interval: weekly
+    cooldown:
+      default-days: 7
+
+  # Floci, pgvector and Ryuk pins; a bump must pass `integration` (#29).
+  - package-ecosystem: docker-compose
+    directory: /
+    schedule:
+      interval: weekly
+    cooldown:
+      default-days: 7
+
+  - package-ecosystem: opentofu
+    directories:
+      - /infra/stacks/*
+    schedule:
+      interval: weekly
+    cooldown:
+      default-days: 7
