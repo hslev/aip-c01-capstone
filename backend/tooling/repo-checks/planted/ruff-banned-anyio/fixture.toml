@@ -1,0 +1,3 @@
+why = "Ruff TID251 bans importing anyio; stdlib asyncio is the house API"
+task = "//backend/claims-handling/core:lint"
+rule = "TID251"

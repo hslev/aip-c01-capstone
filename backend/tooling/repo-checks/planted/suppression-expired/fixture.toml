@@ -1,0 +1,3 @@
+why = "The suppression guard fails on a suppression past its expiry date"
+task = "//backend/tooling/repo-checks:guard"
+rule = "suppression-expired"

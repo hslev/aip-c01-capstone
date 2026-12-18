@@ -39,7 +39,8 @@ class PlantedViolation:
     def run_hook(self) -> RunResult:
         """Stage this fixture's files in a scratch git repo and run its prek hook."""
         if self.hook is None:
-            raise ValueError(f"fixture {self.name} names no hook")
+            msg = f"fixture {self.name} names no hook"
+            raise ValueError(msg)
         with scratch_repo(committed=True) as repo:
             repo.overlay(self.files)
             return repo.run_hook(self.hook)

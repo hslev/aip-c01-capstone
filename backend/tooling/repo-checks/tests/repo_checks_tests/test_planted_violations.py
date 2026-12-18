@@ -12,6 +12,7 @@ from repo_checks.planted import PlantedViolation, all_planted_violations
 def test_planted_violation_fails_its_gate_naming_the_rule(
     violation: PlantedViolation,
 ) -> None:
+    """The fixture's gate exits non-zero and its output names the rule."""
     result = violation.run()
 
     assert result.exit_code != 0, result.output
@@ -26,6 +27,7 @@ def test_planted_violation_fails_its_gate_naming_the_rule(
 def test_planted_violation_fails_its_pre_commit_hook_naming_the_rule(
     violation: PlantedViolation,
 ) -> None:
+    """The fixture's prek hook rejects the staged files and names the rule."""
     result = violation.run_hook()
 
     assert result.exit_code != 0, result.output

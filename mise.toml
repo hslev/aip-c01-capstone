@@ -10,6 +10,7 @@ python = "3.14.11"
 uv = "0.14.0"
 prek = "0.6.1"
 ruff = "0.17.8"
+ty = "1.5.0"
 betterleaks = "2.0.3"
 zizmor = "1.33.1"
 
@@ -41,7 +42,10 @@ description = "Run this package's unit tests"
 run = "uv run --frozen --all-packages pytest"
 
 [monorepo.task_defaults.typecheck]
-description = "Type-check this package (wired by #45)"
+description = "Type-check this package"
+# ty reads the root ty.toml (all rules are errors); `uv run` syncs the venv it
+# resolves imports from; `.` limits the check to this package.
+run = "uv run --frozen --all-packages ty check ."
 
 [monorepo.task_defaults.build]
 description = "Build this package's deployable artefact (deployables only)"

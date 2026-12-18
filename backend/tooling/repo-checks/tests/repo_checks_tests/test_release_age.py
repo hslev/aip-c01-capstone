@@ -6,12 +6,15 @@ the check runs offline and does not depend on what PyPI published this week.
 
 import json
 import threading
-from collections.abc import Iterator
 from contextlib import contextmanager
 from datetime import UTC, datetime, timedelta
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
+from typing import TYPE_CHECKING, override
 
 from repo_checks.scratch import scratch_repo
+
+if TYPE_CHECKING:
+    from collections.abc import Generator
 
 _PACKAGE = "planted-fresh-package"
 _JSON = "application/vnd.pypi.simple.v1+json"
@@ -26,7 +29,7 @@ def _wheel(version: str) -> str:
 
 
 @contextmanager
-def _index(uploaded: dict[str, datetime]) -> Iterator[str]:
+def _index(uploaded: dict[str, datetime]) -> Generator[str]:
     """Serve ``_PACKAGE`` with one wheel per version, uploaded at the given time."""
 
     class Handler(BaseHTTPRequestHandler):
@@ -60,6 +63,7 @@ def _index(uploaded: dict[str, datetime]) -> Iterator[str]:
             self.end_headers()
             self.wfile.write(body)
 
+        @override
         def log_message(self, format: str, *args: object) -> None:
             pass
 
@@ -74,6 +78,7 @@ def _index(uploaded: dict[str, datetime]) -> Iterator[str]:
 
 
 def test_uv_refuses_a_version_uploaded_inside_the_release_age() -> None:
+    """The fresh release is skipped; the 30-day-old one resolves."""
     now = datetime.now(UTC)
     uploads = {"1.0": now - timedelta(days=30), "2.0": now - timedelta(days=1)}
 

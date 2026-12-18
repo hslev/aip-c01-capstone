@@ -10,12 +10,24 @@ import os
 import shutil
 import subprocess
 import tempfile
-from collections.abc import Iterator
 from contextlib import contextmanager
 from dataclasses import dataclass
 from pathlib import Path
+from typing import TYPE_CHECKING
+
+if TYPE_CHECKING:
+    from collections.abc import Generator
 
 _TASK_TIMEOUT_SECONDS = 600
+
+
+def _executable(name: str) -> str:
+    """Absolute path of a tool on PATH (mise puts the pinned ones there)."""
+    path = shutil.which(name)
+    if path is None:
+        msg = f"{name} is not on PATH; run inside the mise environment"
+        raise FileNotFoundError(msg)
+    return path
 
 
 @dataclass(frozen=True, slots=True)
@@ -42,7 +54,7 @@ class ScratchRepo:
 
     def run_command(self, *command: str, stdin: str | None = None) -> RunResult:
         """Run any command in the scratch repo, outside the outer mise context."""
-        completed = subprocess.run(
+        completed = subprocess.run(  # noqa: S603 -- fixed argv from this module, no shell (expires 2027-06-30)
             command,
             input=stdin,
             cwd=self.path,
@@ -83,7 +95,7 @@ class ScratchRepo:
 
 
 @contextmanager
-def scratch_repo(*, committed: bool = False) -> Iterator[ScratchRepo]:
+def scratch_repo(*, committed: bool = False) -> Generator[ScratchRepo]:
     """Yield a scratch copy of the repo.
 
     With ``committed``, the copy is a git repo whose only commit holds it all.
@@ -97,8 +109,8 @@ def scratch_repo(*, committed: bool = False) -> Iterator[ScratchRepo]:
 
 
 def _repo_root() -> Path:
-    out = subprocess.run(
-        ["git", "rev-parse", "--show-toplevel"],
+    out = subprocess.run(  # noqa: S603 -- fixed argv from this module, no shell (expires 2027-06-30)
+        [_executable("git"), "rev-parse", "--show-toplevel"],
         cwd=Path(__file__).parent,
         capture_output=True,
         text=True,
@@ -108,8 +120,15 @@ def _repo_root() -> Path:
 
 
 def _copy_working_tree(source: Path, target: Path) -> None:
-    listed = subprocess.run(
-        ["git", "ls-files", "-z", "--cached", "--others", "--exclude-standard"],
+    listed = subprocess.run(  # noqa: S603 -- fixed argv from this module, no shell (expires 2027-06-30)
+        [
+            _executable("git"),
+            "ls-files",
+            "-z",
+            "--cached",
+            "--others",
+            "--exclude-standard",
+        ],
         cwd=source,
         capture_output=True,
         check=True,
@@ -121,7 +140,7 @@ def _copy_working_tree(source: Path, target: Path) -> None:
         dst = target / relative
         dst.parent.mkdir(parents=True, exist_ok=True)
         if src.is_symlink():
-            dst.symlink_to(os.readlink(src))
+            dst.symlink_to(src.readlink())
         else:
             shutil.copy2(src, dst)
 
@@ -144,8 +163,8 @@ def _commit_everything(path: Path) -> None:
 
 
 def _git(path: Path, *args: str) -> None:
-    subprocess.run(
-        ["git", *args],
+    subprocess.run(  # noqa: S603 -- fixed argv from this module, no shell (expires 2027-06-30)
+        [_executable("git"), *args],
         cwd=path,
         env=_without_git_context(),
         check=True,

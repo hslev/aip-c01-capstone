@@ -4,6 +4,7 @@ from repo_checks.scratch import scratch_repo
 
 
 def test_change_in_platform_selects_platform_and_both_context_cores() -> None:
+    """Both cores depend on platform, so both are re-checked."""
     with scratch_repo(committed=True) as repo:
         changed = (
             repo.path / "backend/shared/platform/src/capstone_platform/__init__.py"
@@ -22,6 +23,7 @@ def test_change_in_platform_selects_platform_and_both_context_cores() -> None:
 
 
 def test_change_in_one_context_core_leaves_the_other_context_alone() -> None:
+    """Contexts are independent, so neither re-checks the other."""
     with scratch_repo(committed=True) as repo:
         changed = (
             repo.path / "backend/claims-handling/core/src/claims_handling/__init__.py"
@@ -37,6 +39,7 @@ def test_change_in_one_context_core_leaves_the_other_context_alone() -> None:
 
 
 def test_change_in_any_package_runs_the_import_graph_gate() -> None:
+    """import-linter checks one repo-wide graph, so any package change runs it."""
     with scratch_repo(committed=True) as repo:
         changed = (
             repo.path

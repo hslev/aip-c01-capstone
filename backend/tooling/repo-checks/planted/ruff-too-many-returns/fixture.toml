@@ -1,0 +1,3 @@
+why = "Ruff complexity rules are errors: a function with seven returns fails"
+task = "//backend/claims-handling/core:lint"
+rule = "PLR0911"

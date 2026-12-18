@@ -50,10 +50,27 @@ Each rule below is an import-linter contract in the root `pyproject.toml`, named
 
 ## Python
 
-- Code passes `ruff check` and `ruff format --check` with the root config.
+- Code passes `ruff check` and `ruff format --check` with the root `ruff.toml`, the only Ruff config.
   *Why:* one style and one rule set across packages. [tool: Ruff in `check` and prek]
+- Ruff selects exactly the agreed stable codes `E W F I N UP B A C4 C90 DTZ T20 PT RET SIM TID TC ARG PTH ERA PL RUF ASYNC S BLE TRY EM G FBT PERF D ANN PGH`, never `ALL`, never `preview`.
+  *Why:* explicit stable codes mean a Ruff upgrade never changes the rules silently. [tool: config guard]
+- The only per-file ignore is `S101` in `backend/*/*/tests/**`; no `ignore`/`extend-ignore`; no nested `ruff.toml` or `[tool.ruff]`.
+  *Why:* every other exception is an inline, expiring suppression that review can see. [tool: config guard]
+- Line length 88; Google-style docstrings on public modules, classes and functions (tests included); `_internal/` and `_`-prefixed modules are exempt.
+  *Why:* docstrings say *what* and *why* at the interface; types already say the rest. [tool: Ruff `D`, config guard]
+- Complexity limits stay at Ruff's defaults and fail the build: `C901` (10), `PLR0911` (6 returns), `PLR0912` (12 branches), `PLR0915` (50 statements). No module-length cap.
+  *Why:* small functions without pushing shallow module splits (#38). [tool: Ruff, config guard]
+- Never import `anyio`, Powertools `Tracer`/`aws_lambda_powertools.tracing` or `aws_xray_sdk`.
+  *Why:* stdlib asyncio is the house async API; tracing is OpenTelemetry. [tool: Ruff `TID251`]
+- No `unittest.mock`; use an in-memory fake. An unavoidable third-party edge may suppress `TID251` inline with its reason.
+  *Why:* mocks drift from real behaviour; fakes are shared and kept honest (#33). [tool: Ruff `TID251` + suppression guard]
+- ty passes with every rule an error (`ty.toml`: `[rules] all = "error"`, no overrides, no nested ty config).
+  *Why:* type errors block the build, not just the editor. [tool: ty in `typecheck`, prek, config guard]
+- Every inline suppression names its rule, a reason and an expiry date: `# noqa: S603 -- <why> (expires YYYY-MM-DD)`, same for `# ty: ignore[<rule>]`. It is valid through that date. Blanket `# noqa`/`# type: ignore` are banned.
+  *Why:* exceptions can't become permanent; renewing one is a visible decision. [tool: suppression guard, Ruff `PGH`, `RUF100`]
 - Every tool is pinned to an exact version in `mise.toml` or `uv.lock`.
   *Why:* local machines and CI run the same binaries. [review]
+- Fallback if ty fails us: Pyrefly. [review]
 
 ## TypeScript
 
