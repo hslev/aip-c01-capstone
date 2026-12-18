@@ -155,7 +155,14 @@ Named fallback: an allowlist script over `source =` lines if tflint-ruleset-opa 
 
 ## Contracts
 
-<!-- Filled by the contracts ticket. -->
+- `contracts` holds only cross-context events: one module per event, frozen Pydantic models with `extra="ignore"`, the version in the class name (`ClaimSettledV1`) and a `schema_version: Literal[N]` const. Each model is listed in `contracts.EVENT_SCHEMAS`.
+  *Why:* events are a fact, consumers are tolerant readers, and the registry is what `gen` exports (#41). [review]
+- Contract fields are JSON-native only; money is integer `*_cents`, never `Decimal` or `float`.
+  *Why:* `Decimal` constraints vanish from the exported schema, so it would lie. [tool: contracts test "validation schema equals serialization schema"]
+- Every generated artefact is committed and has a mise `gen` task; never hand-edit one.
+  *Why:* reviewers and consumers read the committed file, so it must match its source. [tool: `//:gen-check` in `check`]
+- Within a version, schema changes are additive only (new optional fields); a breaking change is a new version file, dual-published until consumers move.
+  *Why:* context stacks deploy independently, so a removed or narrowed field breaks a consumer silently. [tool: `//:compat-check` (oasdiff `--fail-on WARN` vs the merge-base), CI only]
 
 ## Cost
 

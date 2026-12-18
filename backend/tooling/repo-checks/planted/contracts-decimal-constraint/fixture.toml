@@ -1,0 +1,3 @@
+why = "A Decimal constraint vanishes from the serialization schema, so the committed schema would lie"
+task = "//backend/shared/contracts:test"
+rule = "test_validation_schema_equals_serialization_schema"
