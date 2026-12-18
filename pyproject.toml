@@ -9,18 +9,5 @@ dev = ["pytest==9.2.0"]
 [tool.uv]
 required-version = "==0.14.0"
 
-[tool.ruff]
-target-version = "py314"
-line-length = 88
-# First-party detection for isort, one glob per layer.
-src = ["backend/*/*/src", "backend/*/*/tests"]
-# Planted-violation fixtures are broken on purpose; the harness copies them into
-# a scratch repo where they are linted at their real paths.
-extend-exclude = ["backend/tooling/repo-checks/planted"]
-
-[tool.ruff.lint]
-# Placeholder select; #45 replaces it with the agreed list and its config guard.
-select = ["E", "F", "I", "B", "UP"]
-
 [tool.pytest]
 addopts = ["-ra"]

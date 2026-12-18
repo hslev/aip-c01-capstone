@@ -7,4 +7,8 @@ repo = "local"
 hooks = [
   { id = "ruff-check", name = "ruff check", language = "system", entry = "mise x -- ruff check --no-fix --force-exclude", types = ["python"] },
   { id = "ruff-format", name = "ruff format", language = "system", entry = "mise x -- ruff format --check --force-exclude", types = ["python"] },
+  # ty is fast enough to check the whole workspace, which covers every changed
+  # package and its dependents; the root ty.toml excludes planted fixtures.
+  { id = "ty", name = "ty check", language = "system", entry = "mise x -- uv run --frozen --all-packages ty check", types = ["python"], pass_filenames = false },
+  { id = "config-guards", name = "config and suppression guards", language = "system", entry = "mise run //backend/tooling/repo-checks:guard", files = '(\.py|(^|/)(ruff|ty|pyproject)\.toml)$', pass_filenames = false },
 ]

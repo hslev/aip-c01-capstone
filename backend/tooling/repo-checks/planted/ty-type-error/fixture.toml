@@ -1,0 +1,3 @@
+why = "ty runs in check and fails on a type error"
+task = "//backend/claims-handling/core:typecheck"
+rule = "invalid-assignment"

@@ -12,6 +12,7 @@ from repo_checks.planted import PlantedViolation, all_planted_violations
 def test_planted_violation_fails_its_gate_naming_the_rule(
     violation: PlantedViolation,
 ) -> None:
+    """The fixture's gate exits non-zero and its output names the rule."""
     result = violation.run()
 
     assert result.exit_code != 0, result.output

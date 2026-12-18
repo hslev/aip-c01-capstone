@@ -3,4 +3,5 @@
 [tasks]
 fmt = {}
 lint = {}
+typecheck = {}
 check = {}
