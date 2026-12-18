@@ -8,7 +8,7 @@ fixtures' fake secrets are in history too.
 import pytest
 
 from repo_checks.repo import repo_root
-from repo_checks.scratch import ScratchRepo, scratch_repo
+from repo_checks.scratch import scratch_repo
 
 # Drives mise, git and Betterleaks in a scratch repo: well past the 1 s unit budget.
 pytestmark = pytest.mark.timeout(600)
@@ -20,28 +20,6 @@ _LEAK = (
     / "backend/tooling/repo-checks/planted/betterleaks-fake-secret/files"
     / "backend/shared/platform/src/capstone_platform/planted_settings.py"
 )
-
-
-def _commit(repo: ScratchRepo, message: str) -> None:
-    for command in (
-        ("git", "add", "-A"),
-        (
-            "git",
-            "-c",
-            "user.name=scratch",
-            "-c",
-            "user.email=scratch@example.invalid",
-            "-c",
-            "commit.gpgsign=false",
-            "commit",
-            "-q",
-            "--no-verify",
-            "-m",
-            message,
-        ),
-    ):
-        result = repo.run_command(*command)
-        assert result.exit_code == 0, result.output
 
 
 def test_clean_history_passes_despite_the_planted_fixtures() -> None:
@@ -57,9 +35,9 @@ def test_a_secret_deleted_in_a_later_commit_still_fails() -> None:
     with scratch_repo(committed=True) as repo:
         leak = repo.path / "backend/claims-handling/core/src/claims_handling/leak.py"
         leak.write_text(_LEAK.read_text())
-        _commit(repo, "leak")
+        repo.commit("leak")
         leak.unlink()
-        _commit(repo, "remove the leak")
+        repo.commit("remove the leak")
 
         result = repo.run("scan-secrets:history")
 

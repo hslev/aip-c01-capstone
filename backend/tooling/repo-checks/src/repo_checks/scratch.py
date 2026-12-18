@@ -15,10 +15,20 @@ from dataclasses import dataclass
 from pathlib import Path
 from typing import TYPE_CHECKING
 
+from repo_checks.repo import repo_root
+
 if TYPE_CHECKING:
     from collections.abc import Generator, Mapping
 
 _TASK_TIMEOUT_SECONDS = 600
+_IDENTITY = (
+    "-c",
+    "user.name=scratch",
+    "-c",
+    "user.email=scratch@example.invalid",
+    "-c",
+    "commit.gpgsign=false",
+)
 
 
 def _executable(name: str) -> str:
@@ -71,6 +81,11 @@ class ScratchRepo:
         )
         return RunResult(completed.returncode, completed.stdout + completed.stderr)
 
+    def commit(self, message: str) -> None:
+        """Stage every change and commit it with a throwaway identity."""
+        _git(self.path, "add", "-A")
+        _git(self.path, *_IDENTITY, "commit", "-q", "--no-verify", "-m", message)
+
     def run_hook(self, hook: str) -> RunResult:
         """Stage every change and run one prek hook on the staged files."""
         _git(self.path, "add", "-A")
@@ -91,8 +106,8 @@ class ScratchRepo:
     def _env(self) -> dict[str, str]:
         env = {
             key: value
-            for key, value in os.environ.items()
-            if not key.startswith(("MISE_", "GIT_")) and key != "VIRTUAL_ENV"
+            for key, value in _without_git_context().items()
+            if not key.startswith("MISE_") and key != "VIRTUAL_ENV"
         }
         env["MISE_TRUSTED_CONFIG_PATHS"] = str(self.path)
         env["MISE_YES"] = "1"
@@ -100,28 +115,20 @@ class ScratchRepo:
 
 
 @contextmanager
-def scratch_repo(*, committed: bool = False) -> Generator[ScratchRepo]:
-    """Yield a scratch copy of the repo.
+def scratch_repo(
+    *, committed: bool = False, source: Path | None = None
+) -> Generator[ScratchRepo]:
+    """Yield a scratch copy of the repo (or of the git work tree at ``source``).
 
     With ``committed``, the copy is a git repo whose only commit holds it all.
     """
     with tempfile.TemporaryDirectory(prefix="scratch-repo-") as tmp:
         repo = ScratchRepo(Path(tmp) / "repo")
-        _copy_working_tree(_repo_root(), repo.path)
+        _copy_working_tree(source or repo_root(), repo.path)
         if committed:
-            _commit_everything(repo.path)
+            _git(repo.path, "init", "-q", "-b", "main")
+            repo.commit("scratch")
         yield repo
-
-
-def _repo_root() -> Path:
-    out = subprocess.run(  # noqa: S603 -- fixed argv from this module, no shell (expires 2027-06-30)
-        [_executable("git"), "rev-parse", "--show-toplevel"],
-        cwd=Path(__file__).parent,
-        capture_output=True,
-        text=True,
-        check=True,
-    )
-    return Path(out.stdout.strip())
 
 
 def _copy_working_tree(source: Path, target: Path) -> None:
@@ -142,29 +149,14 @@ def _copy_working_tree(source: Path, target: Path) -> None:
         src = source / relative
         if not src.exists() and not src.is_symlink():
             continue  # deleted in the working tree but still in the index
+        if relative.endswith("/"):
+            continue  # an untracked nested git repo: not part of this tree
         dst = target / relative
         dst.parent.mkdir(parents=True, exist_ok=True)
         if src.is_symlink():
             dst.symlink_to(src.readlink())
         else:
             shutil.copy2(src, dst)
-
-
-def _commit_everything(path: Path) -> None:
-    identity = [
-        "-c",
-        "user.name=scratch",
-        "-c",
-        "user.email=scratch@example.invalid",
-        "-c",
-        "commit.gpgsign=false",
-    ]
-    for command in (
-        ["init", "-q", "-b", "main"],
-        ["add", "-A"],
-        [*identity, "commit", "-q", "--no-verify", "-m", "scratch"],
-    ):
-        _git(path, *command)
 
 
 def _git(path: Path, *args: str) -> None:
