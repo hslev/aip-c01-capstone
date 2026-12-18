@@ -8,5 +8,5 @@
     // `oxfmt-unsorted-cn` planted fixture guards it.
     "stylesheet": "./src/styles/app.css"
   },
-  "ignorePatterns": ["dist/**", "components.json"]
+  "ignorePatterns": ["dist/**", "test-results/**", "components.json"]
 }

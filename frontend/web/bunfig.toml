@@ -1,0 +1,8 @@
+# `bun test` settings for this package (#50). Bun reads bunfig.toml from the
+# working directory only, so the root file's [test] section would never apply
+# here. Install settings stay in the root bunfig.toml.
+[test]
+# A DOM (happy-dom) and Testing Library cleanup before any test file loads.
+preload = ["./test/setup.ts"]
+# Playwright journeys live in e2e/ and run under `bunx --bun playwright test`.
+pathIgnorePatterns = ["e2e/**"]
