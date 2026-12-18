@@ -11,3 +11,6 @@ agents.lock
 __pycache__/
 .pytest_cache/
 .ruff_cache/
+
+# Local agent worktrees (Claude Code)
+.claude/worktrees/
