@@ -12,6 +12,7 @@ members = [
     "claimgen",
     "claims-handling",
     "contracts",
+    "cost-guard",
     "evals",
     "portfolio-analytics",
     "repo-checks",
@@ -31,6 +32,7 @@ dev = [
     { name = "pytest-socket", specifier = "==0.8.1" },
     { name = "pytest-timeout", specifier = "==2.4.0" },
     { name = "pytest-xdist", specifier = "==3.9.0" },
+    { name = "types-boto3", extras = ["iam"], specifier = "==1.44.23" },
 ]
 
 [[package]]
@@ -108,6 +110,15 @@ dependencies = [
 sdist = { url = "https://files.pythonhosted.org/packages/7a/a0/ae8430c1282830e1e8dc23f34f56b15325389fec8ee0e975b44513c1b576/botocore-1.44.23.tar.gz", hash = "sha256:839b05f77d46b7c2fda003c7274ae55bc3751516ad6213b707abf1687c3a6f4b", size = 17889125, upload-time = "2026-12-10T20:18:18.268Z" }
 wheels = [
     { url = "https://files.pythonhosted.org/packages/60/8a/c4f06447ec238413a350937f96ad88bd00f2b820a70a0e5a98f7a6f9f7b5/botocore-1.44.23-py3-none-any.whl", hash = "sha256:881ae605df66fd9e45da8c8147ca20807a553bdf253da7432321db5c51b4bac8", size = 17595107, upload-time = "2026-12-10T20:18:14.812Z" },
+]
+
+[[package]]
+name = "botocore-stubs"
+version = "1.43.126"
+source = { registry = "https://pypi.org/simple" }
+sdist = { url = "https://files.pythonhosted.org/packages/8c/7a/717e3dec2e4721f76621ddb397b4035ec1aff0c174b80f5c439512a352e9/botocore_stubs-1.43.126.tar.gz", hash = "sha256:15b14ba9066f6eec50a5861407fede151b4395e986036c8d564f4b908835f820", size = 42882, upload-time = "2026-11-06T22:57:14.723Z" }
+wheels = [
+    { url = "https://files.pythonhosted.org/packages/66/23/10b0f6ce12d3d85cfaf24d2e420f76e8e744970289e447d43846e51db32d/botocore_stubs-1.43.126-py3-none-any.whl", hash = "sha256:07f1b96c89d787b95ebf0cc5f22fc2b7f61c179e704c289b377505d8d61d5d49", size = 67248, upload-time = "2026-11-06T22:57:12.732Z" },
 ]
 
 [[package]]
@@ -286,6 +297,21 @@ wheels = [
 name = "contracts"
 version = "0.0.0"
 source = { editable = "backend/shared/contracts" }
+
+[[package]]
+name = "cost-guard"
+version = "0.0.0"
+source = { editable = "backend/tooling/cost-guard" }
+dependencies = [
+    { name = "boto3" },
+    { name = "capstone-platform" },
+]
+
+[package.metadata]
+requires-dist = [
+    { name = "boto3" },
+    { name = "capstone-platform", editable = "backend/shared/platform" },
+]
 
 [[package]]
 name = "coverage"
@@ -1384,6 +1410,42 @@ dependencies = [
 sdist = { url = "https://files.pythonhosted.org/packages/83/d3/803453b36afefb7c2bb238361cd4ae6125a569b4db67cd9e79846ba2d68c/sympy-1.14.0.tar.gz", hash = "sha256:d3d3fe8df1e5a0b42f0e7bdf50541697dbe7d23746e894990c030e2b05e72517", size = 7793921, upload-time = "2025-04-27T18:05:01.611Z" }
 wheels = [
     { url = "https://files.pythonhosted.org/packages/a2/09/77d55d46fd61b4a135c444fc97158ef34a095e5681d0a6c10b75bf356191/sympy-1.14.0-py3-none-any.whl", hash = "sha256:e091cc3e99d2141a0ba2847328f5479b05d94a6635cb96148ccb3f34671bd8f5", size = 6299353, upload-time = "2025-04-27T18:04:59.103Z" },
+]
+
+[[package]]
+name = "types-boto3"
+version = "1.44.23"
+source = { registry = "https://pypi.org/simple" }
+dependencies = [
+    { name = "botocore-stubs" },
+    { name = "types-s3transfer" },
+]
+sdist = { url = "https://files.pythonhosted.org/packages/b9/07/97e892009ef3689c1c598aa0019caedb68aefa3f6513d76704b266785672/types_boto3-1.44.23.tar.gz", hash = "sha256:d7f1e6d1939a7f58a94aade33d09ab9c68991c7e70f44a21696e2c47ebf4d3a7", size = 109753, upload-time = "2026-12-11T09:44:43.876Z" }
+wheels = [
+    { url = "https://files.pythonhosted.org/packages/04/29/ad6a465d9c0d4623a32ad29bc54dc3d464599019aeeff618b8776ddac862/types_boto3-1.44.23-py3-none-any.whl", hash = "sha256:d69656202b8b0d45d666c13b5c77518f2bb97d9e9cf2445b7ea9b657bf4669f9", size = 74065, upload-time = "2026-12-11T09:44:39.197Z" },
+]
+
+[package.optional-dependencies]
+iam = [
+    { name = "types-boto3-iam" },
+]
+
+[[package]]
+name = "types-boto3-iam"
+version = "1.44.20"
+source = { registry = "https://pypi.org/simple" }
+sdist = { url = "https://files.pythonhosted.org/packages/7e/3e/ddee8d0ec1834d01e19cb41d4aaa165dd101cf6d3d87a3e6f96434627741/types_boto3_iam-1.44.20.tar.gz", hash = "sha256:764ac451e35262ecf36d45722a2b0ebc7ed4e364738043d126d15967d5b05865", size = 100759, upload-time = "2026-12-08T03:45:58.651Z" }
+wheels = [
+    { url = "https://files.pythonhosted.org/packages/9b/8c/c3aa5e22244e4bf0de9d01093bebfd08be854c9b91be83e5ba0514b6af22/types_boto3_iam-1.44.20-py3-none-any.whl", hash = "sha256:614278646e976228529aa887f5a96331d90944acc48eaa8c21038d5012cb45ce", size = 106895, upload-time = "2026-12-08T03:45:56.227Z" },
+]
+
+[[package]]
+name = "types-s3transfer"
+version = "0.19.3"
+source = { registry = "https://pypi.org/simple" }
+sdist = { url = "https://files.pythonhosted.org/packages/89/b2/4f2d72b5d234c81caa07dee688cacee2c8dc5bd793e9ae70a573f00d6425/types_s3transfer-0.19.3.tar.gz", hash = "sha256:99422ef028a5f854cd92d1e72cf4208bd0569f68a87936ca02fb9f91a68cdcd3", size = 13780, upload-time = "2026-10-20T02:24:19.016Z" }
+wheels = [
+    { url = "https://files.pythonhosted.org/packages/f5/98/972fa03c9a6e1cc9184a28ea0354af50a6764bb172fe2d0751798a295f07/types_s3transfer-0.19.3-py3-none-any.whl", hash = "sha256:6843143f3b79e3cb73e58b6f45738e28e88d9f681fd32cc5ef7fa16f0c193356", size = 19476, upload-time = "2026-10-20T02:24:17.682Z" },
 ]
 
 [[package]]

@@ -12,6 +12,9 @@ __pycache__/
 .pytest_cache/
 .ruff_cache/
 
+# Deployable zips written by `mise run //<pkg>:build`
+dist/
+
 # Local agent worktrees (Claude Code)
 .claude/worktrees/
 
