@@ -105,7 +105,7 @@ description = "Every offline gate in the repo; for a change, run: mise run --aff
 # Root-only gates (whole-tree scans) are root tasks, so `depends` is safe here.
 # gen-check is a dependency of the contracts package's `check` instead, so a
 # contracts-only change runs it under --affected too.
-depends = ["scan-secrets", "zizmor", "check-agent-docs"]
+depends = ["scan-secrets", "zizmor", "check-agent-docs", "lint-root"]
 run = '''
 if [ "${MISE_AFFECTED:-}" = 1 ]; then exit 0; fi
 exec mise run '//backend/...:check' ::: '//frontend/...:check' ::: '//infra:check'
@@ -118,6 +118,15 @@ description = "No-op anchor: every project `check` depends on it, so a root-file
 # out to the other projects. It does select every task whose `depends` reach
 # an affected task, so each project's `check` depends on this root task.
 run = "true"
+
+[tasks.lint-root]
+description = "Ruff + ty over root-level Python files (conftest.py), which sit outside every package"
+# Package lint/typecheck run from their own dirs, so nothing else sees these.
+run = [
+  "ruff check --no-fix ./*.py",
+  "ruff format --check ./*.py",
+  "uv run --frozen --all-packages ty check ./*.py",
+]
 
 [tasks.scan-secrets]
 description = "Betterleaks over the working tree; any finding fails (#32)"
