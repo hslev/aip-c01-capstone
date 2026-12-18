@@ -5,3 +5,9 @@ agents.lock
 
 # Local exam-coverage tracker (AIP-C01), never versioned
 .study/
+
+# Local Python environment and caches
+.venv/
+__pycache__/
+.pytest_cache/
+.ruff_cache/

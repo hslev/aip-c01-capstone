@@ -1,0 +1,58 @@
+"""Planted-violation harness: prove each gate fails on a known-bad change.
+
+A fixture is a directory under ``backend/tooling/repo-checks/planted/<name>/``:
+
+- ``fixture.toml`` with ``task`` (the mise task to run, e.g.
+  ``//backend/claims-handling/core:lint``), ``rule`` (text the failure output
+  must contain, e.g. a Ruff code) and ``why`` (one line).
+- ``files/``: files laid out at their repo-relative paths. They are copied over a
+  scratch copy of the repo, so they may add new files or replace existing ones.
+"""
+
+import tomllib
+from dataclasses import dataclass
+from pathlib import Path
+
+from repo_checks.scratch import RunResult, scratch_repo
+
+_PLANTED_DIR = Path(__file__).resolve().parents[2] / "planted"
+
+
+@dataclass(frozen=True, slots=True)
+class PlantedViolation:
+    """One known-bad change and the gate that must reject it."""
+
+    name: str
+    why: str
+    task: str
+    rule: str
+    files: Path
+
+    def run(self) -> RunResult:
+        """Run this fixture's gate against a scratch repo with the violation."""
+        with scratch_repo() as repo:
+            repo.overlay(self.files)
+            return repo.run(self.task)
+
+
+def all_planted_violations() -> list[PlantedViolation]:
+    """Load every fixture under ``planted/``, sorted by name."""
+    return [
+        _load(fixture_dir)
+        for fixture_dir in sorted(_PLANTED_DIR.iterdir())
+        if fixture_dir.is_dir()
+    ]
+
+
+def _load(fixture_dir: Path) -> PlantedViolation:
+    config = tomllib.loads((fixture_dir / "fixture.toml").read_text())
+    return PlantedViolation(
+        name=fixture_dir.name,
+        why=config["why"],
+        task=config["task"],
+        rule=config["rule"],
+        files=fixture_dir / "files",
+    )
+
+
+__all__ = ["PlantedViolation", "all_planted_violations"]

@@ -1,0 +1,36 @@
+"""`mise run --affected //...:check` selects a changed package and its dependents."""
+
+from repo_checks.scratch import scratch_repo
+
+
+def test_change_in_platform_selects_platform_and_both_context_cores() -> None:
+    with scratch_repo(committed=True) as repo:
+        changed = (
+            repo.path / "backend/shared/platform/src/capstone_platform/__init__.py"
+        )
+        changed.write_text(changed.read_text() + "\n# touched\n")
+
+        selected = repo.affected_tasks("//...:check")
+
+    assert {
+        "//backend/shared/platform:check",
+        "//backend/claims-handling/core:check",
+        "//backend/portfolio-analytics/core:check",
+    } <= selected
+    assert "//backend/shared/contracts:check" not in selected
+    assert "//:check" not in selected
+
+
+def test_change_in_one_context_core_leaves_the_other_context_alone() -> None:
+    with scratch_repo(committed=True) as repo:
+        changed = (
+            repo.path / "backend/claims-handling/core/src/claims_handling/__init__.py"
+        )
+        changed.write_text(changed.read_text() + "\n# touched\n")
+
+        selected = repo.affected_tasks("//...:check")
+
+    assert "//backend/claims-handling/core:check" in selected
+    assert "//backend/portfolio-analytics/core:check" not in selected
+    assert "//backend/shared/platform:check" not in selected
+    assert "//:check" not in selected
