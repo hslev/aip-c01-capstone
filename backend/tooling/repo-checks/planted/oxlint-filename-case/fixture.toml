@@ -1,0 +1,3 @@
+why = "Oxlint requires kebab-case filenames"
+task = "//frontend/web:lint"
+rule = "filename-case"

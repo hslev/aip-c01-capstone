@@ -3,7 +3,7 @@ monorepo_root = true
 
 [monorepo]
 # One glob per area; every backend package sits at exactly backend/<group>/<package>.
-config_roots = ["backend/*/*", "infra"]
+config_roots = ["backend/*/*", "frontend/*", "infra"]
 
 [tools]
 python = "3.14.11"
@@ -16,6 +16,9 @@ zizmor = "1.33.1"
 opentofu = "1.13.11"
 tflint = "0.66.0"
 trivy = "0.77.0"
+bun = "1.4.5"
+# shadcn CLI: run `shadcn add <component>` from frontend/web to copy a component into src/shared/ui.
+"npm:shadcn" = "4.24.1"
 
 [env]
 # Interpreters come only from mise, so local and CI run the same Python.
@@ -88,10 +91,10 @@ description = "Every offline gate in the repo; for a change, run: mise run --aff
 # so a `depends` aggregate would re-run every package (#30). Under --affected
 # each package's own `check` is selected directly, so this one steps aside.
 # Root-only gates (whole-tree scans) are root tasks, so `depends` is safe here.
-depends = ["scan-secrets", "zizmor"]
+depends = ["scan-secrets", "zizmor", "check-agent-docs"]
 run = '''
 if [ "${MISE_AFFECTED:-}" = 1 ]; then exit 0; fi
-exec mise run '//backend/...:check' ::: '//infra:check'
+exec mise run '//backend/...:check' ::: '//frontend/...:check' ::: '//infra:check'
 '''
 
 [tasks.scan-secrets]
@@ -105,6 +108,12 @@ run = '''
 if [ ! -d .github/workflows ]; then echo "no workflows to audit"; exit 0; fi
 exec zizmor --offline --min-severity medium .github
 '''
+
+[tasks.check-agent-docs]
+description = "AGENTS.md line budgets and CLAUDE.md symlinks (#38); takes paths, none = whole tree"
+# Thresholds are constants in repo_checks/agent_docs.py. Args (prek's staged
+# files) are appended to the command.
+run = "uv run --frozen --all-packages python -m repo_checks.agent_docs"
 
 [tasks.lint-imports]
 description = "Architecture gates: import-linter contracts from the root pyproject"
