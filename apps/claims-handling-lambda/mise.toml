@@ -8,7 +8,7 @@ run = '''
 B="$MISE_PROJECT_ROOT/build"; rm -rf "$B" && mkdir -p "$B/pkg"
 cd "$MISE_MONOREPO_ROOT"
 uv export --frozen --no-dev --no-editable --package claims-handling-lambda -o "$B/requirements.txt"
-uv pip install -q --no-installer-metadata --no-compile-bytecode --python-platform aarch64-manylinux2014 --python 3.13 --target "$B/pkg" -r "$B/requirements.txt"
+uv pip install -q --no-deps --no-installer-metadata --no-compile-bytecode --python-platform aarch64-manylinux2014 --python 3.13 --target "$B/pkg" -r "$B/requirements.txt"
 cd "$B/pkg" && zip -qrX ../lambda.zip . && unzip -l ../lambda.zip | awk '{print $4}' | grep -E '(__init__|handler)\.py$'
 cd "$B/pkg" && python3 -c "import sys; sys.path.insert(0,'.'); from claims_handling_lambda import handler; print('smoke:', handler({'claim_id':'z','amount_cents':1},None))"
 '''
