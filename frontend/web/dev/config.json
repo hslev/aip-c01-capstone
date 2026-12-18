@@ -1,0 +1,8 @@
+{
+  "apiUrl": "https://api.invalid",
+  "cognito": {
+    "userPoolId": "us-east-1_fake",
+    "userPoolClientId": "fake-client-id",
+    "domain": "auth.invalid"
+  }
+}

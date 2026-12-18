@@ -28,5 +28,21 @@ description = "Build the app to static files in dist/"
 depends = [":install"]
 run = "bunx --no-install vite build"
 
+[tasks.test]
+description = "Component and unit tests (bun test + happy-dom), coverage report-only"
+depends = [":install"]
+# Report-only by decision (#33): no threshold for the frontend.
+run = "bun test --coverage"
+
+[tasks."e2e:browsers"]
+description = "Download Playwright's Chromium (a no-op when already installed)"
+depends = [":install"]
+run = "bunx --no-install --bun playwright install --only-shell chromium"
+
+[tasks."test:e2e"]
+description = "Faked Playwright journeys on the production build under the production CSP, with axe"
+depends = [":build", ":e2e:browsers"]
+run = "bunx --no-install --bun playwright test"
+
 [tasks.check]
-depends = [":lint", ":typecheck", ":build"]
+depends = [":lint", ":typecheck", ":build", ":test", ":test:e2e"]

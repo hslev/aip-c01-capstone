@@ -1,0 +1,3 @@
+why = "The faked Playwright journeys run under the production CSP and fail on any violation"
+task = "//frontend/web:test:e2e"
+rule = "securitypolicyviolation"

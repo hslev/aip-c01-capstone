@@ -18,6 +18,20 @@
     "react/rules-of-hooks": "error",
     "react/exhaustive-deps": "error",
     "import/no-default-export": "error",
+    // Fakes over mocks (#33): `mock` carries `mock.module`, and `jest`/`vi` are its aliases.
+    // An allowlisted use is an inline disable naming this rule, with a reason after `--`.
+    "eslint/no-restricted-imports": [
+      "error",
+      {
+        "paths": [
+          {
+            "name": "bun:test",
+            "importNames": ["mock", "jest", "vi"],
+            "message": "mock.module is banned: inject a fake through ApiProvider instead (#33)."
+          }
+        ]
+      }
+    ],
     // Hand-picked unicorn rules beyond the categories.
     "unicorn/filename-case": ["error", { "case": "kebabCase" }],
     "unicorn/no-abusive-eslint-disable": "error",
@@ -27,9 +41,9 @@
     "eslint/max-lines-per-function": "error",
     "eslint/max-params": "error",
     // Off with reasons: the automatic JSX runtime (tsconfig `react-jsx`) needs no React in scope;
-    // stylesheets are imported for their side effect.
+    // stylesheets and web's zod-setup (Zod's CSP-safe mode, #50) are imported for their side effect.
     "react/react-in-jsx-scope": "off",
-    "import/no-unassigned-import": ["error", { "allow": ["**/*.css"] }]
+    "import/no-unassigned-import": ["error", { "allow": ["**/*.css", "@/zod-setup"] }]
   },
   "overrides": [
     {
