@@ -17,3 +17,18 @@ def test_planted_violation_fails_its_gate_naming_the_rule(
 
     assert result.exit_code != 0, result.output
     assert violation.rule in result.output, result.output
+
+
+@pytest.mark.parametrize(
+    "violation",
+    [v for v in all_planted_violations() if v.hook is not None],
+    ids=lambda v: v.name,
+)
+def test_planted_violation_fails_its_pre_commit_hook_naming_the_rule(
+    violation: PlantedViolation,
+) -> None:
+    """The fixture's prek hook rejects the staged files and names the rule."""
+    result = violation.run_hook()
+
+    assert result.exit_code != 0, result.output
+    assert violation.rule in result.output, result.output

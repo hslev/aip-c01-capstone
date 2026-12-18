@@ -36,3 +36,18 @@ def test_change_in_one_context_core_leaves_the_other_context_alone() -> None:
     assert "//backend/portfolio-analytics/core:check" not in selected
     assert "//backend/shared/platform:check" not in selected
     assert "//:check" not in selected
+
+
+def test_change_in_any_package_runs_the_import_graph_gate() -> None:
+    """import-linter checks one repo-wide graph, so any package change runs it."""
+    with scratch_repo(committed=True) as repo:
+        changed = (
+            repo.path
+            / "backend/portfolio-analytics/core/src/portfolio_analytics/__init__.py"
+        )
+        changed.write_text(changed.read_text() + "\n# touched\n")
+
+        result = repo.run("--affected", "--affected-base", "HEAD", "//...:check")
+
+    assert result.exit_code == 0, result.output
+    assert "[//:lint-imports]" in result.output

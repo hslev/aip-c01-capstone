@@ -50,8 +50,13 @@ class ScratchRepo:
 
     def run(self, *args: str) -> RunResult:
         """Run ``mise run <args>`` in the scratch repo."""
+        return self.run_command("mise", "run", *args)
+
+    def run_command(self, *command: str, stdin: str | None = None) -> RunResult:
+        """Run any command in the scratch repo, outside the outer mise context."""
         completed = subprocess.run(  # noqa: S603 -- fixed argv from this module, no shell (expires 2027-06-30)
-            [_executable("mise"), "run", *args],
+            command,
+            input=stdin,
             cwd=self.path,
             env=self._env(),
             capture_output=True,
@@ -60,6 +65,11 @@ class ScratchRepo:
             check=False,
         )
         return RunResult(completed.returncode, completed.stdout + completed.stderr)
+
+    def run_hook(self, hook: str) -> RunResult:
+        """Stage every change and run one prek hook on the staged files."""
+        _git(self.path, "add", "-A")
+        return self.run_command("mise", "x", "--", "prek", "run", hook)
 
     def affected_tasks(self, pattern: str) -> set[str]:
         """Names of the tasks ``--affected`` selects against ``HEAD``."""
@@ -149,13 +159,17 @@ def _commit_everything(path: Path) -> None:
         ["add", "-A"],
         [*identity, "commit", "-q", "--no-verify", "-m", "scratch"],
     ):
-        subprocess.run(  # noqa: S603 -- fixed argv from this module, no shell (expires 2027-06-30)
-            [_executable("git"), *command],
-            cwd=path,
-            env=_without_git_context(),
-            check=True,
-            capture_output=True,
-        )
+        _git(path, *command)
+
+
+def _git(path: Path, *args: str) -> None:
+    subprocess.run(  # noqa: S603 -- fixed argv from this module, no shell (expires 2027-06-30)
+        [_executable("git"), *args],
+        cwd=path,
+        env=_without_git_context(),
+        check=True,
+        capture_output=True,
+    )
 
 
 def _without_git_context() -> dict[str, str]:
