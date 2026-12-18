@@ -87,7 +87,7 @@ description = "Every offline gate in the repo; for a change, run: mise run --aff
 # so a `depends` aggregate would re-run every package (#30). Under --affected
 # each package's own `check` is selected directly, so this one steps aside.
 # Root-only gates (whole-tree scans) are root tasks, so `depends` is safe here.
-depends = ["scan-secrets", "zizmor"]
+depends = ["scan-secrets", "zizmor", "check-agent-docs"]
 run = '''
 if [ "${MISE_AFFECTED:-}" = 1 ]; then exit 0; fi
 exec mise run '//backend/...:check' ::: '//frontend/...:check' ::: '//infra:check'
@@ -104,6 +104,12 @@ run = '''
 if [ ! -d .github/workflows ]; then echo "no workflows to audit"; exit 0; fi
 exec zizmor --offline --min-severity medium .github
 '''
+
+[tasks.check-agent-docs]
+description = "AGENTS.md line budgets and CLAUDE.md symlinks (#38); takes paths, none = whole tree"
+# Thresholds are constants in repo_checks/agent_docs.py. Args (prek's staged
+# files) are appended to the command.
+run = "uv run --frozen --all-packages python -m repo_checks.agent_docs"
 
 [tasks.lint-imports]
 description = "Architecture gates: import-linter contracts from the root pyproject"
