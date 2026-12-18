@@ -92,8 +92,8 @@ Rules no tool can check, grouped by area. `/code-review` holds every change to t
   *Why:* a domain term in `platform` is the start of a shared kernel. [review]
 - Split by concept, not by size: a module holds one concept behind one interface, and a file over ~400 lines must justify itself.
   *Why:* a hard length cap pushes shallow splits, and the complexity rules already bound functions. [review]
-- Every module's `__init__.py` declares an explicit `__all__` and is the consumers' only import path.
-  *Why:* the interface is all that tests and other modules may touch, so refactoring `_internal/` breaks nothing. [review]
+- Every package's `__init__.py` lists its interface in an explicit `__all__`.
+  *Why:* import-linter blocks private imports, but only `__all__` says which public names are the interface. [review]
 - Docstrings on public interfaces say *what* and *why*, never the types; ports document their contract, including the errors they raise.
   *Why:* the types are already in the signature, and callers need the contract. [review]
 
