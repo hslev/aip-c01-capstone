@@ -1,3 +1,28 @@
+# AIP-C01 capstone
+
+AWS AIP-C01 capstone: a generative-AI flood-claims system with two bounded contexts, Claims Handling and Portfolio Analytics.
+
+## Shape
+
+- `backend/<group>/<package>`: Python, one uv workspace; groups are the contexts plus `shared` and `tooling`.
+- `frontend/<package>`: TypeScript, one bun workspace.
+- `infra/`: OpenTofu `stacks/` and flat `modules/`.
+- `docs/`: ADRs (`docs/adr/`), per-context glossaries and ADRs (`docs/contexts/<ctx>/`).
+- mise pins every tool and runs every task; prek runs the fast subset on commit.
+
+## Commands
+
+- `mise run --affected //...:check`: every offline gate for your change. Flags go before the task pattern.
+- `mise run check`: every offline gate in the repo.
+- A gate fails and you think the rule is wrong? Each gate has a planted fixture in `backend/tooling/repo-checks/planted/`; change rule and fixture together.
+
+## Before you
+
+- write or review code: read `CODING_STANDARDS.md` for the area you touch.
+- name a domain concept (class, test, issue title): read `GLOSSARY-MAP.md`, then the context's `GLOSSARY.md`.
+- file, triage or close an issue: read `docs/agents/issue-tracker.md` and `docs/agents/triage-labels.md`.
+- explore an unfamiliar area: read `docs/agents/domain.md`.
+
 ## Agent skills
 
 ### Issue tracker

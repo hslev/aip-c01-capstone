@@ -17,6 +17,8 @@ hooks = [
   # Checks the whole import graph, so it ignores the staged file list; the mise
   # task carries the PYTHONPATH import-linter needs.
   { id = "lint-imports", name = "import-linter", language = "system", entry = "mise run lint-imports", types = ["python"], pass_filenames = false },
+  # CLAUDE.md is a symlink, so symlinks must reach the hook too.
+  { id = "check-agent-docs", name = "agent docs budget + symlinks", language = "system", entry = "mise run check-agent-docs", files = '(^|/)(AGENTS|CLAUDE)\.md$', types_or = ["file", "symlink"] },
   { id = "tofu-fmt", name = "tofu fmt", language = "system", entry = "mise x -- tofu fmt -check -diff", files = '\.(tf|tftest\.hcl)$' },
 ]
 
