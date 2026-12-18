@@ -1,0 +1,3 @@
+why = "import-linter keeps AWS SDKs and frameworks out of the domain"
+task = "//:lint-imports"
+rule = "Domain stays free of I/O and framework libraries"

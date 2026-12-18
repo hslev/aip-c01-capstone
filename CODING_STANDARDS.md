@@ -16,7 +16,33 @@ Named fallback tools (what to switch to if a pick fails us) are listed per area,
 - `backend/shared/` holds only `platform` (import name `capstone_platform`) and `contracts`.
   *Why:* no shared kernel; `platform` would shadow the standard library module. [review]
 - A context `core` has exactly the layers `domain`, `application`, `adapters`; entrypoints live in deployable packages.
-  *Why:* see `docs/adr/0001-repo-structure-by-language-with-context-deployables.md`. [review]
+  *Why:* see `docs/adr/0001-repo-structure-by-language-with-context-deployables.md`. [tool: import-linter `exhaustive` layers]
+
+### Import boundaries (Python)
+
+Each rule below is an import-linter contract in the root `pyproject.toml`, named as quoted; `mise run lint-imports` runs them all, from `check` and prek.
+
+- "Context core layers point inward": in a context `core`, `adapters` → `application` → `domain` only, and no other top-level folders (`exhaustive`).
+  *Why:* the domain stays a functional core that knows nothing of I/O or delivery. [tool: import-linter]
+- "Contexts are independent": `claims_handling` and `portfolio_analytics` never import each other.
+  *Why:* no shared kernel; contexts talk only through `contracts` events. [tool: import-linter]
+- "Private modules are imported only from their own package": `_internal/` and `_`-prefixed modules are imported only from inside their parent package; a module's interface is its `__init__.py` (with `__all__`) and its non-underscore root files.
+  *Why:* deep modules: callers depend on the interface, so the implementation can change freely. [tool: import-linter]
+- Tests are in scope: each package's tests are a uniquely named root package (`<import_name>_tests`), so the rules above apply to them; a test of an internal seam is colocated in the module (`_internal/test_*.py`), never an exemption.
+  *Why:* tests that reach internals break on every refactor. [tool: import-linter]
+- "Sibling modules form no cycles": sibling modules within any package never import each other in a cycle.
+  *Why:* a cycle means two modules are really one; split or merge them. [tool: import-linter]
+- "Domain stays free of I/O and framework libraries": `domain` never imports `boto3`, `botocore`, `pydantic`, `strands` or `aws_lambda_powertools`; "Application layer does not use pydantic".
+  *Why:* the domain is pure and synchronous; validation libraries belong at the edges. [tool: import-linter]
+- "Only adapters and entrypoints import contracts and capstone_platform"; "Shared packages never import a context"; "capstone_platform never imports contracts".
+  *Why:* published language and technical helpers stay at the edges and never grow domain knowledge. [tool: import-linter]
+- Deployables sit in a layer above their context's `core` as independent siblings and never import `<ctx>.domain` directly; each new deployable adds itself to `root_packages` and those contracts (template in the root `pyproject.toml`).
+  *Why:* entrypoints call use cases, so domain changes don't ripple into handlers. [review until the first deployable exists, then tool: import-linter]
+- Tooling (`evals`, `claimgen`) never imports a context or deployable, and contexts and deployables never import tooling; `evals` and `claimgen` are independent; `claimgen` never imports `contracts`.
+  *Why:* evals measure what is deployed (black-box), and claimgen's Source Record stays its own model. [tool: import-linter]
+- No baseline: `ignore_imports` starts empty, each entry carries an inline comment saying why, and `unmatched_ignore_imports_alerting = "error"` fails stale entries.
+  *Why:* exceptions stay visible and die with the code that needed them. [tool: import-linter]
+
 - One deployable package per distinct dependency set, not one per Lambda.
   *Why:* each zip holds only its own dependency closure. [review]
 - Every package answers to the shared task names `fmt`, `lint`, `typecheck`, `test`, `build`, `check`; a package's `mise.toml` only lists the tasks that apply to it.
@@ -24,10 +50,27 @@ Named fallback tools (what to switch to if a pick fails us) are listed per area,
 
 ## Python
 
-- Code passes `ruff check` and `ruff format --check` with the root config.
+- Code passes `ruff check` and `ruff format --check` with the root `ruff.toml`, the only Ruff config.
   *Why:* one style and one rule set across packages. [tool: Ruff in `check` and prek]
+- Ruff selects exactly the agreed stable codes `E W F I N UP B A C4 C90 DTZ T20 PT RET SIM TID TC ARG PTH ERA PL RUF ASYNC S BLE TRY EM G FBT PERF D ANN PGH`, never `ALL`, never `preview`.
+  *Why:* explicit stable codes mean a Ruff upgrade never changes the rules silently. [tool: config guard]
+- The only per-file ignore is `S101` in `backend/*/*/tests/**`; no `ignore`/`extend-ignore`; no nested `ruff.toml` or `[tool.ruff]`.
+  *Why:* every other exception is an inline, expiring suppression that review can see. [tool: config guard]
+- Line length 88; Google-style docstrings on public modules, classes and functions (tests included); `_internal/` and `_`-prefixed modules are exempt.
+  *Why:* docstrings say *what* and *why* at the interface; types already say the rest. [tool: Ruff `D`, config guard]
+- Complexity limits stay at Ruff's defaults and fail the build: `C901` (10), `PLR0911` (6 returns), `PLR0912` (12 branches), `PLR0915` (50 statements). No module-length cap.
+  *Why:* small functions without pushing shallow module splits (#38). [tool: Ruff, config guard]
+- Never import `anyio`, Powertools `Tracer`/`aws_lambda_powertools.tracing` or `aws_xray_sdk`.
+  *Why:* stdlib asyncio is the house async API; tracing is OpenTelemetry. [tool: Ruff `TID251`]
+- No `unittest.mock`; use an in-memory fake. An unavoidable third-party edge may suppress `TID251` inline with its reason.
+  *Why:* mocks drift from real behaviour; fakes are shared and kept honest (#33). [tool: Ruff `TID251` + suppression guard]
+- ty passes with every rule an error (`ty.toml`: `[rules] all = "error"`, no overrides, no nested ty config).
+  *Why:* type errors block the build, not just the editor. [tool: ty in `typecheck`, prek, config guard]
+- Every inline suppression names its rule, a reason and an expiry date: `# noqa: S603 -- <why> (expires YYYY-MM-DD)`, same for `# ty: ignore[<rule>]`. It is valid through that date. Blanket `# noqa`/`# type: ignore` are banned.
+  *Why:* exceptions can't become permanent; renewing one is a visible decision. [tool: suppression guard, Ruff `PGH`, `RUF100`]
 - Every tool is pinned to an exact version in `mise.toml` or `uv.lock`.
   *Why:* local machines and CI run the same binaries. [review]
+- Fallback if ty fails us: Pyrefly. [review]
 
 ## TypeScript
 
@@ -78,7 +121,26 @@ Named fallback: an allowlist script over `source =` lines if tflint-ruleset-opa 
 
 ## Security
 
-<!-- Filled by the security gates ticket. -->
+- No secret is ever committed; Betterleaks fails on any finding, at any confidence.
+  *Why:* the repo is private with no GHAS, so there is no push protection behind us (#32). [tool: Betterleaks in `check` (`//:scan-secrets`) and prek; full history in CI]
+- No private key and no file over 500 KiB is committed.
+  *Why:* obvious mistakes are cheapest to stop before the commit exists. [tool: prek builtins `detect-private-key`, `check-added-large-files`]
+- GitHub workflows pass zizmor offline; medium severity and up fails.
+  *Why:* workflows run with repo credentials, so injection and over-broad permissions are real paths in. [tool: zizmor `--offline` in `check` (`//:zizmor`) and prek; online in CI]
+- No package version younger than 7 days is installed: uv `exclude-newer = "7 days"`, bun `minimumReleaseAge`, Dependabot cooldown, all aligned.
+  *Why:* most malicious releases are caught and yanked within days. [tool: uv `exclude-newer` (planted-index test in `repo-checks`)]
+- A security fix that can't wait gets a per-package exception in `exclude-newer-package`, with a comment naming the advisory.
+  *Why:* the release age must not block a patch for a known vulnerability. [review]
+- `UV_MALWARE_CHECK=1` stays set in `mise.toml`; it is never bypassed with `UV_MALWARE_CHECK=0`.
+  *Why:* uv checks OSV's malicious-package feed before installing. [review]
+- Thresholds: secrets, any finding fails. SCA (`uv audit`, `bun audit`): any advisory with a fix fails at every severity, one without a fix fails at HIGH/CRITICAL. Trivy config: HIGH/CRITICAL. IAM validator: `ERROR`, `SECURITY_WARNING`. zizmor: medium and up. Ruff `S`: blocking, `S101` allowed in tests only.
+  *Why:* each gate fails on exit code, since there is no SARIF view (#32). [tool: each gate's own flags]
+- Suppressions are inline only, never a baseline file. Each names its rule and ends with `# why: <one-line reason>; expires: YYYY-MM-DD`, e.g. `x = f()  # noqa: S603  # why: fixed argv, no shell; expires: 2027-03-31`. Betterleaks uses its own marker on the line, `# betterleaks:allow`, plus the same `why`/`expires` tail.
+  *Why:* an exception without a reason and an end date becomes permanent. [tool: suppression-expiry config guard, once added; until then review]
+- Trivy is installed as a pinned binary through mise, never through `trivy-action`.
+  *Why:* `trivy-action` tags were hijacked (CVE-2026-33634). [review]
+- Named fallbacks, not configured: Gitleaks (for Betterleaks), pip-audit (for `uv audit`).
+  *Why:* both picks are new; the fallbacks are the mature tools they replace. [review]
 
 ## Testing
 
@@ -92,3 +154,232 @@ Named fallback: an allowlist script over `source =` lines if tflint-ruleset-opa 
 ## Cost
 
 <!-- Filled by the cost and review-rules tickets. -->
+
+## Review-only rules
+
+Rules no tool can check, grouped by area. `/code-review` holds every change to them. Tool-enforced rules stay in the sections above and are not repeated here.
+
+### Structure and modules
+
+- No `async def` in `domain`.
+  *Why:* the domain is a pure functional core, and async there means I/O has leaked in. [review]
+- `capstone_platform` holds no domain terms (Claim, Policy, Adjuster, Region and so on).
+  *Why:* a domain term in `platform` is the start of a shared kernel. [review]
+- Split by concept, not by size: a module holds one concept behind one interface, and a file over ~400 lines must justify itself.
+  *Why:* a hard length cap pushes shallow splits, and the complexity rules already bound functions. [review]
+- Every package's `__init__.py` lists its interface in an explicit `__all__`.
+  *Why:* import-linter blocks private imports, but only `__all__` says which public names are the interface. [review]
+- Docstrings on public interfaces say *what* and *why*, never the types; ports document their contract, including the errors they raise.
+  *Why:* the types are already in the signature, and callers need the contract. [review]
+
+### Python: async
+
+- `asyncio.to_thread` appears only in `adapters/` and `capstone_platform`.
+  *Why:* blocking I/O is wrapped once, at the edge. [review]
+- Every fan-out uses `asyncio.TaskGroup` (never bare `gather`) and is bounded by an `asyncio.Semaphore` inside the adapter.
+  *Why:* unbounded fan-out exhausts the thread pool and the connection pool. [review]
+- botocore `connect_timeout`, `read_timeout` and `retries` are the real deadlines; `asyncio.timeout` is only a backstop.
+  *Why:* cancelling a task doesn't stop its thread. [review]
+- No `boto3.resource` and no `boto3.client()` on the default session: one `Session` per process, with clients built once in `compose`.
+  *Why:* the default session isn't safe to share across threads, and per-call clients cost time. [review]
+- Semaphores, locks and other loop-bound primitives are created per invocation or lazily on the runner's loop, never at module scope.
+  *Why:* a primitive bound to a dead loop fails on the next invocation. [review]
+- Adapter semaphore ≤ executor workers ≤ botocore `max_pool_connections`, all derived from one setting.
+  *Why:* any mismatch turns into queueing or pool-full warnings under load. [review]
+- Lambda handlers are sync and drive async code through a module-level `asyncio.Runner` from `capstone_platform`.
+  *Why:* the loop and its clients survive across warm invocations. [review]
+
+### Python: models, errors and composition
+
+- `domain` and `application` types are `@dataclass(frozen=True, slots=True, kw_only=True)`.
+  *Why:* immutable, cheap and unambiguous at the call site. [review]
+- Use cases take a command dataclass and return a result dataclass; conversion happens only in entrypoints (model → command) and adapters (wire ↔ domain).
+  *Why:* the core never sees wire shapes. [review]
+- Inbound Pydantic models we own use `ConfigDict(frozen=True, extra="forbid")`; models of AWS events we consume use `extra="ignore"`.
+  *Why:* reject junk in what we control, and tolerate AWS adding fields. [review]
+- Expected business outcomes (denied, needs review, Guardrail intervened, model abstained) are return values, never exceptions; no Result library.
+  *Why:* exceptions are for failures, and outcomes are part of the use case's contract (`docs/adr/0003-per-context-error-categories-and-category-named-step-functions-errors.md`). [review]
+- Each context has its own `<Context>Error` category hierarchy; every leaf subclasses exactly one category, leaves never subclass leaves, and a bare category is never raised.
+  *Why:* callers react to six stable categories, not to leaf names (ADR 0003). [review]
+- Classify by meaning to the caller: a dependency's correct "no" maps to its category (`NoSuchKey` → a `NotFound` leaf), and only a failing dependency becomes an `UpstreamError` leaf carrying `dependency` and `raise ... from exc`.
+  *Why:* a missing document is not an outage, and retries must target only real outages. [review]
+- Domain errors live in their concept module, port errors live next to their `Protocol`, and raw botocore exceptions never reach `application`.
+  *Why:* errors are part of an interface, and botocore is an adapter detail. [review]
+- No error wrapping module → module inside a context; `capstone_platform` raises only its own technical errors, which adapters translate; errors never cross contexts.
+  *Why:* each boundary translates once, and contexts talk only through events. [review]
+- `except Exception` appears only in entrypoints, which map categories to HTTP codes (422/404/409/403/503/502, else 500) with a stable `code` and never echo exception text in a 5xx.
+  *Why:* one mapping point, and internals never leak to clients. [review]
+- Step Functions task Lambdas re-raise through the `capstone_platform` helper as category-named errors, with the leaf name in `Cause`.
+  *Why:* state machines `Retry`/`Catch` on stable names (ADR 0003). [review]
+- Strands `@tool`s catch the context base error and return a structured result (`Forbidden` is never retried by rephrasing); unexpected exceptions propagate.
+  *Why:* the model can recover from expected failures but must not paper over bugs. [review]
+- Leaf errors are `@dataclass` exceptions with typed fields, and their message is built from those fields and carries IDs only.
+  *Why:* messages end up in logs, which must hold no PII or document content. [review]
+- Each deployable has one hand-written `compose(settings) -> UseCases` in `entrypoints`, run once per cold start; no DI container.
+  *Why:* wiring stays explicit, greppable and testable. [review]
+- A use case is a frozen dataclass whose fields are its ports, with `async def __call__(cmd)`.
+  *Why:* tests build it directly from the fakes. [review]
+- Each deployable has one `pydantic-settings` `Settings` class, read only in the entrypoint and passed to `compose`.
+  *Why:* config is parsed and validated once, at the edge. [review]
+- Ports are `typing.Protocol`, never ABCs; use PEP 695 `type` aliases and generics; type boto3 clients with `types-boto3`.
+  *Why:* structural typing keeps fakes free of inheritance, and the modern syntax is the 3.14 default. [review]
+- No `from __future__ import annotations`.
+  *Why:* PEP 649 deferred annotations are the default in 3.14. [review]
+
+### Python: logging, tracing, IDs and time
+
+- The domain never logs; `application` and `adapters` use stdlib `logging.getLogger(__name__)`; only entrypoints configure Powertools Logger.
+  *Why:* `application` needn't import `capstone_platform`, and one place owns the log config. [review]
+- Tracing uses `opentelemetry-api` only, with spans created in `capstone_platform` and adapters.
+  *Why:* one trace model end to end (`docs/adr/0002-opentelemetry-over-x-ray-sdk-and-powertools-tracer.md`). [review]
+- Entity IDs are UUIDv7 (`uuid.uuid7()`) from the `IdGenerator` port, typed as a `NewType` over `UUID` (e.g. `ClaimId`).
+  *Why:* time-ordered IDs index well, and `NewType` stops a `PolicyId` passing as a `ClaimId`. [review]
+- `Clock` and `IdGenerator` are `application` ports; the domain receives `now` and new IDs as plain arguments.
+  *Why:* the domain stays deterministic and trivially testable. [review]
+- `Clock` returns UTC, and datetimes serialise as ISO 8601 with `Z`.
+  *Why:* one time zone on the wire removes a whole class of bugs. [review]
+- Value objects validate in `__post_init__` and raise `InvalidInput` leaves.
+  *Why:* an invalid value object can't exist. [review]
+- Where redelivery is possible, Powertools Idempotency wraps the sync handler, and every mutating adapter call is idempotent by design (provisional until the first redeliverable entrypoint).
+  *Why:* S3, EventBridge and Step Functions all deliver at least once. [review]
+
+### TypeScript
+
+- Shapes are declared with `type`, not `interface`.
+  *Why:* one way to declare shapes, and `interface` silently merges same-named declarations. [review]
+- Variants are discriminated unions, and `switch`es end in a `satisfies never` exhaustiveness check.
+  *Why:* adding a variant turns every unhandled place into a compile error. [review]
+- IDs are branded types (`type ClaimId = string & { __brand: "ClaimId" }`).
+  *Why:* mirrors the Python `NewType`s, so passing a `PolicyId` as a `ClaimId` fails to compile. [review]
+- Filenames are kebab-case.
+  *Why:* matches shadcn's generated files and is safe on case-insensitive filesystems. [review]
+- No `React.FC`: props are typed on the function parameter.
+  *Why:* plain functions are simpler to read and type. [review]
+- No manual `useMemo`/`useCallback` unless a profile shows the need.
+  *Why:* the React Compiler memoizes, and hand-written memoization is noise that goes stale. [review]
+- TanStack Query is the one cache for server data; no global store unless a real need appears.
+  *Why:* most "global state" here is server data, which Query already owns. [review]
+- API responses are parsed with the generated Zod schemas in the `api` layer, never cast.
+  *Why:* TypeScript types vanish at runtime; only parsing proves the server sent what we think. [review]
+- Forms, runtime config and route search params are validated with Zod 4, and `z.config({ jitless: true })` runs at startup.
+  *Why:* every input is checked, and Zod's JIT probe would trip the strict CSP. [review]
+- The `api` layer maps HTTP errors into a typed union with the six error categories as `kind`; business outcomes stay return values; each route has an error boundary.
+  *Why:* the UI handles failures by category, and one route crashing doesn't blank the app. [review]
+- Runtime config comes only from `/config.json`, parsed with Zod at startup, and holds public identifiers only.
+  *Why:* one build artefact deploys to every environment, with values flowing from OpenTofu. [review]
+- shadcn components in `shared/ui/` are our code: where they trip a rule, add a narrow per-folder override with a reason, never scattered inline disables.
+  *Why:* we edit these components anyway, and unchecked code is where bugs hide. [review]
+- Model output renders as plain text by default; markdown only where a feature needs it, via `react-markdown` without `rehype-raw`.
+  *Why:* model output is untrusted and may carry injected HTML. [review]
+- Rendered model output has images disabled, `https:`-only links with `rel="noopener noreferrer"` and `target="_blank"`, and code blocks as plain text.
+  *Why:* a prompt-injected image URL leaks data the moment it renders. [review]
+- Every model-output renderer has a hostile-output component test (script tags, `javascript:` links, image beacons).
+  *Why:* the sanitising is tested, not assumed. [review]
+- Auth tokens live in an in-memory `KeyValueStorage` (or Amplify cookie storage), never in `localStorage`.
+  *Why:* tokens never touch persistent JS-readable storage. [review]
+- The build emits no inline scripts or styles, and every new UI dependency is checked for injected `<style>` tags or `eval`.
+  *Why:* the strict CSP forbids both. [review]
+
+### Security
+
+- Synthetic data is treated as real: PII is any Claimant identifier (name, address, phone, email, policy number, bank details, date of birth) plus staff name and email; all document content is sensitive.
+  *Why:* habits formed on fake data carry over to real data. [review]
+- Log `extra`, span attributes, error messages and metric dimensions carry only IDs, enums, numbers, durations, status codes and dependency names.
+  *Why:* an allowlist can't leak free text, document content, prompts or completions. [review]
+- The Powertools Logger has a redacting formatter; GenAI content capture is off in OTel, Strands and AgentCore; Bedrock model-invocation logging is off.
+  *Why:* backstops for the allowlist, because prompts and completions hold document content. [review]
+- CloudWatch log groups have a fixed 30-day retention.
+  *Why:* bounded exposure and bounded cost. [review]
+- One IAM role per Lambda, agent and state machine, defined in the concept module that owns the resource.
+  *Why:* least privilege per principal, reviewed next to what it grants. [review]
+- IAM policies are written only as `aws_iam_policy_document`, with no AWS managed policies and logs access scoped to the function's own log group.
+  *Why:* managed policies grant far more than we need. [review]
+- No `*` in IAM actions; a `*` resource only where the service supports nothing narrower, with a comment saying why.
+  *Why:* wildcards hide privilege growth. [review]
+- Every `iam:PassRole` is constrained by `iam:PassedToService`; no permission boundaries.
+  *Why:* `PassRole` is a privilege-escalation path. [review]
+- Secrets live in SSM `SecureString` (Secrets Manager only for the RDS-managed Aurora secret) and never in a `.tf` file, variable default or output.
+  *Why:* state files and plans are readable, and SSM standard tier costs $0. [review]
+- Secrets are fetched at cold start through Powertools Parameters, never from environment variables; no `.env` files.
+  *Why:* environment variables show up in consoles, logs and crash dumps. [review]
+- Locally, only mise tasks that declare `secrets = [...]` receive secrets; `mise exec` and `mise env` never expose them.
+  *Why:* a secret reaches only the task that needs it. [review]
+- Every boundary validates: API Gateway request validator and body-size limit, Pydantic `extra="forbid"`, presigned POST size and content-type conditions, magic bytes and page count before BDA, consumed events in the anti-corruption adapter.
+  *Why:* each boundary trusts nothing from the one before. [review]
+- Document-derived text goes to models as delimited data, never as instructions, and model output is parsed into a schema before anything acts on it.
+  *Why:* documents are attacker-controlled (indirect prompt injection). [review]
+- Text-to-SQL output runs only under user-scoped Lake Formation credentials.
+  *Why:* generated SQL is untrusted, so the credentials, not the prompt, limit what it reads. [review]
+- Every model call carrying user input or document-derived text goes through a Guardrail whose ID and version are settings with no default; an unguarded call carries a comment saying why.
+  *Why:* see `docs/adr/0004-guardrails-on-document-derived-text-with-a-switch.md`. [review]
+- Only the document-derived call site's `guardrail` switch can be `off`; "off" is an explicit value, and each bypassed call emits `guardrail_bypassed`.
+  *Why:* user input is always guarded, and a bypass is always visible (ADR 0004). [review]
+- Encryption uses AWS-managed or AWS-owned keys unless a service or decision requires a customer-managed key.
+  *Why:* customer-managed keys cost money and add key-policy surface. [review]
+- No VPC for Lambdas or agents; Aurora has no public endpoint and is reached only through the Data API.
+  *Why:* a NAT Gateway breaks the budget (`docs/adr/0005-no-vpc-aurora-through-the-data-api-only.md`). [review]
+
+### Testing
+
+- Tests are written test-first with the `tdd` skill, in vertical slices starting from a use-case test on fakes, and ship in the slice's PR.
+  *Why:* tests written afterwards test the implementation, not the behaviour. [review]
+- Trophy shape: most tests are use-case tests built from in-memory fakes; direct domain tests only where logic is dense; entrypoint tests only check mapping.
+  *Why:* use-case tests survive refactoring and still run the real domain. [review]
+- Tests go through the public interface only; a colocated `_internal/test_*.py` is rare and carries a one-line why.
+  *Why:* refactoring `_internal/` should never change a test. [review]
+- Fakes over mocks: an allowlisted `unittest.mock` or `mock.module` use carries an inline justification and only covers a third-party edge no fake can.
+  *Why:* mocks assert on calls, fakes on behaviour. [review]
+- Each port has one abstract contract suite, covering its error categories, parametrised over the in-memory fake and the real adapter.
+  *Why:* it proves the fake behaves like the real thing. [review]
+- Test data comes from each context's `builders` module of plain functions with valid defaults and keyword overrides; no factory_boy or polyfactory.
+  *Why:* builders read as domain language and return real frozen dataclasses. [review]
+- Hypothesis covers value-object validation, domain invariants and wire round-trips; it is not the default for use-case tests.
+  *Why:* property tests pay off where the input space is wide. [review]
+- A test name is a sentence about behaviour in glossary terms (`test_claim_over_authority_limit_needs_review`); a new term means a glossary update in the same PR.
+  *Why:* tests document the domain in its own language. [review]
+- One test file per behaviour area; test classes only for contract suites.
+  *Why:* behaviour, not class structure, organises tests. [review]
+- Every `# pragma: no cover` carries an inline why.
+  *Why:* the coverage gate is honest only if its exclusions are justified. [review]
+- No automatic retries: a flaky test is fixed, or quarantined with an issue link and an expiry.
+  *Why:* retries hide real races. [review]
+- No session-scoped async fixtures; shared expensive resources (Floci, the moto server) are sync fixtures.
+  *Why:* test loops are function-scoped, so a session-scoped async fixture would cross loops. [review]
+- `cloud` tests assert structure and contract, never generated content, and use the cheapest model or configuration that exercises the path.
+  *Why:* quality belongs to evals, and `cloud` runs cost money. [review]
+- Frontend tests inject an in-memory fake `api` through a React context provider; no MSW.
+  *Why:* the same fake backs component tests, faked Playwright journeys and demo mode. [review]
+
+### Contracts and events
+
+- `contracts` holds only cross-context events, one module per event, with the version in the class name (`ClaimSettledV1`).
+  *Why:* API models aren't published language, and the class name makes the version explicit. [review]
+- EventBridge `detail-type` stays stable, and `detail.schema_version` is a `Literal[N]` const.
+  *Why:* rules can match on the version once a v2 exists, without renaming the event. [review]
+- A breaking event change adds a new version class and schema file, and the producer dual-publishes until every consumer has moved; the PR deleting the old version names them.
+  *Why:* context stacks deploy independently. [review]
+- Contract models use `extra="ignore"`, never `"forbid"`.
+  *Why:* consumers are tolerant readers, so an older consumer must accept a newer producer's added field. [review]
+- Contract and API fields are JSON-native only, and money is integer cents in fields named `*_cents`, never `Decimal` or `float`.
+  *Why:* `Decimal` constraints vanish from the exported schema, and floats round. [review]
+- API changes follow expand → migrate → contract: add, deploy, move the frontend, then remove in a later PR.
+  *Why:* the SPA is the only client, so there's no URL versioning. [review]
+
+### Cost
+
+- Every Bedrock call sets `maxTokens`.
+  *Why:* an unbounded completion is an unbounded bill. [review]
+- Every agent has a cap on iterations or tool calls.
+  *Why:* a looping agent burns tokens until something stops it. [review]
+- Every Step Functions loop or `Map` state is bounded.
+  *Why:* budget data lags by hours, so the code must bound itself. [review]
+- Every eval run has a case cap.
+  *Why:* evals call real models, so a run's cost must be known up front. [review]
+
+### Named fallbacks
+
+What we switch to if a pick fails us. These are listed here, never configured.
+
+- ty → Pyrefly. Oxlint and Oxfmt → Biome. happy-dom → vitest browser mode. Zod → Valibot (if bundle size hurts).
+- Betterleaks → Gitleaks. `uv audit` → pip-audit. fnox → a mise task running `aws ssm get-parameter --with-decryption`.
+- tflint-ruleset-opa direction rules → an allowlist script over `source =` lines.

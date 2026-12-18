@@ -1,0 +1,4 @@
+why = "zizmor (offline, medium and up) fails check and the hook on a workflow template injection"
+task = "//:zizmor"
+hook = "zizmor"
+rule = "template-injection"
