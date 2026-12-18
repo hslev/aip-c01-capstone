@@ -5,13 +5,18 @@ pytest finds this file because the repo root is the rootdir (the root
 same behaviour. Decisions: #33; ticket #46.
 """
 
+import http
+import http.client
 import os
-import urllib.request
-from collections.abc import Iterator
-from pathlib import Path
+from typing import TYPE_CHECKING
+from urllib.parse import urlsplit
 
 import pytest
 from hypothesis import settings
+
+if TYPE_CHECKING:
+    from collections.abc import Iterator
+    from pathlib import Path
 
 # Unmarked tests are `unit`. Each value is that tier's per-test timeout (seconds).
 TIER_TIMEOUTS = {"integration": 60, "cloud": 300, "eval": 900}
@@ -38,16 +43,14 @@ _UNREACHABLE_ENDPOINT = "http://127.0.0.1:9"
 # Hypothesis: `dev` locally; its built-in `ci` profile (derandomized, no
 # deadline, no database) loads itself when the `CI` env var is set.
 settings.register_profile("dev", print_blob=True)
-if not os.environ.get("CI"):
+if "CI" not in os.environ:
     settings.load_profile("dev")
 
 
 # tryfirst: runs before -m deselects, so a two-tier test is caught whichever
 # tier runs.
 @pytest.hookimpl(tryfirst=True)
-def pytest_collection_modifyitems(
-    config: pytest.Config, items: list[pytest.Item]
-) -> None:
+def pytest_collection_modifyitems(items: list[pytest.Item]) -> None:
     """Fail on more than one tier marker; set each tier's timeout and network."""
     ambiguous = []
     for item in items:
@@ -126,7 +129,7 @@ def moto_server() -> Iterator[str]:
     Sync on purpose: no session-scoped async fixtures (#33).
     """
     # Imported here so test runs that never touch moto don't pay for Flask.
-    from moto.server import ThreadedMotoServer  # noqa: PLC0415
+    from moto.server import ThreadedMotoServer  # noqa: PLC0415 -- keep Flask off runs that never use moto (expires 2027-06-30)
 
     server = ThreadedMotoServer(ip_address="127.0.0.1", port=0, verbose=False)
     server.start()
@@ -138,8 +141,18 @@ def moto_server() -> Iterator[str]:
 @pytest.fixture
 def moto(moto_server: str, monkeypatch: pytest.MonkeyPatch) -> str:
     """Point boto3 at a freshly reset moto server; returns its endpoint URL."""
-    request = urllib.request.Request(f"{moto_server}/moto-api/reset", method="POST")
-    with urllib.request.urlopen(request, timeout=5):
-        pass
+    endpoint = urlsplit(moto_server)
+    connection = http.client.HTTPConnection(
+        endpoint.hostname or "127.0.0.1", endpoint.port, timeout=5
+    )
+    try:
+        connection.request("POST", "/moto-api/reset")
+        response = connection.getresponse()
+        response.read()
+    finally:
+        connection.close()
+    if response.status != http.HTTPStatus.OK:
+        msg = f"moto reset failed: HTTP {response.status}"
+        raise RuntimeError(msg)
     monkeypatch.setenv("AWS_ENDPOINT_URL", moto_server)
     return moto_server
