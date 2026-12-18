@@ -1,0 +1,3 @@
+why = "Oxlint bans any; use unknown and narrow"
+task = "//frontend/web:lint"
+rule = "no-explicit-any"

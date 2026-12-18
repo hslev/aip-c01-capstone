@@ -1,0 +1,4 @@
+@import "tailwindcss";
+@import "tw-animate-css";
+
+/* Oxfmt reads this file to sort Tailwind classes (frontend/web/.oxfmtrc.json `stylesheet`). */

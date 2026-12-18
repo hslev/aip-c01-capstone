@@ -1,0 +1,27 @@
+{
+  // The one strict baseline every frontend package extends (#34 §2).
+  // Why each flag: CODING_STANDARDS.md > TypeScript.
+  "compilerOptions": {
+    "target": "es2023",
+    "lib": ["es2023", "dom", "dom.iterable"],
+    "module": "esnext",
+    "moduleResolution": "bundler",
+    "jsx": "react-jsx",
+    "noEmit": true,
+    "skipLibCheck": true,
+    "isolatedModules": true,
+    "moduleDetection": "force",
+    "resolveJsonModule": true,
+
+    "strict": true,
+    "noUncheckedIndexedAccess": true,
+    "exactOptionalPropertyTypes": true,
+    "noImplicitOverride": true,
+    "noFallthroughCasesInSwitch": true,
+    "verbatimModuleSyntax": true,
+    "erasableSyntaxOnly": true
+  }
+  // The `@/*` alias lives in each package tsconfig as `"paths": { "@/*": ["./src/*"] }`:
+  // paths resolve relative to the file that declares them (TS 7 has no `baseUrl`), and
+  // the shadcn CLI can't read `${configDir}`, so it can't be declared once here.
+}

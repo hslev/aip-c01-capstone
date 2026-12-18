@@ -35,3 +35,11 @@ hooks = [
   { id = "detect-private-key" },
   { id = "check-added-large-files" },
 ]
+
+# Frontend: Oxlint (type-aware) + Oxfmt check for the whole package. Type-aware
+# lint needs the whole project, so filenames aren't passed.
+[[repos]]
+repo = "local"
+hooks = [
+  { id = "frontend-web-lint", name = "oxlint + oxfmt (frontend/web)", language = "system", entry = "mise run //frontend/web:lint", pass_filenames = false, files = "^frontend/" },
+]

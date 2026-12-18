@@ -1,0 +1,32 @@
+# Frontend gates (#48). Tools come from bun.lock via `bunx --no-install`, so the
+# version is pinned once and never fetched ad hoc. Shared lint config: ../.oxlintrc.json.
+
+[tasks.install]
+description = "Install the bun workspace from bun.lock (a no-op when up to date)"
+run = "bun install --frozen-lockfile"
+
+[tasks.fmt]
+description = "Format with Oxfmt"
+depends = [":install"]
+run = "bunx --no-install oxfmt ."
+
+[tasks.lint]
+description = "Oxlint (type-aware, --deny-warnings) and Oxfmt check"
+depends = [":install"]
+run = [
+  "bunx --no-install oxlint -c ../.oxlintrc.json --type-aware --deny-warnings .",
+  "bunx --no-install oxfmt --check .",
+]
+
+[tasks.typecheck]
+description = "Type-check with TypeScript 7 tsc"
+depends = [":install"]
+run = "bunx --no-install tsc -p ."
+
+[tasks.build]
+description = "Build the app to static files in dist/"
+depends = [":install"]
+run = "bunx --no-install vite build"
+
+[tasks.check]
+depends = [":lint", ":typecheck", ":build"]
