@@ -1,0 +1,3 @@
+why = "The config guard fails when ty no longer treats every rule as an error"
+task = "//backend/tooling/repo-checks:guard"
+rule = "ty-weakened"

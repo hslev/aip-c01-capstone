@@ -2,5 +2,13 @@
 [tasks]
 fmt = {}
 lint = {}
+typecheck = {}
 test = {}
+"test:cloud" = {}
 check = {}
+
+[tasks.guard]
+description = "Config and suppression guards only (fast; prek runs it)"
+# A task of its own so planted fixtures can target it: `test` would re-run the
+# planted-violation suite inside the scratch copy.
+run = "uv run --frozen --all-packages pytest tests/repo_checks_tests/guards"

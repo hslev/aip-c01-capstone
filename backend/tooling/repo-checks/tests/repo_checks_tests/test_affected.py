@@ -1,9 +1,16 @@
 """`mise run --affected //...:check` selects a changed package and its dependents."""
 
+import pytest
+
 from repo_checks.scratch import scratch_repo
+
+# Unmarked (so `check` runs it) but drives mise in a scratch repo: well past the
+# 1 s unit budget.
+pytestmark = pytest.mark.timeout(600)
 
 
 def test_change_in_platform_selects_platform_and_both_context_cores() -> None:
+    """Both cores depend on platform, so both are re-checked."""
     with scratch_repo(committed=True) as repo:
         changed = (
             repo.path / "backend/shared/platform/src/capstone_platform/__init__.py"
@@ -22,6 +29,7 @@ def test_change_in_platform_selects_platform_and_both_context_cores() -> None:
 
 
 def test_change_in_one_context_core_leaves_the_other_context_alone() -> None:
+    """Contexts are independent, so neither re-checks the other."""
     with scratch_repo(committed=True) as repo:
         changed = (
             repo.path / "backend/claims-handling/core/src/claims_handling/__init__.py"
@@ -34,3 +42,18 @@ def test_change_in_one_context_core_leaves_the_other_context_alone() -> None:
     assert "//backend/portfolio-analytics/core:check" not in selected
     assert "//backend/shared/platform:check" not in selected
     assert "//:check" not in selected
+
+
+def test_change_in_any_package_runs_the_import_graph_gate() -> None:
+    """import-linter checks one repo-wide graph, so any package change runs it."""
+    with scratch_repo(committed=True) as repo:
+        changed = (
+            repo.path
+            / "backend/portfolio-analytics/core/src/portfolio_analytics/__init__.py"
+        )
+        changed.write_text(changed.read_text() + "\n# touched\n")
+
+        result = repo.run("--affected", "--affected-base", "HEAD", "//...:check")
+
+    assert result.exit_code == 0, result.output
+    assert "[//:lint-imports]" in result.output

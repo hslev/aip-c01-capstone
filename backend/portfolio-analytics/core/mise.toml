@@ -2,5 +2,8 @@
 [tasks]
 fmt = {}
 lint = {}
+typecheck = {}
 test = {}
+"test:cloud" = {}
+coverage = {}
 check = {}

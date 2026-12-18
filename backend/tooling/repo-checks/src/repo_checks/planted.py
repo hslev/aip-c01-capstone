@@ -4,13 +4,16 @@ A fixture is a directory under ``backend/tooling/repo-checks/planted/<name>/``:
 
 - ``fixture.toml`` with ``task`` (the mise task to run, e.g.
   ``//backend/claims-handling/core:lint``), ``rule`` (text the failure output
-  must contain, e.g. a Ruff code) and ``why`` (one line).
+  must contain, e.g. a Ruff code) and ``why`` (one line). Optional ``hook``:
+  a prek hook id that must also reject the violation when it is staged.
+  Optional ``[env]`` table: environment variables for the run (e.g. planted
+  credentials).
 - ``files/``: files laid out at their repo-relative paths. They are copied over a
   scratch copy of the repo, so they may add new files or replace existing ones.
 """
 
 import tomllib
-from dataclasses import dataclass
+from dataclasses import dataclass, field
 from pathlib import Path
 
 from repo_checks.scratch import RunResult, scratch_repo
@@ -27,12 +30,23 @@ class PlantedViolation:
     task: str
     rule: str
     files: Path
+    hook: str | None = None
+    env: dict[str, str] = field(default_factory=dict)
 
     def run(self) -> RunResult:
         """Run this fixture's gate against a scratch repo with the violation."""
         with scratch_repo() as repo:
             repo.overlay(self.files)
-            return repo.run(self.task)
+            return repo.run(self.task, env=self.env)
+
+    def run_hook(self) -> RunResult:
+        """Stage this fixture's files in a scratch git repo and run its prek hook."""
+        if self.hook is None:
+            msg = f"fixture {self.name} names no hook"
+            raise ValueError(msg)
+        with scratch_repo(committed=True) as repo:
+            repo.overlay(self.files)
+            return repo.run_hook(self.hook)
 
 
 def all_planted_violations() -> list[PlantedViolation]:
@@ -52,6 +66,8 @@ def _load(fixture_dir: Path) -> PlantedViolation:
         task=config["task"],
         rule=config["rule"],
         files=fixture_dir / "files",
+        hook=config.get("hook"),
+        env=config.get("env", {}),
     )
 
 

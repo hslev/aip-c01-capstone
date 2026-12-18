@@ -10,6 +10,9 @@ python = "3.14.11"
 uv = "0.14.0"
 prek = "0.6.1"
 ruff = "0.17.8"
+ty = "1.5.0"
+betterleaks = "2.0.3"
+zizmor = "1.33.1"
 bun = "1.4.5"
 # shadcn CLI: run `shadcn add <component>` from frontend/web to copy a component into src/shared/ui.
 "npm:shadcn" = "4.24.1"
@@ -17,6 +20,14 @@ bun = "1.4.5"
 [env]
 # Interpreters come only from mise, so local and CI run the same Python.
 UV_PYTHON_DOWNLOADS = "never"
+# Betterleaks loads no config on its own; this one extends the embedded default.
+BETTERLEAKS_CONFIG = "{{config_root}}/.betterleaks.toml"
+# uv asks OSV before installing anything and refuses known-malicious packages (#32).
+UV_MALWARE_CHECK = "1"
+# Opting into the preview feature only silences its "experimental" warning.
+UV_PREVIEW_FEATURES = "malware-check"
+# Coverage reads the root pyproject (branch = true) from any package dir.
+COVERAGE_RCFILE = "{{config_root}}/pyproject.toml"
 
 [settings]
 python.uv_venv_auto = "create|source"
@@ -32,11 +43,24 @@ description = "Lint this package"
 run = ["ruff check --no-fix .", "ruff format --check ."]
 
 [monorepo.task_defaults.test]
-description = "Run this package's unit tests"
-run = "uv run --frozen --all-packages pytest"
+description = "Run this package's unit tests (unmarked), with branch coverage"
+run = "uv run --frozen --all-packages pytest -m 'not (integration or cloud or eval)' --cov=src --cov-report="
+
+[monorepo.task_defaults."test:cloud"]
+description = "Run this package's `cloud` tests against the deployed dev stack"
+# pytest exits 5 when the package has no `cloud` tests yet; that is a pass.
+run = "uv run --frozen --all-packages pytest -m cloud || [ $? -eq 5 ]"
+
+[monorepo.task_defaults.coverage]
+description = "Gate: >= 95 % branch coverage of domain + application at the unit tier"
+depends = [":test"]
+run = "uv run --frozen --all-packages coverage report --include='*/domain/*,*/application/*' --fail-under=95"
 
 [monorepo.task_defaults.typecheck]
-description = "Type-check this package (wired by #45)"
+description = "Type-check this package"
+# ty reads the root ty.toml (all rules are errors); `uv run` syncs the venv it
+# resolves imports from; `.` limits the check to this package.
+run = "uv run --frozen --all-packages ty check ."
 
 [monorepo.task_defaults.build]
 description = "Build this package's deployable artefact (deployables only)"
@@ -48,6 +72,9 @@ depends = [
   { task = ":lint", optional = true },
   { task = ":typecheck", optional = true },
   { task = ":test", optional = true },
+  { task = ":coverage", optional = true },
+  # One repo-wide import graph; mise runs it once however many packages ask.
+  "//:lint-imports",
 ]
 
 [tasks.check]
@@ -56,7 +83,27 @@ description = "Every offline gate in the repo; for a change, run: mise run --aff
 # under --affected mise selects any task whose `depends` reach an affected task,
 # so a `depends` aggregate would re-run every package (#30). Under --affected
 # each package's own `check` is selected directly, so this one steps aside.
+# Root-only gates (whole-tree scans) are root tasks, so `depends` is safe here.
+depends = ["scan-secrets", "zizmor"]
 run = '''
 if [ "${MISE_AFFECTED:-}" = 1 ]; then exit 0; fi
 exec mise run '//backend/...:check' ::: '//frontend/...:check'
 '''
+
+[tasks.scan-secrets]
+description = "Betterleaks over the working tree; any finding fails (#32)"
+run = "betterleaks fs --no-banner --no-color ."
+
+[tasks.zizmor]
+description = "zizmor offline over GitHub workflows; medium severity and up fails (#32)"
+run = '''
+# zizmor exits non-zero when it finds nothing to audit; no workflows is a pass.
+if [ ! -d .github/workflows ]; then echo "no workflows to audit"; exit 0; fi
+exec zizmor --offline --min-severity medium .github
+'''
+
+[tasks.lint-imports]
+description = "Architecture gates: import-linter contracts from the root pyproject"
+# The *_tests root packages live in each package's tests/ dir, which no venv
+# installs, so import-linter only finds them on PYTHONPATH (one glob, #30).
+run = 'PYTHONPATH="$(printf "%s:" backend/*/*/tests)" uv run --frozen --all-packages lint-imports'

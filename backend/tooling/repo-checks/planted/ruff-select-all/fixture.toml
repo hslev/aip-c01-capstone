@@ -1,0 +1,3 @@
+why = "The config guard fails when Ruff selects ALL"
+task = "//backend/tooling/repo-checks:guard"
+rule = "ruff-select-all"

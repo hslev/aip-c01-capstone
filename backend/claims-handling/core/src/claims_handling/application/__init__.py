@@ -3,7 +3,10 @@
 Skeleton placeholder (#43): #12 replaces it with real use cases.
 """
 
-from claims_handling.domain import Money
+from typing import TYPE_CHECKING
+
+if TYPE_CHECKING:
+    from claims_handling.domain import Money
 
 
 def needs_supervisor_approval(amount: Money, settlement_authority: Money) -> bool:

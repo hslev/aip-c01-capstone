@@ -1,0 +1,9 @@
+# Planted violation: an attacker-controlled PR title expanded into a shell step.
+name: planted
+on: pull_request
+permissions: {}
+jobs:
+  greet:
+    runs-on: ubuntu-latest
+    steps:
+      - run: echo "${{ github.event.pull_request.title }}"
