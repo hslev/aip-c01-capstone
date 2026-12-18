@@ -1,0 +1,13 @@
+# Betterleaks config, loaded through BETTERLEAKS_CONFIG in the root mise.toml.
+# Extends the default ruleset embedded in the pinned binary, so rules only
+# change when the pin in mise.toml does. Any finding fails (#32).
+title = "aip-c01-capstone"
+
+# Planted-violation fixtures hold fake secrets on purpose; the harness copies
+# them to their real paths in a scratch repo, where they are scanned.
+prefilter = '''
+matchesAny(attributes["path"], [`(?:^|/)backend/tooling/repo-checks/planted/`])
+'''
+
+[extend]
+useDefault = true

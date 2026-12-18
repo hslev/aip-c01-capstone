@@ -5,9 +5,10 @@ members = ["backend/*/*"]
 
 [dependency-groups]
 dev = [
-    "boto3==1.45.3",
+    "boto3==1.44.23",
     "coverage==7.18.0",
-    "hypothesis==6.177.1",
+    "hypothesis==6.173.0",
+    "import-linter==2.17",
     "moto[server]==5.2.7",
     "pytest==9.2.0",
     "pytest-asyncio==1.5.0",
@@ -20,6 +21,10 @@ dev = [
 
 [tool.uv]
 required-version = "==0.14.0"
+# Release age (#32): ignore versions uploaded in the last 7 days, aligned with
+# Dependabot's cooldown and bun's minimumReleaseAge. A security fix may bypass it
+# with a commented per-package entry in `exclude-newer-package`.
+exclude-newer = "7 days"
 
 [tool.ruff]
 target-version = "py314"
@@ -69,3 +74,140 @@ branch = true
 [tool.coverage.report]
 show_missing = true
 skip_covered = true
+
+# Architecture gates (#28, #30, #39), run by `mise run lint-imports`. Each
+# contract name is the rule CODING_STANDARDS.md states. No baseline: every
+# contract starts with an empty `ignore_imports`, and an exception must carry an
+# inline comment saying why; `unmatched_ignore_imports_alerting = "error"` makes
+# a stale one fail.
+[tool.importlinter]
+# Every source package and every *_tests package: tests are in scope, so they
+# reach modules only through their interfaces. A new package adds itself here.
+root_packages = [
+  "capstone_platform",
+  "contracts",
+  "claims_handling",
+  "claims_handling_tests",
+  "portfolio_analytics",
+  "portfolio_analytics_tests",
+  "evals",
+  "claimgen",
+  "repo_checks",
+  "repo_checks_tests",
+]
+# Needed to forbid third-party packages (boto3, pydantic, ...) at all.
+include_external_packages = true
+
+[[tool.importlinter.contracts]]
+name = "Private modules are imported only from their own package"
+type = "private_modules"
+unmatched_ignore_imports_alerting = "error"
+
+[[tool.importlinter.contracts]]
+name = "Contexts are independent"
+type = "independence"
+modules = ["claims_handling", "portfolio_analytics"]
+unmatched_ignore_imports_alerting = "error"
+
+[[tool.importlinter.contracts]]
+name = "Context core layers point inward"
+type = "layers"
+containers = ["claims_handling", "portfolio_analytics"]
+layers = ["adapters", "application", "domain"]
+exhaustive = true
+unmatched_ignore_imports_alerting = "error"
+
+[[tool.importlinter.contracts]]
+name = "Sibling modules form no cycles"
+type = "acyclic_siblings"
+ancestors = [
+  "capstone_platform",
+  "contracts",
+  "claims_handling",
+  "portfolio_analytics",
+  "evals",
+  "claimgen",
+  "repo_checks",
+]
+unmatched_ignore_imports_alerting = "error"
+
+[[tool.importlinter.contracts]]
+name = "Domain stays free of I/O and framework libraries"
+type = "forbidden"
+source_modules = ["claims_handling.domain", "portfolio_analytics.domain"]
+forbidden_modules = [
+  "boto3",
+  "botocore",
+  "pydantic",
+  "strands",
+  "aws_lambda_powertools",
+]
+unmatched_ignore_imports_alerting = "error"
+
+[[tool.importlinter.contracts]]
+name = "Application layer does not use pydantic"
+type = "forbidden"
+source_modules = ["claims_handling.application", "portfolio_analytics.application"]
+forbidden_modules = ["pydantic"]
+unmatched_ignore_imports_alerting = "error"
+
+[[tool.importlinter.contracts]]
+name = "Only adapters and entrypoints import contracts and capstone_platform"
+type = "forbidden"
+source_modules = [
+  "claims_handling.domain",
+  "claims_handling.application",
+  "portfolio_analytics.domain",
+  "portfolio_analytics.application",
+]
+forbidden_modules = ["contracts", "capstone_platform"]
+unmatched_ignore_imports_alerting = "error"
+
+[[tool.importlinter.contracts]]
+name = "Shared packages never import a context"
+type = "forbidden"
+source_modules = ["capstone_platform", "contracts"]
+forbidden_modules = ["claims_handling", "portfolio_analytics", "evals", "claimgen"]
+unmatched_ignore_imports_alerting = "error"
+
+[[tool.importlinter.contracts]]
+name = "capstone_platform never imports contracts"
+type = "forbidden"
+source_modules = ["capstone_platform"]
+forbidden_modules = ["contracts"]
+unmatched_ignore_imports_alerting = "error"
+
+# Deployables layer (#30): no deployable package exists yet. The first one
+# (#12, or #55 for cost-guard) adds itself to root_packages and to:
+#   layers   "<ctx> deployables sit above core": ["<ctx>_a | <ctx>_b", "<ctx>"]
+#   forbidden "Deployables call application, never domain": source the
+#            deployables, forbidden "<ctx>.domain", allow_indirect_imports = true
+# and to the tooling contracts below.
+
+# Tooling contracts (#39).
+[[tool.importlinter.contracts]]
+name = "Tooling never imports a context or deployable"
+type = "forbidden"
+source_modules = ["evals", "claimgen"]
+forbidden_modules = ["claims_handling", "portfolio_analytics"]
+unmatched_ignore_imports_alerting = "error"
+
+[[tool.importlinter.contracts]]
+name = "Contexts and deployables never import tooling"
+type = "forbidden"
+source_modules = ["claims_handling", "portfolio_analytics"]
+forbidden_modules = ["evals", "claimgen"]
+unmatched_ignore_imports_alerting = "error"
+
+[[tool.importlinter.contracts]]
+name = "evals and claimgen are independent"
+type = "independence"
+modules = ["evals", "claimgen"]
+unmatched_ignore_imports_alerting = "error"
+
+[[tool.importlinter.contracts]]
+name = "claimgen never imports contracts"
+type = "forbidden"
+source_modules = ["claimgen"]
+forbidden_modules = ["contracts"]
+unmatched_ignore_imports_alerting = "error"

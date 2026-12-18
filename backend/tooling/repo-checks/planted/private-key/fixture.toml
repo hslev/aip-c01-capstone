@@ -1,0 +1,4 @@
+why = "A private key fails check (Betterleaks) and the detect-private-key hook"
+task = "//:scan-secrets"
+hook = "detect-private-key"
+rule = "private-key"
