@@ -11,12 +11,8 @@ from cost_guard.entrypoints import CostGuardHandler, InvalidSettingsError
 if TYPE_CHECKING:
     from collections.abc import Iterator
 
-pytestmark = [
-    pytest.mark.usefixtures("moto"),
-    # Building a botocore IAM client (model + endpoint rules) per test takes
-    # seconds under a full parallel `check`; the 5 s moto budget flaked here.
-    pytest.mark.timeout(30),
-]
+# The root conftest gives every moto test its larger budget.
+pytestmark = pytest.mark.usefixtures("moto")
 
 _ENV = {
     "COST_GUARD_PROJECT": "capstone",

@@ -14,12 +14,8 @@ if TYPE_CHECKING:
     from types_boto3_iam import IAMClient
     from types_boto3_iam.type_defs import TagTypeDef
 
-pytestmark = [
-    pytest.mark.usefixtures("moto"),
-    # Building a botocore IAM client (model + endpoint rules) per test takes
-    # seconds under a full parallel `check`; the 5 s moto budget flaked here.
-    pytest.mark.timeout(30),
-]
+# The root conftest gives every moto test its larger budget.
+pytestmark = pytest.mark.usefixtures("moto")
 
 
 def _client() -> IAMClient:

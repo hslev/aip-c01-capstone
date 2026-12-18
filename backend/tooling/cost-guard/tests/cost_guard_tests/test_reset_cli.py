@@ -20,6 +20,10 @@ from cost_guard.entrypoints.reset_cli import (
 )
 
 FUNCTION = "aip-c01-capstone-dev-cost-guard"
+# No moto server here, so the root conftest's moto budget doesn't apply, but
+# building a botocore client takes seconds under a full parallel `check`:
+# same budget, set explicitly.
+AWS_CLIENT_TIMEOUT = pytest.mark.timeout(30)
 
 
 def _payload(body: object) -> StreamingBody:
@@ -43,7 +47,7 @@ def _stubbed_lambda(response: dict[str, object]) -> tuple[LambdaInvoker, Stubber
     return cast("LambdaInvoker", client), stubber
 
 
-@pytest.mark.timeout(30)
+@AWS_CLIENT_TIMEOUT
 def test_reset_invokes_the_guard_synchronously_and_returns_what_it_released() -> None:
     """The operator sees which roles got their deny lifted, from one blocking call."""
     result = {"action": "reset", "changed": ["aip-c01-capstone-dev-api"], "failed": []}
@@ -57,7 +61,7 @@ def test_reset_invokes_the_guard_synchronously_and_returns_what_it_released() ->
     stubber.assert_no_pending_responses()
 
 
-@pytest.mark.timeout(30)
+@AWS_CLIENT_TIMEOUT
 def test_a_reset_that_raised_in_the_guard_fails_with_its_error() -> None:
     """A partial reset must not look like success: some roles may still be denied."""
     error = {

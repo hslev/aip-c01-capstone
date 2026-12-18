@@ -8,24 +8,24 @@ same behaviour. Decisions: #33; tickets #46 (harness, moto) and #47 (Floci).
 import http
 import http.client
 import os
+import shutil
+import tempfile
 import urllib.error
 import urllib.request
 import uuid
 from pathlib import Path
-from typing import TYPE_CHECKING
 from urllib.parse import urlsplit
 
 import pytest
 import yaml
 from hypothesis import settings
 
-if TYPE_CHECKING:
-    from collections.abc import Iterator
-
 # Unmarked tests are `unit`. Each value is that tier's per-test timeout (seconds).
 TIER_TIMEOUTS = {"integration": 60, "cloud": 300, "eval": 900}
-# Plain `unit` is 1 s (`timeout` in pyproject.toml). 5 s flaked under a full
-# parallel `check` (importing moto/Flask + server start under load, #46/#50).
+# Plain `unit` is 1 s (`timeout` in pyproject.toml). Tests on the moto server
+# get one shared budget, in every package: importing moto/Flask, starting the
+# server and building botocore clients (service model + endpoint rules) take
+# seconds under a full parallel `check`; 5 s flaked (#46, #50, #55).
 UNIT_TIMEOUT_WITH_MOTO = 30
 
 DUMMY_CREDENTIALS = {"AWS_ACCESS_KEY_ID": "testing", "AWS_SECRET_ACCESS_KEY": "testing"}
@@ -58,6 +58,22 @@ _RUN_ID = os.environ.get("TEST_RUN_ID") or uuid.uuid4().hex[:8]
 settings.register_profile("dev", print_blob=True)
 if "CI" not in os.environ:
     settings.load_profile("dev")
+
+
+def pytest_configure(config: pytest.Config) -> None:
+    """Give this run a temp root of its own, removed when the run ends.
+
+    `check` runs every package's pytest at once. In pytest's shared
+    ``pytest-of-<user>`` root each run prunes the others' numbered dirs, and
+    the removal warnings fail runs under ``filterwarnings = error`` (#58).
+    xdist workers inherit a subdirectory from the controller, so only the
+    controller (no ``workerinput``) picks the root.
+    """
+    if config.option.basetemp or hasattr(config, "workerinput"):
+        return
+    basetemp = tempfile.mkdtemp(prefix="pytest-run-")
+    config.option.basetemp = basetemp
+    config.add_cleanup(lambda: shutil.rmtree(basetemp, ignore_errors=True))
 
 
 # tryfirst: runs before -m deselects, so a two-tier test is caught whichever
@@ -136,19 +152,21 @@ def _aws_credential_guard(
 
 
 @pytest.fixture(scope="session")
-def moto_server() -> Iterator[str]:
+def moto_server(pytestconfig: pytest.Config) -> str:
     """One moto server per xdist worker (session = worker), on a loopback port.
 
-    Sync on purpose: no session-scoped async fixtures (#33).
+    Sync on purpose: no session-scoped async fixtures (#33). The server stops
+    at the end of the run, not in a fixture teardown: a session teardown runs
+    inside the last test's timeout, which may be a 1 s unit test.
     """
     # Imported here so test runs that never touch moto don't pay for Flask.
     from moto.server import ThreadedMotoServer  # noqa: PLC0415 -- keep Flask off runs that never use moto (expires 2027-06-30)
 
     server = ThreadedMotoServer(ip_address="127.0.0.1", port=0, verbose=False)
     server.start()
+    pytestconfig.add_cleanup(server.stop)
     host, port = server.get_host_and_port()
-    yield f"http://{host}:{port}"
-    server.stop()
+    return f"http://{host}:{port}"
 
 
 @pytest.fixture
@@ -172,17 +190,17 @@ def moto(moto_server: str, monkeypatch: pytest.MonkeyPatch) -> str:
 
 
 @pytest.fixture(scope="session")
-def floci_endpoint() -> Iterator[str]:
+def floci_endpoint(pytestconfig: pytest.Config) -> str:
     """Floci for this xdist worker: the one at FLOCI_ENDPOINT, else a new container.
 
     Sync on purpose: no session-scoped async fixtures (#33). Never reset:
-    tests isolate through ``resource_name``.
+    tests isolate through ``resource_name``. Like the moto server, a started
+    container stops at the end of the run, outside any test's timeout.
     """
     reused = os.environ.get("FLOCI_ENDPOINT", "").rstrip("/")
     if reused:
         _require_healthy_floci(reused)
-        yield reused
-        return
+        return reused
     # Imported here so runs without `integration` tests never load Docker code.
     from floci import FlociContainer  # noqa: PLC0415 -- keep Docker code off runs without integration tests (expires 2027-06-30)
     from testcontainers.core.config import (  # noqa: PLC0415 -- as above (expires 2027-06-30)
@@ -199,8 +217,9 @@ def floci_endpoint() -> Iterator[str]:
     container = FlociContainer(image=services["floci"]["image"])
     for name, value in services["floci"].get("environment", {}).items():
         container.with_env(name, value)
-    with container:
-        yield container.get_endpoint()
+    container.start()
+    pytestconfig.add_cleanup(container.stop)
+    return container.get_endpoint()
 
 
 def _require_healthy_floci(endpoint: str) -> None:
