@@ -1,0 +1,29 @@
+{
+  "name": "main: required checks",
+  "target": "branch",
+  "enforcement": "active",
+  "conditions": {
+    "ref_name": { "include": ["~DEFAULT_BRANCH"], "exclude": [] }
+  },
+  "bypass_actors": [],
+  "rules": [
+    { "type": "deletion" },
+    { "type": "non_fast_forward" },
+    {
+      "type": "required_status_checks",
+      "parameters": {
+        "strict_required_status_checks_policy": false,
+        "do_not_enforce_on_create": false,
+        "required_status_checks": [
+          { "context": "prek + check", "integration_id": 15368 },
+          { "context": "integration tests (Floci)", "integration_id": 15368 },
+          { "context": "Betterleaks (full history)", "integration_id": 15368 },
+          { "context": "uv audit + bun audit", "integration_id": 15368 },
+          { "context": "zizmor (online) + actions lockfile", "integration_id": 15368 },
+          { "context": "contract compat-check", "integration_id": 15368 },
+          { "context": "bootstrap plan + IAM policy gate", "integration_id": 15368 }
+        ]
+      }
+    }
+  ]
+}

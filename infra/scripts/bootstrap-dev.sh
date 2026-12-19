@@ -510,7 +510,7 @@ fi
 pause "Press Enter to continue"
 
 # ── 10 ────────────────────────────────────────────────────────────────────
-stage "GitHub environments, role ARNs and plan/apply inputs for CI"
+stage "GitHub environments, role ARNs, plan/apply inputs and the main ruleset"
 if ! gh auth status >/dev/null 2>&1; then
   SKIPPED+=("GitHub environments dev-plan/dev-apply/dev-test, AWS_ROLE_ARN and the plan/apply inputs (gh not logged in)")
 else
@@ -549,6 +549,22 @@ else
   EVIDENCE+=("GitHub environments \`dev-plan\`, \`dev-apply\` (deployments from \`main\` only) and \`dev-test\` exist; each holds its role in the variable \`AWS_ROLE_ARN\`. \`dev-plan\` and \`dev-apply\` also hold the plan inputs: secrets $(ci_inputs secret); variables $(ci_inputs variable).")
   open_url "https://github.com/$REPO/settings/environments"
   note "Optional: on dev-apply, add yourself under Required reviewers for a manual gate."
+  # The plan check is required (#61): it needs the inputs above, so it comes after them.
+  RULESET=".github/rulesets/main.json"
+  name=$(jq -r .name "$RULESET")
+  say "Ruleset \"$name\" on main: no deletion or force-push; the ci checks and the plan must pass."
+  if confirm "Create or update it on $REPO?"; then
+    id=$(gh api "repos/$REPO/rulesets" | jq -r --arg n "$name" '.[] | select(.name == $n) | .id')
+    if [[ -n "$id" ]]; then
+      gh api -X PUT "repos/$REPO/rulesets/$id" --input "$RULESET" >/dev/null
+    else
+      gh api -X POST "repos/$REPO/rulesets" --input "$RULESET" >/dev/null
+    fi
+    ok "ruleset $name on main"
+    EVIDENCE+=("Ruleset \`$name\` (\`$RULESET\`) on \`main\`: the \`ci\` checks and \`bootstrap plan + IAM policy gate\` must pass before a merge.")
+  else
+    SKIPPED+=("Branch ruleset $RULESET (re-run stage 10)")
+  fi
 fi
 pause "Press Enter to continue"
 

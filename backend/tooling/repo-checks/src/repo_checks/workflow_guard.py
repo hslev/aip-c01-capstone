@@ -15,6 +15,10 @@ Three rules over ``.github/workflows/*.y(a)ml``:
   deployment-branch rule is the real gate; this keeps a workflow edit from
   ever pointing the apply role at branch code if that setting is loosened.
 
+Local composite actions (``uses: ./...`` or ``$/...``) count as part of the
+job that uses them, and ``.github/actions/*/action.y(a)ml`` are scanned for
+key names too.
+
 Each violation is one line ``<path>: <rule id>: <detail>``.
 """
 
@@ -37,25 +41,39 @@ _APPLY_ENVIRONMENT = "dev-apply"
 
 
 def workflow_violations(root: Path) -> list[str]:
-    """Every AWS-credential violation in the workflows under ``root``."""
+    """Every AWS-credential violation in the workflows and actions under ``root``."""
     workflows = root / ".github" / "workflows"
-    paths = sorted([*workflows.glob("*.yml"), *workflows.glob("*.yaml")])
+    actions = root / ".github" / "actions"
+    workflow_paths = sorted([*workflows.glob("*.yml"), *workflows.glob("*.yaml")])
+    action_paths = sorted(
+        [*actions.glob("*/action.yml"), *actions.glob("*/action.yaml")]
+    )
     return [
         f"{path.relative_to(root)}: {problem}"
-        for path in paths
-        for problem in _problems(path.read_text())
+        for path in workflow_paths
+        for problem in _problems(root, path.read_text())
+    ] + [
+        f"{path.relative_to(root)}: {problem}"
+        for path in action_paths
+        for problem in _static_keys(path.read_text())
     ]
 
 
-def _problems(text: str) -> Iterator[str]:
+def _static_keys(text: str) -> Iterator[str]:
     for key in sorted(set(_STATIC_KEYS.findall(text))):
         yield f"workflow-static-aws-keys: {key}"
+
+
+def _problems(root: Path, text: str) -> Iterator[str]:
+    yield from _static_keys(text)
     workflow = yaml.safe_load(text) or {}
     default_permissions = workflow.get("permissions")
     only_main_pushes = _only_main_pushes(workflow)
     for name, job in (workflow.get("jobs") or {}).items():
         permissions = job.get("permissions", default_permissions)
-        reaches_aws = _grants_id_token(permissions) or _assumes_role(job)
+        reaches_aws = _grants_id_token(permissions) or _assumes_role(
+            root, job.get("steps")
+        )
         if reaches_aws and not _in_aws_environment(job):
             yield f"workflow-aws-outside-environment: job `{name}`"
         if _environment(job) == _APPLY_ENVIRONMENT and not only_main_pushes:
@@ -82,11 +100,25 @@ def _grants_id_token(permissions: object) -> bool:
     return permissions == "write-all"
 
 
-def _assumes_role(job: Mapping[str, Any]) -> bool:
-    return any(
-        str(step.get("uses", "")).startswith(_ASSUME_ROLE_ACTION)
-        for step in job.get("steps") or []
-    )
+def _assumes_role(root: Path, steps: object) -> bool:
+    for step in steps if isinstance(steps, list) else []:
+        uses = str(step.get("uses", ""))
+        if uses.startswith(_ASSUME_ROLE_ACTION):
+            return True
+        local = uses.removeprefix("$/").removeprefix("./")
+        if local != uses and _assumes_role(root, _local_action_steps(root, local)):
+            return True
+    return False
+
+
+def _local_action_steps(root: Path, local: str) -> object:
+    # A missing action file is GitHub's error to report, not this guard's.
+    for name in ("action.yml", "action.yaml"):
+        path = root / local / name
+        if path.is_file():
+            action = yaml.safe_load(path.read_text()) or {}
+            return (action.get("runs") or {}).get("steps")
+    return None
 
 
 def _environment(job: Mapping[str, Any]) -> str | None:

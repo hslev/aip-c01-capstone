@@ -7,6 +7,8 @@ other job from even asking for a token.
 
 from typing import TYPE_CHECKING
 
+import pytest
+
 from repo_checks.repo import repo_root
 from repo_checks.workflow_guard import workflow_violations
 
@@ -242,4 +244,65 @@ jobs:
 
     assert workflow_violations(tmp_path) == [
         ".github/workflows/wf.yml: workflow-aws-outside-environment: job `apply`"
+    ]
+
+
+def _action(root: Path, name: str, text: str) -> None:
+    path = root / ".github" / "actions" / name / "action.yml"
+    path.parent.mkdir(parents=True, exist_ok=True)
+    path.write_text(text)
+
+
+# `$/` runs the action at the workflow's own commit, and actions.lock pins
+# what it uses; `./` runs whatever the workspace holds.
+@pytest.mark.parametrize("prefix", ["./", "$/"])
+def test_a_role_assumed_inside_a_local_action_counts_for_the_job(
+    tmp_path: Path, prefix: str
+) -> None:
+    """Moving the role step into a composite action must not hide it."""
+    _action(
+        tmp_path,
+        "plan",
+        """
+runs:
+  using: composite
+  steps:
+    - uses: aws-actions/configure-aws-credentials@v6.3.2
+      with: {role-to-assume: arn}
+""",
+    )
+    _workflow(
+        tmp_path,
+        """
+jobs:
+  plan:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v7.0.1
+      - uses: PREFIX.github/actions/plan
+""".replace("PREFIX", prefix),
+    )
+
+    assert workflow_violations(tmp_path) == [
+        ".github/workflows/wf.yml: workflow-aws-outside-environment: job `plan`"
+    ]
+
+
+def test_a_static_access_key_in_a_local_action_is_a_violation(tmp_path: Path) -> None:
+    """Actions are scanned for long-lived key names like workflows are."""
+    _action(
+        tmp_path,
+        "plan",
+        """
+runs:
+  using: composite
+  steps:
+    - run: "true"
+      shell: bash
+      env: {AWS_ACCESS_KEY_ID: "${{ inputs.key }}"}
+""",
+    )
+
+    assert workflow_violations(tmp_path) == [
+        ".github/actions/plan/action.yml: workflow-static-aws-keys: AWS_ACCESS_KEY_ID"
     ]

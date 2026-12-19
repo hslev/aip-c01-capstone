@@ -1,0 +1,47 @@
+"""Which changes need the bootstrap plan: the plan and apply workflows ask this."""
+
+import pytest
+
+from repo_checks.bootstrap_paths import touches_bootstrap
+
+
+@pytest.mark.parametrize(
+    "changed",
+    [
+        ["infra/stacks/bootstrap/cost_guard.tf"],
+        ["infra/policies/iam-reference.json"],
+        ["backend/tooling/cost-guard/src/cost_guard/adapters/iam.py"],
+        # cost-guard's zip bundles capstone-platform.
+        ["backend/shared/platform/src/capstone_platform/__init__.py"],
+        # The zip build and the IAM gate's ignore list run from repo-checks.
+        ["backend/tooling/repo-checks/src/repo_checks/deployable_zip.py"],
+        ["uv.lock"],
+        ["mise.ci.toml"],
+        ["audit-ignores.toml"],
+        [".github/workflows/plan.yml"],
+        [".github/actions/bootstrap-plan/action.yml"],
+        ["frontend/web/src/main.ts", "infra/mise.toml"],
+    ],
+)
+def test_a_change_to_what_the_plan_builds_or_runs_needs_it(changed: list[str]) -> None:
+    """Any one such file is enough."""
+    assert touches_bootstrap(changed)
+
+
+@pytest.mark.parametrize(
+    "changed",
+    [
+        ["frontend/web/src/main.ts"],
+        ["backend/claims-handling/core/src/claims_handling/domain/claim.py"],
+        # A package's own mise.toml, not the root one.
+        ["backend/tooling/evals/mise.toml"],
+        ["docs/adr/0001-deployables.md"],
+        [".github/workflows/ci.yml"],
+        # Same prefix, different folder.
+        ["infrastructure-notes.md"],
+        [],
+    ],
+)
+def test_other_changes_skip_it(changed: list[str]) -> None:
+    """A skipped plan job still reports, so it never blocks such a PR."""
+    assert not touches_bootstrap(changed)
