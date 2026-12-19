@@ -23,9 +23,11 @@ run = [
   "mkdir -p \"$TF_PLUGIN_CACHE_DIR\"",
   "scripts/ban-tofu-files.sh",
   "tofu fmt -check -recursive -diff",
-  "scripts/module-docs.sh --check",
   "tflint --init",
   "tflint --recursive --config={{config_root}}/.tflint.hcl --format=compact",
+  # Last: a new module has no README yet, and the tflint rules above should
+  # still report on it first.
+  "scripts/module-docs.sh --check",
 ]
 
 [tasks.validate]
