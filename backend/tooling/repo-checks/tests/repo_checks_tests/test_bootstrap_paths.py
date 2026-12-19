@@ -19,8 +19,6 @@ from repo_checks.bootstrap_paths import main, touches_bootstrap
         ["mise.ci.toml"],
         ["audit-ignores.toml"],
         [".github/workflows/plan.yml"],
-        [".github/actions/bootstrap-plan/action.yml"],
-        [".github/actions/bootstrap-changes/action.yml"],
         # Pins the commits of the actions the plan runs.
         [".github/workflows/actions.lock"],
         ["frontend/web/src/main.ts", "infra/mise.toml"],

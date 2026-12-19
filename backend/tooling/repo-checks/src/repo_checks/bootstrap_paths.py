@@ -26,8 +26,6 @@ _FOLDERS = (
     "backend/shared/platform/",
     # The zip build and the IAM gate's ignore list.
     "backend/tooling/repo-checks/",
-    ".github/actions/bootstrap-plan/",
-    ".github/actions/bootstrap-changes/",
 )
 # Single files: the locked tools, dependencies and actions, the accepted
 # findings, the workflows themselves.

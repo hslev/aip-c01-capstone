@@ -4,6 +4,9 @@
 # and dev-apply is restricted to main. repo_checks.workflow_guard
 # (workflow-apply-off-main) keeps any other trigger off this environment, so a
 # PR can never assume it. The IAM policy gate runs again on the plan it applies.
+#
+# The steps up to the gate repeat plan.yml's (see its header for why): a
+# change to one copy belongs in the other.
 name: apply
 
 on:
@@ -30,12 +33,19 @@ jobs:
         with:
           persist-credentials: false
           fetch-depth: 0
-      - id: diff
-        uses: $/.github/actions/bootstrap-changes
+      - uses: jdx/mise-action@v5.6.0
         with:
-          mise-version: ${{ env.MISE_VERSION }}
-          base: ${{ github.event.before }}
-          head: ${{ github.sha }}
+          version: ${{ env.MISE_VERSION }}
+          install_args: python
+      - id: diff
+        env:
+          BASE: ${{ github.event.before }}
+          HEAD: ${{ github.sha }}
+        # The assignment, not an echo of $(...): a crash fails the step.
+        run: |
+          answer=$(PYTHONPATH=backend/tooling/repo-checks/src python -m repo_checks.bootstrap_paths "$BASE" "$HEAD")
+          [[ "$answer" == true || "$answer" == false ]]
+          echo "bootstrap=$answer" >> "$GITHUB_OUTPUT"
 
   apply:
     name: bootstrap apply
@@ -61,14 +71,30 @@ jobs:
       - uses: actions/checkout@v7.0.1
         with:
           persist-credentials: false
-      - uses: $/.github/actions/bootstrap-plan
+      - uses: jdx/mise-action@v5.6.0
         with:
-          mise-version: ${{ env.MISE_VERSION }}
-          role-arn: ${{ vars.AWS_ROLE_ARN }}
-          aws-account-id: ${{ secrets.AWS_ACCOUNT_ID }}
-          budget-alert-email: ${{ secrets.BUDGET_ALERT_EMAIL }}
-          sso-permission-set-name: ${{ vars.SSO_PERMISSION_SET_NAME }}
-          anomaly-monitor-arn: ${{ vars.ANOMALY_MONITOR_ARN }}
+          version: ${{ env.MISE_VERSION }}
+          install_args: python uv opentofu jq
+      - name: Assume the apply role (OIDC)
+        uses: aws-actions/configure-aws-credentials@v6.3.2
+        with:
+          role-to-assume: ${{ vars.AWS_ROLE_ARN }}
+          aws-region: us-east-1
+          mask-aws-account-id: true
+      - name: tofu plan
+        # The values reach only this step, not the third-party actions above;
+        # the apply below runs the saved plan.
+        env:
+          TF_VAR_aws_account_id: ${{ secrets.AWS_ACCOUNT_ID }}
+          TF_VAR_budget_alert_email: ${{ secrets.BUDGET_ALERT_EMAIL }}
+          TF_VAR_sso_permission_set_name: ${{ vars.SSO_PERMISSION_SET_NAME }}
+          TF_VAR_anomaly_monitor_arn: ${{ vars.ANOMALY_MONITOR_ARN }}
+        run: |
+          mise run //infra:plan | tee plan.log
+          # Only the counts: job summaries are not masked like the log.
+          { echo "### bootstrap plan"; echo; grep -E '^(Plan:|No changes)' plan.log | sed 's/\x1b\[[0-9;]*m//g'; } >> "$GITHUB_STEP_SUMMARY"
+      - name: IAM policy gate
+        run: mise run //infra:validate-iam
       - name: tofu apply
         # Applies exactly the plan the gate just passed.
         run: mise run //infra:apply

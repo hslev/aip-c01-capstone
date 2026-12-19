@@ -10,7 +10,7 @@ OpenTofu for every AWS resource: one state per `stacks/<stack>/`, reusable conce
 - New provider: rerun `tofu providers lock -platform=darwin_arm64 -platform=linux_amd64` in the stack, or `validate` fails on the read-only lockfile.
 - First apply of `bootstrap` to a new account (or re-checking it): `mise run //infra:bootstrap:dev`, a human-only wizard (#57).
 - Real applies need `MISE_ENV=dev` (sets `TF_VAR_environment` and a separate `TF_DATA_DIR`).
-- CI: `.github/workflows/plan.yml` (a required check on every PR) and `apply.yml` (push to `main`) share `.github/actions/bootstrap-changes` and `bootstrap-plan`; they skip AWS unless `repo_checks.bootstrap_paths` lists a changed file. A new file the plan builds or runs: add it there.
+- CI: `.github/workflows/plan.yml` (a required check on every PR) and `apply.yml` (push to `main`) repeat the same plan steps (keep both copies in step); they skip AWS unless `repo_checks.bootstrap_paths` lists a changed file. A new file the plan builds or runs: add it there.
 - Plan/apply `bootstrap` like CI does (#61): `MISE_ENV=dev mise run //infra:plan` (writes `plan.tfplan` + `plan.json`), then `//infra:validate-iam` (IAM Access Analyzer gate, real AWS), then `MISE_ENV=dev mise run //infra:apply` (applies exactly that plan). A change to the CI roles' own rights must be applied this way, with SSO, before CI can use it.
 - IAM gate blocks on a finding you accept? Add an `iam-validator` entry to the root `audit-ignores.toml` (finding code, exact plan addresses, reason, expiry). Never use the tool's `--ignore-finding`: it matches bare resource names that every module instance shares.
 - A module with its own `tests/` needs its own `.terraform.lock.hcl` (same two platforms).
