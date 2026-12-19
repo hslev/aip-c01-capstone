@@ -10,7 +10,7 @@ plugin "terraform" {
   preset  = "recommended"
 }
 
-# Not in `recommended`; CODING_STANDARDS.md requires snake_case names.
+# Not in `recommended`; infra/CODING_STANDARDS.md `snake-case-singular` requires snake_case names.
 rule "terraform_naming_convention" {
   enabled = true
 }

@@ -74,7 +74,7 @@ show_missing = true
 skip_covered = true
 
 # Architecture gates (#28, #30, #39), run by `mise run lint-imports`. Each
-# contract name is the rule CODING_STANDARDS.md states. No baseline: every
+# contract name is the rule backend/CODING_STANDARDS.md states. No baseline: every
 # contract starts with an empty `ignore_imports`, and an exception must carry an
 # inline comment saying why; `unmatched_ignore_imports_alerting = "error"` makes
 # a stale one fail.

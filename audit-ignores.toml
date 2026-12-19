@@ -1,5 +1,5 @@
 # Findings the security gates skip for now. `//:audit` fails on ANY advisory
-# (stricter than #32; see CODING_STANDARDS.md > Security), and the IAM policy
+# (stricter than #32; see CODING_STANDARDS.md `gate-thresholds`), and the IAM policy
 # validator (`//infra:validate-iam`, #61) on any ERROR or SECURITY_WARNING. A
 # finding that can't be fixed yet gets one entry; the suppression guard fails
 # `check` when an entry lacks a field or has expired. Examples:

@@ -1,5 +1,5 @@
 # The one Ruff config for the repo (#31, #38). A config guard in
-# backend/tooling/repo-checks fails if it is relaxed; see CODING_STANDARDS.md.
+# backend/tooling/repo-checks fails if it is relaxed; see backend/CODING_STANDARDS.md.
 # Kept out of pyproject.toml so planted fixtures can replace it whole.
 target-version = "py314"
 line-length = 88

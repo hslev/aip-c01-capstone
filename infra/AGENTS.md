@@ -2,7 +2,7 @@
 
 OpenTofu for every AWS resource: one state per `stacks/<stack>/`, reusable concepts in a flat `modules/<module>/`.
 
-- Before writing IaC: `CODING_STANDARDS.md` > IaC.
+- Before writing IaC: `CODING_STANDARDS.md` beside this file.
 - Stacks apply in this order, and each reads only stacks before it: `bootstrap` (state bucket, OIDC, budget) → `foundation` (Cognito, shared event bus, account-level logging) → `claims-handling`, `portfolio-analytics` → `web`.
 - Cross-stack values: the producer writes SSM parameters; a consumer reads its data-only `<stack>-contract` module. Contexts read only `foundation-contract`; only `web` reads a context's contract.
 - Run gates with `mise run //infra:<task>`; new stacks and modules are found automatically.

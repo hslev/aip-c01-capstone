@@ -1,7 +1,7 @@
 """Findings the security gates may skip for now, from the root ``audit-ignores.toml``.
 
-`//:audit` fails on any advisory (stricter than #32, see CODING_STANDARDS.md >
-Security). An advisory that can't be fixed yet gets an entry with ``id``,
+`//:audit` fails on any advisory (stricter than #32, see CODING_STANDARDS.md
+`gate-thresholds`). An advisory that can't be fixed yet gets an entry with ``id``,
 ``tool`` (``uv`` or ``bun``), ``reason`` and ``expires``. An accepted IAM policy
 validator finding (#61) has ``tool = "iam-validator"``, the finding code as
 ``id`` and the policies' plan addresses as ``resources``. The suppression guard

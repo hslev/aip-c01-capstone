@@ -2,6 +2,8 @@
 
 Every package sits at exactly `backend/<group>/<package>`: uv members, mise `config_roots`, pytest and import-linter paths each match one glob (`backend/*/*`), so a package at any other depth is silently skipped by every gate.
 
+Before writing Python: `CODING_STANDARDS.md` beside this file.
+
 `backend/shared/platform` imports as `capstone_platform` (`platform` shadows the standard library).
 
 ## Add a package (context, deployable or tool)

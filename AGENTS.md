@@ -18,7 +18,7 @@ AWS AIP-C01 capstone: a generative-AI flood-claims system with two bounded conte
 
 ## Before you
 
-- write or review code: read `CODING_STANDARDS.md` for the area you touch.
+- write or review code: read the root `CODING_STANDARDS.md` (map + cross-cutting rules), then `<area>/CODING_STANDARDS.md` for each area you touch.
 - name a domain concept (class, test, issue title): read `GLOSSARY-MAP.md`, then the context's `GLOSSARY.md`.
 - file, triage or close an issue: read `docs/agents/issue-tracker.md` and `docs/agents/triage-labels.md`.
 - explore an unfamiliar area: read `docs/agents/domain.md`.

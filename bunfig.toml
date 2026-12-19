@@ -1,4 +1,4 @@
-# Supply-chain rules for the bun workspace (#32, #34); see CODING_STANDARDS.md > TypeScript.
+# Supply-chain rules for the bun workspace (#32, #34); see frontend/CODING_STANDARDS.md `bun-exact-versions`.
 [install]
 # `bun add` writes exact versions, never ^ranges.
 exact = true

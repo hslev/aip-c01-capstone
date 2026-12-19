@@ -24,7 +24,7 @@ const port = process.env["E2E_PORT"];
 export default defineConfig({
   testDir: "e2e",
   forbidOnly: true,
-  // No automatic retries: a flaky journey gets fixed (CODING_STANDARDS > Testing).
+  // No automatic retries: a flaky journey gets fixed (CODING_STANDARDS.md `no-automatic-retries`).
   retries: 0,
   reporter: "list",
   use: { baseURL: `http://127.0.0.1:${port}`, trace: "retain-on-failure" },

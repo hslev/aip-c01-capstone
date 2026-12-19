@@ -10,7 +10,7 @@ Our Python code is async-first: adapters fan out boto3 calls through `asyncio.to
 - Lambdas use the AWS Lambda Layer for OpenTelemetry with `OTEL_AWS_APPLICATION_SIGNALS_ENABLED=false` (tracing only).
 - Powertools Tracer and `aws-xray-sdk` are banned through Ruff `TID251`.
 - Powertools stays for Logger, Parameters, Batch and Idempotency.
-- GenAI content capture stays off in OTel, Strands and AgentCore telemetry (see the Security rules in `CODING_STANDARDS.md`).
+- GenAI content capture stays off in OTel, Strands and AgentCore telemetry (`telemetry-content-off` in `backend/CODING_STANDARDS.md`).
 
 ## Considered Options
 

@@ -7,7 +7,7 @@
 #   2. aws_lambda_permission is not in iamPolicyAttributes. Upstream builds its
 #      Resource as `arn::lambda:::function:<name>` (lib/tfPlan.py), an ARN with
 #      no partition, region or account, so every permission fails with ERRORs.
-#      Lambda permissions are therefore not validated (CODING_STANDARDS.md > IaC).
+#      Lambda permissions are therefore not validated (infra/CODING_STANDARDS.md `iam-gate-blind-spots`).
 #   3. aws_iam_role reads assume_role_policy only, not inline_policy.policy.
 #      A plan fills a role's inline_policy from the DEPLOYED policies (the role
 #      itself is no-op), so a change that fixes a finding failed the gate until

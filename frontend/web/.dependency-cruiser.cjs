@@ -1,6 +1,6 @@
 // Frontend module rules (#28 §8, #34, #49). Every rule is `error`: there is no
 // baseline. Paths are relative to frontend/web (the task's working directory).
-// Rule names are the ids that CODING_STANDARDS.md and the planted fixtures cite.
+// Rule names are the ids that frontend/CODING_STANDARDS.md and the planted fixtures cite.
 
 /** Top-level folders under src/ that are not feature folders. */
 const NOT_FEATURES = "shared|styles";

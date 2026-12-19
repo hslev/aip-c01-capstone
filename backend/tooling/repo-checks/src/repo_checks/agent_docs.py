@@ -22,7 +22,7 @@ from repo_checks.repo import repo_root, source_files
 
 # Thresholds from https://github.com/hslev/aip-c01-capstone/issues/38: every
 # line costs context in every session, so the files hold only what an agent
-# can't learn by looking (tree, `mise tasks ls`, configs, CODING_STANDARDS.md).
+# can't learn by looking (tree, `mise tasks ls`, configs, CODING_STANDARDS.md files).
 ROOT_MAX_LINES = 60
 NESTED_MAX_LINES = 30
 

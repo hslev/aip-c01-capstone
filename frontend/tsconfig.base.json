@@ -1,6 +1,6 @@
 {
   // The one strict baseline every frontend package extends (#34 §2).
-  // Why each flag: CODING_STANDARDS.md > TypeScript.
+  // Why each flag: frontend/CODING_STANDARDS.md `tsconfig-strict`.
   "compilerOptions": {
     "target": "es2023",
     "lib": ["es2023", "dom", "dom.iterable"],
