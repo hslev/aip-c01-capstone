@@ -1,6 +1,6 @@
 # tf-policy-validator config (#61): a copy of iam_check/config/default.yaml at
 # awslabs/terraform-iam-policy-validator@0872b5d4 (the pin in pyproject.toml),
-# with TWO changes. Re-copy when the pin moves; keep each change still needed.
+# with THREE changes. Re-copy when the pin moves; keep each change still needed.
 #   1. The aws_kms_* arnServiceMap entries read `key_id?<default>`. Upstream's
 #      bare `fakeName` is looked up as an attribute and crashes on every
 #      aws_kms_key.
@@ -8,6 +8,12 @@
 #      Resource as `arn::lambda:::function:<name>` (lib/tfPlan.py), an ARN with
 #      no partition, region or account, so every permission fails with ERRORs.
 #      Lambda permissions are therefore not validated (CODING_STANDARDS.md > IaC).
+#   3. aws_iam_role reads assume_role_policy only, not inline_policy.policy.
+#      A plan fills a role's inline_policy from the DEPLOYED policies (the role
+#      itself is no-op), so a change that fixes a finding failed the gate until
+#      applied, and apply.yml reruns the gate first. Every inline policy is an
+#      aws_iam_role_policy, which the gate checks with its planned text; the
+#      opa rule role-inline-policy-block (direction.rego) bans the block.
 
 # generate fake ARN
 # default can be specified using the following format:
@@ -79,9 +85,8 @@ arnServiceMap:
 iamPolicyAttributes:
   aws_iam_group_policy: policy
   aws_iam_policy: policy
-  aws_iam_role: 
+  aws_iam_role:
   - assume_role_policy
-  - inline_policy.policy
   aws_iam_role_policy: policy
   aws_iam_user_policy: policy
   aws_api_gateway_rest_api: policy #note

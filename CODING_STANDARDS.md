@@ -182,6 +182,8 @@ Each rule below is a dependency-cruiser rule in `frontend/web/.dependency-cruise
   *Why:* an over-broad policy is caught before it exists, and a dead gate fails loudly instead of passing everything (#61). [tool: `//infra:validate-iam` in the `plan` and `apply` workflows, CI only (real AWS); not in `check`, see Testing]
 - The gate can't see two kinds of policy, so review them: a policy whose JSON is unknown at plan time (it references a resource created in the same plan), and every `aws_lambda_permission` (upstream builds its Resource as an ARN with no partition, region or account, so the vendored config leaves it out).
   *Why:* the tool skips unknown values silently; a passing gate says nothing about them. [review]
+- An inline role policy is its own `aws_iam_role_policy`, never an `inline_policy` block on `aws_iam_role`; the gate reads only the former.
+  *Why:* a plan fills a role's `inline_policy` with the deployed text, so checking it failed every fix until it was applied, and the CI apply reruns the gate first. [tool: `//infra:lint` (opa `role-inline-policy-block`)]
 - `tf-policy-validator` is pinned to an upstream commit (0.0.9 crashes on identity reference policies) and its config is vendored as `infra/policies/iam-validator.yaml` with its changes listed at the top. Move back to a PyPI pin with the first release after 0.0.9, and re-copy the config whenever the pin moves.
   *Why:* the release on PyPI can't run our gate, and a stale config silently diverges from the tool. [review]
 

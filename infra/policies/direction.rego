@@ -45,6 +45,15 @@ deny_context_contract_outside_web contains issue if {
 	issue := tflint.issue(sprintf("Only the web stack may read %s (#37)", [contract]), call.config.source.range)
 }
 
+# Rule role-inline-policy-block: an inline role policy is its own
+# aws_iam_role_policy. The IAM gate (#61) skips aws_iam_role's inline_policy,
+# which a plan fills with the deployed text, so a block there goes unchecked.
+deny_role_inline_policy_block contains issue if {
+	some role in terraform.resources("aws_iam_role", {"inline_policy": {}}, {})
+	some block in role.config.inline_policy
+	issue := tflint.issue("Write inline role policies as aws_iam_role_policy, not an inline_policy block: the IAM gate can't see the block (#61)", block.decl_range)
+}
+
 stack_of(filename) := name if {
 	parts := split(filename, "/")
 	parts[0] == "stacks"
