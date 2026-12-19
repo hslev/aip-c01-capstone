@@ -1,3 +1,3 @@
 why = "import-linter covers tests: they reach modules only through interfaces"
 task = "//:lint-imports"
-rule = "claims_handling_tests.planted_helper -> claims_handling.domain._rounding"
+rule = "Private modules are imported only from their own package BROKEN"
