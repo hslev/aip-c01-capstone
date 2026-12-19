@@ -15,9 +15,6 @@ mock_provider "aws" {
   mock_resource "aws_sns_topic" {
     defaults = { arn = "arn:aws:sns:us-east-1:123456789012:mock" }
   }
-  mock_resource "aws_ce_anomaly_monitor" {
-    defaults = { arn = "arn:aws:ce::123456789012:anomalymonitor/mock" }
-  }
   mock_resource "aws_iam_role" {
     defaults = { arn = "arn:aws:iam::123456789012:role/mock" }
   }
@@ -32,6 +29,7 @@ variables {
   region                  = "us-east-1"
   sso_permission_set_name = "AdministratorAccess"
   budget_alert_email      = "owner@example.com"
+  anomaly_monitor_arn     = "arn:aws:ce::123456789012:anomalymonitor/00000000-0000-0000-0000-000000000000"
   # Stand-in for the built zip: the provider is mocked, only its hash is read.
   cost_guard_zip = "tests/fixtures/cost-guard.zip"
 }

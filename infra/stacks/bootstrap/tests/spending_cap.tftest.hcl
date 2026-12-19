@@ -12,9 +12,6 @@ mock_provider "aws" {
   mock_resource "aws_sns_topic" {
     defaults = { arn = "arn:aws:sns:us-east-1:123456789012:aip-c01-capstone-dev-budget-alarm" }
   }
-  mock_resource "aws_ce_anomaly_monitor" {
-    defaults = { arn = "arn:aws:ce::123456789012:anomalymonitor/mock" }
-  }
   mock_resource "aws_iam_role" {
     defaults = { arn = "arn:aws:iam::123456789012:role/mock" }
   }
@@ -29,6 +26,7 @@ variables {
   region                  = "us-east-1"
   sso_permission_set_name = "AdministratorAccess"
   budget_alert_email      = "owner@example.com"
+  anomaly_monitor_arn     = "arn:aws:ce::123456789012:anomalymonitor/00000000-0000-0000-0000-000000000000"
   # Stand-in for the built zip: the provider is mocked, only its hash is read.
   cost_guard_zip = "tests/fixtures/cost-guard.zip"
 }
@@ -94,26 +92,20 @@ run "budget_at_100_percent_actual_notifies_the_kill_switch_topic" {
   }
 }
 
-run "cost_anomaly_detection_watches_spend_by_service" {
+# AWS creates one per-service monitor in every account and allows no second
+# one, so the stack subscribes to it instead of creating its own.
+run "cost_anomalies_from_the_accounts_service_monitor_are_emailed_to_the_owner" {
   command = plan
 
   assert {
     condition = (
-      aws_ce_anomaly_monitor.services.monitor_type == "DIMENSIONAL"
-      && aws_ce_anomaly_monitor.services.monitor_dimension == "SERVICE"
-    )
-    error_message = "A Cost Anomaly Detection monitor must watch spend per service."
-  }
-
-  assert {
-    condition = (
-      contains(aws_ce_anomaly_subscription.owner.monitor_arn_list, aws_ce_anomaly_monitor.services.arn)
+      aws_ce_anomaly_subscription.owner.monitor_arn_list == tolist(["arn:aws:ce::123456789012:anomalymonitor/00000000-0000-0000-0000-000000000000"])
       && anytrue([
         for s in aws_ce_anomaly_subscription.owner.subscriber :
         s.type == "EMAIL" && s.address == "owner@example.com"
       ])
     )
-    error_message = "Anomalies from the monitor must be emailed to the owner."
+    error_message = "Anomalies from the account's service monitor must be emailed to the owner."
   }
 }
 
@@ -226,4 +218,15 @@ run "cost_guard_may_only_list_roles_and_manage_inline_policies" {
     ])
     error_message = "cost-guard may change a role only when it carries Project=aip-c01-capstone."
   }
+}
+
+run "anomaly_monitor_arn_must_name_an_anomaly_monitor" {
+  command = plan
+
+  # A subscription ARN, the likeliest wrong paste from get-anomaly-subscriptions.
+  variables {
+    anomaly_monitor_arn = "arn:aws:ce::123456789012:anomalysubscription/00000000-0000-0000-0000-000000000000"
+  }
+
+  expect_failures = [var.anomaly_monitor_arn]
 }

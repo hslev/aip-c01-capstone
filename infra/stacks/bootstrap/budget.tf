@@ -121,17 +121,13 @@ data "aws_iam_policy_document" "budget_alarm_topic" {
   }
 }
 
-# Spikes the budget can't see yet (it lags), per service, emailed daily.
-resource "aws_ce_anomaly_monitor" "services" {
-  name              = "${local.name_prefix}-services"
-  monitor_type      = "DIMENSIONAL"
-  monitor_dimension = "SERVICE"
-}
-
+# Spikes the budget can't see yet (it lags), per service, emailed daily. AWS
+# creates one per-service monitor (Default-Services-Monitor) in every account
+# and allows no second one, so this subscribes to that monitor (#57).
 resource "aws_ce_anomaly_subscription" "owner" {
   name             = "${local.name_prefix}-owner"
   frequency        = "DAILY"
-  monitor_arn_list = [aws_ce_anomaly_monitor.services.arn]
+  monitor_arn_list = [var.anomaly_monitor_arn]
 
   subscriber {
     type    = "EMAIL"

@@ -64,6 +64,16 @@ variable "budget_alert_email" {
   }
 }
 
+variable "anomaly_monitor_arn" {
+  description = "The account's per-service Cost Anomaly Detection monitor, which AWS creates (Default-Services-Monitor); the owner's subscription attaches to it. Find it: aws ce get-anomaly-monitors."
+  type        = string
+
+  validation {
+    condition     = can(regex("^arn:aws:ce::[0-9]{12}:anomalymonitor/[0-9a-f-]+$", var.anomaly_monitor_arn))
+    error_message = "anomaly_monitor_arn must be an anomaly monitor ARN (arn:aws:ce::<account>:anomalymonitor/<id>)."
+  }
+}
+
 variable "cost_guard_zip" {
   description = "cost-guard Lambda zip, relative to this stack. Build it first: mise run //backend/tooling/cost-guard:build."
   type        = string

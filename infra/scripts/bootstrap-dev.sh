@@ -237,6 +237,7 @@ ACCEPTANCE_OK=1
 TF_VAR_sso_permission_set_name=""
 TF_VAR_aws_account_id=""
 TF_VAR_budget_alert_email=""
+TF_VAR_anomaly_monitor_arn=""
 
 # tofu in the stack, under MISE_ENV=dev: picks up TF_VAR_environment, the
 # .terraform-dev data dir and the owner's values from $LOCAL_MISE.
@@ -335,7 +336,7 @@ write_env TF_VAR_aws_account_id "$account"
 STATE_BUCKET="$PROJECT-$ENVIRONMENT-tfstate-$TF_VAR_aws_account_id"
 
 # ── 4 ─────────────────────────────────────────────────────────────────────
-stage "Alert email"
+stage "Alert email and anomaly monitor"
 say "Budget (50 %, 80 %, 100 % forecast), anomaly and kill-switch emails go here."
 while :; do
   ask TF_VAR_budget_alert_email "Email address:"
@@ -343,10 +344,24 @@ while :; do
   warn "That doesn't look like an email address."
 done
 write_env TF_VAR_budget_alert_email "$TF_VAR_budget_alert_email"
-seen=$(cd "$STACK" && MISE_ENV=dev mise env --json | jq -r '[.TF_VAR_aws_account_id, .TF_VAR_sso_permission_set_name, .TF_VAR_budget_alert_email, .AWS_PROFILE] | map(. // "") | join("|")')
-[[ "$seen" == "$TF_VAR_aws_account_id|$TF_VAR_sso_permission_set_name|$TF_VAR_budget_alert_email|$AWS_PROFILE" ]] \
+# AWS creates one per-service monitor in every account and allows no second
+# one; the stack's anomaly subscription attaches to it.
+say "Looking up the account's per-service anomaly monitor (AWS creates it)..."
+monitor_arns=$(aws ce get-anomaly-monitors \
+  --query "AnomalyMonitors[?MonitorType=='DIMENSIONAL' && MonitorDimension=='SERVICE'].MonitorArn" --output text)
+if [[ -z "$monitor_arns" || "$monitor_arns" == "None" ]]; then
+  warn "This account has no per-service anomaly monitor yet."
+  open_url "https://us-east-1.console.aws.amazon.com/costmanagement/home#/anomaly-detection/monitors"
+  step "Create one: Create monitor → AWS services → a name, e.g. Default-Services-Monitor →"
+  step "skip the alert subscription (the stack adds its own) → Create. Then re-run the wizard."
+  die "No per-service anomaly monitor to subscribe to."
+fi
+[[ "$monitor_arns" != *[[:space:]]* ]] || die "More than one per-service monitor found ($monitor_arns); AWS allows one, so check the console."
+write_env TF_VAR_anomaly_monitor_arn "$monitor_arns"
+seen=$(cd "$STACK" && MISE_ENV=dev mise env --json | jq -r '[.TF_VAR_aws_account_id, .TF_VAR_sso_permission_set_name, .TF_VAR_budget_alert_email, .TF_VAR_anomaly_monitor_arn, .AWS_PROFILE] | map(. // "") | join("|")')
+[[ "$seen" == "$TF_VAR_aws_account_id|$TF_VAR_sso_permission_set_name|$TF_VAR_budget_alert_email|$TF_VAR_anomaly_monitor_arn|$AWS_PROFILE" ]] \
   || die "mise in $STACK doesn't see the values from $ENV_FILE (check $LOCAL_MISE)."
-ok "mise passes all four values to tofu under MISE_ENV=dev"
+ok "mise passes all five values to tofu under MISE_ENV=dev"
 pause "Press Enter to continue"
 
 # ── 5 ─────────────────────────────────────────────────────────────────────
@@ -368,13 +383,11 @@ else
   tf init -reconfigure -lockfile=readonly
   tf plan -out=bootstrap.tfplan
   say "Review the plan above: state bucket + KMS key, OIDC provider, 3 CI roles, budget,"
-  say "alerts KMS key + SNS topic, anomaly monitor, cost-guard Lambda. Running cost: ~\$2/month (2 KMS keys)."
+  say "alerts KMS key + SNS topic, anomaly subscription, cost-guard Lambda. Running cost: ~\$2/month (2 KMS keys)."
   confirm "Apply this plan to account $TF_VAR_aws_account_id?" || die "Not applied. Re-run when ready."
   if ! tf apply bootstrap.tfplan; then
     rm -f "${STACK:?}/bootstrap.tfplan"
     warn "Apply failed. Local state is kept; fix the cause and re-run (it resumes)."
-    note "If the error names Cost Explorer or anomaly detection, open Billing → Cost Explorer"
-    note "once to enable it, then retry. (Unverified hint: check the error text first.)"
     exit 1
   fi
   rm -f "${STACK:?}/bootstrap.tfplan"
@@ -510,7 +523,8 @@ else
     for e in "${EVIDENCE[@]}"; do printf -- '- %s\n' "$e"; done
     printf '\nDecisions:\n'
     printf -- '- The owner applies through IAM Identity Center (permission set `%s`), not root.\n' "$TF_VAR_sso_permission_set_name"
-    printf -- '- `TF_VAR_aws_account_id`, `TF_VAR_sso_permission_set_name`, `TF_VAR_budget_alert_email` and `AWS_PROFILE` live in the gitignored `infra/.env.dev.local`, loaded by the gitignored `infra/mise.dev.local.toml` under `MISE_ENV=dev`.\n'
+    printf -- '- `TF_VAR_aws_account_id`, `TF_VAR_sso_permission_set_name`, `TF_VAR_budget_alert_email`, `TF_VAR_anomaly_monitor_arn` and `AWS_PROFILE` live in the gitignored `infra/.env.dev.local`, loaded by the gitignored `infra/mise.dev.local.toml` under `MISE_ENV=dev`.\n'
+    printf -- "- The anomaly subscription attaches to AWS's own per-service monitor (\`Default-Services-Monitor\`): an account allows only one, and AWS creates it.\n"
     printf -- "- CI reads its role as \`vars.AWS_ROLE_ARN\` from the job's \`dev-*\` environment (#61).\n"
   } > "$body"
   say "Comment to post (no account ID or email, since the repo is public):"

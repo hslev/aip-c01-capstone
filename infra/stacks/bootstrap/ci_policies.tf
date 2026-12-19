@@ -248,17 +248,15 @@ data "aws_iam_policy_document" "ci_apply" {
   statement {
     sid    = "AnomalyDetectionManage"
     effect = "Allow"
+    # Subscriptions only: the per-service monitor is AWS's default (budget.tf).
     actions = [
-      "ce:CreateAnomalyMonitor",
       "ce:CreateAnomalySubscription",
-      "ce:DeleteAnomalyMonitor",
       "ce:DeleteAnomalySubscription",
       "ce:TagResource",
       "ce:UntagResource",
-      "ce:UpdateAnomalyMonitor",
       "ce:UpdateAnomalySubscription",
     ]
-    resources = local.anomaly_arns
+    resources = ["arn:aws:ce::${var.aws_account_id}:anomalysubscription/*"]
   }
 
   statement {
