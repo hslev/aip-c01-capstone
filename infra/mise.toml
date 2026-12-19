@@ -39,8 +39,10 @@ run = "scripts/validate-all.sh"
 [tasks.scan]
 description = "trivy config: fail on HIGH/CRITICAL misconfigurations"
 # --skip-check-update: use the checks embedded in the pinned trivy binary, so
-# the result only changes when the mise pin does.
-run = "trivy config --quiet --skip-check-update --severity HIGH,CRITICAL --exit-code 1 --skip-dirs '**/.terraform*' ."
+# the result only changes when the mise pin does. Plan JSON is skipped: the
+# source is what's scanned, and `//infra:plan` leaves stacks/*/plan.json behind
+# (plus the IAM gate's planted fixture, policies/planted/*.plan.json).
+run = "trivy config --quiet --skip-check-update --severity HIGH,CRITICAL --exit-code 1 --skip-dirs '**/.terraform*' --skip-files '**/*plan.json' ."
 
 [tasks.test]
 description = "tofu test (mock providers) and the prevent_destroy guard for every stack"
@@ -54,6 +56,34 @@ description = "Lift the cost-guard deny from every Project-tagged role: the ONLY
 # role still carries the deny (rerun it). Function name follows bootstrap's
 # <project>-<env>-cost-guard; MISE_ENV=dev sets TF_VAR_environment.
 run = 'uv run --frozen --package cost-guard cost-guard-reset --function-name "aip-c01-capstone-${TF_VAR_environment:-dev}-cost-guard"'
+
+# Real-AWS tasks (#61): CI's plan and apply jobs run exactly these, and so can
+# the owner with SSO. MISE_ENV=dev (CI: ci,dev) supplies TF_VAR_environment.
+[tasks.plan]
+description = "tofu plan bootstrap against the dev account; writes stacks/bootstrap/plan.tfplan and plan.json (real AWS, MISE_ENV=dev)"
+# bootstrap plans the cost-guard zip (source_code_hash), so it is built first.
+depends = ["//backend/tooling/cost-guard:build"]
+# cd, not `dir`: a templated task dir makes `--affected` create the scratch
+# venv after printing its JSON (repo-checks' test_affected).
+run = '''
+: "${TF_VAR_environment:?run with MISE_ENV=dev}"
+cd stacks/bootstrap
+tofu init -lockfile=readonly
+tofu plan -lock=true -lock-timeout=10m -out=plan.tfplan
+tofu show -json plan.tfplan > plan.json
+'''
+
+[tasks.apply]
+description = "Apply the saved bootstrap plan from `plan` (real AWS, MISE_ENV=dev; CI: main only)"
+run = '''
+: "${TF_VAR_environment:?run with MISE_ENV=dev}"
+cd stacks/bootstrap
+tofu apply plan.tfplan
+'''
+
+[tasks.validate-iam]
+description = "IAM Access Analyzer on the plan JSON: planted self-test, ERROR/SECURITY_WARNING block, check-no-new-access advisory (real AWS)"
+run = "scripts/validate-iam.sh"
 
 [tasks."bootstrap:dev"]
 description = "Runbook (#57): apply bootstrap to the real dev account, move its state into the bucket, verify alerts and the kill switch, wire the GitHub environments (interactive, SSO)"

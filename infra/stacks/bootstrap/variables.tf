@@ -57,6 +57,8 @@ variable "sso_permission_set_name" {
 variable "budget_alert_email" {
   description = "Where budget, anomaly and kill-switch alerts are emailed (the account owner)."
   type        = string
+  # Personal, and CI plan output is public (#61).
+  sensitive = true
 
   validation {
     condition     = can(regex("^[^@\\s]+@[^@\\s]+\\.[^@\\s]+$", var.budget_alert_email))

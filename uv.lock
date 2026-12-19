@@ -35,6 +35,7 @@ dev = [
     { name = "pyyaml", specifier = "==6.0.4" },
     { name = "ruff", specifier = "==0.17.7" },
     { name = "testcontainers-floci", specifier = "==0.4.0" },
+    { name = "tf-policy-validator", git = "https://github.com/awslabs/terraform-iam-policy-validator?rev=0872b5d4a9d1ecb8bc2207e64ff4dd2409a78352" },
     { name = "ty", specifier = "==1.4.0" },
     { name = "types-boto3", extras = ["iam", "lambda"], specifier = "==1.44.23" },
 ]
@@ -1475,6 +1476,15 @@ dependencies = [
 sdist = { url = "https://files.pythonhosted.org/packages/5d/4b/0f8c91c2246e98555e026cf4f6d95677f289de92d00f1a341935e5f8eb81/testcontainers_floci-0.4.0.tar.gz", hash = "sha256:2c43295b52f5a91b51fbb729f71f8689f4a7964a7d7209f3d412326f3daa7e4c", size = 335521, upload-time = "2026-10-15T13:02:18.424Z" }
 wheels = [
     { url = "https://files.pythonhosted.org/packages/1a/72/e3de4c12f23271a74ef077eadd324aef6c26a1b260740bd71b73125a9e05/testcontainers_floci-0.4.0-py3-none-any.whl", hash = "sha256:48ff1315f35fe08b0fde0aae40199a4109a398a0d6e17e5cd24d4451f71cab6d", size = 45058, upload-time = "2026-10-15T13:02:16.696Z" },
+]
+
+[[package]]
+name = "tf-policy-validator"
+version = "0.0.9"
+source = { git = "https://github.com/awslabs/terraform-iam-policy-validator?rev=0872b5d4a9d1ecb8bc2207e64ff4dd2409a78352#0872b5d4a9d1ecb8bc2207e64ff4dd2409a78352" }
+dependencies = [
+    { name = "boto3" },
+    { name = "pyyaml" },
 ]
 
 [[package]]

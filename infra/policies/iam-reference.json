@@ -1,0 +1,43 @@
+{
+  "Version": "2012-10-17",
+  "Statement": [
+    {
+      "Sid": "AnythingElse",
+      "Effect": "Allow",
+      "Action": "*",
+      "Resource": "*"
+    },
+    {
+      "Sid": "NoLongLivedCredentials",
+      "Effect": "Deny",
+      "Action": [
+        "iam:*AccessKey*",
+        "iam:*LoginProfile*",
+        "iam:*ServiceSpecificCredential*",
+        "iam:*User*",
+        "iam:*SSHPublicKey*"
+      ],
+      "Resource": "*"
+    },
+    {
+      "Sid": "NoAccountOrBillingChanges",
+      "Effect": "Deny",
+      "Action": ["account:*", "aws-portal:*", "billing:*", "organizations:*", "payments:*"],
+      "Resource": "*"
+    },
+    {
+      "Sid": "RoleLifecycleOnlyForProjectRoles",
+      "Effect": "Deny",
+      "Action": [
+        "iam:AttachRolePolicy",
+        "iam:CreateRole",
+        "iam:DeleteRole",
+        "iam:DeleteRolePermissionsBoundary",
+        "iam:PassRole",
+        "iam:PutRolePermissionsBoundary",
+        "iam:UpdateAssumeRolePolicy"
+      ],
+      "NotResource": "arn:aws:iam::*:role/aip-c01-capstone-*"
+    }
+  ]
+}

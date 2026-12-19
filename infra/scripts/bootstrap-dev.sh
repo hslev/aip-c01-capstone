@@ -408,15 +408,24 @@ else
 fi
 ok "state is in the bucket (lockfile locking: use_lockfile = true)"
 say "Plan against the bucket state; this also proves your SSO role gets through the bucket policy."
-rc=0; tf plan -detailed-exitcode || rc=$?
+rc=0; tf plan -detailed-exitcode -out=bootstrap.tfplan || rc=$?
 case "$rc" in
   0) ok "no changes: the bucket state matches AWS"
      EVIDENCE+=("State lives in \`s3://$PROJECT-$ENVIRONMENT-tfstate-<account-id>/$STATE_KEY\` with \`use_lockfile = true\`; a plan against it shows no changes.") ;;
-  2) warn "The plan shows changes after the migration; read them before going on."
-     ACCEPTANCE_OK=0
-     EVIDENCE+=("State migrated to the bucket, but the follow-up plan showed changes (to investigate).") ;;
-  *) die "Plan failed against the bucket state." ;;
+  2) # A re-run after the bootstrap code changed (e.g. #61's CI role rights)
+     # lands here; CI can't apply its own roles' first change.
+     warn "The plan shows changes; read them above."
+     if confirm "Apply these changes to account $TF_VAR_aws_account_id?" && tf apply bootstrap.tfplan; then
+       ok "applied against the bucket state"
+       EVIDENCE+=("State lives in \`s3://$PROJECT-$ENVIRONMENT-tfstate-<account-id>/$STATE_KEY\` with \`use_lockfile = true\`; the checked-out bootstrap code is applied.")
+     else
+       ACCEPTANCE_OK=0
+       SKIPPED+=("Apply the pending bootstrap changes: MISE_ENV=dev mise run //infra:plan && MISE_ENV=dev mise run //infra:apply")
+       EVIDENCE+=("State migrated to the bucket, but the follow-up plan showed changes (to investigate).")
+     fi ;;
+  *) rm -f "${STACK:?}/bootstrap.tfplan"; die "Plan failed against the bucket state." ;;
 esac
+rm -f "${STACK:?}/bootstrap.tfplan"
 for f in terraform.tfstate terraform.tfstate.backup; do
   if [[ -f "$STACK/$f" ]] && confirm "Delete the now-stale local $STACK/$f?"; then
     rm -f "${STACK:?}/${f:?}"
@@ -479,9 +488,9 @@ fi
 pause "Press Enter to continue"
 
 # ── 10 ────────────────────────────────────────────────────────────────────
-stage "GitHub environments and role ARNs for CI"
+stage "GitHub environments, role ARNs and plan/apply inputs for CI"
 if ! gh auth status >/dev/null 2>&1; then
-  SKIPPED+=("GitHub environments dev-plan/dev-apply/dev-test + AWS_ROLE_ARN (gh not logged in)")
+  SKIPPED+=("GitHub environments dev-plan/dev-apply/dev-test, AWS_ROLE_ARN and the plan/apply inputs (gh not logged in)")
 else
   REPO=$(gh repo view --json nameWithOwner -q .nameWithOwner)
   arns=$(tf output -json ci_role_arns)
@@ -502,8 +511,18 @@ else
     fi
     gh variable set AWS_ROLE_ARN --env "$env" --body "$arn" -R "$REPO" >/dev/null
     ok "$env → AWS_ROLE_ARN ($key role)"
+    if [[ "$env" != dev-test ]]; then
+      # The plan/apply workflows' TF_VARs (#61). The public log masks secrets,
+      # so the account ID and email are secrets; the rest are variables.
+      printf '%s' "$TF_VAR_aws_account_id" | gh secret set AWS_ACCOUNT_ID --env "$env" -R "$REPO" >/dev/null
+      printf '%s' "$TF_VAR_budget_alert_email" | gh secret set BUDGET_ALERT_EMAIL --env "$env" -R "$REPO" >/dev/null
+      gh variable set SSO_PERMISSION_SET_NAME --env "$env" --body "$TF_VAR_sso_permission_set_name" -R "$REPO" >/dev/null
+      gh variable set ANOMALY_MONITOR_ARN --env "$env" --body "$TF_VAR_anomaly_monitor_arn" -R "$REPO" >/dev/null
+      WRITTEN_SECRET+=("$env/AWS_ACCOUNT_ID" "$env/BUDGET_ALERT_EMAIL")
+      ok "$env → secrets AWS_ACCOUNT_ID, BUDGET_ALERT_EMAIL; variables SSO_PERMISSION_SET_NAME, ANOMALY_MONITOR_ARN"
+    fi
   done
-  EVIDENCE+=("GitHub environments \`dev-plan\`, \`dev-apply\` (deployments from \`main\` only) and \`dev-test\` exist; each holds its role in the variable \`AWS_ROLE_ARN\` (no secrets).")
+  EVIDENCE+=("GitHub environments \`dev-plan\`, \`dev-apply\` (deployments from \`main\` only) and \`dev-test\` exist; each holds its role in the variable \`AWS_ROLE_ARN\`. \`dev-plan\` and \`dev-apply\` also hold the plan inputs: secrets \`AWS_ACCOUNT_ID\`, \`BUDGET_ALERT_EMAIL\`; variables \`SSO_PERMISSION_SET_NAME\`, \`ANOMALY_MONITOR_ARN\`.")
   open_url "https://github.com/$REPO/settings/environments"
   note "Optional: on dev-apply, add yourself under Required reviewers for a manual gate."
 fi
@@ -525,7 +544,7 @@ else
     printf -- '- The owner applies through IAM Identity Center (permission set `%s`), not root.\n' "$TF_VAR_sso_permission_set_name"
     printf -- '- `TF_VAR_aws_account_id`, `TF_VAR_sso_permission_set_name`, `TF_VAR_budget_alert_email`, `TF_VAR_anomaly_monitor_arn` and `AWS_PROFILE` live in the gitignored `infra/.env.dev.local`, loaded by the gitignored `infra/mise.dev.local.toml` under `MISE_ENV=dev`.\n'
     printf -- "- The anomaly subscription attaches to AWS's own per-service monitor (\`Default-Services-Monitor\`): an account allows only one, and AWS creates it.\n"
-    printf -- "- CI reads its role as \`vars.AWS_ROLE_ARN\` from the job's \`dev-*\` environment (#61).\n"
+    printf -- "- CI reads its role as \`vars.AWS_ROLE_ARN\` from the job's \`dev-*\` environment (#61); the account ID and alert email are environment secrets so the public plan log masks them.\n"
   } > "$body"
   say "Comment to post (no account ID or email, since the repo is public):"
   sed 's/^/    /' "$body"

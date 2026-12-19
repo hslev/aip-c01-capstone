@@ -61,7 +61,7 @@ _BASELINE_FILES = (
     ".betterleaksignore",
 )
 _AUDIT_IGNORES = FILE_NAME
-_AUDIT_TOOLS = frozenset({"uv", "bun"})
+_AUDIT_TOOLS = frozenset({"uv", "bun", "iam-validator"})
 
 type _Problems = Iterator[tuple[int, str]]
 
@@ -172,8 +172,14 @@ def _audit_problems(path: Path, today: dt.date) -> _Problems:
         if not entry.get("id") or entry.get("tool") not in _AUDIT_TOOLS:
             yield (
                 number,
-                "suppression-no-rule: each ignore needs an advisory `id` and a "
-                "`tool` (uv or bun)",
+                "suppression-no-rule: each ignore needs an `id` and a "
+                "`tool` (uv, bun or iam-validator)",
+            )
+        elif entry["tool"] == "iam-validator" and not _policy_addresses(entry):
+            yield (
+                number,
+                "suppression-no-rule: an iam-validator ignore needs `resources`, "
+                "the policies' plan addresses",
             )
         if not str(entry.get("reason", "")).strip():
             yield number, "suppression-no-reason: add `reason`"
@@ -182,6 +188,15 @@ def _audit_problems(path: Path, today: dt.date) -> _Problems:
             yield number, "suppression-no-expiry: add `expires = YYYY-MM-DD`"
         elif expires < today:
             yield number, f"suppression-expired: expired on {expires}; fix or renew"
+
+
+def _policy_addresses(entry: dict[str, object]) -> bool:
+    resources = entry.get("resources")
+    return (
+        isinstance(resources, list)
+        and bool(resources)
+        and all(isinstance(r, str) and r for r in resources)
+    )
 
 
 def _quarantine_problems(reason: str, today: dt.date) -> Iterator[str]:

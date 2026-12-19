@@ -20,8 +20,15 @@ locals {
   project_function_arns  = "arn:aws:lambda:${local.account_arn_part}:function:${local.name_prefix}-*"
   function_log_group_arn = "arn:aws:logs:${local.account_arn_part}:log-group:/aws/lambda/${local.name_prefix}-*"
 
-  # What `tofu plan` needs to refresh the bootstrap stack. Shared by plan and apply.
+  # What `tofu plan` needs to refresh the bootstrap stack, and the IAM policy
+  # gate that runs on its plan JSON. Shared by plan and apply.
   ci_infra_read = {
+    # The IAM Access Analyzer validator (#61). Both actions only analyse the
+    # policy text they are sent and support no resource-level permissions.
+    IamPolicyValidator = {
+      resources = ["*"]
+      actions   = ["access-analyzer:CheckNoNewAccess", "access-analyzer:ValidatePolicy"]
+    }
     StateBucketConfigRead = {
       resources = [local.state_bucket_arn]
       actions = [

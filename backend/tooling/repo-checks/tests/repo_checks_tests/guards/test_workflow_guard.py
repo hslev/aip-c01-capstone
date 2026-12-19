@@ -108,6 +108,10 @@ def test_an_oidc_job_in_a_dev_environment_passes(tmp_path: Path) -> None:
     _workflow(
         tmp_path,
         """
+on:
+  push:
+    branches: [main]
+    paths: ["infra/**"]
 permissions: {}
 jobs:
   plan:
@@ -149,3 +153,70 @@ jobs:
     )
 
     assert workflow_violations(tmp_path) == []
+
+
+def test_an_apply_job_in_a_pull_request_workflow_is_a_violation(
+    tmp_path: Path,
+) -> None:
+    """Only reviewed code deploys: dev-apply runs from pushes to main alone (#61)."""
+    _workflow(
+        tmp_path,
+        """
+on: pull_request
+jobs:
+  apply:
+    runs-on: ubuntu-latest
+    environment: dev-apply
+    permissions:
+      id-token: write
+    steps: [{run: "true"}]
+""",
+    )
+
+    assert workflow_violations(tmp_path) == [
+        ".github/workflows/wf.yml: workflow-apply-off-main: job `apply`"
+    ]
+
+
+def test_an_apply_job_on_pushes_to_any_branch_is_a_violation(
+    tmp_path: Path,
+) -> None:
+    """A push trigger without `branches: [main]` deploys every pushed branch."""
+    _workflow(
+        tmp_path,
+        """
+on: [push]
+jobs:
+  apply:
+    runs-on: ubuntu-latest
+    environment:
+      name: dev-apply
+    steps: [{run: "true"}]
+""",
+    )
+
+    assert workflow_violations(tmp_path) == [
+        ".github/workflows/wf.yml: workflow-apply-off-main: job `apply`"
+    ]
+
+
+def test_an_apply_job_with_a_manual_trigger_is_a_violation(tmp_path: Path) -> None:
+    """`workflow_dispatch` runs on any branch the caller picks, so it can't deploy."""
+    _workflow(
+        tmp_path,
+        """
+on:
+  push:
+    branches: [main]
+  workflow_dispatch:
+jobs:
+  apply:
+    runs-on: ubuntu-latest
+    environment: dev-apply
+    steps: [{run: "true"}]
+""",
+    )
+
+    assert workflow_violations(tmp_path) == [
+        ".github/workflows/wf.yml: workflow-apply-off-main: job `apply`"
+    ]

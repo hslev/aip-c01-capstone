@@ -178,6 +178,12 @@ Each rule below is a dependency-cruiser rule in `frontend/web/.dependency-cruise
   *Why:* IAM has no condition key for an inline policy's name, so the tag is what lets a Deny protect the kill switch from a compromised deploy. [tool: `bootstrap` `tofu test`]
 - Third-party modules are wrapped in one of our modules and pinned to an exact version.
   *Why:* the community modules don't cover our services, and a floating version changes infra silently. [review]
+- A PR that can change `bootstrap` is planned in CI with the read-only plan role, and the IAM Access Analyzer gate runs on the plan JSON: a planted `iam:PassRole`-on-`*` policy must be blocked first (self-test), then `ERROR`/`SECURITY_WARNING` findings fail, and `check-no-new-access` against `infra/policies/iam-reference.json` is advisory. The apply on `main` runs the same gate before it applies.
+  *Why:* an over-broad policy is caught before it exists, and a dead gate fails loudly instead of passing everything (#61). [tool: `//infra:validate-iam` in the `plan` and `apply` workflows]
+- The gate can't see two kinds of policy, so review them: a policy whose JSON is unknown at plan time (it references a resource created in the same plan), and every `aws_lambda_permission` (upstream builds its Resource as an ARN with no partition, region or account, so the vendored config leaves it out).
+  *Why:* the tool skips unknown values silently; a passing gate says nothing about them. [review]
+- `tf-policy-validator` is pinned to an upstream commit (0.0.9 crashes on identity reference policies) and its config is vendored as `infra/policies/iam-validator.yaml` with its changes listed at the top. Move back to a PyPI pin with the first release after 0.0.9, and re-copy the config whenever the pin moves.
+  *Why:* the release on PyPI can't run our gate, and a stale config silently diverges from the tool. [review]
 
 ## Security
 
@@ -191,6 +197,8 @@ Each rule below is a dependency-cruiser rule in `frontend/web/.dependency-cruise
   *Why:* tags are mutable; the lockfile pins direct and transitive actions to commits (#26). [tool: `gh actions-lock --verify` in CI]
 - No workflow holds AWS keys; only a job in a `dev-*` environment may mint an OIDC token or assume a role.
   *Why:* PR CI runs branch code, and the CI roles trust only `environment:` subjects (#29, #54). [tool: workflow guard in `repo-checks`]
+- Only a workflow triggered solely by pushes to `main` may use environment `dev-apply`, and `dev-apply` accepts deployments from `main` only.
+  *Why:* the apply role trusts the `dev-apply` subject alone, so PR code must never reach it (#61). [tool: workflow guard `workflow-apply-off-main`; branch rule: set by `//infra:bootstrap:dev`]
 - No package version younger than 7 days is installed: uv `exclude-newer = "7 days"`, bun `minimumReleaseAge`, Dependabot cooldown, all aligned.
   *Why:* most malicious releases are caught and yanked within days. [tool: uv `exclude-newer` (planted-index test in `repo-checks`)]
 - A security fix that can't wait gets a per-package exception in `exclude-newer-package`, with a comment naming the advisory.
@@ -199,7 +207,7 @@ Each rule below is a dependency-cruiser rule in `frontend/web/.dependency-cruise
   *Why:* uv checks OSV's malicious-package feed before installing. [review]
 - Thresholds: secrets, any finding fails. SCA (`uv audit`, `bun audit` in `//:audit`): any advisory fails, at every severity, fixed or not (stricter than #32, since the tools don't report fix and severity together). Trivy config: HIGH/CRITICAL. IAM validator: `ERROR`, `SECURITY_WARNING`. zizmor: medium and up. Ruff `S`: blocking, `S101` allowed in tests only.
   *Why:* each gate fails on exit code, since there is no SARIF view (#32). [tool: each gate's own flags]
-- Every exception uses one tail, `-- <why> (expires YYYY-MM-DD)`, valid through that date: inline `noqa`/`ty: ignore` (Python), `trivy:ignore:<id>` (IaC) and `oxlint-disable*` (TypeScript), each naming its rule. Baseline files (`.trivyignore`, `.gitleaksignore`, `.betterleaksignore`, ...) are banned. An advisory that can't be fixed yet is an `audit-ignores.toml` entry with `id`, `tool`, `reason` and `expires`. A quarantined test's skip reason (pytest) or the `// quarantine:` comment above its `test.skip` (bun) reads `quarantine: <issue URL> -- <why> (expires YYYY-MM-DD)`.
+- Every exception uses one tail, `-- <why> (expires YYYY-MM-DD)`, valid through that date: inline `noqa`/`ty: ignore` (Python), `trivy:ignore:<id>` (IaC) and `oxlint-disable*` (TypeScript), each naming its rule. Baseline files (`.trivyignore`, `.gitleaksignore`, `.betterleaksignore`, ...) are banned. An advisory that can't be fixed yet is an `audit-ignores.toml` entry with `id`, `tool`, `reason` and `expires`; an accepted IAM validator finding is one too, with `tool = "iam-validator"`, the finding code as `id` and the exact plan addresses as `resources`. A quarantined test's skip reason (pytest) or the `// quarantine:` comment above its `test.skip` (bun) reads `quarantine: <issue URL> -- <why> (expires YYYY-MM-DD)`.
   *Why:* an exception without a reason and an end date becomes permanent. [tool: suppression guard in `check`; Betterleaks' inline `betterleaks:allow` takes the same tail, review]
 - Trivy is installed as a pinned binary through mise, never through `trivy-action`.
   *Why:* `trivy-action` tags were hijacked (CVE-2026-33634). [review]

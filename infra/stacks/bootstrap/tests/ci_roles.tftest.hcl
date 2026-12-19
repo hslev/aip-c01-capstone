@@ -62,14 +62,16 @@ run "each_ci_role_trusts_only_its_own_github_environment" {
 run "plan_role_can_read_but_not_change_infrastructure" {
   command = plan
 
-  # Read verbs, KMS use for reading state, and the state lock: tofu plan
-  # takes the S3 lockfile, so it may write and delete only *.tflock objects.
+  # Read verbs, KMS use for reading state, the policy validator's analysis
+  # calls, and the state lock: tofu plan takes the S3 lockfile, so it may
+  # write and delete only *.tflock objects.
   assert {
     condition = alltrue(flatten([
       for s in data.aws_iam_policy_document.ci_plan.statement : [
         for a in s.actions :
         can(regex("^[a-z0-9-]+:(Get|List|Describe|View)", a))
         || contains(["kms:Decrypt", "kms:GenerateDataKey"], a)
+        || contains(["access-analyzer:ValidatePolicy", "access-analyzer:CheckNoNewAccess"], a)
         || (
           contains(["s3:PutObject", "s3:DeleteObject"], a)
           && alltrue([for r in s.resources : endswith(r, ".tflock")])
@@ -82,6 +84,23 @@ run "plan_role_can_read_but_not_change_infrastructure" {
   assert {
     condition     = aws_iam_role_policy.ci["plan"].role == "aip-c01-capstone-dev-ci-plan"
     error_message = "The plan role's read-only policy must be attached to the plan role."
+  }
+}
+
+# The plan and apply jobs run the IAM Access Analyzer validator on the plan
+# JSON (#61): ValidatePolicy blocks, CheckNoNewAccess is advisory.
+run "plan_and_apply_roles_can_run_the_iam_policy_validator" {
+  command = plan
+
+  assert {
+    condition = alltrue([
+      for doc in [data.aws_iam_policy_document.ci_plan, data.aws_iam_policy_document.ci_apply] :
+      length(setsubtract([
+        "access-analyzer:ValidatePolicy",
+        "access-analyzer:CheckNoNewAccess",
+      ], flatten([for s in doc.statement : s.actions if s.effect == "Allow"]))) == 0
+    ])
+    error_message = "The plan and apply roles must be able to call access-analyzer:ValidatePolicy and CheckNoNewAccess."
   }
 }
 

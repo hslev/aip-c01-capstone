@@ -1,6 +1,6 @@
 """Workflow AWS-credential guard: PR CI can never reach the account (#29, #54).
 
-Two rules over ``.github/workflows/*.y(a)ml``:
+Three rules over ``.github/workflows/*.y(a)ml``:
 
 - ``workflow-static-aws-keys``: no long-lived key names anywhere in a
   workflow. CI gets AWS only through OIDC.
@@ -10,6 +10,10 @@ Two rules over ``.github/workflows/*.y(a)ml``:
   environment. The CI roles trust only ``environment:`` subjects (#54), so any
   other job asking for AWS is a mistake, and on a PR it would hand the account
   to untrusted branch code.
+- ``workflow-apply-off-main``: a job in the ``dev-apply`` environment sits in a
+  workflow that only a push to ``main`` triggers (#61). The environment's
+  deployment-branch rule is the real gate; this keeps a workflow edit from
+  ever pointing the apply role at branch code if that setting is loosened.
 
 Each violation is one line ``<path>: <rule id>: <detail>``.
 """
@@ -29,6 +33,7 @@ _STATIC_KEYS = re.compile(
 )
 _ASSUME_ROLE_ACTION = "aws-actions/configure-aws-credentials@"
 _AWS_ENVIRONMENT = re.compile(r"^dev-[a-z]+$")
+_APPLY_ENVIRONMENT = "dev-apply"
 
 
 def workflow_violations(root: Path) -> list[str]:
@@ -47,11 +52,27 @@ def _problems(text: str) -> Iterator[str]:
         yield f"workflow-static-aws-keys: {key}"
     workflow = yaml.safe_load(text) or {}
     default_permissions = workflow.get("permissions")
+    only_main_pushes = _only_main_pushes(workflow)
     for name, job in (workflow.get("jobs") or {}).items():
         permissions = job.get("permissions", default_permissions)
         reaches_aws = _grants_id_token(permissions) or _assumes_role(job)
         if reaches_aws and not _in_aws_environment(job):
             yield f"workflow-aws-outside-environment: job `{name}`"
+        if _environment(job) == _APPLY_ENVIRONMENT and not only_main_pushes:
+            yield f"workflow-apply-off-main: job `{name}`"
+
+
+def _only_main_pushes(workflow: Mapping[Any, Any]) -> bool:
+    # PyYAML reads the bare key `on` as the boolean True (YAML 1.1).
+    triggers = workflow.get("on", workflow.get(True))
+    if not isinstance(triggers, dict) or set(triggers) != {"push"}:
+        return False
+    push = triggers["push"]
+    if not isinstance(push, dict):
+        return False
+    return set(push) <= {"branches", "paths", "paths-ignore"} and bool(
+        push.get("branches") == ["main"]
+    )
 
 
 def _grants_id_token(permissions: object) -> bool:
@@ -68,11 +89,16 @@ def _assumes_role(job: Mapping[str, Any]) -> bool:
     )
 
 
-def _in_aws_environment(job: Mapping[str, Any]) -> bool:
+def _environment(job: Mapping[str, Any]) -> str | None:
     environment = job.get("environment")
     if isinstance(environment, dict):
         environment = environment.get("name")
-    return isinstance(environment, str) and bool(_AWS_ENVIRONMENT.match(environment))
+    return environment if isinstance(environment, str) else None
+
+
+def _in_aws_environment(job: Mapping[str, Any]) -> bool:
+    environment = _environment(job)
+    return environment is not None and bool(_AWS_ENVIRONMENT.match(environment))
 
 
 __all__ = ["workflow_violations"]

@@ -68,6 +68,20 @@ def test_every_suppression_in_the_repo_names_a_rule_a_reason_and_a_future_expiry
             "suppression-expired",
         ),
         (
+            "audit-ignores.toml",
+            '[[ignore]]\nid = "PASS_ROLE_WITH_STAR_IN_RESOURCE"\n'
+            'tool = "iam-validator"\nresources = ["aws_iam_role_policy.x"]\n'
+            'reason = "scoped by tag"\nexpires = 2027-03-01\n',
+            None,
+        ),
+        (
+            "audit-ignores.toml",
+            '[[ignore]]\nid = "PASS_ROLE_WITH_STAR_IN_RESOURCE"\n'
+            'tool = "iam-validator"\nreason = "scoped by tag"\n'
+            "expires = 2027-03-01\n",
+            "suppression-no-rule",
+        ),
+        (
             "test_a.py",
             f'import pytest\n\n@pytest.mark.skip(reason="quarantine: {_ISSUE} '
             '-- races the clock (expires 2027-02-01)")\n'

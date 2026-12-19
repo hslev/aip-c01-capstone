@@ -1,11 +1,33 @@
-# Advisories `mise run audit` skips for now. `//:audit` fails on ANY advisory
-# (stricter than #32; see CODING_STANDARDS.md > Security). An advisory that
-# can't be fixed yet gets one entry; the suppression guard fails `check` when an
-# entry lacks a field or has expired. Example:
+# Findings the security gates skip for now. `//:audit` fails on ANY advisory
+# (stricter than #32; see CODING_STANDARDS.md > Security), and the IAM policy
+# validator (`//infra:validate-iam`, #61) on any ERROR or SECURITY_WARNING. A
+# finding that can't be fixed yet gets one entry; the suppression guard fails
+# `check` when an entry lacks a field or has expired. Examples:
 #
 # [[ignore]]
 # id = "GHSA-xxxx-xxxx-xxxx"   # the advisory id the tool prints
 # tool = "uv"                  # uv | bun
 # reason = "no fixed release yet; the vulnerable API is never called"
 # expires = 2027-03-31
-ignore = []
+#
+# [[ignore]]
+# id = "PASS_ROLE_WITH_STAR_IN_RESOURCE"         # the validator's finding code
+# tool = "iam-validator"
+# resources = ["module.x.aws_iam_role_policy.y"] # exact policyName (plan address)
+# reason = "..."
+# expires = 2027-03-31
+
+# The kill switch (#37) must deny roles later stacks create under any name, so
+# it acts on role/* scoped by the Project tag condition, which Access Analyzer
+# does not count. Fix: attach a managed deny policy under an iam:PolicyARN
+# condition instead of writing an inline one.
+[[ignore]]
+id = "IAM_PERMISSIONS_MANAGEMENT_WITH_STAR_IN_RESOURCE"
+tool = "iam-validator"
+resources = [
+  "module.cost_guard.aws_iam_role_policy.function",
+  # The same policy, as the role's computed inline_policy attribute.
+  "module.cost_guard.aws_iam_role.this.inline_policy.0",
+]
+reason = "cost-guard's iam:PutRolePolicy on role/* is scoped by aws:ResourceTag/Project, which the analyzer ignores"
+expires = 2027-06-30

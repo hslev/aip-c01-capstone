@@ -1,0 +1,66 @@
+# Bootstrap plan on every PR that can change it (#61): OIDC into the read-only
+# plan role (GitHub environment dev-plan), `tofu plan`, then the IAM Access
+# Analyzer gate on the plan JSON. ERROR/SECURITY_WARNING findings fail the PR;
+# check-no-new-access is advisory. The log is public, so the account ID and
+# alert email come from environment secrets, which GitHub masks.
+name: plan
+
+on:
+  pull_request:
+    paths:
+      - "infra/**"
+      - "backend/tooling/cost-guard/**"
+      - "pyproject.toml"
+      - "uv.lock"
+      - "mise.toml"
+      - "audit-ignores.toml"
+      - ".github/workflows/plan.yml"
+
+permissions: {}
+
+concurrency:
+  group: plan-${{ github.ref }}
+  # Never cancel a running plan: a killed tofu can leave the state lock behind.
+  cancel-in-progress: false
+
+env:
+  MISE_ENV: ci,dev
+  MISE_VERSION: "2026.12.10"
+
+jobs:
+  plan:
+    name: bootstrap plan + IAM policy gate
+    # Fork PRs get neither OIDC tokens nor environment secrets.
+    if: github.event.pull_request.head.repo.full_name == github.repository
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    environment: dev-plan
+    permissions:
+      contents: read
+      id-token: write
+    steps:
+      - uses: actions/checkout@v7.0.1
+        with:
+          persist-credentials: false
+      - uses: jdx/mise-action@v5.6.0
+        with:
+          version: ${{ env.MISE_VERSION }}
+          install_args: python uv opentofu jq
+      - name: Assume the read-only plan role (OIDC)
+        uses: aws-actions/configure-aws-credentials@v6.3.2
+        with:
+          role-to-assume: ${{ vars.AWS_ROLE_ARN }}
+          aws-region: us-east-1
+          mask-aws-account-id: true
+      - name: tofu plan
+        env:
+          TF_VAR_aws_account_id: ${{ secrets.AWS_ACCOUNT_ID }}
+          TF_VAR_budget_alert_email: ${{ secrets.BUDGET_ALERT_EMAIL }}
+          TF_VAR_sso_permission_set_name: ${{ vars.SSO_PERMISSION_SET_NAME }}
+          TF_VAR_anomaly_monitor_arn: ${{ vars.ANOMALY_MONITOR_ARN }}
+        run: |
+          mise run //infra:plan | tee plan.log
+          # Only the counts: job summaries are not masked like the log.
+          { echo "### bootstrap plan"; echo; grep -E '^(Plan:|No changes)' plan.log | sed 's/\x1b\[[0-9;]*m//g'; } >> "$GITHUB_STEP_SUMMARY"
+      - name: IAM policy gate
+        run: mise run //infra:validate-iam

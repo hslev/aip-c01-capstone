@@ -1,0 +1,3 @@
+why = "the workflow guard fails an apply job that a pull request could trigger"
+task = "//backend/tooling/repo-checks:guard"
+rule = "workflow-apply-off-main"
