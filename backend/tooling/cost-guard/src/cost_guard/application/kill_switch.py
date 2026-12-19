@@ -4,7 +4,13 @@ import asyncio
 from dataclasses import dataclass
 from typing import TYPE_CHECKING
 
-from cost_guard.application.ports import DenyPolicy, RoleDirectory, UpstreamError
+from cost_guard.application.ports import (
+    BlockReason,
+    DenyBlockedError,
+    DenyPolicy,
+    RoleDirectory,
+    UpstreamError,
+)
 from cost_guard.domain import roles_to_deny, roles_to_release
 
 if TYPE_CHECKING:
@@ -19,11 +25,20 @@ class EngageCommand:
 
 
 @dataclass(frozen=True, slots=True, kw_only=True)
+class BlockedRole:
+    """A role the switch could not change, and why a person must step in."""
+
+    role: str
+    reason: BlockReason
+
+
+@dataclass(frozen=True, slots=True, kw_only=True)
 class KillSwitchResult:
-    """Which roles were changed, and which failed (to be retried)."""
+    """Which roles were changed, which failed (to be retried), which are blocked."""
 
     changed: tuple[str, ...]
     failed: tuple[str, ...]
+    blocked: tuple[BlockedRole, ...] = ()
 
 
 @dataclass(frozen=True, slots=True, kw_only=True)
@@ -64,16 +79,20 @@ async def _apply_to_each(
 ) -> KillSwitchResult:
     # The adapter bounds concurrency; failures are collected, not raised, so a
     # TaskGroup never cancels the remaining roles.
-    async def attempt(role: str) -> bool:
+    async def attempt(role: str) -> BlockedRole | bool:
         try:
             await change(role)
         except UpstreamError:
             return False
+        except DenyBlockedError as blocked:
+            return BlockedRole(role=role, reason=blocked.reason)
         return True
 
     async with asyncio.TaskGroup() as tg:
         tasks = {role: tg.create_task(attempt(role)) for role in roles}
+    outcomes = {role: task.result() for role, task in tasks.items()}
     return KillSwitchResult(
-        changed=tuple(r for r, t in tasks.items() if t.result()),
-        failed=tuple(r for r, t in tasks.items() if not t.result()),
+        changed=tuple(r for r, o in outcomes.items() if o is True),
+        failed=tuple(r for r, o in outcomes.items() if o is False),
+        blocked=tuple(o for o in outcomes.values() if isinstance(o, BlockedRole)),
     )

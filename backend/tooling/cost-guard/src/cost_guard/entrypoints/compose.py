@@ -38,7 +38,7 @@ def compose(settings: Settings) -> UseCases:
         client=boto3.session.Session().client("iam", config=config),
         tag_key=settings.tag_key,
         tag_value=settings.project,
-        policy_name=settings.policy_name,
+        deny_policy_arn=settings.deny_policy_arn,
         denied_tag_key=settings.denied_tag_key,
         limit=asyncio.Semaphore(settings.concurrency),
     )

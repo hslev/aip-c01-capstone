@@ -118,6 +118,10 @@ locals {
       resources = [local.function_log_group_arn]
       actions   = ["logs:ListTagsForResource"]
     }
+    CostGuardDenyPolicyRead = {
+      resources = [local.cost_guard_deny_policy_arn]
+      actions   = ["iam:GetPolicy", "iam:GetPolicyVersion", "iam:ListPolicyTags", "iam:ListPolicyVersions"]
+    }
     AlertsKeyRead = {
       resources = [aws_kms_key.alerts.arn]
       actions = [
@@ -356,22 +360,44 @@ data "aws_iam_policy_document" "ci_apply" {
     }
   }
 
+  # Creating the deny policy is harmless; changing its document is denied
+  # below, so that takes the owner's SSO.
+  statement {
+    sid       = "CostGuardDenyPolicyCreate"
+    effect    = "Allow"
+    actions   = ["iam:CreatePolicy", "iam:TagPolicy", "iam:UntagPolicy"]
+    resources = [local.cost_guard_deny_policy_arn]
+  }
+
   # The reset task is the only way to lift the cost-guard deny (#42 story 66),
-  # yet the guard spares this role, which manages inline policies on project
-  # roles. So it may not change inline policies on a role the guard marked as
-  # denied, nor add or remove that mark. Deny statements may use `*` resources:
-  # the guard targets project-tagged roles of any name.
+  # yet the guard spares this role. So it may not detach the deny policy from
+  # any role, change or delete the policy, nor add or remove the mark. Deny
+  # statements may use `*` resources: the guard targets project-tagged roles
+  # of any name. Inline policies need no Deny since #63: an inline Allow can't
+  # outweigh the managed Deny.
   statement {
     sid       = "KeepCostGuardDeny"
     effect    = "Deny"
-    actions   = ["iam:DeleteRolePolicy", "iam:PutRolePolicy"]
+    actions   = ["iam:DetachRolePolicy"]
     resources = [local.all_role_arns]
 
     condition {
-      test     = "StringEquals"
-      variable = "aws:ResourceTag/${local.cost_guard_denied_tag}"
-      values   = ["true"]
+      test     = "ArnEquals"
+      variable = "iam:PolicyARN"
+      values   = [local.cost_guard_deny_policy_arn]
     }
+  }
+
+  statement {
+    sid    = "KeepCostGuardDenyPolicy"
+    effect = "Deny"
+    actions = [
+      "iam:CreatePolicyVersion",
+      "iam:DeletePolicy",
+      "iam:DeletePolicyVersion",
+      "iam:SetDefaultPolicyVersion",
+    ]
+    resources = [local.cost_guard_deny_policy_arn]
   }
 
   statement {

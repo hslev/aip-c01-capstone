@@ -12,11 +12,10 @@ import boto3
 import pytest
 
 from cost_guard.adapters import IamRoles
-from cost_guard.application import UpstreamError
-from cost_guard.entrypoints import DEFAULT_POLICY_NAME
+from cost_guard.application import DenyBlockedError, UpstreamError
 
 from .fakes import InMemoryIam
-from .iam_roles import create_role, is_denied
+from .iam_roles import create_deny_policy, create_role, is_denied, put_legacy_deny
 
 if TYPE_CHECKING:
     from types_boto3_iam import IAMClient
@@ -38,6 +37,10 @@ class IamWorld(ABC):
     @abstractmethod
     def broken_role(self) -> str:
         """A role name whose deny changes fail the way an IAM outage would."""
+
+    @abstractmethod
+    def give_legacy_deny(self, role: str) -> None:
+        """Deny ``role`` the way cost-guard did before #63 (inline policy)."""
 
     @abstractmethod
     def is_denied(self, role: str) -> bool:
@@ -74,6 +77,10 @@ class FakeWorld(IamWorld):
         return "broken"
 
     @override
+    def give_legacy_deny(self, role: str) -> None:
+        self.fake.legacy_denied.add(role)
+
+    @override
     def is_denied(self, role: str) -> bool:
         return role in self.fake.denied
 
@@ -84,11 +91,12 @@ class MotoWorld(IamWorld):
     def __init__(self) -> None:
         """Build the adapter the way ``compose`` does, minus the tuning."""
         self.client: IAMClient = boto3.session.Session().client("iam")
+        self.policy_arn = create_deny_policy(self.client, "capstone-dev-deny-all")
         self.ports = IamRoles(
             client=self.client,
             tag_key="Project",
             tag_value=PROJECT,
-            policy_name=DEFAULT_POLICY_NAME,
+            deny_policy_arn=self.policy_arn,
             denied_tag_key="CostGuardDenied",
             limit=asyncio.Semaphore(2),
         )
@@ -104,8 +112,12 @@ class MotoWorld(IamWorld):
         return "no-such-role"  # IAM rejects changes to a role that doesn't exist
 
     @override
+    def give_legacy_deny(self, role: str) -> None:
+        put_legacy_deny(self.client, role)
+
+    @override
     def is_denied(self, role: str) -> bool:
-        return is_denied(self.client, role)
+        return is_denied(self.client, role, self.policy_arn)
 
 
 class IamPortsContract:
@@ -153,6 +165,21 @@ class IamPortsContract:
             await world.deny.attach(role)
 
         assert caught.value.role == role
+
+    async def test_detach_from_a_role_with_the_legacy_inline_deny_is_blocked(
+        self, world: IamWorld
+    ) -> None:
+        """Only the owner may delete the old inline deny; reset must say so."""
+        world.add_role("claims-intake", project=PROJECT)
+        world.give_legacy_deny("claims-intake")
+
+        with pytest.raises(DenyBlockedError) as caught:
+            await world.deny.detach("claims-intake")
+
+        assert (caught.value.role, caught.value.reason) == (
+            "claims-intake",
+            "legacy-inline-deny",
+        )
 
 
 class TestInMemoryIam(IamPortsContract):

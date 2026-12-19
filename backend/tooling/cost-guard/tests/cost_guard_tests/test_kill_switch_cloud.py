@@ -48,6 +48,7 @@ class Deployed:
 
     topic_arn: str
     function_name: str
+    deny_policy_arn: str
 
 
 @pytest.fixture
@@ -59,6 +60,7 @@ def deployed() -> Deployed:
     return Deployed(
         topic_arn=f"arn:aws:sns:{session.region_name}:{account}:{prefix}-budget-alarm",
         function_name=f"{prefix}-cost-guard",
+        deny_policy_arn=f"arn:aws:iam::{account}:policy/{prefix}-cost-guard-deny-all",
     )
 
 
@@ -82,8 +84,9 @@ def throwaway_role(deployed: Deployed) -> Iterator[str]:
     finally:
         # Never leave the account denied, whatever failed above.
         request_reset(_lambda(), deployed.function_name)
-        for policy in iam.list_role_policies(RoleName=name)["PolicyNames"]:
-            iam.delete_role_policy(RoleName=name, PolicyName=policy)
+        attached = iam.list_attached_role_policies(RoleName=name)["AttachedPolicies"]
+        for policy in attached:
+            iam.detach_role_policy(RoleName=name, PolicyArn=policy["PolicyArn"])
         iam.delete_role(RoleName=name)
 
 
@@ -97,7 +100,7 @@ def test_budget_alarm_denies_tagged_roles_until_reset(
 
     deadline = time.monotonic() + ENGAGE_DEADLINE_S
     next_publish = 0.0
-    while not is_denied(iam, throwaway_role):
+    while not is_denied(iam, throwaway_role, deployed.deny_policy_arn):
         assert time.monotonic() < deadline, (
             f"no deny on {throwaway_role} after {ENGAGE_DEADLINE_S} s"
         )
@@ -113,4 +116,4 @@ def test_budget_alarm_denies_tagged_roles_until_reset(
     result = request_reset(_lambda(), deployed.function_name)
 
     assert throwaway_role in result["changed"]
-    assert not is_denied(iam, throwaway_role)
+    assert not is_denied(iam, throwaway_role, deployed.deny_policy_arn)

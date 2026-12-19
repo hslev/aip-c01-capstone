@@ -174,8 +174,8 @@ Each rule below is a dependency-cruiser rule in `frontend/web/.dependency-cruise
   *Why:* properties are checked offline, without credentials. [tool: `//infra:test`]
 - Each module's `README.md` carries a terraform-docs section (inputs, outputs, resources) between its markers; run `mise run //infra:docs` after changing a module's interface.
   *Why:* the README is the module's interface for humans, so it must match the code. [tool: `scripts/module-docs.sh --check` in `//infra:lint`]
-- The cost guard marks every role it denies with the tag `CostGuardDenied=true` next to the `cost-guard-deny-all` inline policy; the apply role is explicitly denied changing either. Never delete them by hand: `cost-guard reset` releases them.
-  *Why:* IAM has no condition key for an inline policy's name, so the tag is what lets a Deny protect the kill switch from a compromised deploy. [tool: `bootstrap` `tofu test`]
+- The cost guard denies a role by attaching the `bootstrap` stack's managed policy `<project>-<env>-cost-guard-deny-all` and marking it `CostGuardDenied=true`. Its role may attach or detach only that policy (`iam:PolicyARN` condition) and writes no policy text; the apply role is explicitly denied detaching it, changing or deleting it, and the mark. Never detach or delete them by hand: `cost-guard reset` releases them.
+  *Why:* `iam:PutRolePolicy` can write any policy, so a hijacked guard could grant a project role anything; an attach limited to one Deny policy can only deny. [tool: `bootstrap` `tofu test`, `//infra:validate-iam`]
 - Third-party modules are wrapped in one of our modules and pinned to an exact version.
   *Why:* the community modules don't cover our services, and a floating version changes infra silently. [review]
 - A PR that can change `bootstrap` is planned in CI with the read-only plan role, and the IAM Access Analyzer gate runs on the plan JSON: a planted `iam:PassRole`-on-`*` policy must be blocked first (self-test), then `ERROR`/`SECURITY_WARNING` findings fail, and `check-no-new-access` against `infra/policies/iam-reference.json` is advisory. The apply on `main` runs the same gate before it applies.

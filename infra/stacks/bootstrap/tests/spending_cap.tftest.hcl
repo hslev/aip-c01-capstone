@@ -177,24 +177,69 @@ run "cost_guard_spares_the_deploy_roles_and_itself" {
   }
 }
 
-run "cost_guard_may_only_list_roles_and_manage_inline_policies" {
+# #63: the deny is one managed policy the stack owns, so the guard's rights can
+# name its ARN instead of letting it write any policy text.
+run "cost_guard_attaches_the_stacks_deny_all_policy" {
   command = plan
 
-  # #55: ListRoles (no resource-level support), ListRoleTags, PutRolePolicy,
-  # DeleteRolePolicy on roles, plus Tag/UntagRole for the CostGuardDenied mark
-  # that keeps the apply role off a denied role. Nothing else.
+  assert {
+    condition = (
+      aws_iam_policy.cost_guard_deny_all.name == "aip-c01-capstone-dev-cost-guard-deny-all"
+      && length(data.aws_iam_policy_document.cost_guard_deny_all.statement) == 1
+      && alltrue([
+        for s in data.aws_iam_policy_document.cost_guard_deny_all.statement :
+        s.effect == "Deny" && s.actions == toset(["*"]) && s.resources == toset(["*"])
+      ])
+    )
+    error_message = "The stack must own aip-c01-capstone-dev-cost-guard-deny-all, a single Deny on every action and resource."
+  }
+
+  assert {
+    condition     = module.cost_guard.environment_variables["COST_GUARD_DENY_POLICY_ARN"] == "arn:aws:iam::123456789012:policy/aip-c01-capstone-dev-cost-guard-deny-all"
+    error_message = "cost-guard must be told the deny policy's ARN."
+  }
+}
+
+run "cost_guard_may_only_attach_or_detach_the_deny_policy" {
+  command = plan
+
+  # ListRoles (no resource-level support), ListRoleTags and ListRolePolicies
+  # (the legacy inline deny check on reset), Attach/DetachRolePolicy of the
+  # deny policy, and Tag/UntagRole for the CostGuardDenied mark. No policy
+  # writes: PutRolePolicy could grant a project role anything.
   assert {
     condition = toset(flatten([
       for s in data.aws_iam_policy_document.cost_guard.statement : s.actions if s.effect == "Allow"
       ])) == toset([
       "iam:ListRoles",
       "iam:ListRoleTags",
-      "iam:PutRolePolicy",
-      "iam:DeleteRolePolicy",
+      "iam:ListRolePolicies",
+      "iam:AttachRolePolicy",
+      "iam:DetachRolePolicy",
       "iam:TagRole",
       "iam:UntagRole",
     ])
-    error_message = "cost-guard's policy must grant exactly iam:ListRoles, ListRoleTags, PutRolePolicy, DeleteRolePolicy, TagRole and UntagRole."
+    error_message = "cost-guard's policy must grant exactly iam:ListRoles, ListRoleTags, ListRolePolicies, AttachRolePolicy, DetachRolePolicy, TagRole and UntagRole."
+  }
+
+  assert {
+    condition = length(setintersection(
+      ["iam:PutRolePolicy", "iam:DeleteRolePolicy"],
+      flatten([for s in data.aws_iam_policy_document.cost_guard.statement : s.actions]),
+    )) == 0
+    error_message = "cost-guard must hold no iam:PutRolePolicy or iam:DeleteRolePolicy."
+  }
+
+  assert {
+    condition = alltrue([
+      for s in data.aws_iam_policy_document.cost_guard.statement : anytrue([
+        for c in s.condition :
+        c.test == "ArnEquals"
+        && c.variable == "iam:PolicyARN"
+        && c.values == tolist(["arn:aws:iam::123456789012:policy/aip-c01-capstone-dev-cost-guard-deny-all"])
+      ]) if length(setintersection(s.actions, ["iam:AttachRolePolicy", "iam:DetachRolePolicy"])) > 0
+    ])
+    error_message = "cost-guard may attach or detach only the deny policy (iam:PolicyARN condition)."
   }
 
   assert {
@@ -203,7 +248,7 @@ run "cost_guard_may_only_list_roles_and_manage_inline_policies" {
         for r in s.resources : r == "arn:aws:iam::123456789012:role/*"
       ] if length(setsubtract(s.actions, ["iam:ListRoles"])) > 0
     ]))
-    error_message = "cost-guard's role-changing actions must be limited to this account's roles."
+    error_message = "cost-guard's role actions must be limited to this account's roles."
   }
 
   # Changes only ever land on the project's own roles, whatever their name.
@@ -214,7 +259,7 @@ run "cost_guard_may_only_list_roles_and_manage_inline_policies" {
         c.test == "StringEquals"
         && c.variable == "aws:ResourceTag/Project"
         && c.values == tolist(["aip-c01-capstone"])
-      ]) if length(setintersection(s.actions, ["iam:PutRolePolicy", "iam:DeleteRolePolicy", "iam:TagRole", "iam:UntagRole"])) > 0
+      ]) if length(setintersection(s.actions, ["iam:AttachRolePolicy", "iam:DetachRolePolicy", "iam:TagRole", "iam:UntagRole"])) > 0
     ])
     error_message = "cost-guard may change a role only when it carries Project=aip-c01-capstone."
   }

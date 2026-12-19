@@ -1,7 +1,13 @@
 """Ports: what the kill switch needs from IAM, and the error they raise."""
 
 from dataclasses import dataclass
-from typing import Protocol, override
+from typing import Literal, Protocol, override
+
+# Why a role can't take or lose the deny; a retry won't change it.
+#   policy-quota-full: the role already holds its managed-policy quota.
+#   legacy-inline-deny: the role still carries the pre-#63 inline deny, which
+#     cost-guard may no longer delete; the owner removes it by hand.
+type BlockReason = Literal["policy-quota-full", "legacy-inline-deny"]
 
 
 @dataclass(kw_only=True)
@@ -20,6 +26,19 @@ class UpstreamError(Exception):
         """Name the failing call and role."""
         target = f" for role {self.role}" if self.role is not None else ""
         return f"{self.dependency} {self.operation} failed{target}"
+
+
+@dataclass(kw_only=True)
+class DenyBlockedError(Exception):
+    """The deny can't be changed on ``role`` until a person acts."""
+
+    role: str
+    reason: BlockReason
+
+    @override
+    def __str__(self) -> str:
+        """Name the role and the reason."""
+        return f"deny blocked for role {self.role}: {self.reason}"
 
 
 class RoleDirectory(Protocol):
@@ -46,6 +65,7 @@ class DenyPolicy(Protocol):
 
         Raises:
             UpstreamError: IAM refused or failed the change.
+            DenyBlockedError: the role is at its managed-policy quota.
         """
         ...
 
@@ -54,5 +74,6 @@ class DenyPolicy(Protocol):
 
         Raises:
             UpstreamError: IAM refused or failed the change.
+            DenyBlockedError: the role still carries the legacy inline deny.
         """
         ...

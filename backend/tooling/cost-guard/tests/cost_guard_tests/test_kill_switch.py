@@ -1,6 +1,7 @@
 """The kill switch denies project roles at the budget cap and lifts it on reset."""
 
 from cost_guard.application import (
+    BlockedRole,
     EngageCommand,
     EngageKillSwitch,
     ResetCommand,
@@ -60,3 +61,39 @@ async def test_reset_lifts_the_deny_from_every_project_role() -> None:
 
     assert iam.denied == set()
     assert result.changed == ("claims-intake", "gha-apply", "portfolio-query")
+
+
+async def test_engage_reports_a_role_at_its_managed_policy_quota_as_blocked() -> None:
+    """A full role can't take the deny; a retry won't help, so it is named apart."""
+    iam = InMemoryIam(
+        project_roles=["claims-intake", "portfolio-query"],
+        quota_full={"claims-intake"},
+    )
+    engage = EngageKillSwitch(roles=iam, deny=iam)
+
+    result = await engage(EngageCommand(excluded_roles=frozenset()))
+
+    assert iam.denied == {"portfolio-query"}
+    assert result.changed == ("portfolio-query",)
+    assert result.failed == ()
+    assert result.blocked == (
+        BlockedRole(role="claims-intake", reason="policy-quota-full"),
+    )
+
+
+async def test_reset_reports_a_role_with_the_legacy_inline_deny_as_blocked() -> None:
+    """A role denied before #63 is still denied; claiming it released would lie."""
+    iam = InMemoryIam(
+        project_roles=["claims-intake", "portfolio-query"],
+        denied={"portfolio-query"},
+        legacy_denied={"claims-intake"},
+    )
+    reset = ResetKillSwitch(roles=iam, deny=iam)
+
+    result = await reset(ResetCommand())
+
+    assert iam.denied == set()
+    assert result.changed == ("portfolio-query",)
+    assert result.blocked == (
+        BlockedRole(role="claims-intake", reason="legacy-inline-deny"),
+    )

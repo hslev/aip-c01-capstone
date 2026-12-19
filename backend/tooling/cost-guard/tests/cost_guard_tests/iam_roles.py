@@ -3,7 +3,14 @@
 import json
 from typing import TYPE_CHECKING
 
-from cost_guard.entrypoints import DEFAULT_POLICY_NAME
+# The inline deny cost-guard wrote before #63; reset must not ignore it.
+LEGACY_POLICY_NAME = "cost-guard-deny-all"
+_DENY_ALL = json.dumps(
+    {
+        "Version": "2012-10-17",
+        "Statement": [{"Effect": "Deny", "Action": "*", "Resource": "*"}],
+    }
+)
 
 if TYPE_CHECKING:
     from collections.abc import Mapping
@@ -41,7 +48,21 @@ def create_role(
     )
 
 
-def is_denied(client: IAMClient, role: str) -> bool:
-    """Whether ``role`` carries the guard's deny-all inline policy."""
-    policies = client.list_role_policies(RoleName=role)["PolicyNames"]
-    return DEFAULT_POLICY_NAME in policies
+def create_deny_policy(client: IAMClient, name: str) -> str:
+    """Create the managed deny-all policy the bootstrap stack owns; return its ARN."""
+    return client.create_policy(PolicyName=name, PolicyDocument=_DENY_ALL)["Policy"][
+        "Arn"
+    ]
+
+
+def put_legacy_deny(client: IAMClient, role: str) -> None:
+    """Give ``role`` the inline deny an older cost-guard wrote."""
+    client.put_role_policy(
+        RoleName=role, PolicyName=LEGACY_POLICY_NAME, PolicyDocument=_DENY_ALL
+    )
+
+
+def is_denied(client: IAMClient, role: str, policy_arn: str) -> bool:
+    """Whether ``role`` has the managed deny policy attached."""
+    attached = client.list_attached_role_policies(RoleName=role)["AttachedPolicies"]
+    return any(p["PolicyArn"] == policy_arn for p in attached)

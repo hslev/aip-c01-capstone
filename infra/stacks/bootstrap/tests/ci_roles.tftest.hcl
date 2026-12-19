@@ -122,9 +122,11 @@ run "plan_and_apply_roles_can_refresh_the_spending_cap" {
         "lambda:GetPolicy",
         "logs:DescribeLogGroups",
         "kms:GetKeyPolicy",
+        "iam:GetPolicy",
+        "iam:GetPolicyVersion",
       ], flatten([for s in doc.statement : s.actions if s.effect == "Allow"]))) == 0
     ])
-    error_message = "The plan and apply roles must be able to read the budget, anomaly monitor, topic, Lambda, log group and alerts key."
+    error_message = "The plan and apply roles must be able to read the budget, anomaly monitor, topic, Lambda, log group, alerts key and cost-guard deny policy."
   }
 }
 
@@ -185,24 +187,39 @@ run "apply_role_can_change_the_spending_cap" {
 run "apply_role_cannot_lift_the_cost_guard_deny" {
   command = plan
 
-  # #42 story 66: the reset task is the only way back. The apply role is spared
-  # by the guard and manages inline policies on project roles, so it is denied
-  # changing them on a role cost-guard has marked, and denied the mark itself.
-  # IAM has no condition key for an inline policy's name, hence the mark.
+  # #42 story 66, #63: the reset task is the only way back. The guard spares the
+  # apply role, so it is explicitly denied detaching the managed deny policy
+  # from any role, changing or deleting that policy, and the CostGuardDenied mark.
   assert {
     condition = anytrue([
       for s in data.aws_iam_policy_document.ci_apply.statement :
       s.effect == "Deny"
-      && length(setsubtract(["iam:PutRolePolicy", "iam:DeleteRolePolicy"], s.actions)) == 0
+      && contains(s.actions, "iam:DetachRolePolicy")
       && contains(s.resources, "arn:aws:iam::123456789012:role/*")
       && anytrue([
         for c in s.condition :
-        c.test == "StringEquals"
-        && c.variable == "aws:ResourceTag/CostGuardDenied"
-        && c.values == tolist(["true"])
+        c.test == "ArnEquals"
+        && c.variable == "iam:PolicyARN"
+        && c.values == tolist(["arn:aws:iam::123456789012:policy/aip-c01-capstone-dev-cost-guard-deny-all"])
       ])
     ])
-    error_message = "The apply role must be denied Put/DeleteRolePolicy on any role tagged CostGuardDenied=true."
+    error_message = "The apply role must be denied iam:DetachRolePolicy of the cost-guard deny policy on every role."
+  }
+
+  assert {
+    condition = anytrue([
+      for s in data.aws_iam_policy_document.ci_apply.statement :
+      s.effect == "Deny"
+      && length(setsubtract([
+        "iam:CreatePolicyVersion",
+        "iam:DeletePolicy",
+        "iam:DeletePolicyVersion",
+        "iam:SetDefaultPolicyVersion",
+      ], s.actions)) == 0
+      && contains(s.resources, "arn:aws:iam::123456789012:policy/aip-c01-capstone-dev-cost-guard-deny-all")
+      && length(s.condition) == 0
+    ])
+    error_message = "The apply role must be denied changing or deleting the cost-guard deny policy."
   }
 
   assert {

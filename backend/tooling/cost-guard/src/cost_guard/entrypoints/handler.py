@@ -4,8 +4,10 @@ Events:
     SNS records (the budget's 100 % actual alarm): engage the kill switch.
     ``{"action": "reset"}`` (direct invoke, the manual reset): lift the deny.
 
-A run where any role failed raises, so the async invoke is retried; both actions
-are idempotent.
+A run where any role failed or was blocked raises, so the async invoke is
+retried (both actions are idempotent) and the failure is visible. A blocked role
+(managed-policy quota full, legacy inline deny) needs a person; the error names
+the reason.
 """
 
 import logging
@@ -29,6 +31,12 @@ type Action = Literal["engage", "reset"]
 class KillSwitchIncompleteError(RuntimeError):
     """Some roles could not be changed; the invocation fails so it is retried."""
 
+    @classmethod
+    def of(cls, action: Action, result: KillSwitchResult) -> KillSwitchIncompleteError:
+        """Name every failed role, and every blocked one with its reason."""
+        roles = [*result.failed, *(f"{b.role} ({b.reason})" for b in result.blocked)]
+        return cls(f"cost-guard {action} failed for roles: {', '.join(roles)}")
+
 
 class CostGuardHandler:
     """Settings, loop and use cases for one execution environment."""
@@ -46,11 +54,14 @@ class CostGuardHandler:
         _log.info(
             "cost-guard %s",
             action,
-            extra={"changed": len(result.changed), "failed": len(result.failed)},
+            extra={
+                "changed": len(result.changed),
+                "failed": len(result.failed),
+                "blocked": len(result.blocked),
+            },
         )
-        if result.failed:
-            msg = f"cost-guard {action} failed for roles: {', '.join(result.failed)}"
-            raise KillSwitchIncompleteError(msg)
+        if result.failed or result.blocked:
+            raise KillSwitchIncompleteError.of(action, result)
         return {"action": action, "changed": list(result.changed), "failed": []}
 
     def close(self) -> None:

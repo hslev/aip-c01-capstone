@@ -1,27 +1,22 @@
 """IAM over plain boto3: sync client inside, async ports outside (#23)."""
 
 import asyncio
-import json
 from dataclasses import dataclass
 from typing import TYPE_CHECKING
 
 from botocore.exceptions import BotoCoreError, ClientError
 
-from cost_guard.application import UpstreamError
+from cost_guard.application import DenyBlockedError, UpstreamError
 
 if TYPE_CHECKING:
     from collections.abc import Callable
 
     from types_boto3_iam import IAMClient
 
-# An explicit Deny on everything overrides every Allow the role has.
-_DENY_ALL = json.dumps(
-    {
-        "Version": "2012-10-17",
-        "Statement": [{"Effect": "Deny", "Action": "*", "Resource": "*"}],
-    }
-)
-# AWS-managed service-linked roles can't take inline policies or our tags.
+# The inline deny cost-guard wrote before #63. It may no longer delete it, so a
+# role still carrying it is reported on reset, never claimed released.
+_LEGACY_POLICY_NAME = "cost-guard-deny-all"
+# AWS-managed service-linked roles can't take our policy or tags.
 _SERVICE_LINKED_PATH = "/aws-service-role/"
 
 
@@ -29,16 +24,17 @@ _SERVICE_LINKED_PATH = "/aws-service-role/"
 class IamRoles:
     """Implements ``RoleDirectory`` and ``DenyPolicy`` with one IAM client.
 
-    ``limit`` bounds concurrent IAM calls; it must not exceed the executor's
-    workers or the client's ``max_pool_connections``.
+    The deny is the bootstrap stack's managed deny-all policy, ``deny_policy_arn``;
+    the guard's IAM rights name only that ARN. ``limit`` bounds concurrent IAM
+    calls; it must not exceed the executor's workers or the client's
+    ``max_pool_connections``.
     """
 
     client: IAMClient
     tag_key: str
     tag_value: str
-    policy_name: str
-    # Marks a denied role (value "true"); IAM keeps the deploy role off marked
-    # roles, as no IAM condition key names an inline policy.
+    deny_policy_arn: str
+    # Marks a denied role (value "true"), so a person can see why it is denied.
     denied_tag_key: str
     limit: asyncio.Semaphore
 
@@ -52,9 +48,13 @@ class IamRoles:
         return [name for name, task in tagged.items() if task.result()]
 
     async def attach(self, role: str) -> None:
-        """Mark the role, then put the deny-all inline policy; both overwrite.
+        """Mark the role, then attach the deny policy; both are idempotent.
 
-        Mark first, so the deny never exists unprotected.
+        Mark first, so a denied role is never unmarked.
+
+        Raises:
+            UpstreamError: IAM refused or failed a call.
+            DenyBlockedError: the role is at its managed-policy quota.
         """
         await self._call(
             "TagRole",
@@ -63,26 +63,42 @@ class IamRoles:
                 RoleName=role, Tags=[{"Key": self.denied_tag_key, "Value": "true"}]
             ),
         )
-        await self._call(
-            "PutRolePolicy",
-            role,
-            lambda: self.client.put_role_policy(
-                RoleName=role, PolicyName=self.policy_name, PolicyDocument=_DENY_ALL
-            ),
-        )
+
+        def attach() -> None:
+            try:
+                self.client.attach_role_policy(
+                    RoleName=role, PolicyArn=self.deny_policy_arn
+                )
+            except self.client.exceptions.LimitExceededException as exc:
+                raise DenyBlockedError(role=role, reason="policy-quota-full") from exc
+
+        await self._call("AttachRolePolicy", role, attach)
 
     async def detach(self, role: str) -> None:
-        """Delete the deny-all inline policy, then the mark; either may be gone."""
+        """Detach the deny policy, then remove the mark; either may be gone.
 
-        def delete() -> None:
+        Raises:
+            UpstreamError: IAM refused or failed a call.
+            DenyBlockedError: the role still carries the legacy inline deny; the
+                mark stays, as the role is still denied.
+        """
+
+        def detach() -> None:
             try:
-                self.client.delete_role_policy(
-                    RoleName=role, PolicyName=self.policy_name
+                self.client.detach_role_policy(
+                    RoleName=role, PolicyArn=self.deny_policy_arn
                 )
             except self.client.exceptions.NoSuchEntityException:
                 return
 
-        await self._call("DeleteRolePolicy", role, delete)
+        await self._call("DetachRolePolicy", role, detach)
+        inline = await self._call(
+            "ListRolePolicies",
+            role,
+            lambda: self.client.list_role_policies(RoleName=role)["PolicyNames"],
+        )
+        if _LEGACY_POLICY_NAME in inline:
+            raise DenyBlockedError(role=role, reason="legacy-inline-deny")
         await self._call(
             "UntagRole",
             role,
