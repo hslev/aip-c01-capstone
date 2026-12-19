@@ -1,0 +1,3 @@
+why = "Tooling stays outside the product, so contexts can change freely"
+task = "//:lint-imports"
+rule = "Tooling never imports a context or deployable BROKEN"

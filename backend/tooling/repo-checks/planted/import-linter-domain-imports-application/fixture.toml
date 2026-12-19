@@ -1,0 +1,3 @@
+why = "Core layers point inward: the domain never depends on use cases"
+task = "//:lint-imports"
+rule = "Context core layers point inward BROKEN"

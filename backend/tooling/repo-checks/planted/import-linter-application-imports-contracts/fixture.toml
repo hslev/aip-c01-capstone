@@ -1,0 +1,3 @@
+why = "Only adapters and entrypoints translate to and from wire contracts"
+task = "//:lint-imports"
+rule = "Only adapters and entrypoints import contracts and capstone_platform BROKEN"
