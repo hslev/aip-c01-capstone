@@ -32,7 +32,7 @@ import tokenize
 import tomllib
 from typing import TYPE_CHECKING
 
-from repo_checks.audit_ignores import FILE_NAME
+from repo_checks.audit_ignores import AUDIT_TOOLS, FILE_NAME
 from repo_checks.repo import source_files
 
 if TYPE_CHECKING:
@@ -61,7 +61,7 @@ _BASELINE_FILES = (
     ".betterleaksignore",
 )
 _AUDIT_IGNORES = FILE_NAME
-_AUDIT_TOOLS = frozenset({"uv", "bun", "iam-validator"})
+_TOOL_NAMES = ", ".join(list(AUDIT_TOOLS)[:-1]) + f" or {list(AUDIT_TOOLS)[-1]}"
 
 type _Problems = Iterator[tuple[int, str]]
 
@@ -169,16 +169,17 @@ def _baseline_problems(path: Path, _today: dt.date) -> _Problems:
 def _audit_problems(path: Path, today: dt.date) -> _Problems:
     entries = tomllib.loads(path.read_text()).get("ignore", [])
     for number, entry in enumerate(entries, start=1):
-        if not entry.get("id") or entry.get("tool") not in _AUDIT_TOOLS:
+        tool = AUDIT_TOOLS.get(str(entry.get("tool")))
+        if not entry.get("id") or tool is None:
             yield (
                 number,
                 "suppression-no-rule: each ignore needs an `id` and a "
-                "`tool` (uv, bun or iam-validator)",
+                f"`tool` ({_TOOL_NAMES})",
             )
-        elif entry["tool"] == "iam-validator" and not _has_policy_addresses(entry):
+        elif tool.needs_resources and not _has_policy_addresses(entry):
             yield (
                 number,
-                "suppression-no-rule: an iam-validator ignore needs `resources`, "
+                f"suppression-no-rule: an {entry['tool']} ignore needs `resources`, "
                 "the policies' plan addresses",
             )
         if not str(entry.get("reason", "")).strip():

@@ -13,14 +13,26 @@ per line; iam-validator gets a JSON list of ``{code, policyName}``.
 import json
 import sys
 import tomllib
-from typing import TYPE_CHECKING, Any
+from dataclasses import dataclass
+from typing import TYPE_CHECKING, Any, Final
 
 from repo_checks.repo import repo_root
 
 if TYPE_CHECKING:
+    from collections.abc import Callable
     from pathlib import Path
 
 FILE_NAME = "audit-ignores.toml"
+
+
+@dataclass(frozen=True, kw_only=True)
+class AuditTool:
+    """What a tool's entries must carry, and how the tool is handed them."""
+
+    # Entries name the exact plan addresses they cover (``resources``).
+    needs_resources: bool = False
+    # Text ``main`` prints for the tool, from the repo root.
+    render: Callable[[Path, str], str]
 
 
 def ignore_flags(root: Path, tool: str) -> list[str]:
@@ -46,6 +58,22 @@ def iam_validator_ignores(root: Path) -> list[dict[str, str]]:
     ]
 
 
+def _flag_lines(root: Path, tool: str) -> str:
+    return "".join(f"{flag}\n" for flag in ignore_flags(root, tool))
+
+
+def _iam_validator_json(root: Path, _tool: str) -> str:
+    return json.dumps(iam_validator_ignores(root)) + "\n"
+
+
+# Every tool an entry may name: the guard accepts these and no others.
+AUDIT_TOOLS: Final[dict[str, AuditTool]] = {
+    "uv": AuditTool(render=_flag_lines),
+    "bun": AuditTool(render=_flag_lines),
+    "iam-validator": AuditTool(needs_resources=True, render=_iam_validator_json),
+}
+
+
 def _entries(root: Path) -> list[dict[str, Any]]:
     path = root / FILE_NAME
     if not path.exists():
@@ -57,14 +85,18 @@ def _entries(root: Path) -> list[dict[str, Any]]:
 def main(argv: list[str]) -> int:
     """Print the ignores for the tool named in ``argv``."""
     (tool,) = argv
-    if tool == "iam-validator":
-        sys.stdout.write(json.dumps(iam_validator_ignores(repo_root())) + "\n")
-        return 0
-    sys.stdout.write("".join(f"{flag}\n" for flag in ignore_flags(repo_root(), tool)))
+    sys.stdout.write(AUDIT_TOOLS[tool].render(repo_root(), tool))
     return 0
 
 
 if __name__ == "__main__":
     raise SystemExit(main(sys.argv[1:]))
 
-__all__ = ["FILE_NAME", "iam_validator_ignores", "ignore_flags", "main"]
+__all__ = [
+    "AUDIT_TOOLS",
+    "FILE_NAME",
+    "AuditTool",
+    "iam_validator_ignores",
+    "ignore_flags",
+    "main",
+]
