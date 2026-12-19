@@ -2,21 +2,38 @@
 
 import pytest
 
-from claims_handling.application import needs_supervisor_approval
-from claims_handling.domain import Money
+from claims_handling.application import (
+    CheckSettlementAuthority,
+    SettlementAuthorityCheck,
+)
+from claims_handling.domain import InvalidInput, Money
 
 
-def test_settlement_above_settlement_authority_needs_supervisor_approval() -> None:
-    """One cent over the authority needs a supervisor."""
-    assert needs_supervisor_approval(Money(10_001), Money(10_000)) is True
+async def test_settlement_above_settlement_authority_needs_supervisor_approval() -> (
+    None
+):
+    """Pins the boundary: a single cent beyond the Adjuster's limit escalates."""
+    result = await CheckSettlementAuthority()(
+        SettlementAuthorityCheck(
+            amount=Money(cents=10_001), settlement_authority=Money(cents=10_000)
+        )
+    )
+
+    assert result.needs_supervisor_approval is True
 
 
-def test_settlement_at_settlement_authority_does_not_need_approval() -> None:
-    """Exactly at the authority is within the adjuster's own limit."""
-    assert needs_supervisor_approval(Money(10_000), Money(10_000)) is False
+async def test_settlement_at_settlement_authority_does_not_need_approval() -> None:
+    """The limit is inclusive, so the Adjuster settles it alone."""
+    result = await CheckSettlementAuthority()(
+        SettlementAuthorityCheck(
+            amount=Money(cents=10_000), settlement_authority=Money(cents=10_000)
+        )
+    )
+
+    assert result.needs_supervisor_approval is False
 
 
 def test_money_cannot_be_negative() -> None:
-    """Money is never below zero."""
-    with pytest.raises(ValueError, match="negative"):
-        Money(-1)
+    """A negative amount is caller error, so it lands in the InvalidInput category."""
+    with pytest.raises(InvalidInput, match="negative"):
+        Money(cents=-1)
