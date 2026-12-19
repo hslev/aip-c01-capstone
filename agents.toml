@@ -18,5 +18,18 @@ exclude = [
     "writing-fragments", 
     "writing-shape", 
     "migrate-to-shoehorn", 
-    "scaffold-exercises"
+    "scaffold-exercises",
+    # Vendored below: tracked copies we edit (house ADR template, review by rule ID).
+    "domain-modeling",
+    "code-review",
 ]
+
+# Tracked in place, edited for this repo. Pull upstream changes by hand
+# (diff against mattpocock/skills skills/engineering/<name>).
+[[skills]]
+name = "domain-modeling"
+source = "path:.agents/skills/domain-modeling"
+
+[[skills]]
+name = "code-review"
+source = "path:.agents/skills/code-review"

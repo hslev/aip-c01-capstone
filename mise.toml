@@ -28,6 +28,8 @@ trivy = "0.77.0"
 bun = "1.4.5"
 # shadcn CLI: run `shadcn add <component>` from frontend/web to copy a component into src/shared/ui.
 "npm:shadcn" = "4.24.1"
+# Agent skills from agents.toml: run `dotagents --project install`, never `npx` (unpinned).
+"npm:@sentry/dotagents" = "3.5.0"
 
 [env]
 # Interpreters come only from mise, so local and CI run the same Python.
