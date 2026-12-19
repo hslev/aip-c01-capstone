@@ -306,3 +306,29 @@ runs:
     assert workflow_violations(tmp_path) == [
         ".github/actions/plan/action.yml: workflow-static-aws-keys: AWS_ACCESS_KEY_ID"
     ]
+
+
+def test_a_local_action_that_calls_itself_is_followed_once(tmp_path: Path) -> None:
+    """A cycle is GitHub's error to report; the guard still answers."""
+    _action(
+        tmp_path,
+        "loop",
+        """
+runs:
+  using: composite
+  steps:
+    - uses: $/.github/actions/loop
+""",
+    )
+    _workflow(
+        tmp_path,
+        """
+jobs:
+  check:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: $/.github/actions/loop
+""",
+    )
+
+    assert workflow_violations(tmp_path) == []

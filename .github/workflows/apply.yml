@@ -12,11 +12,6 @@ on:
 
 permissions: {}
 
-concurrency:
-  group: apply-bootstrap
-  # Applies queue in order; one is never killed halfway.
-  cancel-in-progress: false
-
 env:
   MISE_ENV: ci,dev
   MISE_VERSION: "2026.12.10"
@@ -35,21 +30,27 @@ jobs:
         with:
           persist-credentials: false
           fetch-depth: 0
-      - uses: jdx/mise-action@v5.6.0
-        with:
-          version: ${{ env.MISE_VERSION }}
-          install_args: python
       - id: diff
-        env:
-          BEFORE: ${{ github.event.before }}
-          AFTER: ${{ github.sha }}
-        # Standard library only, so no venv sync. An unknown BEFORE means true.
-        run: echo "bootstrap=$(PYTHONPATH=backend/tooling/repo-checks/src python -m repo_checks.bootstrap_paths "$BEFORE" "$AFTER")" >> "$GITHUB_OUTPUT"
+        uses: $/.github/actions/bootstrap-changes
+        with:
+          mise-version: ${{ env.MISE_VERSION }}
+          base: ${{ github.event.before }}
+          head: ${{ github.sha }}
 
   apply:
     name: bootstrap apply
     needs: changes
-    if: needs.changes.outputs.bootstrap == 'true'
+    # Runs when `changes` says so or couldn't answer (fail closed).
+    if: >-
+      !cancelled()
+      && (needs.changes.result != 'success' || needs.changes.outputs.bootstrap == 'true')
+    # On the job, not the workflow: GitHub cancels a waiting run when a newer
+    # one queues, and a docs-only push would then cancel an infra one and skip
+    # its own apply. A job skipped by its if: never joins the group.
+    concurrency:
+      group: apply-bootstrap
+      # Applies queue in order; one is never killed halfway.
+      cancel-in-progress: false
     runs-on: ubuntu-latest
     timeout-minutes: 45
     environment: dev-apply

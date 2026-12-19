@@ -2,7 +2,7 @@
 
 import pytest
 
-from repo_checks.bootstrap_paths import touches_bootstrap
+from repo_checks.bootstrap_paths import main, touches_bootstrap
 
 
 @pytest.mark.parametrize(
@@ -20,6 +20,9 @@ from repo_checks.bootstrap_paths import touches_bootstrap
         ["audit-ignores.toml"],
         [".github/workflows/plan.yml"],
         [".github/actions/bootstrap-plan/action.yml"],
+        [".github/actions/bootstrap-changes/action.yml"],
+        # Pins the commits of the actions the plan runs.
+        [".github/workflows/actions.lock"],
         ["frontend/web/src/main.ts", "infra/mise.toml"],
     ],
 )
@@ -45,3 +48,17 @@ def test_a_change_to_what_the_plan_builds_or_runs_needs_it(changed: list[str]) -
 def test_other_changes_skip_it(changed: list[str]) -> None:
     """A skipped plan job still reports, so it never blocks such a PR."""
     assert not touches_bootstrap(changed)
+
+
+def test_an_unknown_base_commit_plans(capsys: pytest.CaptureFixture[str]) -> None:
+    """GitHub's all-zero `before` on a first push: plan when unsure."""
+    main(["0" * 40, "HEAD"])
+
+    assert capsys.readouterr().out == "true\n"
+
+
+def test_an_empty_diff_skips_the_plan(capsys: pytest.CaptureFixture[str]) -> None:
+    """The CLI answers from the real git diff."""
+    main(["HEAD", "HEAD"])
+
+    assert capsys.readouterr().out == "false\n"

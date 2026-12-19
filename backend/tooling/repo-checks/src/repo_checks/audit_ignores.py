@@ -14,6 +14,7 @@ import json
 import sys
 import tomllib
 from dataclasses import dataclass
+from functools import partial
 from typing import TYPE_CHECKING, Any, Final
 
 from repo_checks.repo import repo_root
@@ -32,7 +33,7 @@ class AuditTool:
     # Entries name the exact plan addresses they cover (``resources``).
     needs_resources: bool = False
     # Text ``main`` prints for the tool, from the repo root.
-    render: Callable[[Path, str], str]
+    render: Callable[[Path], str]
 
 
 def ignore_flags(root: Path, tool: str) -> list[str]:
@@ -62,14 +63,14 @@ def _flag_lines(root: Path, tool: str) -> str:
     return "".join(f"{flag}\n" for flag in ignore_flags(root, tool))
 
 
-def _iam_validator_json(root: Path, _tool: str) -> str:
+def _iam_validator_json(root: Path) -> str:
     return json.dumps(iam_validator_ignores(root)) + "\n"
 
 
 # Every tool an entry may name: the guard accepts these and no others.
 AUDIT_TOOLS: Final[dict[str, AuditTool]] = {
-    "uv": AuditTool(render=_flag_lines),
-    "bun": AuditTool(render=_flag_lines),
+    "uv": AuditTool(render=partial(_flag_lines, tool="uv")),
+    "bun": AuditTool(render=partial(_flag_lines, tool="bun")),
     "iam-validator": AuditTool(needs_resources=True, render=_iam_validator_json),
 }
 
@@ -85,7 +86,7 @@ def _entries(root: Path) -> list[dict[str, Any]]:
 def main(argv: list[str]) -> int:
     """Print the ignores for the tool named in ``argv``."""
     (tool,) = argv
-    sys.stdout.write(AUDIT_TOOLS[tool].render(repo_root(), tool))
+    sys.stdout.write(AUDIT_TOOLS[tool].render(repo_root()))
     return 0
 
 

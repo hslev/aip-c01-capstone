@@ -3,6 +3,8 @@
 import zipfile
 from typing import TYPE_CHECKING
 
+import pytest
+
 from repo_checks.deployable_zip import install_closure, zip_problems
 
 if TYPE_CHECKING:
@@ -52,6 +54,9 @@ def _member(root: Path) -> Path:
     return src / "__init__.py"
 
 
+# Two real `uv pip install` builds: a cold uv cache first downloads uv_build,
+# so the unit budget doesn't fit; the subprocess-heavy tests' budget instead.
+@pytest.mark.timeout(600)
 def test_a_source_edit_reaches_the_next_build(tmp_path: Path) -> None:
     """The build rebuilds a local member's wheel: uv keys it on pyproject.toml (#63).
 

@@ -29,6 +29,8 @@ summary() { if [[ -n "${GITHUB_STEP_SUMMARY:-}" ]]; then printf '%s\n' "$@" >> "
 # One line per finding, e.g. "SECURITY_WARNING PASS_ROLE_WITH_STAR_IN_RESOURCE
 # (aws_iam_role_policy.x)"; FINDING_LINE is the jq format both lists use.
 FINDING_LINE='"\(.findingType) \(.code) (\(.policyName))"'
+# is_report OUT: the validator printed a findings report (it didn't crash).
+is_report() { jq -e 'has("BlockingFindings")' <<<"$1" >/dev/null 2>&1; }
 finding_lines() { jq -r "(.BlockingFindings // []) + (.NonBlockingFindings // []) | .[] | $FINDING_LINE" <<<"$1" 2>/dev/null || true; }
 # validate_plan PLAN_JSON: ERROR and SECURITY_WARNING findings block.
 validate_plan() {
@@ -41,7 +43,7 @@ rc=0
 out=$(validate_plan "$planted") || rc=$?
 # A crash (e.g. no usable credentials) prints no findings report: say so,
 # rather than blame the gate.
-if ! jq -e 'has("BlockingFindings")' <<<"$out" >/dev/null 2>&1; then
+if ! is_report "$out"; then
   printf '%s\n' "$out" >&2
   echo "validate-iam: the validator failed to run (exit $rc); see its error above (credentials?)" >&2
   exit 1
@@ -58,7 +60,7 @@ rc=0
 out=$(validate_plan "$plan_json") || rc=$?
 printf '%s\n' "$out"
 summary "### IAM Access Analyzer: validate" ""
-if ! jq -e 'has("BlockingFindings")' <<<"$out" >/dev/null 2>&1; then
+if ! is_report "$out"; then
   summary "**The validator failed to run** (exit $rc); see the job log."
   echo "validate-iam: the validator crashed or printed no findings report (exit $rc)" >&2
   exit 1
@@ -90,19 +92,21 @@ rc=0
 out=$(validator check-no-new-access --config "$config" --template-path "$plan_json" --region "$region" \
   --reference-policy "$reference" --reference-policy-type identity --treat-findings-as-non-blocking) || rc=$?
 printf '%s\n' "$out"
-# AWS refuses to analyse a Deny-only policy (the cost-guard deny, #63): it can
-# grant nothing, so that refusal is no new access and is dropped by its message.
-if jq -e 'has("BlockingFindings")' <<<"$out" >/dev/null 2>&1; then
+# AWS refuses to analyse a Deny-only policy: it can grant nothing, so that
+# refusal is no new access. Dropped for the cost-guard deny (#63) alone, so a
+# new Deny-only policy still shows up here for a look.
+if is_report "$out"; then
   out=$(jq '.BlockingFindings |= map(select(
     ((.code | endswith("CheckNoNewAccessInvalidParameterException"))
-      and .message == $deny_only) | not))' \
-    --arg deny_only "You must include at least one allow statement for analysis." <<<"$out")
+      and .message == $deny_only and .policyName == $deny_policy) | not))' \
+    --arg deny_only "You must include at least one allow statement for analysis." \
+    --arg deny_policy "aws_iam_policy.cost_guard_deny_all" <<<"$out")
 fi
 findings=$(finding_lines "$out")
 summary "### IAM Access Analyzer: check-no-new-access (advisory)" "" '```' "${findings:-no new access beyond the reference}" '```'
 # --treat-findings-as-non-blocking still files them as blocking and exits 2,
 # so only output that isn't a findings report means the check failed to run.
-if ! jq -e 'has("BlockingFindings")' <<<"$out" >/dev/null 2>&1; then
+if ! is_report "$out"; then
   echo "validate-iam: check-no-new-access could not run (exit $rc); advisory only" >&2
 elif [[ -n "$findings" ]]; then
   echo "validate-iam: new access beyond the reference (advisory, not blocking):" >&2

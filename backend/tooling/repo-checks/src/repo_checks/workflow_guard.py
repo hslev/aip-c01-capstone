@@ -100,13 +100,18 @@ def _grants_id_token(permissions: object) -> bool:
     return permissions == "write-all"
 
 
-def _assumes_role(root: Path, steps: object) -> bool:
+def _assumes_role(
+    root: Path, steps: object, followed: frozenset[str] = frozenset()
+) -> bool:
+    # `followed`: local actions already on this path, so a cycle ends.
     for step in steps if isinstance(steps, list) else []:
-        uses = str(step.get("uses", ""))
+        uses = str(step.get("uses", "")) if isinstance(step, dict) else ""
         if uses.startswith(_ASSUME_ROLE_ACTION):
             return True
         local = uses.removeprefix("$/").removeprefix("./")
-        if local != uses and _assumes_role(root, _local_action_steps(root, local)):
+        if local == uses or local in followed:
+            continue
+        if _assumes_role(root, _local_action_steps(root, local), followed | {local}):
             return True
     return False
 

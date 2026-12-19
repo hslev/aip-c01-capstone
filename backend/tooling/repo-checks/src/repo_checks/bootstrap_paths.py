@@ -27,9 +27,10 @@ _FOLDERS = (
     # The zip build and the IAM gate's ignore list.
     "backend/tooling/repo-checks/",
     ".github/actions/bootstrap-plan/",
+    ".github/actions/bootstrap-changes/",
 )
-# Single files: the locked tools and dependencies, the accepted findings, the
-# workflows themselves.
+# Single files: the locked tools, dependencies and actions, the accepted
+# findings, the workflows themselves.
 _FILES = frozenset(
     {
         "pyproject.toml",
@@ -39,6 +40,8 @@ _FILES = frozenset(
         "audit-ignores.toml",
         ".github/workflows/plan.yml",
         ".github/workflows/apply.yml",
+        # The commits of the actions both workflows run.
+        ".github/workflows/actions.lock",
     }
 )
 
