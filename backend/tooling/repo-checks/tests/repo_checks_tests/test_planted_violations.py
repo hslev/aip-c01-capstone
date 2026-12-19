@@ -16,7 +16,7 @@ pytestmark = pytest.mark.timeout(600)
 def test_planted_violation_fails_its_gate_naming_the_rule(
     violation: PlantedViolation,
 ) -> None:
-    """The fixture's gate exits non-zero and its output names the rule."""
+    """Proves each gate really enforces its rule; a silently skipped gate passes."""
     result = violation.run()
 
     assert result.exit_code != 0, result.output
@@ -31,7 +31,7 @@ def test_planted_violation_fails_its_gate_naming_the_rule(
 def test_planted_violation_fails_its_pre_commit_hook_naming_the_rule(
     violation: PlantedViolation,
 ) -> None:
-    """The fixture's prek hook rejects the staged files and names the rule."""
+    """Proves the same rule also stops a commit, not only a full ``check``."""
     result = violation.run_hook()
 
     assert result.exit_code != 0, result.output

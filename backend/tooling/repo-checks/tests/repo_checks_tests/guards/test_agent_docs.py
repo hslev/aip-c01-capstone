@@ -26,5 +26,5 @@ def test_every_agreed_level_has_an_agents_md_with_a_claude_md_symlink() -> None:
 
 
 def test_agent_docs_in_the_repo_are_within_budget_and_wired() -> None:
-    """A clean repo passes the agent-docs gate."""
+    """Keeps agent instructions short enough to read in full, and loaded by both."""
     assert agent_doc_violations(repo_root()) == []
