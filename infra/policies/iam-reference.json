@@ -29,7 +29,6 @@
       "Sid": "RoleLifecycleOnlyForProjectRoles",
       "Effect": "Deny",
       "Action": [
-        "iam:AttachRolePolicy",
         "iam:CreateRole",
         "iam:DeleteRole",
         "iam:DeleteRolePermissionsBoundary",
@@ -38,6 +37,15 @@
         "iam:UpdateAssumeRolePolicy"
       ],
       "NotResource": "arn:aws:iam::*:role/aip-c01-capstone-*"
+    },
+    {
+      "Sid": "AttachOnlyTheKillSwitchOutsideProjectRoles",
+      "Effect": "Deny",
+      "Action": "iam:AttachRolePolicy",
+      "NotResource": "arn:aws:iam::*:role/aip-c01-capstone-*",
+      "Condition": {
+        "ArnNotLike": { "iam:PolicyARN": "arn:aws:iam::*:policy/aip-c01-capstone-*-cost-guard-deny-all" }
+      }
     }
   ]
 }

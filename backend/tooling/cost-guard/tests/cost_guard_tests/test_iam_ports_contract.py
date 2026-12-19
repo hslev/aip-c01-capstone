@@ -121,7 +121,13 @@ class MotoWorld(IamWorld):
 
 
 class IamPortsContract:
-    """The contract; subclasses supply the world."""
+    """The contract; subclasses supply the world.
+
+    Not here: attach to a role at its managed-policy quota (DenyBlockedError,
+    policy-quota-full). moto doesn't enforce the quota, so the fake's side is
+    tested in test_kill_switch.py and the adapter's in test_iam_adapter.py
+    (IAM's LimitExceeded, stubbed).
+    """
 
     @pytest.fixture
     def world(self) -> IamWorld:

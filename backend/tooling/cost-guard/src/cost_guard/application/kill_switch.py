@@ -2,7 +2,7 @@
 
 import asyncio
 from dataclasses import dataclass
-from typing import TYPE_CHECKING
+from typing import TYPE_CHECKING, Literal
 
 from cost_guard.application.ports import (
     BlockReason,
@@ -79,20 +79,20 @@ async def _apply_to_each(
 ) -> KillSwitchResult:
     # The adapter bounds concurrency; failures are collected, not raised, so a
     # TaskGroup never cancels the remaining roles.
-    async def attempt(role: str) -> BlockedRole | bool:
+    async def attempt(role: str) -> Literal["changed", "failed"] | BlockedRole:
         try:
             await change(role)
         except UpstreamError:
-            return False
+            return "failed"
         except DenyBlockedError as blocked:
             return BlockedRole(role=role, reason=blocked.reason)
-        return True
+        return "changed"
 
     async with asyncio.TaskGroup() as tg:
         tasks = {role: tg.create_task(attempt(role)) for role in roles}
     outcomes = {role: task.result() for role, task in tasks.items()}
     return KillSwitchResult(
-        changed=tuple(r for r, o in outcomes.items() if o is True),
-        failed=tuple(r for r, o in outcomes.items() if o is False),
+        changed=tuple(r for r, o in outcomes.items() if o == "changed"),
+        failed=tuple(r for r, o in outcomes.items() if o == "failed"),
         blocked=tuple(o for o in outcomes.values() if isinstance(o, BlockedRole)),
     )

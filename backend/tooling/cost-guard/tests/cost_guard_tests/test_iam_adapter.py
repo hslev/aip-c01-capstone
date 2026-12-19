@@ -69,17 +69,17 @@ async def test_a_denied_role_carries_the_mark_until_released() -> None:
 # moto doesn't enforce the managed-policy quota, so IAM's answer is stubbed: the
 # error code and status come from the AttachRolePolicy API reference
 # (LimitExceeded, HTTP 409). Stubber validates the request against the model.
+# No moto server here, but building a botocore client takes seconds under a
+# full parallel `check`: the moto tests' budget, set explicitly.
 @pytest.mark.timeout(30)
-async def test_a_role_at_its_managed_policy_quota_is_blocked_not_failed() -> None:
-    """A retry can't help a full role, so it must not look like an IAM outage."""
+async def test_a_role_at_its_managed_policy_quota_is_blocked_and_left_unmarked() -> (
+    None
+):
+    """A retry can't help a full role, and a mark would claim a deny it lacks."""
     client: IAMClient = boto3.session.Session().client("iam", region_name="us-east-1")
     arn = "arn:aws:iam::123456789012:policy/capstone-dev-cost-guard-deny-all"
     stubber = Stubber(client)
-    stubber.add_response(
-        "tag_role",
-        {},
-        {"RoleName": "claims-intake", "Tags": [{"Key": _MARK, "Value": "true"}]},
-    )
+    # Only the attach is expected: a tag_role call would fail the Stubber.
     stubber.add_client_error(
         "attach_role_policy",
         service_error_code="LimitExceeded",

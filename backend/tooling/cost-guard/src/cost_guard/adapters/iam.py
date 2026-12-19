@@ -48,21 +48,15 @@ class IamRoles:
         return [name for name, task in tagged.items() if task.result()]
 
     async def attach(self, role: str) -> None:
-        """Mark the role, then attach the deny policy; both are idempotent.
+        """Attach the deny policy, then mark the role; both are idempotent.
 
-        Mark first, so a denied role is never unmarked.
+        Attach first, so a role the deny can't reach (quota full) is never
+        marked as denied. A mark that fails after the attach is retried with it.
 
         Raises:
             UpstreamError: IAM refused or failed a call.
             DenyBlockedError: the role is at its managed-policy quota.
         """
-        await self._call(
-            "TagRole",
-            role,
-            lambda: self.client.tag_role(
-                RoleName=role, Tags=[{"Key": self.denied_tag_key, "Value": "true"}]
-            ),
-        )
 
         def attach() -> None:
             try:
@@ -73,6 +67,13 @@ class IamRoles:
                 raise DenyBlockedError(role=role, reason="policy-quota-full") from exc
 
         await self._call("AttachRolePolicy", role, attach)
+        await self._call(
+            "TagRole",
+            role,
+            lambda: self.client.tag_role(
+                RoleName=role, Tags=[{"Key": self.denied_tag_key, "Value": "true"}]
+            ),
+        )
 
     async def detach(self, role: str) -> None:
         """Detach the deny policy, then remove the mark; either may be gone.

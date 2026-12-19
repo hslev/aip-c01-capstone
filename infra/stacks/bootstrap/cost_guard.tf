@@ -43,6 +43,10 @@ resource "aws_iam_policy" "cost_guard_deny_all" {
   name        = local.cost_guard_deny_policy_name
   description = "cost-guard kill switch: denies everything to the roles it is attached to"
   policy      = data.aws_iam_policy_document.cost_guard_deny_all.json
+
+  # The ARN is built from locals, so nothing else orders this after the apply
+  # role's own policy, which grants iam:CreatePolicy on it.
+  depends_on = [aws_iam_role_policy.ci]
 }
 
 data "aws_iam_policy_document" "cost_guard" {
