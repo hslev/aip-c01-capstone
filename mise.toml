@@ -182,6 +182,22 @@ description = "Architecture gates: import-linter contracts from the root pyproje
 # installs, so import-linter only finds them on PYTHONPATH (one glob, #30).
 run = 'PYTHONPATH="$(printf "%s:" backend/*/*/tests)" uv run --frozen --all-packages lint-imports'
 
+[tasks.test]
+description = "Every project's default-tier tests (unit + moto, bun, tofu test); for a change: mise run --affected //...:test"
+# A nested run, not `depends`, for the same --affected reason as `check`.
+# Patterns per area: `//...:test` would match this task too.
+run = '''
+if [ "${MISE_AFFECTED:-}" = 1 ]; then exit 0; fi
+exec mise run '//backend/...:test' ::: '//frontend/...:test' ::: '//infra:test'
+'''
+
+[tasks."test:cloud"]
+description = "Every package's `cloud` tests: REAL AWS, SSO credentials, never part of check"
+run = '''
+if [ "${MISE_AFFECTED:-}" = 1 ]; then exit 0; fi
+exec mise run '//backend/...:test:cloud'
+'''
+
 [tasks."test:integration"]
 description = "Every package's `integration` tests on Floci; for a change: mise run --affected //...:test:integration"
 # A nested run, not `depends`, for the same --affected reason as `check`.

@@ -1,0 +1,8 @@
+# MISE_ENV=ci profile: every workflow sets it (.github/workflows). Layered on
+# top of mise.toml, so CI runs the same tools and tasks as a laptop, minus
+# anything interactive.
+
+[settings]
+# Answer yes to any prompt (tool installs, config trust): CI has no one to ask
+# and would otherwise hang until the job times out.
+yes = true

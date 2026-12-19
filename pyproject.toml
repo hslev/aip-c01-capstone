@@ -169,7 +169,7 @@ forbidden_modules = ["contracts", "capstone_platform"]
 unmatched_ignore_imports_alerting = "error"
 
 [[tool.importlinter.contracts]]
-name = "Shared packages never import a context"
+name = "Shared packages never import a context or tooling"
 type = "forbidden"
 source_modules = ["capstone_platform", "contracts"]
 forbidden_modules = [
