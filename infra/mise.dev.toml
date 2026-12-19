@@ -10,3 +10,7 @@ TF_DATA_DIR = ".terraform-dev"
 # Same for TF_VAR_sso_permission_set_name (the owner's Identity Center
 # permission set; it keeps state bucket access) and TF_VAR_budget_alert_email
 # (budget, anomaly and kill-switch emails).
+
+# Secrets granted to infra tasks come from the real account under this env.
+[secrets.fnox]
+profile = "aws-ps"

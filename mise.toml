@@ -16,6 +16,8 @@ zizmor = "1.33.1"
 osv-scanner = "2.7.1"
 opentofu = "1.13.11"
 tflint = "0.66.0"
+# Local secrets (fnox.toml): granted per task, never in [env] (#42 story 68).
+fnox = "1.53.0"
 # Generated README sections for reusable infra modules (//infra:docs).
 terraform-docs = "0.25.1"
 trivy = "0.77.0"
@@ -39,6 +41,14 @@ COVERAGE_RCFILE = "{{config_root}}/pyproject.toml"
 
 [settings]
 python.uv_venv_auto = "create|source"
+# Needed for `[secrets.fnox]` and per-task `secrets` (experimental in mise).
+experimental = true
+
+# Secrets come from fnox (fnox.toml), fetched only for a task that lists the
+# key in its own `secrets = [...]` and passed to that task alone. `plain` holds
+# Floci dummies; infra/mise.dev.toml switches to `aws-ps` (the real account).
+[secrets.fnox]
+profile = "plain"
 
 # Every package answers to the same task names; a package's own mise.toml only
 # overrides what differs.
