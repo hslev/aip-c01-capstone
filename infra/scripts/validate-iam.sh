@@ -39,6 +39,13 @@ validate_plan() {
 echo "== self-test: the planted policy must be blocked"
 rc=0
 out=$(validate_plan "$planted") || rc=$?
+# A crash (e.g. no usable credentials) prints no findings report: say so,
+# rather than blame the gate.
+if ! jq -e 'has("BlockingFindings")' <<<"$out" >/dev/null 2>&1; then
+  printf '%s\n' "$out" >&2
+  echo "validate-iam: the validator failed to run (exit $rc); see its error above (credentials?)" >&2
+  exit 1
+fi
 if (( rc == 0 )) || [[ "$out" != *PASS_ROLE_WITH_STAR_IN_RESOURCE* ]]; then
   printf '%s\n' "$out" >&2
   echo "validate-iam: the planted iam:PassRole-on-* policy was not blocked; the gate is broken" >&2
