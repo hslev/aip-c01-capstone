@@ -7,7 +7,7 @@ AWS AIP-C01 capstone: a generative-AI flood-claims system with two bounded conte
 - `backend/<group>/<package>`: Python, one uv workspace; groups are the contexts plus `shared` and `tooling`.
 - `frontend/<package>`: TypeScript, one bun workspace.
 - `infra/`: OpenTofu `stacks/` and flat `modules/`.
-- `docs/`: ADRs (`docs/adr/`), per-context glossaries and ADRs (`docs/contexts/<ctx>/`).
+- `docs/`: ADRs (`docs/adr/`), per-context glossaries and ADRs (`docs/contexts/<ctx>/`); ADR format: `.agents/skills/domain-modeling/ADR-FORMAT.md`.
 - mise pins every tool and runs every task; prek runs the fast subset on commit.
 
 ## Commands

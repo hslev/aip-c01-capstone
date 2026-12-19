@@ -21,6 +21,7 @@ hooks = [
   { id = "check-agent-docs", name = "agent docs budget + symlinks", language = "system", entry = "mise run check-agent-docs", files = '(^|/)(AGENTS|CLAUDE)\.md$', types_or = ["file", "symlink"] },
   # IDs are unique across files and fixtures live elsewhere, so it checks the whole tree.
   { id = "check-standards", name = "standards rule IDs + template", language = "system", entry = "mise run check-standards", files = '(^|/)CODING_STANDARDS\.md$', pass_filenames = false },
+  { id = "check-adrs", name = "ADR headers + sections", language = "system", entry = "mise run check-adrs", files = '(^|/)(adr/.*\.md|CODING_STANDARDS\.md)$', pass_filenames = false },
   { id = "tofu-fmt", name = "tofu fmt", language = "system", entry = "mise x -- tofu fmt -check -diff", files = '\.(tf|tftest\.hcl)$' },
 ]
 

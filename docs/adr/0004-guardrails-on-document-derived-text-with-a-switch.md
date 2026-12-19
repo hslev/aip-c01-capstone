@@ -1,3 +1,11 @@
+---
+name: guardrails-on-document-derived-text-with-a-switch
+description: Read before adding or changing a Bedrock or Strands model call, or its Guardrail settings.
+type: backend
+kind: rule
+scope: [backend/*/*]
+---
+
 # Guardrails on document-derived text, with a measured switch
 
 ## Context
@@ -14,6 +22,12 @@ Claimant documents are attacker-controlled. Text extracted from them flows into 
 - Both default to `on`. Only **document-derived** can be switched `off`. User-input calls always carry a Guardrail, because the Refusal matrix eval depends on it.
 - "Off" is an explicit value, never a missing ID. While it is off, each call emits a `guardrail_bypassed` metric and log field.
 - Evals run the document-derived path both ways, so the cost/quality trade-off is measured, not guessed.
+
+## Rules
+
+- `guardrail-every-model-call`
+- `guardrail-switch`
+- `documents-are-data`
 
 ## Considered Options
 

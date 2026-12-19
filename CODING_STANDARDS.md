@@ -30,6 +30,10 @@ Every rule is one bullet:
   - *Why:* a rule cited by ID must resolve to exactly one rule, and a fixture that doesn't exist proves nothing.
   - *Enforced:* `//:check-standards` in `check` and prek · fixture `planted/standards-duplicate-id` · fixture `planted/standards-missing-why` · fixture `planted/standards-missing-enforced` · fixture `planted/standards-unknown-fixture` · fixture `planted/standards-malformed-rule`
 
+- **`adr-format`** · Every ADR follows `.agents/skills/domain-modeling/ADR-FORMAT.md`: a header with `name` (the filename slug), `description`, `type`, `kind` and `scope` globs that each match a path; it sits in `docs/adr/` or, for `type: context`, in `docs/contexts/<context>/adr/`; it has the sections its `kind` requires; and its `## Rules` lists only rule IDs these files define.
+  - *Why:* `/code-review` finds ADRs by `scope` and enforces their rules by ID, so a broken header or a dangling ID silently drops a decision from review.
+  - *Enforced:* `//:check-adrs` in `check` and prek · fixture `planted/adr-missing-header` · fixture `planted/adr-name-mismatch` · fixture `planted/adr-bad-type` · fixture `planted/adr-bad-kind` · fixture `planted/adr-scope-unmatched` · fixture `planted/adr-wrong-folder` · fixture `planted/adr-missing-section` · fixture `planted/adr-unknown-rule`
+
 ## Structure
 
 - **`shared-task-names`** · Every package answers to the shared task names `fmt`, `lint`, `typecheck`, `test`, `build`, `check`; a package's `mise.toml` only lists the tasks that apply to it.

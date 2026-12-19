@@ -33,7 +33,11 @@ Look for the originating spec, in this order:
 
 ### 3. Identify the standards sources
 
-Search the repo for every file that documents how code should be written. When `CODING_STANDARDS.md` or `CONTRIBUTING.md` exists, it must be on the list.
+Build the list from the changed paths (the diff plus untracked files):
+
+- **Standards files.** The root `CODING_STANDARDS.md` is always on the list: it maps the areas and holds the rules that span all of them. Add `<area>/CODING_STANDARDS.md` for every area the diff touches (`backend/`, `frontend/`, `infra/`). A change to a root file, `.github/` or `docs/` touches no area: the root file covers it. Add `CONTRIBUTING.md` and any other file documenting how code should be written, if one exists.
+- **ADRs.** Read the header of every ADR in `docs/adr/` and `docs/contexts/*/adr/` (the `---` block at the top). An ADR goes on the list when any glob in its `scope` matches a changed path; also add one when the diff edits the ADR itself. Its `## Rules` lists rule IDs, so those rules are held to its reasoning too.
+- **Rule IDs.** Every rule in a standards file starts with an ID in bold backticks (`` **`core-layers`** ``). Findings cite the rule by that ID plus its file (`backend/CODING_STANDARDS.md` `core-layers`), and an ADR by its path. A rule whose *Enforced* line names a gate is checked by tooling: skip it unless the diff weakens the gate itself.
 
 On top of whatever the repo documents, the Standards axis always carries the **smell baseline** below: a fixed set of Fowler code smells (_Refactoring_, ch.3) that applies even when a repo documents nothing. Two rules bind it:
 
@@ -62,8 +66,8 @@ Issue both sub-agent calls together, in the foreground, and aggregate the report
 **Standards sub-agent prompt** should include:
 
 - Both diff commands and the commit list.
-- The list of standards-source files you found in step 3, **plus the smell baseline from step 3** pasted in full (the sub-agent has no other access to it).
-- The brief: "Report, per file/hunk where relevant, (a) every place the diff violates a documented standard: cite the standard (file + the rule); and (b) any baseline smell you spot: name it and quote the hunk. Distinguish hard violations from judgement calls: documented-standard breaches can be hard, but baseline smells are always judgement calls, and a documented repo standard overrides the baseline. Skip anything tooling enforces."
+- The list of standards files and matching ADRs you found in step 3, **plus the smell baseline from step 3** pasted in full (the sub-agent has no other access to it).
+- The brief: "Report, per file/hunk where relevant, (a) every place the diff violates a documented standard: cite the rule by its ID and file (e.g. `backend/CODING_STANDARDS.md` `core-layers`), or the ADR by path; and (b) any baseline smell you spot: name it and quote the hunk. Distinguish hard violations from judgement calls: documented-standard breaches can be hard, but baseline smells are always judgement calls, and a documented repo standard overrides the baseline. Skip anything tooling enforces."
 
 **Spec sub-agent prompt** should include:
 

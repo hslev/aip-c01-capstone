@@ -9,35 +9,27 @@ Actively build and sharpen the project's domain model as you design. This is the
 
 ## File structure
 
-Most repos have a single [bounded context](https://martinfowler.com/bliki/BoundedContext.html), in the DDD sense:
-
-```
-/
-├── GLOSSARY.md
-├── docs/
-│   └── adr/
-│       ├── 0001-event-sourced-orders.md
-│       └── 0002-postgres-for-write-model.md
-└── src/
-```
-
-If a `GLOSSARY-MAP.md` exists at the root, the repo has multiple contexts. The map points to where each one lives:
+This repo has two bounded contexts, so a root `GLOSSARY-MAP.md` points at one `GLOSSARY.md` per context. A context spans backend, frontend and infra, so its docs live under `docs/contexts/`, not beside its code:
 
 ```
 /
 ├── GLOSSARY-MAP.md
 ├── docs/
-│   └── adr/                          ← system-wide decisions
-├── src/
-│   ├── ordering/
-│   │   ├── GLOSSARY.md
-│   │   └── docs/adr/                 ← context-specific decisions
-│   └── billing/
-│       ├── GLOSSARY.md
-│       └── docs/adr/
+│   ├── adr/                          ← system-wide decisions (type repo|backend|frontend|infra)
+│   │   └── 0001-repo-structure-by-language-with-context-deployables.md
+│   └── contexts/
+│       ├── claims-handling/
+│       │   ├── GLOSSARY.md
+│       │   └── adr/                  ← context-specific decisions (type context), flat
+│       └── portfolio-analytics/
+│           ├── GLOSSARY.md
+│           └── adr/
+├── backend/
+├── frontend/
+└── infra/
 ```
 
-Create files lazily: only when you have something to write. If no `GLOSSARY.md` exists, create one when the first term is resolved. If no `docs/adr/` exists, create it when the first ADR is needed.
+Create files lazily: only when you have something to write. A context's `adr/` folder is created with its first ADR.
 
 ## During the session
 

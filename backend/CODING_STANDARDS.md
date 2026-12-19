@@ -5,16 +5,16 @@ The rules every change under `backend/` is held to. Rule format, IDs and the rul
 ## Structure
 
 - **`package-depth`** · Every backend package sits at exactly `backend/<group>/<package>`; a group is a context, `shared` or `tooling`.
-  - *Why:* uv members, mise `config_roots` and test paths each use one glob, so adding a package never edits a glob.
+  - *Why:* uv members, mise `config_roots` and test paths each use one glob, so adding a package never edits a glob (`docs/adr/0001-repo-structure-by-language-with-context-deployables.md`).
   - *Enforced:* uv workspace + mise `config_roots` glob (no fixture: see `gates-without-fixtures`)
 - **`shared-holds-platform-and-contracts`** · `backend/shared/` holds only `platform` (import name `capstone_platform`) and `contracts`.
-  - *Why:* no shared kernel; `platform` would shadow the standard library module.
+  - *Why:* no shared kernel; `platform` would shadow the standard library module (`docs/adr/0001-repo-structure-by-language-with-context-deployables.md`).
   - *Enforced:* review
 - **`core-layers`** · A context `core` has exactly the layers `domain`, `application`, `adapters`; entrypoints live in deployable packages.
   - *Why:* see `docs/adr/0001-repo-structure-by-language-with-context-deployables.md`.
   - *Enforced:* import-linter `exhaustive` layers · fixture `planted/import-linter-domain-imports-application`
 - **`deployable-per-dependency-set`** · One deployable package per distinct dependency set, not one per Lambda.
-  - *Why:* each zip holds only its own dependency closure.
+  - *Why:* each zip holds only its own dependency closure (`docs/adr/0001-repo-structure-by-language-with-context-deployables.md`).
   - *Enforced:* review
 
 ### Import boundaries (Python)
@@ -43,7 +43,7 @@ Each rule below is an import-linter contract in the root `pyproject.toml`, named
   - *Why:* published language and technical helpers stay at the edges and never grow domain knowledge.
   - *Enforced:* import-linter · fixture `planted/import-linter-application-imports-contracts` · fixture `planted/import-linter-platform-imports-context`
 - **`deployables-above-core`** · "Deployable entrypoints sit above their core"; "Deployables call application, never domain": deployables sit in a layer above their context's `core` as independent siblings and never import `<ctx>.domain` directly (a tooling deployable such as `cost_guard` carries its own core, with `entrypoints` on top); each new deployable adds itself to `root_packages` and those contracts (recipe in the root `pyproject.toml`).
-  - *Why:* entrypoints call use cases, so domain changes don't ripple into handlers.
+  - *Why:* entrypoints call use cases, so domain changes don't ripple into handlers (`docs/adr/0001-repo-structure-by-language-with-context-deployables.md`).
   - *Enforced:* import-linter · fixture `planted/import-linter-deployable-imports-domain`
 - **`tooling-isolated`** · Tooling (`evals`, `claimgen`, `cost_guard`) never imports a context or deployable, and contexts and deployables never import tooling; "Tooling packages are independent"; `claimgen` never imports `contracts`.
   - *Why:* evals measure what is deployed (black-box), and claimgen's Source Record stays its own model.
@@ -82,7 +82,7 @@ Each rule below is an import-linter contract in the root `pyproject.toml`, named
   - *Why:* exceptions can't become permanent; renewing one is a visible decision.
   - *Enforced:* suppression guard, Ruff `PGH`, `RUF100` · fixture `planted/suppression-reasonless` · fixture `planted/suppression-expired`
 - **`error-category-names`** · Error category classes keep ADR 0003's names (`InvalidInput`, `NotFound`, `Conflict`, `Forbidden`, `Unavailable`, `UpstreamFailed`) without an `Error` suffix; every leaf and context base ends in `Error`. The six names are Ruff `N818`'s `extend-ignore-names`, nothing else is.
-  - *Why:* callers and Step Functions match on the category names, which read as outcomes.
+  - *Why:* callers and Step Functions match on the category names, which read as outcomes (`docs/adr/0003-per-context-error-categories-and-category-named-step-functions-errors.md`).
   - *Enforced:* Ruff `N818`, config guard · fixture `planted/ruff-select-weakened`
 
 ## Testing (Python)
@@ -170,28 +170,28 @@ Rules no tool can check. `/code-review` holds every change to them.
   - *Why:* exceptions are for failures, and outcomes are part of the use case's contract (`docs/adr/0003-per-context-error-categories-and-category-named-step-functions-errors.md`).
   - *Enforced:* review
 - **`error-category-hierarchy`** · Each context has its own `<Context>Error` category hierarchy; every leaf subclasses exactly one category, leaves never subclass leaves, and a bare category is never raised.
-  - *Why:* callers react to six stable categories, not to leaf names (ADR 0003).
+  - *Why:* callers react to six stable categories, not to leaf names (`docs/adr/0003-per-context-error-categories-and-category-named-step-functions-errors.md`).
   - *Enforced:* review
 - **`classify-by-meaning`** · Classify by meaning to the caller: a dependency's correct "no" maps to its category (`NoSuchKey` → a `NotFound` leaf), and only a failing dependency becomes an `UpstreamError` leaf carrying `dependency` and `raise ... from exc`.
-  - *Why:* a missing document is not an outage, and retries must target only real outages.
+  - *Why:* a missing document is not an outage, and retries must target only real outages (`docs/adr/0003-per-context-error-categories-and-category-named-step-functions-errors.md`).
   - *Enforced:* review
 - **`errors-live-with-interface`** · Domain errors live in their concept module, port errors live next to their `Protocol`, and raw botocore exceptions never reach `application`.
-  - *Why:* errors are part of an interface, and botocore is an adapter detail.
+  - *Why:* errors are part of an interface, and botocore is an adapter detail (`docs/adr/0003-per-context-error-categories-and-category-named-step-functions-errors.md`).
   - *Enforced:* review
 - **`translate-errors-once`** · No error wrapping module → module inside a context; `capstone_platform` raises only its own technical errors, which adapters translate; errors never cross contexts.
-  - *Why:* each boundary translates once, and contexts talk only through events.
+  - *Why:* each boundary translates once, and contexts talk only through events (`docs/adr/0003-per-context-error-categories-and-category-named-step-functions-errors.md`).
   - *Enforced:* review
 - **`except-exception-in-entrypoints`** · `except Exception` appears only in entrypoints, which map categories to HTTP codes (422/404/409/403/503/502, else 500) with a stable `code` and never echo exception text in a 5xx.
-  - *Why:* one mapping point, and internals never leak to clients.
+  - *Why:* one mapping point, and internals never leak to clients (`docs/adr/0003-per-context-error-categories-and-category-named-step-functions-errors.md`).
   - *Enforced:* review
 - **`step-functions-category-errors`** · Step Functions task Lambdas re-raise through the `capstone_platform` helper as category-named errors, with the leaf name in `Cause`.
-  - *Why:* state machines `Retry`/`Catch` on stable names (ADR 0003).
+  - *Why:* state machines `Retry`/`Catch` on stable names (`docs/adr/0003-per-context-error-categories-and-category-named-step-functions-errors.md`).
   - *Enforced:* review
 - **`tools-return-expected-failures`** · Strands `@tool`s catch the context base error and return a structured result (`Forbidden` is never retried by rephrasing); unexpected exceptions propagate.
-  - *Why:* the model can recover from expected failures but must not paper over bugs.
+  - *Why:* the model can recover from expected failures but must not paper over bugs (`docs/adr/0003-per-context-error-categories-and-category-named-step-functions-errors.md`).
   - *Enforced:* review
 - **`errors-are-kw-only-dataclasses`** · Errors, in every layer, are `@dataclass(kw_only=True)` exceptions (never frozen or slotted) with typed fields; a leaf's message is built from those fields and carries IDs only.
-  - *Why:* messages end up in logs, which must hold no PII or document content; `contextlib` and `asyncio` assign `__traceback__`, which a frozen dataclass refuses.
+  - *Why:* messages end up in logs, which must hold no PII or document content; `contextlib` and `asyncio` assign `__traceback__`, which a frozen dataclass refuses (`docs/adr/0003-per-context-error-categories-and-category-named-step-functions-errors.md`).
   - *Enforced:* review
 - **`one-compose`** · Each deployable has one hand-written `compose(settings) -> UseCases` in `entrypoints`, run once per cold start; no DI container.
   - *Why:* wiring stays explicit, greppable and testable.
@@ -245,7 +245,7 @@ Rules no tool can check. `/code-review` holds every change to them.
   - *Why:* each boundary trusts nothing from the one before.
   - *Enforced:* review
 - **`documents-are-data`** · Document-derived text goes to models as delimited data, never as instructions, and model output is parsed into a schema before anything acts on it.
-  - *Why:* documents are attacker-controlled (indirect prompt injection).
+  - *Why:* documents are attacker-controlled (indirect prompt injection) (`docs/adr/0004-guardrails-on-document-derived-text-with-a-switch.md`).
   - *Enforced:* review
 - **`text-to-sql-user-scoped`** · Text-to-SQL output runs only under user-scoped Lake Formation credentials.
   - *Why:* generated SQL is untrusted, so the credentials, not the prompt, limit what it reads.
@@ -254,7 +254,7 @@ Rules no tool can check. `/code-review` holds every change to them.
   - *Why:* see `docs/adr/0004-guardrails-on-document-derived-text-with-a-switch.md`.
   - *Enforced:* review
 - **`guardrail-switch`** · Only the document-derived call site's `guardrail` switch can be `off`; "off" is an explicit value, and each bypassed call emits `guardrail_bypassed`.
-  - *Why:* user input is always guarded, and a bypass is always visible (ADR 0004).
+  - *Why:* user input is always guarded, and a bypass is always visible (`docs/adr/0004-guardrails-on-document-derived-text-with-a-switch.md`).
   - *Enforced:* review
 
 ### Testing

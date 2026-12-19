@@ -1,3 +1,11 @@
+---
+name: opentelemetry-over-x-ray-sdk-and-powertools-tracer
+description: Read before adding tracing, spans or telemetry config to a Lambda, adapter or agent.
+type: backend
+kind: choice
+scope: [backend/*/*]
+---
+
 # Tracing with OpenTelemetry, not the X-Ray SDK or Powertools Tracer
 
 ## Context
@@ -21,4 +29,8 @@ Our Python code is async-first: adapters fan out boto3 calls through `asyncio.to
 
 - One trace model end to end, from the API through task Lambdas to the agent.
 - The OTel layer makes cold starts slower. We accept that for a demo-scale app.
-- If Powertools Tracer gains OTel support, this decision can be revisited. Until then the `TID251` ban stays.
+
+## Revisit when
+
+- Powertools Tracer ships OpenTelemetry support → reconsider Tracer for its decorator ergonomics, on the same OTel trace model; until then the `TID251` ban stays.
+- The AWS Lambda Layer for OpenTelemetry stops being maintained, or its cold-start cost matters beyond demo scale → instrument with the OpenTelemetry SDK directly, still exporting to X-Ray through ADOT.

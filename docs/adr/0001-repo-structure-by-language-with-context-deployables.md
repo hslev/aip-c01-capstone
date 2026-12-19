@@ -1,12 +1,37 @@
+---
+name: repo-structure-by-language-with-context-deployables
+description: Read before adding, moving or splitting a package, context group, deployable or top-level folder.
+type: repo
+kind: shape
+scope: [backend/*/*, frontend/*, infra/*]
+---
+
 # Repo structure: by language, with a package per deployable inside each context
 
 The repo is split by language first (`backend/`, `frontend/`, central `infra/`), and every backend package sits at exactly `backend/<group>/<package>`, where a group is a bounded context (`claims-handling`, `portfolio-analytics`) or a non-context group (`shared`, `tooling`). Each context has a `core` package (`domain`, `application`, `adapters`) and one deployable package per distinct dependency set, so each Lambda zip holds only its own dependency closure. The fixed depth lets uv members, mise `config_roots` and test paths each use one glob (`backend/*/*`), so adding a context, deployable or tool never edits a glob. Decided in [#30](https://github.com/hslev/aws-learning-journey/issues/30) as "shape D", after prototyping three others.
 
+## Layout
+
+```
+/
+├── backend/                       one uv workspace; every package at backend/<group>/<package>
+│   ├── claims-handling/           a context group
+│   │   ├── core/                  claims_handling: domain → application → adapters
+│   │   └── <deployable>/          entrypoints + compose, one per distinct dependency set
+│   ├── portfolio-analytics/       a context group, same shape
+│   ├── shared/                    platform (capstone_platform) and contracts only
+│   └── tooling/                   repo-checks, cost-guard, evals, claimgen
+├── frontend/                      one bun workspace: web/, api-client/
+└── infra/                         OpenTofu: stacks/<stack>/, flat modules/<module>/
+```
+
 ## Rules
 
-- One deployable package per distinct dependency set, not one per Lambda.
-- `backend/shared/` holds only `platform` (import name `capstone_platform`, because `platform` shadows the standard library) and `contracts`. No shared kernel.
-- Deployables sit in an import-linter layer above their context's `core`, as independent siblings, and never import `<ctx>.domain` directly.
+- `package-depth`
+- `core-layers`
+- `deployable-per-dependency-set`
+- `shared-holds-platform-and-contracts`
+- `deployables-above-core`
 
 ## Considered Options
 

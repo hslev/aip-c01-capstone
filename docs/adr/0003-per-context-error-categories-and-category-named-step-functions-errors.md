@@ -1,3 +1,11 @@
+---
+name: per-context-error-categories-and-category-named-step-functions-errors
+description: Read before raising, catching or mapping an error, or writing a Step Functions Retry/Catch.
+type: backend
+kind: rule
+scope: [backend/*/*, infra/stacks/*]
+---
+
 # Per-context error-category hierarchy, with Step Functions errors named by category
 
 ## Context
@@ -24,6 +32,19 @@ Failures cross four kinds of boundary: HTTP responses, Step Functions `Retry`/`C
 - Failures are classified by meaning. A dependency that correctly answers "no" maps to the matching category (`NoSuchKey` → a `NotFound` leaf). Only a failure of the dependency itself becomes an `UpstreamError` leaf, which carries `dependency` and the original exception.
 - Entrypoints map categories. The API maps `InvalidInput`→422, `NotFound`→404, `Conflict`→409, `Forbidden`→403, `Unavailable`→503, `UpstreamFailed`→502 and anything else→500. Strands tools return structured error results.
 - **Step Functions task Lambdas** re-raise each error, through a `capstone_platform` helper, as an exception named after its **category**. State machines `Retry` on `Unavailable` and `Catch` `UpstreamFailed` (for example into human review). The leaf name goes into `Cause`.
+
+## Rules
+
+- `outcomes-are-values`
+- `error-category-hierarchy`
+- `error-category-names`
+- `classify-by-meaning`
+- `errors-live-with-interface`
+- `translate-errors-once`
+- `except-exception-in-entrypoints`
+- `step-functions-category-errors`
+- `tools-return-expected-failures`
+- `errors-are-kw-only-dataclasses`
 
 ## Considered Options
 

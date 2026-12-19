@@ -1,3 +1,11 @@
+---
+name: no-vpc-aurora-through-the-data-api-only
+description: Read before adding a VPC, NAT, VPC endpoint, or any Aurora access path other than the Data API.
+type: infra
+kind: choice
+scope: [infra/stacks/*, backend/*/*]
+---
+
 # No VPC; Aurora only through the Data API
 
 ## Context
@@ -21,4 +29,7 @@ The capstone runs under a $30/month AWS budget, with a kill switch at 100 % of a
 - No fixed networking cost, and Aurora can auto-pause when idle, which the kill switch relies on.
 - Data API limits apply (result-size and request limits, no long-lived connections or session state), and socket-based drivers such as `psycopg` are off the table.
 - IAM replaces network isolation: least-privilege roles on `rds-data` and on the secret are the control that matters.
-- If a later service genuinely needs a VPC, this ADR is reopened with its cost.
+
+## Revisit when
+
+- A service we need can only run inside a VPC, or a Data API limit blocks a real query → reopen this ADR with that service's networking cost (interface endpoints first, a NAT Gateway last) against the budget.

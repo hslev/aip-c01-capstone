@@ -1,33 +1,46 @@
 # ADR Format
 
-ADRs live in `docs/adr/` and use sequential numbering: `0001-slug.md`, `0002-slug.md`, etc.
+Every ADR is one Markdown file with a skill-like header, then a body from one of three templates. `mise run check-adrs` (in `check` and prek) fails on any header or section this page requires.
 
-Create the `docs/adr/` directory lazily: only when the first ADR is needed.
+## Where it goes
 
-## Template
+- **System-wide** decisions (`type` is `repo`, `backend`, `frontend` or `infra`): flat `docs/adr/`.
+- **Context** decisions (`type: context`): flat `docs/contexts/<context>/adr/`, created with its first ADR.
+- Files are `NNNN-<slug>.md`, numbered per folder: scan the folder for the highest number and add one. `docs/adr/` and each context folder count separately, so always cross-link by full path (`docs/adr/0003-...md`), never by bare number.
 
-```md
-# {Short title of the decision}
+## Header
 
-{1-3 sentences: what's the context, what did we decide, and why.}
+```yaml
+---
+name: no-vpc-aurora-through-the-data-api-only
+description: Read before adding a VPC, NAT, or any Aurora access path other than the Data API.
+type: infra
+kind: choice
+scope: [infra/stacks/*, backend/*/*]
+---
 ```
 
-That's it. An ADR can be a single paragraph. The value is in recording *that* a decision was made and *why*, not in filling out sections.
+- **`name`**: the filename without `NNNN-` and `.md`.
+- **`description`**: one line saying *when to read it*, like a skill's description. Agents scan headers, not bodies.
+- **`type`**: the area the decision governs, from the repo's shape: `repo` (spans the repo), `backend`, `frontend`, `infra`, or `context` (one bounded context). A decision that crosses areas keeps its main area here and lists the others in `scope`.
+- **`kind`**: which template the body follows: `choice`, `rule` or `shape` (below).
+- **`scope`**: path globs, relative to the repo root, that the decision governs; each must match at least one path. `/code-review` loads every ADR whose `scope` matches a changed file.
 
-## Optional sections
+## Templates
 
-Only include these when they add genuine value. Most ADRs won't need them.
+Pick the kind by what was decided. Each template names its required sections; the others are optional and only appear when they add something.
 
-- **Considered Options**: only when the rejected alternatives are worth remembering
-- **Consequences**: only when non-obvious downstream effects need to be called out
+- **`choice`**: picking one technology or approach over real alternatives (OpenTelemetry over X-Ray; no VPC). Template: [adr-templates/choice.md](./adr-templates/choice.md).
+- **`rule`**: a policy the code must keep following (the error-category hierarchy; Guardrails on model calls). Template: [adr-templates/rule.md](./adr-templates/rule.md).
+- **`shape`**: structure and boundaries (the repo layout; how contexts integrate). Template: [adr-templates/shape.md](./adr-templates/shape.md).
+
+## Rules live in the standards
+
+An ADR's `## Rules` section lists rule IDs from the `CODING_STANDARDS.md` files, one per bullet (`` - `core-layers` ``), never their text. Add or change the rule in the area's `CODING_STANDARDS.md` first, with a *Why* line that links back to the ADR by full path. The standards stay the one copy of each rule; the ADR keeps the reasoning. `check-adrs` fails on an ID no standards file defines.
 
 ## When a decision changes
 
 The code says _what_ the app does, and stays the source of truth for it. An ADR adds _why_. When the code moves on from an ADR, write a new ADR for the new decision, list the old approach in its Considered Options ("we did this, and dropped it, because..."), and delete the old ADR. Git keeps it. Also delete any ADR that fails the bar below.
-
-## Numbering
-
-Scan `docs/adr/` for the highest existing number and increment by one.
 
 ## When to offer an ADR
 
