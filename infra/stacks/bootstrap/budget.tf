@@ -13,7 +13,7 @@ locals {
 }
 
 resource "aws_budgets_budget" "monthly" {
-  name         = "${var.project}-${var.environment}-monthly"
+  name         = "${local.name_prefix}-monthly"
   budget_type  = "COST"
   limit_amount = "30"
   limit_unit   = "USD"
@@ -46,14 +46,14 @@ resource "aws_budgets_budget" "monthly" {
 # AWS managed aws/sns key (its key policy can't grant budgets.amazonaws.com),
 # and trivy fails unencrypted topics. ~$1/month.
 resource "aws_kms_key" "alerts" {
-  description             = "Encrypts the ${var.project}-${var.environment} budget alarm topic"
+  description             = "Encrypts the ${local.name_prefix} budget alarm topic"
   enable_key_rotation     = true
   deletion_window_in_days = 30
   policy                  = data.aws_iam_policy_document.alerts_key.json
 }
 
 resource "aws_kms_alias" "alerts" {
-  name          = "alias/${var.project}-${var.environment}-alerts"
+  name          = "alias/${local.name_prefix}-alerts"
   target_key_id = aws_kms_key.alerts.key_id
 }
 
@@ -92,7 +92,7 @@ data "aws_iam_policy_document" "alerts_key" {
 }
 
 resource "aws_sns_topic" "budget_alarm" {
-  name              = "${var.project}-${var.environment}-budget-alarm"
+  name              = "${local.name_prefix}-budget-alarm"
   kms_master_key_id = aws_kms_key.alerts.arn
 }
 
@@ -123,13 +123,13 @@ data "aws_iam_policy_document" "budget_alarm_topic" {
 
 # Spikes the budget can't see yet (it lags), per service, emailed daily.
 resource "aws_ce_anomaly_monitor" "services" {
-  name              = "${var.project}-${var.environment}-services"
+  name              = "${local.name_prefix}-services"
   monitor_type      = "DIMENSIONAL"
   monitor_dimension = "SERVICE"
 }
 
 resource "aws_ce_anomaly_subscription" "owner" {
-  name             = "${var.project}-${var.environment}-owner"
+  name             = "${local.name_prefix}-owner"
   frequency        = "DAILY"
   monitor_arn_list = [aws_ce_anomaly_monitor.services.arn]
 

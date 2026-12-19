@@ -5,7 +5,13 @@
 # `mise run //infra:cost-guard:reset`.
 
 locals {
-  cost_guard_name = "${var.project}-${var.environment}-cost-guard"
+  cost_guard_name = "${local.name_prefix}-cost-guard"
+
+  # cost-guard tags every role it denies with this key (value "true") and the
+  # apply role is denied touching such a role's inline policies or the tag
+  # (ci_policies.tf). IAM has no condition key for an inline policy's name.
+  cost_guard_denied_tag = "CostGuardDenied"
+  all_role_arns         = "arn:aws:iam::${var.aws_account_id}:role/*"
 
   # The bootstrap deploy roles keep working so the stack can still be fixed;
   # the guard keeps working so it can reset. The test-runner deploys nothing
@@ -29,14 +35,29 @@ data "aws_iam_policy_document" "cost_guard" {
   # Every role in the account: a role is matched by its Project tag, not its
   # name, so later stacks' roles may be named anything.
   statement {
-    sid    = "DenyOrReleaseRoles"
+    sid       = "ReadRoleTags"
+    effect    = "Allow"
+    actions   = ["iam:ListRoleTags"]
+    resources = [local.all_role_arns]
+  }
+
+  # Changes land only on roles carrying the project tag.
+  statement {
+    sid    = "DenyOrReleaseProjectRoles"
     effect = "Allow"
     actions = [
-      "iam:ListRoleTags",
-      "iam:PutRolePolicy",
       "iam:DeleteRolePolicy",
+      "iam:PutRolePolicy",
+      "iam:TagRole",
+      "iam:UntagRole",
     ]
-    resources = ["arn:aws:iam::${var.aws_account_id}:role/*"]
+    resources = [local.all_role_arns]
+
+    condition {
+      test     = "StringEquals"
+      variable = "aws:ResourceTag/Project"
+      values   = [var.project]
+    }
   }
 }
 
@@ -57,6 +78,7 @@ module "cost_guard" {
     COST_GUARD_PROJECT = var.project
     # A JSON array: IAM role names may contain commas.
     COST_GUARD_EXCLUDED_ROLES = jsonencode(local.cost_guard_excluded_roles)
+    COST_GUARD_DENIED_TAG_KEY = local.cost_guard_denied_tag
   }
 
   # Botocore times out at 3 s connect / 10 s read with 3 attempts (#55).

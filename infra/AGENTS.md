@@ -11,5 +11,5 @@ OpenTofu for every AWS resource: one state per `stacks/<stack>/`, reusable conce
 - Real applies need `MISE_ENV=dev` (sets `TF_VAR_environment` and a separate `TF_DATA_DIR`).
 - A module with its own `tests/` needs its own `.terraform.lock.hcl` (same two platforms).
 - Plan/apply `bootstrap` only after `mise run //backend/tooling/cost-guard:build` (the Lambda zip). A new resource kind also needs read rights in `ci_policies.tf` (`ci_infra_read`) and write rights in `ci_apply`.
-- Kill switch fired (budget at 100 %, every `Project`-tagged role denied)? The ONLY way back: `MISE_ENV=dev mise run //infra:cost-guard:reset` with the owner's SSO credentials. It prints the released roles and exits non-zero if any are still denied (rerun). Never delete `cost-guard-deny-all` by hand.
+- Kill switch fired (budget at 100 %, every `Project`-tagged role denied)? The ONLY way back: `MISE_ENV=dev mise run //infra:cost-guard:reset` with the owner's SSO credentials. It prints the released roles and exits non-zero if any are still denied (rerun). Never delete `cost-guard-deny-all` or the `CostGuardDenied` tag by hand (the apply role is denied both).
 - Kill-switch smoke test (real AWS, SSO only, briefly denies every project role): `mise run //backend/tooling/cost-guard:test:cloud`.

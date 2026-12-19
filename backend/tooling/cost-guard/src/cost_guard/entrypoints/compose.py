@@ -39,6 +39,7 @@ def compose(settings: Settings) -> UseCases:
         tag_key=settings.tag_key,
         tag_value=settings.project,
         policy_name=settings.policy_name,
+        denied_tag_key=settings.denied_tag_key,
         limit=asyncio.Semaphore(settings.concurrency),
     )
     return UseCases(

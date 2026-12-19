@@ -11,7 +11,7 @@ resource "aws_kms_key" "state" {
 }
 
 resource "aws_kms_alias" "state" {
-  name          = "alias/${var.project}-${var.environment}-tfstate"
+  name          = "alias/${local.name_prefix}-tfstate"
   target_key_id = aws_kms_key.state.key_id
 }
 

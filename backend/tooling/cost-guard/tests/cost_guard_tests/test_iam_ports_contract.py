@@ -89,6 +89,7 @@ class MotoWorld(IamWorld):
             tag_key="Project",
             tag_value=PROJECT,
             policy_name=DEFAULT_POLICY_NAME,
+            denied_tag_key="CostGuardDenied",
             limit=asyncio.Semaphore(2),
         )
 

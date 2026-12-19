@@ -8,9 +8,9 @@ locals {
   github_oidc_host = "token.actions.githubusercontent.com"
 
   ci_roles = {
-    plan        = { name = "${var.project}-${var.environment}-ci-plan", github_environment = "${var.environment}-plan" }
-    apply       = { name = "${var.project}-${var.environment}-ci-apply", github_environment = "${var.environment}-apply" }
-    test_runner = { name = "${var.project}-${var.environment}-ci-test-runner", github_environment = "${var.environment}-test" }
+    plan        = { name = "${local.name_prefix}-ci-plan", github_environment = "${var.environment}-plan" }
+    apply       = { name = "${local.name_prefix}-ci-apply", github_environment = "${var.environment}-apply" }
+    test_runner = { name = "${local.name_prefix}-ci-test-runner", github_environment = "${var.environment}-test" }
   }
 
   # repo:<owner>@<owner id>/<repo>@<repo id>: the immutable ID-based sub prefix.

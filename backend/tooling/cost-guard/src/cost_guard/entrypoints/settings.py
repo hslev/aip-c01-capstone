@@ -31,6 +31,7 @@ class Settings(BaseSettings):
     ]
     tag_key: str = "Project"
     policy_name: str = DEFAULT_POLICY_NAME
+    denied_tag_key: str = "CostGuardDenied"
     # Sizes the adapter semaphore, the executor and the botocore pool together.
     concurrency: PositiveInt = 8
 

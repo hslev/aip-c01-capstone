@@ -38,11 +38,10 @@ variable "policy_json" {
 }
 
 variable "settings" {
-  description = "Sizing and log retention."
+  description = "Sizing. Log retention is fixed at 30 days."
   type = object({
-    timeout            = optional(number, 30)
-    memory_size        = optional(number, 256)
-    log_retention_days = optional(number, 30)
+    timeout     = optional(number, 30)
+    memory_size = optional(number, 256)
   })
   default = {}
 

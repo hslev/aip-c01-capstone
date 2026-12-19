@@ -37,6 +37,9 @@ class IamRoles:
     tag_key: str
     tag_value: str
     policy_name: str
+    # Marks a denied role (value "true"); IAM keeps the deploy role off marked
+    # roles, as no IAM condition key names an inline policy.
+    denied_tag_key: str
     limit: asyncio.Semaphore
 
     async def list_project_roles(self) -> list[str]:
@@ -49,7 +52,17 @@ class IamRoles:
         return [name for name, task in tagged.items() if task.result()]
 
     async def attach(self, role: str) -> None:
-        """Put the deny-all inline policy; putting it again overwrites it."""
+        """Mark the role, then put the deny-all inline policy; both overwrite.
+
+        Mark first, so the deny never exists unprotected.
+        """
+        await self._call(
+            "TagRole",
+            role,
+            lambda: self.client.tag_role(
+                RoleName=role, Tags=[{"Key": self.denied_tag_key, "Value": "true"}]
+            ),
+        )
         await self._call(
             "PutRolePolicy",
             role,
@@ -59,7 +72,7 @@ class IamRoles:
         )
 
     async def detach(self, role: str) -> None:
-        """Delete the deny-all inline policy; a role without it is fine."""
+        """Delete the deny-all inline policy, then the mark; either may be gone."""
 
         def delete() -> None:
             try:
@@ -70,6 +83,13 @@ class IamRoles:
                 return
 
         await self._call("DeleteRolePolicy", role, delete)
+        await self._call(
+            "UntagRole",
+            role,
+            lambda: self.client.untag_role(
+                RoleName=role, TagKeys=[self.denied_tag_key]
+            ),
+        )
 
     async def _names_of_all_roles(self) -> list[str]:
         pages = iter(self.client.get_paginator("list_roles").paginate())

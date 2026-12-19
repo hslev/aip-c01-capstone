@@ -173,6 +173,12 @@ run "cost_guard_spares_the_deploy_roles_and_itself" {
     error_message = "cost-guard must match the Project tag and exclude exactly the plan, apply and cost-guard roles."
   }
 
+  # The tag the apply role's Deny statements key on (ci_roles.tftest.hcl).
+  assert {
+    condition     = module.cost_guard.environment_variables["COST_GUARD_DENIED_TAG_KEY"] == "CostGuardDenied"
+    error_message = "cost-guard must mark denied roles with the CostGuardDenied tag the apply role is denied."
+  }
+
   assert {
     condition     = module.cost_guard.role_name == "aip-c01-capstone-dev-cost-guard"
     error_message = "The excluded cost-guard role name must be the guard's actual role."
@@ -183,7 +189,8 @@ run "cost_guard_may_only_list_roles_and_manage_inline_policies" {
   command = plan
 
   # #55: ListRoles (no resource-level support), ListRoleTags, PutRolePolicy,
-  # DeleteRolePolicy on roles. Nothing else.
+  # DeleteRolePolicy on roles, plus Tag/UntagRole for the CostGuardDenied mark
+  # that keeps the apply role off a denied role. Nothing else.
   assert {
     condition = toset(flatten([
       for s in data.aws_iam_policy_document.cost_guard.statement : s.actions if s.effect == "Allow"
@@ -192,8 +199,10 @@ run "cost_guard_may_only_list_roles_and_manage_inline_policies" {
       "iam:ListRoleTags",
       "iam:PutRolePolicy",
       "iam:DeleteRolePolicy",
+      "iam:TagRole",
+      "iam:UntagRole",
     ])
-    error_message = "cost-guard's policy must grant exactly iam:ListRoles, ListRoleTags, PutRolePolicy and DeleteRolePolicy."
+    error_message = "cost-guard's policy must grant exactly iam:ListRoles, ListRoleTags, PutRolePolicy, DeleteRolePolicy, TagRole and UntagRole."
   }
 
   assert {
@@ -203,5 +212,18 @@ run "cost_guard_may_only_list_roles_and_manage_inline_policies" {
       ] if length(setsubtract(s.actions, ["iam:ListRoles"])) > 0
     ]))
     error_message = "cost-guard's role-changing actions must be limited to this account's roles."
+  }
+
+  # Changes only ever land on the project's own roles, whatever their name.
+  assert {
+    condition = alltrue([
+      for s in data.aws_iam_policy_document.cost_guard.statement : anytrue([
+        for c in s.condition :
+        c.test == "StringEquals"
+        && c.variable == "aws:ResourceTag/Project"
+        && c.values == tolist(["aip-c01-capstone"])
+      ]) if length(setintersection(s.actions, ["iam:PutRolePolicy", "iam:DeleteRolePolicy", "iam:TagRole", "iam:UntagRole"])) > 0
+    ])
+    error_message = "cost-guard may change a role only when it carries Project=aip-c01-capstone."
   }
 }
