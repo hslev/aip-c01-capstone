@@ -18,8 +18,11 @@ dev = [
     "pytest-timeout==2.4.0",
     "pytest-xdist==3.9.0",
     "pyyaml==6.0.4",
+    # Linter and type checker: pinned here only, bumped together (dependabot.yml).
+    "ruff==0.17.7",
     "testcontainers-floci==0.4.0",
-    "types-boto3[iam]==1.44.23",
+    "ty==1.4.0",
+    "types-boto3[iam,lambda]==1.44.23",
 ]
 
 [tool.uv]
@@ -169,7 +172,7 @@ forbidden_modules = ["contracts", "capstone_platform"]
 unmatched_ignore_imports_alerting = "error"
 
 [[tool.importlinter.contracts]]
-name = "Shared packages never import a context"
+name = "Shared packages never import a context or tooling"
 type = "forbidden"
 source_modules = ["capstone_platform", "contracts"]
 forbidden_modules = [

@@ -11,8 +11,8 @@ import pytest
 
 @pytest.mark.usefixtures("moto")
 def test_adapter_client_without_endpoint_setting_talks_to_moto() -> None:
-    """A client built with no endpoint argument round-trips an object via moto."""
-    s3 = boto3.client("s3")
+    """Production code needs no test-only endpoint wiring to be tested on moto."""
+    s3 = boto3.session.Session().client("s3")
     s3.create_bucket(Bucket="claim-documents")
     s3.put_object(Bucket="claim-documents", Key="claim-1.pdf", Body=b"%PDF")
 
@@ -24,8 +24,8 @@ def test_adapter_client_without_endpoint_setting_talks_to_moto() -> None:
 @pytest.mark.usefixtures("moto")
 @pytest.mark.parametrize("attempt", [1, 2])
 def test_each_test_starts_from_an_empty_moto(attempt: int) -> None:
-    """Every test sees a reset moto, whatever earlier tests created."""
-    s3 = boto3.client("s3")
+    """Tests can run in any order, as no state leaks between them."""
+    s3 = boto3.session.Session().client("s3")
 
     assert s3.list_buckets()["Buckets"] == [], f"state leaked into attempt {attempt}"
 

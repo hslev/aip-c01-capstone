@@ -6,20 +6,23 @@ responses against the service model (moto runs Lambda code only in Docker).
 
 import io
 import json
-from typing import cast
+from typing import TYPE_CHECKING
 
 import boto3
 import pytest
 from botocore.response import StreamingBody
 from botocore.stub import Stubber
 
-from cost_guard.entrypoints.reset_cli import (
-    LambdaInvoker,
-    ResetFailedError,
-    request_reset,
-)
+from cost_guard.entrypoints.reset_cli import ResetFailedError, request_reset
+
+if TYPE_CHECKING:
+    from types_boto3_lambda import LambdaClient
 
 FUNCTION = "aip-c01-capstone-dev-cost-guard"
+# No moto server here, so the root conftest's moto budget doesn't apply, but
+# building a botocore client takes seconds under a full parallel `check`:
+# same budget, set explicitly.
+AWS_CLIENT_TIMEOUT = pytest.mark.timeout(30)
 
 
 def _payload(body: object) -> StreamingBody:
@@ -27,8 +30,8 @@ def _payload(body: object) -> StreamingBody:
     return StreamingBody(io.BytesIO(raw), len(raw))
 
 
-def _stubbed_lambda(response: dict[str, object]) -> tuple[LambdaInvoker, Stubber]:
-    client = boto3.session.Session().client("lambda")
+def _stubbed_lambda(response: dict[str, object]) -> tuple[LambdaClient, Stubber]:
+    client: LambdaClient = boto3.session.Session().client("lambda")
     stubber = Stubber(client)
     stubber.add_response(
         "invoke",
@@ -39,11 +42,10 @@ def _stubbed_lambda(response: dict[str, object]) -> tuple[LambdaInvoker, Stubber
             "Payload": b'{"action": "reset"}',
         },
     )
-    # No Lambda type stubs are installed; the real client has this invoke().
-    return cast("LambdaInvoker", client), stubber
+    return client, stubber
 
 
-@pytest.mark.timeout(30)
+@AWS_CLIENT_TIMEOUT
 def test_reset_invokes_the_guard_synchronously_and_returns_what_it_released() -> None:
     """The operator sees which roles got their deny lifted, from one blocking call."""
     result = {"action": "reset", "changed": ["aip-c01-capstone-dev-api"], "failed": []}
@@ -57,7 +59,7 @@ def test_reset_invokes_the_guard_synchronously_and_returns_what_it_released() ->
     stubber.assert_no_pending_responses()
 
 
-@pytest.mark.timeout(30)
+@AWS_CLIENT_TIMEOUT
 def test_a_reset_that_raised_in_the_guard_fails_with_its_error() -> None:
     """A partial reset must not look like success: some roles may still be denied."""
     error = {

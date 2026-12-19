@@ -8,16 +8,22 @@ The recipe, each step with its why:
 1. ``uv export --frozen --no-dev --no-editable --package <pkg>``: only this
    package's dependency closure, workspace members as real (non-editable)
    installs, so no ``.pth`` points back at the checkout.
-2. ``uv pip install --no-deps --target``, from the monorepo root (the export's
-   member paths are root-relative): ``--no-deps`` because the export is already
-   the full, locked closure; the Lambda platform and Python are forced.
+2. ``uv pip install --no-deps --only-binary :all: --target``, from the monorepo
+   root (the export's member paths are root-relative): ``--no-deps`` because the
+   export is already the full, locked closure; the Lambda platform and Python
+   are forced, and third-party packages come as wheels only (``--only-binary``
+   per name, since the workspace members are local source trees that must be
+   built), so nothing native is compiled for the build machine.
 3. Zip deterministically (fixed timestamps, sorted), so an unchanged package
    gives the same ``source_code_hash`` and IaC sees no diff. uv's ``.lock`` and
    bytecode caches are left out.
-4. Smoke test: ``python -I -S`` with only the zip on ``sys.path`` imports every
+4. Smoke test: the same locked closure is installed again for the build
+   machine's own platform, and ``python -I -S`` with only that directory on
+   ``sys.path`` (as Lambda puts only the unzipped artefact on it) imports every
    handler the package declares under ``[project.entry-points."capstone.lambda"]``.
-   Extension modules can't load from a zip, so this also proves the closure is
-   pure Python, which a non-native build machine needs anyway.
+   The Lambda wheels themselves can't load here (compiled ones such as
+   pydantic-core target Linux arm64), so this proves the closure is complete
+   and self-contained; step 2 proves every dependency has a Lambda wheel.
 """
 
 import argparse
@@ -38,6 +44,9 @@ if TYPE_CHECKING:
 LAMBDA_PLATFORM = "aarch64-manylinux_2_28"
 LAMBDA_PYTHON = "3.14"
 ENTRY_POINT_GROUP = "capstone.lambda"
+_LAMBDA_TARGET = (
+    "--python-platform", LAMBDA_PLATFORM, "--python-version", LAMBDA_PYTHON,
+)  # fmt: skip
 _UV_LOCK_FILE = ".lock"
 _FIXED_TIME = (1980, 1, 1, 0, 0, 0)
 
@@ -78,30 +87,45 @@ def build(package_dir: Path) -> Path:
     dist.mkdir(exist_ok=True)
     zip_path = dist / f"{name}.zip"
     with tempfile.TemporaryDirectory() as tmp:
-        target = Path(tmp) / "target"
-        _install_closure(name, Path(tmp) / "requirements.txt", target)
+        requirements = Path(tmp) / "requirements.txt"
+        _export_closure(name, requirements)
+        target = Path(tmp) / "lambda"
+        _install(requirements, target, *_LAMBDA_TARGET, *_wheels_only(requirements))
         _write_zip(target, zip_path)
-
-    if problems := zip_problems(zip_path):
-        sys.exit(f"{zip_path}:\n  " + "\n  ".join(problems))
-    _smoke_import(zip_path, handlers)
+        if problems := zip_problems(zip_path):
+            sys.exit(f"{zip_path}:\n  " + "\n  ".join(problems))
+        host = Path(tmp) / "host"
+        _install(requirements, host)
+        _smoke_import(host, handlers)
     return zip_path
 
 
-def _install_closure(name: str, requirements: Path, target: Path) -> None:
-    root = repo_root()
+def _export_closure(name: str, requirements: Path) -> None:
     _run(
         "uv", "export", "--quiet", "--frozen", "--no-dev", "--no-editable",
         "--no-hashes", "--package", name, "--output-file", str(requirements),
-        cwd=root,
+        cwd=repo_root(),
     )  # fmt: skip
+
+
+def _install(requirements: Path, target: Path, *platform: str) -> None:
     _run(
         "uv", "pip", "install", "--quiet", "--no-deps", "--no-installer-metadata",
-        "--no-compile-bytecode", "--python-platform", LAMBDA_PLATFORM,
-        "--python-version", LAMBDA_PYTHON, "--target", str(target),
+        "--no-compile-bytecode", *platform, "--target", str(target),
         "--requirements", str(requirements),
-        cwd=root,
+        cwd=repo_root(),
     )  # fmt: skip
+
+
+def _wheels_only(requirements: Path) -> list[str]:
+    # A third-party sdist would be compiled for the build machine, not Lambda;
+    # ":all:" can't be used, as it would also refuse to build the members.
+    flags: list[str] = []
+    for line in requirements.read_text().splitlines():
+        name, sep, _ = line.partition("==")
+        if sep and not line.startswith((".", "#", " ")):
+            flags += ["--only-binary", name]
+    return flags
 
 
 def _write_zip(source: Path, zip_path: Path) -> None:
@@ -118,14 +142,14 @@ def _write_zip(source: Path, zip_path: Path) -> None:
             zf.writestr(info, path.read_bytes())
 
 
-def _smoke_import(zip_path: Path, handlers: Iterable[str]) -> None:
+def _smoke_import(target: Path, handlers: Iterable[str]) -> None:
     # -I: no PYTHONPATH, user site or cwd; -S: no site-packages (not even the venv).
     checks = "; ".join(
         f"assert callable(getattr(importlib.import_module({mod!r}), {attr!r}))"
         for mod, _, attr in (h.partition(":") for h in handlers)
     )
-    code = f"import sys, importlib; sys.path[:0] = [{str(zip_path)!r}]; {checks}"
-    _run(sys.executable, "-I", "-S", "-c", code, cwd=zip_path.parent, env={})
+    code = f"import sys, importlib; sys.path[:0] = [{str(target)!r}]; {checks}"
+    _run(sys.executable, "-I", "-S", "-c", code, cwd=target, env={})
 
 
 def _run(*cmd: str, cwd: Path, env: dict[str, str] | None = None) -> None:

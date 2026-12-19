@@ -1,0 +1,5 @@
+[[ignore]]
+id = "GHSA-plnt-plnt-plnt"
+tool = "uv"
+reason = "planted: no fixed release"
+expires = 2025-01-31

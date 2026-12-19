@@ -1,29 +1,27 @@
-"""The IAM adapter sends the requests the kill switch relies on (checked on moto)."""
+"""What only the real adapter decides: the deny document and its mark (on moto).
+
+Behaviour shared with the fake lives in ``test_iam_ports_contract.py``.
+"""
 
 import asyncio
-import json
 from typing import TYPE_CHECKING, cast
 
 import boto3
 import pytest
 
 from cost_guard.adapters import IamRoles
-from cost_guard.application import UpstreamError
+from cost_guard.entrypoints import DEFAULT_POLICY_NAME
+
+from .iam_roles import create_role
 
 if TYPE_CHECKING:
     from types_boto3_iam import IAMClient
-    from types_boto3_iam.type_defs import TagTypeDef
 
-pytestmark = [
-    pytest.mark.usefixtures("moto"),
-    # Building a botocore IAM client (model + endpoint rules) per test takes
-    # seconds under a full parallel `check`; the 5 s moto budget flaked here.
-    pytest.mark.timeout(30),
-]
+# The root conftest gives every moto test its larger budget.
+pytestmark = pytest.mark.usefixtures("moto")
 
-
-def _client() -> IAMClient:
-    return boto3.session.Session().client("iam")
+# Infra's ci_policies.tf denies the apply role any change to a role with this tag.
+_MARK = "CostGuardDenied"
 
 
 def _adapter(client: IAMClient) -> IamRoles:
@@ -31,47 +29,20 @@ def _adapter(client: IAMClient) -> IamRoles:
         client=client,
         tag_key="Project",
         tag_value="capstone",
-        policy_name="cost-guard-deny-all",
+        policy_name=DEFAULT_POLICY_NAME,
+        denied_tag_key=_MARK,
         limit=asyncio.Semaphore(2),
     )
 
 
-def _create_role(client: IAMClient, name: str, *, project: str | None) -> None:
-    trust = {
-        "Version": "2012-10-17",
-        "Statement": [
-            {
-                "Effect": "Allow",
-                "Principal": {"Service": "lambda.amazonaws.com"},
-                "Action": "sts:AssumeRole",
-            }
-        ],
-    }
-    tags: list[TagTypeDef] = (
-        [] if project is None else [{"Key": "Project", "Value": project}]
-    )
-    client.create_role(
-        RoleName=name, AssumeRolePolicyDocument=json.dumps(trust), Tags=tags
-    )
-
-
-async def test_lists_only_roles_tagged_with_this_project() -> None:
-    """Untagged roles and other projects' roles are never touched."""
-    client = _client()
-    _create_role(client, "claims-intake", project="capstone")
-    _create_role(client, "portfolio-query", project="capstone")
-    _create_role(client, "someone-else", project="other")
-    _create_role(client, "untagged", project=None)
-
-    roles = await _adapter(client).list_project_roles()
-
-    assert sorted(roles) == ["claims-intake", "portfolio-query"]
+def _tags(client: IAMClient, role: str) -> dict[str, str]:
+    return {t["Key"]: t["Value"] for t in client.list_role_tags(RoleName=role)["Tags"]}
 
 
 async def test_attach_puts_a_deny_all_inline_policy() -> None:
     """The deny is an explicit Deny on every action, which overrides any Allow."""
-    client = _client()
-    _create_role(client, "claims-intake", project="capstone")
+    client: IAMClient = boto3.session.Session().client("iam")
+    create_role(client, "claims-intake", tags={"Project": "capstone"})
 
     await _adapter(client).attach("claims-intake")
 
@@ -79,30 +50,21 @@ async def test_attach_puts_a_deny_all_inline_policy() -> None:
     policy = cast(
         "dict[str, object]",
         client.get_role_policy(
-            RoleName="claims-intake", PolicyName="cost-guard-deny-all"
+            RoleName="claims-intake", PolicyName=DEFAULT_POLICY_NAME
         )["PolicyDocument"],
     )
     assert policy["Statement"] == [{"Effect": "Deny", "Action": "*", "Resource": "*"}]
 
 
-async def test_detach_removes_the_policy_and_repeating_it_is_harmless() -> None:
-    """A reset run twice (or on a role never denied) succeeds."""
-    client = _client()
-    _create_role(client, "claims-intake", project="capstone")
+async def test_a_denied_role_carries_the_mark_until_released() -> None:
+    """The mark is what lets IAM keep the deploy role from lifting the deny."""
+    client: IAMClient = boto3.session.Session().client("iam")
+    create_role(client, "claims-intake", tags={"Project": "capstone"})
     adapter = _adapter(client)
+
     await adapter.attach("claims-intake")
-
+    marked = _tags(client, "claims-intake")
     await adapter.detach("claims-intake")
-    await adapter.detach("claims-intake")
 
-    assert client.list_role_policies(RoleName="claims-intake")["PolicyNames"] == []
-
-
-async def test_iam_failures_surface_as_upstream_errors() -> None:
-    """Raw botocore errors never reach the use case; they become UpstreamError."""
-    adapter = _adapter(_client())
-
-    with pytest.raises(UpstreamError) as caught:
-        await adapter.attach("no-such-role")
-
-    assert caught.value.role == "no-such-role"
+    assert marked == {"Project": "capstone", _MARK: "true"}
+    assert _tags(client, "claims-intake") == {"Project": "capstone"}

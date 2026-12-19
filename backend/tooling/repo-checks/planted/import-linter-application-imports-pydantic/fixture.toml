@@ -1,0 +1,3 @@
+why = "Application code takes plain dataclasses; pydantic stays at the edges"
+task = "//:lint-imports"
+rule = "Application layer does not use pydantic BROKEN"

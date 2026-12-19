@@ -7,8 +7,8 @@ import { RouterProvider } from "@tanstack/react-router";
 import { StrictMode } from "react";
 import { createRoot } from "react-dom/client";
 
+import { ClaimsApiProvider, createFakeClaimsApi } from "@/claims";
 import { router } from "@/router";
-import { ApiProvider, createFakeApi } from "@/shared/api";
 import { loadConfig } from "@/shared/config";
 
 const rootElement = document.querySelector("#root");
@@ -21,17 +21,18 @@ await loadConfig();
 
 // Only the fake api exists until #12 adds the HTTP one (built from the config
 // above); the fake then stays as demo mode and backs the Playwright journeys.
-const api = createFakeApi({
+const claimsApi = createFakeClaimsApi({
   claims: [{ id: "demo-1", summary: "Demo claim: **water damage** to the ground floor." }],
 });
 const queryClient = new QueryClient();
 
 createRoot(rootElement).render(
   <StrictMode>
-    <ApiProvider api={api}>
-      <QueryClientProvider client={queryClient}>
+    {/* The query cache is outermost, then each feature's api; test/render.tsx matches. */}
+    <QueryClientProvider client={queryClient}>
+      <ClaimsApiProvider api={claimsApi}>
         <RouterProvider router={router} />
-      </QueryClientProvider>
-    </ApiProvider>
+      </ClaimsApiProvider>
+    </QueryClientProvider>
   </StrictMode>,
 );

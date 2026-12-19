@@ -57,3 +57,31 @@ def test_change_in_any_package_runs_the_import_graph_gate() -> None:
 
     assert result.exit_code == 0, result.output
     assert "[//:lint-imports]" in result.output
+
+
+def test_contracts_change_runs_the_generated_files_gate() -> None:
+    """A PR touching only contracts must still prove its committed schemas match."""
+    with scratch_repo(committed=True) as repo:
+        changed = repo.path / "backend/shared/contracts/src/contracts/__init__.py"
+        changed.write_text(changed.read_text() + "\n# touched\n")
+
+        result = repo.run("--affected", "--affected-base", "HEAD", "//...:check")
+
+    assert result.exit_code == 0, result.output
+    assert "[//:gen-check]" in result.output
+
+
+def test_root_only_change_selects_every_project_check() -> None:
+    """A root file (shared config, docs) can break any gate, so every area re-runs."""
+    with scratch_repo(committed=True) as repo:
+        changed = repo.path / "CODING_STANDARDS.md"
+        changed.write_text(changed.read_text() + "\n<!-- touched -->\n")
+
+        selected = repo.affected_tasks("//...:check")
+
+    assert {
+        "//backend/shared/platform:check",
+        "//frontend/web:check",
+        "//frontend/api-client:check",
+        "//infra:check",
+    } <= selected

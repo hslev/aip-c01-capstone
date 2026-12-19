@@ -1,3 +1,6 @@
+# The stack's tofu tests can read a module only through its outputs, so the
+# function's checked attributes are outputs too.
+
 output "function_name" {
   description = "Lambda function name."
   value       = aws_lambda_function.this.function_name

@@ -5,7 +5,7 @@ from dataclasses import dataclass
 from typing import TYPE_CHECKING
 
 from cost_guard.application.ports import DenyPolicy, RoleDirectory, UpstreamError
-from cost_guard.domain import roles_to_deny
+from cost_guard.domain import roles_to_deny, roles_to_release
 
 if TYPE_CHECKING:
     from collections.abc import Awaitable, Callable
@@ -55,7 +55,7 @@ class ResetKillSwitch:
 
     async def __call__(self, cmd: ResetCommand) -> KillSwitchResult:  # noqa: ARG002 -- use cases take a command even when it has no fields (expires 2027-12-31)
         """Restore the roles; detaching from a role without the deny is harmless."""
-        targets = roles_to_deny(await self.roles.list_project_roles(), frozenset())
+        targets = roles_to_release(await self.roles.list_project_roles())
         return await _apply_to_each(targets, self.deny.detach)
 
 

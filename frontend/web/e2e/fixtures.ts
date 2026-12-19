@@ -4,7 +4,7 @@ import { expect, test as base } from "@playwright/test";
 type CspViolation = { directive: string; blockedUri: string; sample: string };
 
 declare global {
-  // oxlint-disable-next-line typescript/consistent-type-definitions -- augmenting Window needs interface merging
+  // oxlint-disable-next-line typescript/consistent-type-definitions -- augmenting Window needs interface merging (expires 2027-06-30)
   interface Window {
     cspViolations?: CspViolation[];
   }

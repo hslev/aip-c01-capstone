@@ -1,0 +1,3 @@
+why = "An expired audit-ignores.toml entry fails the suppression guard, so //:audit exceptions die"
+task = "//backend/tooling/repo-checks:guard"
+rule = "suppression-expired"

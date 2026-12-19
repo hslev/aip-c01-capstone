@@ -1,0 +1,3 @@
+why = "Inside a feature, ui/ reads server data through hooks/, never api/ directly"
+task = "//frontend/web:depcruise"
+rule = "layers-ui-state-api"

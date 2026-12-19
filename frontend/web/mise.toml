@@ -3,7 +3,11 @@
 
 [tasks.install]
 description = "Install the bun workspace from bun.lock (a no-op when up to date)"
-run = "bun install --frozen-lockfile"
+# One `bun install` covers the whole workspace. Delegating to api-client's task
+# means a run that needs both packages installs once: two concurrent installs
+# into a fresh tree race on node_modules/.bun (EEXIST). web already depends on
+# api-client, so this adds no --affected selection.
+depends = ["//frontend/api-client:install"]
 
 [tasks.fmt]
 description = "Format with Oxfmt"
@@ -62,4 +66,4 @@ printf '%s\n' "$out" | grep -Eq '\(([1-9][0-9]*) modules' || {
 '''
 
 [tasks.check]
-depends = [":lint", ":typecheck", ":build", ":depcruise", ":test", ":test:e2e"]
+depends = [":lint", ":typecheck", ":build", ":depcruise", ":test", ":test:e2e", "//:root-config"]

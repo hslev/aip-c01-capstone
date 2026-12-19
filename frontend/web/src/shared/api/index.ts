@@ -1,4 +1,2 @@
-// The api layer's public interface.
-export type { Api, ClaimSummary } from "./api";
-export { ApiProvider, useApi } from "./api-context";
-export { createFakeApi } from "./fake-api";
+// The api layer's shared plumbing; each feature's api/ defines its own api.
+export { createApiContext } from "./api-context";

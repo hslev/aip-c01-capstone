@@ -4,7 +4,20 @@ fmt = {}
 lint = {}
 typecheck = {}
 test = {}
-check = {}
+
+[tasks.check]
+# The default `check` depends (root mise.toml task_defaults) plus `//:gen-check`:
+# under --affected the root `check` (which also runs gen-check) is selected only
+# for root changes, so a contracts-only PR would otherwise skip the
+# generated-files gate.
+depends = [
+  { task = ":lint", optional = true },
+  { task = ":typecheck", optional = true },
+  { task = ":test", optional = true },
+  "//:lint-imports",
+  "//:root-config",
+  "//:gen-check",
+]
 
 [tasks.gen]
 description = "Export event JSON Schemas (draft 2020-12) to schemas/"

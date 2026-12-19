@@ -1,0 +1,46 @@
+# python-lambda
+
+A Python Lambda from a prebuilt zip: its own execution role (the caller's scoped policy plus log writing), its own `/aws/lambda/<name>` log group kept 30 days, python3.14 on arm64. The zip comes from the package's `mise run build` (`dist/<package>.zip`); packaging is not this module's job.
+
+<!-- BEGIN_TF_DOCS -->
+## Modules
+
+No modules.
+
+## Resources
+
+| Name | Type |
+| ---- | ---- |
+| [aws_cloudwatch_log_group.this](https://registry.terraform.io/providers/hashicorp/aws/latest/docs/resources/cloudwatch_log_group) | resource |
+| [aws_iam_role.this](https://registry.terraform.io/providers/hashicorp/aws/latest/docs/resources/iam_role) | resource |
+| [aws_iam_role_policy.function](https://registry.terraform.io/providers/hashicorp/aws/latest/docs/resources/iam_role_policy) | resource |
+| [aws_iam_role_policy.logs](https://registry.terraform.io/providers/hashicorp/aws/latest/docs/resources/iam_role_policy) | resource |
+| [aws_lambda_function.this](https://registry.terraform.io/providers/hashicorp/aws/latest/docs/resources/lambda_function) | resource |
+| [aws_iam_policy_document.assume](https://registry.terraform.io/providers/hashicorp/aws/latest/docs/data-sources/iam_policy_document) | data source |
+| [aws_iam_policy_document.logs](https://registry.terraform.io/providers/hashicorp/aws/latest/docs/data-sources/iam_policy_document) | data source |
+
+## Inputs
+
+| Name | Description | Type | Default | Required |
+| ---- | ----------- | ---- | ------- | :------: |
+| artifact | The zip from the package's mise `build` task (dist/<package>.zip) and its filebase64sha256. Packaging is not this module's job (#37). | <pre>object({<br/>    filename         = string<br/>    source_code_hash = string<br/>  })</pre> | n/a | yes |
+| handler | <module>.<attr> of a handler the package declares under [project.entry-points."capstone.lambda"]. | `string` | n/a | yes |
+| name | Function name; also its role name and log group (/aws/lambda/<name>). Start with <project>-<env>- (the apply role manages only that pattern). | `string` | n/a | yes |
+| policy_json | The function's own rights (an aws_iam_policy_document's json). Log writing is added by the module. | `string` | n/a | yes |
+| environment_variables | Non-secret settings for the function. | `map(string)` | `{}` | no |
+| settings | Sizing. Log retention is fixed at 30 days. | <pre>object({<br/>    timeout     = optional(number, 30)<br/>    memory_size = optional(number, 256)<br/>  })</pre> | `{}` | no |
+
+## Outputs
+
+| Name | Description |
+| ---- | ----------- |
+| architectures | Instruction set architectures. |
+| environment_variables | Environment the function runs with. |
+| function_arn | Lambda function ARN (unqualified). |
+| function_name | Lambda function name. |
+| handler | Handler the function runs. |
+| role_arn | Execution role ARN. |
+| role_name | Execution role name. |
+| runtime | Lambda runtime. |
+| source_code_hash | Hash of the deployed zip. |
+<!-- END_TF_DOCS -->

@@ -9,18 +9,21 @@ are idempotent.
 """
 
 import logging
-import os
-from typing import TYPE_CHECKING, Any
+from typing import TYPE_CHECKING, Any, Literal
 
 from capstone_platform import HandlerRunner
 from cost_guard.application import EngageCommand, KillSwitchResult, ResetCommand
 from cost_guard.entrypoints.compose import UseCases, compose
-from cost_guard.entrypoints.settings import Settings
+from cost_guard.entrypoints.settings import load_settings
 
 if TYPE_CHECKING:
     from collections.abc import Mapping
 
+    from cost_guard.entrypoints.settings import Settings
+
 _log = logging.getLogger(__name__)
+
+type Action = Literal["engage", "reset"]
 
 
 class KillSwitchIncompleteError(RuntimeError):
@@ -30,13 +33,9 @@ class KillSwitchIncompleteError(RuntimeError):
 class CostGuardHandler:
     """Settings, loop and use cases for one execution environment."""
 
-    def __init__(self, *, env: Mapping[str, str]) -> None:
-        """Parse settings now; build clients lazily on the first invocation.
-
-        Raises:
-            InvalidSettingsError: the environment is misconfigured.
-        """
-        self._settings = Settings.from_env(env)
+    def __init__(self, *, settings: Settings) -> None:
+        """Keep the settings; build clients lazily on the first invocation."""
+        self._settings = settings
         self._runner = HandlerRunner(max_workers=self._settings.concurrency)
         self._use_cases: UseCases | None = None
 
@@ -58,17 +57,19 @@ class CostGuardHandler:
         """Shut the event loop down (tests only)."""
         self._runner.close()
 
-    async def _run(self, action: str) -> KillSwitchResult:
+    async def _run(self, action: Action) -> KillSwitchResult:
         if self._use_cases is None:
             self._use_cases = compose(self._settings)
-        if action == "reset":
-            return await self._use_cases.reset(ResetCommand())
-        return await self._use_cases.engage(
-            EngageCommand(excluded_roles=self._settings.excluded_roles)
-        )
+        match action:
+            case "reset":
+                return await self._use_cases.reset(ResetCommand())
+            case "engage":
+                return await self._use_cases.engage(
+                    EngageCommand(excluded_roles=self._settings.excluded_roles)
+                )
 
 
-def _action_of(event: Mapping[str, Any]) -> str:
+def _action_of(event: Mapping[str, Any]) -> Action:
     if event.get("action") == "reset":
         return "reset"
     records = event.get("Records")
@@ -84,8 +85,12 @@ _handler: CostGuardHandler | None = None
 
 
 def handler(event: Mapping[str, Any], context: object) -> dict[str, Any]:
-    """Lambda entry point; settings are read on the first (cold) invocation."""
+    """Lambda entry point; settings are read on the first (cold) invocation.
+
+    Raises:
+        InvalidSettingsError: the environment is misconfigured.
+    """
     global _handler  # noqa: PLW0603 -- one handler per execution environment, built lazily so importing needs no env (expires 2027-12-31)
     if _handler is None:
-        _handler = CostGuardHandler(env=os.environ)
+        _handler = CostGuardHandler(settings=load_settings())
     return _handler(event, context)

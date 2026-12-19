@@ -1,0 +1,3 @@
+why = "Suppressions are inline only: a trivy baseline file fails the suppression guard"
+task = "//backend/tooling/repo-checks:guard"
+rule = "suppression-baseline-file"

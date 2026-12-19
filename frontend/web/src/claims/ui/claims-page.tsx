@@ -1,13 +1,11 @@
-import { useQuery } from "@tanstack/react-query";
-
-import { useApi } from "@/shared/api";
 import { ModelOutput } from "@/shared/model-output";
 import { Button } from "@/shared/ui/button";
 
+import { useClaims } from "../hooks/use-claims";
+
 // Placeholder: #12 replaces it with the first claims use case.
 export function ClaimsPage() {
-  const api = useApi();
-  const claims = useQuery({ queryKey: ["claims"], queryFn: api.listClaims });
+  const claims = useClaims();
 
   return (
     <section className="flex flex-col gap-4">

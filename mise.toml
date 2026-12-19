@@ -9,13 +9,17 @@ config_roots = ["backend/*/*", "frontend/*", "infra"]
 python = "3.14.11"
 uv = "0.14.0"
 prek = "0.6.1"
-ruff = "0.17.8"
-ty = "1.5.0"
+# Ruff and ty are pinned once, in the uv dev group (uv.lock), and run through
+# `uv run`, so Dependabot bumps them together (#31 §9).
 betterleaks = "2.0.3"
 zizmor = "1.33.1"
 osv-scanner = "2.7.1"
 opentofu = "1.13.11"
 tflint = "0.66.0"
+# Local secrets (fnox.toml): granted per task, never in [env] (#42 story 68).
+fnox = "1.53.0"
+# Generated README sections for reusable infra modules (//infra:docs).
+terraform-docs = "0.25.1"
 trivy = "0.77.0"
 # Contract breaking-change check (#41); the aqua: and ubi: backends fail for it.
 "github:oasdiff/oasdiff" = "1.46.0"
@@ -37,16 +41,27 @@ COVERAGE_RCFILE = "{{config_root}}/pyproject.toml"
 
 [settings]
 python.uv_venv_auto = "create|source"
+# Needed for `[secrets.fnox]` and per-task `secrets` (experimental in mise).
+experimental = true
+
+# Secrets come from fnox (fnox.toml), fetched only for a task that lists the
+# key in its own `secrets = [...]` and passed to that task alone. `plain` holds
+# Floci dummies; infra/mise.dev.toml switches to `aws-ps` (the real account).
+[secrets.fnox]
+profile = "plain"
 
 # Every package answers to the same task names; a package's own mise.toml only
 # overrides what differs.
 [monorepo.task_defaults.fmt]
 description = "Format this package"
-run = "ruff format ."
+run = "uv run --frozen --all-packages ruff format ."
 
 [monorepo.task_defaults.lint]
 description = "Lint this package"
-run = ["ruff check --no-fix .", "ruff format --check ."]
+run = [
+  "uv run --frozen --all-packages ruff check --no-fix .",
+  "uv run --frozen --all-packages ruff format --check .",
+]
 
 [monorepo.task_defaults.test]
 description = "Run this package's unit tests (unmarked), with branch coverage"
@@ -92,6 +107,8 @@ depends = [
   { task = ":coverage", optional = true },
   # One repo-wide import graph; mise runs it once however many packages ask.
   "//:lint-imports",
+  # Root-file changes re-run every package under --affected.
+  "//:root-config",
 ]
 
 [tasks.check]
@@ -101,11 +118,30 @@ description = "Every offline gate in the repo; for a change, run: mise run --aff
 # so a `depends` aggregate would re-run every package (#30). Under --affected
 # each package's own `check` is selected directly, so this one steps aside.
 # Root-only gates (whole-tree scans) are root tasks, so `depends` is safe here.
-depends = ["scan-secrets", "zizmor", "check-agent-docs", "gen-check"]
+# gen-check is a dependency of the contracts package's `check` instead, so a
+# contracts-only change runs it under --affected too.
+depends = ["scan-secrets", "zizmor", "check-agent-docs", "lint-root"]
 run = '''
 if [ "${MISE_AFFECTED:-}" = 1 ]; then exit 0; fi
 exec mise run '//backend/...:check' ::: '//frontend/...:check' ::: '//infra:check'
 '''
+
+[tasks.root-config]
+description = "No-op anchor: every project `check` depends on it, so a root-file change re-runs them all under --affected"
+# mise's --affected marks only the root project affected when a root file
+# (mise.toml, pyproject.toml, prek.toml, docs, ...) changes; it does not fan
+# out to the other projects. It does select every task whose `depends` reach
+# an affected task, so each project's `check` depends on this root task.
+run = "true"
+
+[tasks.lint-root]
+description = "Ruff + ty over root-level Python files (conftest.py), which sit outside every package"
+# Package lint/typecheck run from their own dirs, so nothing else sees these.
+run = [
+  "uv run --frozen --all-packages ruff check --no-fix ./*.py",
+  "uv run --frozen --all-packages ruff format --check ./*.py",
+  "uv run --frozen --all-packages ty check ./*.py",
+]
 
 [tasks.scan-secrets]
 description = "Betterleaks over the working tree; any finding fails (#32)"
@@ -123,8 +159,15 @@ run = "betterleaks git --no-banner --no-color ."
 description = "uv audit + bun audit over the lockfiles; any advisory fails (CI, weekly)"
 # Stricter than #32's threshold (no-fix advisories below HIGH should pass):
 # uv's JSON carries fix_versions but no severity, so the split can't be made
-# from tool output. Exceptions: `--ignore <id>` here, with a reason + expiry.
-run = ["uv audit --locked --preview-features audit-command", "bun audit"]
+# from tool output. Exceptions live in audit-ignores.toml (rule, reason,
+# expiry), which the suppression guard checks.
+run = '''
+uv_ignores="$(uv run --frozen --all-packages python -m repo_checks.audit_ignores uv)"
+bun_ignores="$(uv run --frozen --all-packages python -m repo_checks.audit_ignores bun)"
+# Word-splitting the flag lists is intended (one --ignore=<id> per line).
+uv audit --locked --preview-features audit-command $uv_ignores
+bun audit $bun_ignores
+'''
 
 [tasks."zizmor:online"]
 description = "zizmor with online audits (needs GH_TOKEN); medium severity and up fails (CI)"
@@ -153,6 +196,22 @@ description = "Architecture gates: import-linter contracts from the root pyproje
 # The *_tests root packages live in each package's tests/ dir, which no venv
 # installs, so import-linter only finds them on PYTHONPATH (one glob, #30).
 run = 'PYTHONPATH="$(printf "%s:" backend/*/*/tests)" uv run --frozen --all-packages lint-imports'
+
+[tasks.test]
+description = "Every project's default-tier tests (unit + moto, bun, tofu test); for a change: mise run --affected //...:test"
+# A nested run, not `depends`, for the same --affected reason as `check`.
+# Patterns per area: `//...:test` would match this task too.
+run = '''
+if [ "${MISE_AFFECTED:-}" = 1 ]; then exit 0; fi
+exec mise run '//backend/...:test' ::: '//frontend/...:test' ::: '//infra:test'
+'''
+
+[tasks."test:cloud"]
+description = "Every package's `cloud` tests: REAL AWS, SSO credentials, never part of check"
+run = '''
+if [ "${MISE_AFFECTED:-}" = 1 ]; then exit 0; fi
+exec mise run '//backend/...:test:cloud'
+'''
 
 [tasks."test:integration"]
 description = "Every package's `integration` tests on Floci; for a change: mise run --affected //...:test:integration"
@@ -191,8 +250,9 @@ exec docker compose -f compose.floci.yaml --profile pins pull --quiet
 
 [tasks.gen]
 description = "Regenerate every committed generated artefact (each package's `gen`)"
-# Package scope only: `//...:gen` would match this task and recurse.
-run = "mise run '//backend/...:gen'"
+# Per-area patterns: `//...:gen` would match this task and recurse. Contracts
+# first: the frontend client is generated from their OpenAPI document.
+run = "mise run '//backend/...:gen' && mise run '//frontend/...:gen'"
 
 [tasks.gen-check]
 description = "Fail if a committed generated file differs from what `gen` produces (#41)"
@@ -201,11 +261,11 @@ description = "Fail if a committed generated file differs from what `gen` produc
 # also catches an uncommitted hand edit (which `gen` would silently overwrite)
 # and doesn't fail on freshly regenerated files that aren't committed yet.
 # A new `gen` task adds its output paths to GEN_PATHS.
-env = { GEN_PATHS = "backend/shared/contracts/schemas" }
+env = { GEN_PATHS = "backend/shared/contracts/schemas frontend/api-client/src/generated" }
 run = '''
 snapshot() { find $GEN_PATHS -type f 2>/dev/null | LC_ALL=C sort | xargs shasum; }
 before="$(snapshot)"
-mise run '//backend/...:gen'
+mise run gen
 after="$(snapshot)"
 if [ "$before" != "$after" ]; then
   echo "gen-check: generated files are out of date; run 'mise run gen' and commit:" >&2

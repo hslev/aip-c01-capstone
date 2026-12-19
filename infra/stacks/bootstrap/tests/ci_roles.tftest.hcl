@@ -154,6 +154,46 @@ run "apply_role_can_change_the_spending_cap" {
   }
 }
 
+run "apply_role_cannot_lift_the_cost_guard_deny" {
+  command = plan
+
+  # #42 story 66: the reset task is the only way back. The apply role is spared
+  # by the guard and manages inline policies on project roles, so it is denied
+  # changing them on a role cost-guard has marked, and denied the mark itself.
+  # IAM has no condition key for an inline policy's name, hence the mark.
+  assert {
+    condition = anytrue([
+      for s in data.aws_iam_policy_document.ci_apply.statement :
+      s.effect == "Deny"
+      && length(setsubtract(["iam:PutRolePolicy", "iam:DeleteRolePolicy"], s.actions)) == 0
+      && contains(s.resources, "arn:aws:iam::123456789012:role/*")
+      && anytrue([
+        for c in s.condition :
+        c.test == "StringEquals"
+        && c.variable == "aws:ResourceTag/CostGuardDenied"
+        && c.values == tolist(["true"])
+      ])
+    ])
+    error_message = "The apply role must be denied Put/DeleteRolePolicy on any role tagged CostGuardDenied=true."
+  }
+
+  assert {
+    condition = anytrue([
+      for s in data.aws_iam_policy_document.ci_apply.statement :
+      s.effect == "Deny"
+      && length(setsubtract(["iam:TagRole", "iam:UntagRole"], s.actions)) == 0
+      && contains(s.resources, "arn:aws:iam::123456789012:role/*")
+      && anytrue([
+        for c in s.condition :
+        c.test == "ForAnyValue:StringEquals"
+        && c.variable == "aws:TagKeys"
+        && c.values == tolist(["CostGuardDenied"])
+      ])
+    ])
+    error_message = "The apply role must be denied adding or removing the CostGuardDenied tag."
+  }
+}
+
 run "test_runner_can_invoke_and_touch_test_data_but_not_deploy" {
   command = plan
 

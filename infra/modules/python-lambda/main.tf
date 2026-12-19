@@ -3,8 +3,9 @@
 # task targets aarch64-manylinux, #55).
 
 resource "aws_cloudwatch_log_group" "this" {
-  name              = "/aws/lambda/${var.name}"
-  retention_in_days = var.settings.log_retention_days
+  name = "/aws/lambda/${var.name}"
+  # 30 days is a project rule (#42), not a per-function setting.
+  retention_in_days = 30
 }
 
 data "aws_iam_policy_document" "assume" {

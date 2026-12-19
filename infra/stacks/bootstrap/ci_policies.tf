@@ -9,16 +9,16 @@
 locals {
   account_arn_part = "${var.region}:${var.aws_account_id}"
   state_bucket_arn = "arn:aws:s3:::${local.state_bucket_name}"
-  # Every role this project creates is named <project>-<env>-...
-  project_role_arns = "arn:aws:iam::${var.aws_account_id}:role/${var.project}-${var.environment}-*"
+  # Every role this project creates is named <name_prefix>-...
+  project_role_arns = "arn:aws:iam::${var.aws_account_id}:role/${local.name_prefix}-*"
   github_oidc_arn   = "arn:aws:iam::${var.aws_account_id}:oidc-provider/${local.github_oidc_host}"
 
   # Spending cap (budget.tf, cost_guard.tf).
-  budget_arns            = "arn:aws:budgets::${var.aws_account_id}:budget/${var.project}-${var.environment}-*"
+  budget_arns            = "arn:aws:budgets::${var.aws_account_id}:budget/${local.name_prefix}-*"
   anomaly_arns           = ["arn:aws:ce::${var.aws_account_id}:anomalymonitor/*", "arn:aws:ce::${var.aws_account_id}:anomalysubscription/*"]
-  project_topic_arns     = "arn:aws:sns:${local.account_arn_part}:${var.project}-${var.environment}-*"
-  project_function_arns  = "arn:aws:lambda:${local.account_arn_part}:function:${var.project}-${var.environment}-*"
-  function_log_group_arn = "arn:aws:logs:${local.account_arn_part}:log-group:/aws/lambda/${var.project}-${var.environment}-*"
+  project_topic_arns     = "arn:aws:sns:${local.account_arn_part}:${local.name_prefix}-*"
+  project_function_arns  = "arn:aws:lambda:${local.account_arn_part}:function:${local.name_prefix}-*"
+  function_log_group_arn = "arn:aws:logs:${local.account_arn_part}:log-group:/aws/lambda/${local.name_prefix}-*"
 
   # What `tofu plan` needs to refresh the bootstrap stack. Shared by plan and apply.
   ci_infra_read = {
@@ -349,6 +349,37 @@ data "aws_iam_policy_document" "ci_apply" {
       values   = ["lambda.amazonaws.com"]
     }
   }
+
+  # The reset task is the only way to lift the cost-guard deny (#42 story 66),
+  # yet the guard spares this role, which manages inline policies on project
+  # roles. So it may not change inline policies on a role the guard marked as
+  # denied, nor add or remove that mark. Deny statements may use `*` resources:
+  # the guard targets project-tagged roles of any name.
+  statement {
+    sid       = "KeepCostGuardDeny"
+    effect    = "Deny"
+    actions   = ["iam:DeleteRolePolicy", "iam:PutRolePolicy"]
+    resources = [local.all_role_arns]
+
+    condition {
+      test     = "StringEquals"
+      variable = "aws:ResourceTag/${local.cost_guard_denied_tag}"
+      values   = ["true"]
+    }
+  }
+
+  statement {
+    sid       = "KeepCostGuardMark"
+    effect    = "Deny"
+    actions   = ["iam:TagRole", "iam:UntagRole"]
+    resources = [local.all_role_arns]
+
+    condition {
+      test     = "ForAnyValue:StringEquals"
+      variable = "aws:TagKeys"
+      values   = [local.cost_guard_denied_tag]
+    }
+  }
 }
 
 # Cloud tests and evals (#29): invoke services, read test config, and write or
@@ -370,14 +401,14 @@ data "aws_iam_policy_document" "ci_test_runner" {
     sid       = "InvokeFunctions"
     effect    = "Allow"
     actions   = ["lambda:InvokeFunction"]
-    resources = ["arn:aws:lambda:${local.account_arn_part}:function:${var.project}-${var.environment}-*"]
+    resources = [local.project_function_arns]
   }
 
   statement {
     sid       = "StartStateMachines"
     effect    = "Allow"
     actions   = ["states:StartExecution", "states:StartSyncExecution"]
-    resources = ["arn:aws:states:${local.account_arn_part}:stateMachine:${var.project}-${var.environment}-*"]
+    resources = ["arn:aws:states:${local.account_arn_part}:stateMachine:${local.name_prefix}-*"]
   }
 
   statement {
@@ -388,7 +419,7 @@ data "aws_iam_policy_document" "ci_test_runner" {
       "states:GetExecutionHistory",
       "states:StopExecution",
     ]
-    resources = ["arn:aws:states:${local.account_arn_part}:execution:${var.project}-${var.environment}-*:*"]
+    resources = ["arn:aws:states:${local.account_arn_part}:execution:${local.name_prefix}-*:*"]
   }
 
   statement {
@@ -400,7 +431,7 @@ data "aws_iam_policy_document" "ci_test_runner" {
       "s3:PutObject",
       "s3:PutObjectTagging",
     ]
-    resources = ["arn:aws:s3:::${var.project}-${var.environment}-*/test-runs/*"]
+    resources = ["arn:aws:s3:::${local.name_prefix}-*/test-runs/*"]
   }
 
   # The leaked-data sweeper lists test-runs/ only.
@@ -408,7 +439,7 @@ data "aws_iam_policy_document" "ci_test_runner" {
     sid       = "TestDataList"
     effect    = "Allow"
     actions   = ["s3:ListBucket"]
-    resources = ["arn:aws:s3:::${var.project}-${var.environment}-*"]
+    resources = ["arn:aws:s3:::${local.name_prefix}-*"]
 
     condition {
       test     = "StringLike"

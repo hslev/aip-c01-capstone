@@ -11,7 +11,7 @@ from .fakes import InMemoryIam
 
 
 async def test_engage_denies_every_project_role() -> None:
-    """At the budget cap every Project-tagged role loses all permissions."""
+    """At the budget cap nothing tagged with the project may keep spending."""
     iam = InMemoryIam(project_roles=["claims-intake", "portfolio-query"])
     engage = EngageKillSwitch(roles=iam, deny=iam)
 

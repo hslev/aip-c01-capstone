@@ -26,7 +26,7 @@ class _DocumentStore:
 
     def __init__(self, bucket: str) -> None:
         self._bucket = bucket
-        self._s3 = boto3.client("s3")
+        self._s3 = boto3.session.Session().client("s3")
 
     def put(self, key: str, body: bytes) -> None:
         self._s3.put_object(Bucket=self._bucket, Key=key, Body=body)
@@ -44,7 +44,7 @@ def test_adapter_client_without_endpoint_setting_talks_to_floci(
 ) -> None:
     """Default boto3 settings plus the harness's env are all Floci needs (#33)."""
     bucket = resource_name
-    boto3.client("s3").create_bucket(Bucket=bucket)
+    boto3.session.Session().client("s3").create_bucket(Bucket=bucket)
     store = _DocumentStore(bucket)
 
     store.put("claim-1.pdf", b"%PDF")
@@ -71,7 +71,7 @@ def test_a_run_with_floci_endpoint_reuses_that_container(floci: str) -> None:
     )
 
     assert run.returncode == 0, run.stdout + run.stderr
-    buckets = boto3.client("s3").list_buckets()["Buckets"]
+    buckets = boto3.session.Session().client("s3").list_buckets()["Buckets"]
     assert any(b["Name"].startswith(f"it-{inner_run}-") for b in buckets)
 
 

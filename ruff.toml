@@ -25,6 +25,13 @@ select = [
 [lint.pydocstyle]
 convention = "google"
 
+[lint.pep8-naming]
+# ADR 0003's error categories, named by meaning without the Error suffix (N818).
+# Leaves still end in Error.
+extend-ignore-names = [
+  "InvalidInput", "NotFound", "Conflict", "Forbidden", "Unavailable", "UpstreamFailed",
+]
+
 [lint.flake8-type-checking]
 # Pydantic reads field annotations at runtime; TC must not move them (#41).
 runtime-evaluated-base-classes = ["pydantic.BaseModel"]

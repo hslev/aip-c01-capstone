@@ -1,0 +1,11 @@
+# Advisories `mise run audit` skips for now. `//:audit` fails on ANY advisory
+# (stricter than #32; see CODING_STANDARDS.md > Security). An advisory that
+# can't be fixed yet gets one entry; the suppression guard fails `check` when an
+# entry lacks a field or has expired. Example:
+#
+# [[ignore]]
+# id = "GHSA-xxxx-xxxx-xxxx"   # the advisory id the tool prints
+# tool = "uv"                  # uv | bun
+# reason = "no fixed release yet; the vulnerable API is never called"
+# expires = 2027-03-31
+ignore = []

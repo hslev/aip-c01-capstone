@@ -1,0 +1,3 @@
+why = "tofu validate rejects references to resources that don't exist"
+task = "//infra:validate"
+rule = "Reference to undeclared resource"

@@ -12,28 +12,29 @@ While it runs, the guard denies EVERY Project-tagged role in the account (that
 is the real mechanism); the reset at the end lifts it again, also on failure.
 """
 
-import json
 import os
 import secrets
 import time
 from dataclasses import dataclass
-from typing import TYPE_CHECKING, cast
+from typing import TYPE_CHECKING
 
 import boto3
 import pytest
 
-from cost_guard.entrypoints.reset_cli import LambdaInvoker, request_reset
+from cost_guard.entrypoints.reset_cli import request_reset
+
+from .iam_roles import create_role, is_denied
 
 if TYPE_CHECKING:
     from collections.abc import Iterator
 
     from types_boto3_iam import IAMClient
+    from types_boto3_lambda import LambdaClient
 
 pytestmark = [pytest.mark.cloud, pytest.mark.timeout(600)]
 
 PROJECT = os.environ.get("COST_GUARD_TEST_PROJECT", "aip-c01-capstone")
 ENVIRONMENT = os.environ.get("COST_GUARD_TEST_ENVIRONMENT", "dev")
-DENY_POLICY = "cost-guard-deny-all"
 # Budget data and SNS -> Lambda are asynchronous; IAM listing is eventually
 # consistent, so the alarm is re-sent until the deny shows up.
 ENGAGE_DEADLINE_S = 300
@@ -61,9 +62,8 @@ def deployed() -> Deployed:
     )
 
 
-def _lambda() -> LambdaInvoker:
-    # No Lambda type stubs are installed; the real client has this invoke().
-    return cast("LambdaInvoker", boto3.session.Session().client("lambda"))
+def _lambda() -> LambdaClient:
+    return boto3.session.Session().client("lambda")
 
 
 @pytest.fixture
@@ -71,24 +71,11 @@ def throwaway_role(deployed: Deployed) -> Iterator[str]:
     """A Project-tagged role that only this run uses; reset and deleted afterwards."""
     iam: IAMClient = boto3.session.Session().client("iam")
     name = f"{PROJECT}-{ENVIRONMENT}-cloudtest-{secrets.token_hex(3)}"
-    trust = {
-        "Version": "2012-10-17",
-        "Statement": [
-            {
-                "Effect": "Allow",
-                "Principal": {"Service": "lambda.amazonaws.com"},
-                "Action": "sts:AssumeRole",
-            }
-        ],
-    }
-    iam.create_role(
-        RoleName=name,
-        AssumeRolePolicyDocument=json.dumps(trust),
-        Description="cost-guard cloud test; safe to delete",
-        Tags=[
-            {"Key": "Project", "Value": PROJECT},
-            {"Key": "CostGuardCloudTest", "Value": "true"},
-        ],
+    create_role(
+        iam,
+        name,
+        tags={"Project": PROJECT, "CostGuardCloudTest": "true"},
+        description="cost-guard cloud test; safe to delete",
     )
     try:
         yield name
@@ -98,10 +85,6 @@ def throwaway_role(deployed: Deployed) -> Iterator[str]:
         for policy in iam.list_role_policies(RoleName=name)["PolicyNames"]:
             iam.delete_role_policy(RoleName=name, PolicyName=policy)
         iam.delete_role(RoleName=name)
-
-
-def _is_denied(iam: IAMClient, role: str) -> bool:
-    return DENY_POLICY in iam.list_role_policies(RoleName=role)["PolicyNames"]
 
 
 def test_budget_alarm_denies_tagged_roles_until_reset(
@@ -114,7 +97,7 @@ def test_budget_alarm_denies_tagged_roles_until_reset(
 
     deadline = time.monotonic() + ENGAGE_DEADLINE_S
     next_publish = 0.0
-    while not _is_denied(iam, throwaway_role):
+    while not is_denied(iam, throwaway_role):
         assert time.monotonic() < deadline, (
             f"no deny on {throwaway_role} after {ENGAGE_DEADLINE_S} s"
         )
@@ -130,4 +113,4 @@ def test_budget_alarm_denies_tagged_roles_until_reset(
     result = request_reset(_lambda(), deployed.function_name)
 
     assert throwaway_role in result["changed"]
-    assert not _is_denied(iam, throwaway_role)
+    assert not is_denied(iam, throwaway_role)

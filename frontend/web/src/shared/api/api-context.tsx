@@ -1,18 +1,22 @@
 import { createContext, type ReactNode, useContext } from "react";
 
-import type { Api } from "./api";
+// Each feature declares its own api type in its `api/` layer and gets a
+// provider and hook for it here, so shared/ never needs to know a feature.
+// The real api is injected in production, a fake in tests and demo mode.
+export function createApiContext<T>(feature: string) {
+  const ApiContext = createContext<T | null>(null);
 
-const ApiContext = createContext<Api | null>(null);
-
-// Injects the api: the real one in production, a fake in tests and demo mode.
-export function ApiProvider({ api, children }: { api: Api; children: ReactNode }) {
-  return <ApiContext value={api}>{children}</ApiContext>;
-}
-
-export function useApi(): Api {
-  const api = useContext(ApiContext);
-  if (api === null) {
-    throw new Error("useApi needs an <ApiProvider> above it");
+  function ApiProvider({ api, children }: { api: T; children: ReactNode }) {
+    return <ApiContext value={api}>{children}</ApiContext>;
   }
-  return api;
+
+  function useApi(): T {
+    const api = useContext(ApiContext);
+    if (api === null) {
+      throw new Error(`the ${feature} api needs its provider above it`);
+    }
+    return api;
+  }
+
+  return { ApiProvider, useApi } as const;
 }

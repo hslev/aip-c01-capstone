@@ -92,3 +92,17 @@ run "function_role_is_its_own_and_carries_the_given_policy" {
     error_message = "The function must run as its own role, which carries the caller's scoped policy."
   }
 }
+
+run "log_retention_stays_30_days_whatever_the_caller_asks" {
+  command = plan
+
+  # #42: 30-day logs are a project rule, not a per-function choice.
+  variables {
+    settings = { log_retention_days = 1 }
+  }
+
+  assert {
+    condition     = aws_cloudwatch_log_group.this.retention_in_days == 30
+    error_message = "Callers must not be able to change the 30-day log retention."
+  }
+}

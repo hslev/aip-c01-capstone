@@ -1,0 +1,25 @@
+#:schema https://fnox.jdx.dev/schema.json
+# Local secrets (#42 story 68). No value lives in this file or an env export:
+# mise's `[secrets.fnox]` (root mise.toml) asks fnox for a key only when a task
+# that lists it in `secrets = [...]` starts, and passes it to that task alone.
+#
+# Profiles (mise picks one: `plain` by default, `aws-ps` under MISE_ENV=dev):
+# - plain: Floci-tier dummies. Not secrets; they keep the same task working
+#   offline. Tests never need fnox: the root conftest.py sets its own dummies.
+# - aws-ps: the real dev account's SSM Parameter Store, read with the owner's
+#   SSO credentials (`aws sso login` first).
+#
+# No task needs a secret yet. To add one, e.g. a model API key:
+#   [profiles.plain.secrets]
+#   EXAMPLE_API_KEY = { provider = "dummies", value = "dummy" }
+#   [profiles.aws-ps.secrets]
+#   EXAMPLE_API_KEY = { provider = "ps", value = "example-api-key" }
+# then grant it on the one task that reads it: `secrets = ["EXAMPLE_API_KEY"]`.
+
+[profiles.plain.providers.dummies]
+type = "plain"
+
+[profiles.aws-ps.providers.ps]
+type = "aws-ps"
+region = "us-east-1"
+prefix = "/aip-c01-capstone/dev/"
