@@ -3,7 +3,7 @@
 import zipfile
 from typing import TYPE_CHECKING
 
-from repo_checks.deployable_zip import zip_problems
+from repo_checks.deployable_zip import install_closure, zip_problems
 
 if TYPE_CHECKING:
     from pathlib import Path
@@ -38,3 +38,35 @@ def test_plain_packages_and_relative_pth_are_fine(tmp_path: Path) -> None:
     path = _zip(tmp_path, {"cost_guard/__init__.py": "", "extra.pth": "vendored\n"})
 
     assert zip_problems(path) == []
+
+
+def _member(root: Path) -> Path:
+    """A one-module workspace member; returns its module file."""
+    src = root / "member" / "src" / "zipmember"
+    src.mkdir(parents=True)
+    (root / "member" / "pyproject.toml").write_text(
+        '[project]\nname = "zipmember"\nversion = "0.1.0"\n'
+        '[build-system]\nrequires = ["uv_build>=0.13,<0.15"]\n'
+        'build-backend = "uv_build"\n'
+    )
+    return src / "__init__.py"
+
+
+def test_a_source_edit_reaches_the_next_build(tmp_path: Path) -> None:
+    """The build rebuilds a local member's wheel: uv keys it on pyproject.toml (#63).
+
+    The stale wheel deployed pre-#63 code onto #63's narrower IAM rights.
+    """
+    requirements = tmp_path / "requirements.txt"
+    requirements.write_text("./member\n")
+    module = _member(tmp_path)
+    module.write_text("VERSION = 1\n")
+    install_closure(requirements, tmp_path / "first", root=tmp_path)
+
+    # Only the source changes, as in a normal code edit.
+    module.write_text("VERSION = 2\n")
+    install_closure(requirements, tmp_path / "second", root=tmp_path)
+
+    assert (tmp_path / "second" / "zipmember" / "__init__.py").read_text() == (
+        "VERSION = 2\n"
+    )

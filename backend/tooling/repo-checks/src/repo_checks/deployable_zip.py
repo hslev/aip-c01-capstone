@@ -13,7 +13,9 @@ The recipe, each step with its why:
    export is already the full, locked closure; the Lambda platform and Python
    are forced, and third-party packages come as wheels only (``--only-binary``
    per name, since the workspace members are local source trees that must be
-   built), so nothing native is compiled for the build machine.
+   built), so nothing native is compiled for the build machine. The members are
+   rebuilt every time (``--refresh-package``): uv's cached wheel of a member
+   only changes with its ``pyproject.toml``, not its source.
 3. Zip deterministically (fixed timestamps, sorted), so an unchanged package
    gives the same ``source_code_hash`` and IaC sees no diff. uv's ``.lock`` and
    bytecode caches are left out.
@@ -90,12 +92,14 @@ def build(package_dir: Path) -> Path:
         requirements = Path(tmp) / "requirements.txt"
         _export_closure(name, requirements)
         target = Path(tmp) / "lambda"
-        _install(requirements, target, *_LAMBDA_TARGET, *_wheels_only(requirements))
+        install_closure(
+            requirements, target, *_LAMBDA_TARGET, *_wheels_only(requirements)
+        )
         _write_zip(target, zip_path)
         if problems := zip_problems(zip_path):
             sys.exit(f"{zip_path}:\n  " + "\n  ".join(problems))
         host = Path(tmp) / "host"
-        _install(requirements, host)
+        install_closure(requirements, host)
         _smoke_import(host, handlers)
     return zip_path
 
@@ -108,13 +112,31 @@ def _export_closure(name: str, requirements: Path) -> None:
     )  # fmt: skip
 
 
-def _install(requirements: Path, target: Path, *platform: str) -> None:
+def install_closure(
+    requirements: Path, target: Path, *platform: str, root: Path | None = None
+) -> None:
+    """Install the exported closure in ``requirements`` into ``target``.
+
+    ``root`` is where the export's member paths start (the monorepo root).
+    """
+    root = root or repo_root()
     _run(
         "uv", "pip", "install", "--quiet", "--no-deps", "--no-installer-metadata",
         "--no-compile-bytecode", *platform, "--target", str(target),
-        "--requirements", str(requirements),
-        cwd=repo_root(),
+        "--requirements", str(requirements), *_rebuild_members(requirements, root),
+        cwd=root,
     )  # fmt: skip
+
+
+def _rebuild_members(requirements: Path, root: Path) -> list[str]:
+    # uv keys a local member's cached wheel on its pyproject.toml, so a source
+    # edit alone would ship the old wheel (#63): rebuild every member.
+    flags: list[str] = []
+    for line in requirements.read_text().splitlines():
+        if line.startswith("."):
+            pyproject = tomllib.loads((root / line / "pyproject.toml").read_text())
+            flags += ["--refresh-package", str(pyproject["project"]["name"])]
+    return flags
 
 
 def _wheels_only(requirements: Path) -> list[str]:
