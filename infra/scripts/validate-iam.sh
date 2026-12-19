@@ -90,6 +90,14 @@ rc=0
 out=$(validator check-no-new-access --config "$config" --template-path "$plan_json" --region "$region" \
   --reference-policy "$reference" --reference-policy-type identity --treat-findings-as-non-blocking) || rc=$?
 printf '%s\n' "$out"
+# AWS refuses to analyse a Deny-only policy (the cost-guard deny, #63): it can
+# grant nothing, so that refusal is no new access and is dropped by its message.
+if jq -e 'has("BlockingFindings")' <<<"$out" >/dev/null 2>&1; then
+  out=$(jq '.BlockingFindings |= map(select(
+    ((.code | endswith("CheckNoNewAccessInvalidParameterException"))
+      and .message == $deny_only) | not))' \
+    --arg deny_only "You must include at least one allow statement for analysis." <<<"$out")
+fi
 findings=$(finding_lines "$out")
 summary "### IAM Access Analyzer: check-no-new-access (advisory)" "" '```' "${findings:-no new access beyond the reference}" '```'
 # --treat-findings-as-non-blocking still files them as blocking and exits 2,
