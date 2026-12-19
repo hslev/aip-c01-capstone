@@ -8,6 +8,7 @@ OpenTofu for every AWS resource: one state per `stacks/<stack>/`, reusable conce
 - Run gates with `mise run //infra:<task>`; new stacks and modules are found automatically.
 - New stateful resource: `prevent_destroy`, and its address in the stack's `tests/destroy_guard/must_survive.txt`.
 - New provider: rerun `tofu providers lock -platform=darwin_arm64 -platform=linux_amd64` in the stack, or `validate` fails on the read-only lockfile.
+- First apply of `bootstrap` to a new account (or re-checking it): `mise run //infra:bootstrap:dev`, a human-only wizard (#57).
 - Real applies need `MISE_ENV=dev` (sets `TF_VAR_environment` and a separate `TF_DATA_DIR`).
 - A module with its own `tests/` needs its own `.terraform.lock.hcl` (same two platforms).
 - Plan/apply `bootstrap` only after `mise run //backend/tooling/cost-guard:build` (the Lambda zip). A new resource kind also needs read rights in `ci_policies.tf` (`ci_infra_read`) and write rights in `ci_apply`.

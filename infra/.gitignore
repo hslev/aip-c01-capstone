@@ -4,3 +4,9 @@
 *.tfstate
 *.tfstate.*
 *.tfplan
+
+# The owner's dev values and the bootstrap runbook's temporary files (#57):
+# scripts/bootstrap-dev.sh writes them; they never belong in the public repo.
+.env.dev.local
+mise.*.local.toml
+stacks/*/backend_override.tf

@@ -5,11 +5,11 @@
 [env]
 TF_VAR_environment = "dev"
 TF_DATA_DIR = ".terraform-dev"
-# TF_VAR_aws_account_id (12 digits, not a secret) is set by the first apply
-# (#57); until then plan/apply stop with "No value for required variable".
-# Same for TF_VAR_sso_permission_set_name (the owner's Identity Center
-# permission set; it keeps state bucket access) and TF_VAR_budget_alert_email
-# (budget, anomaly and kill-switch emails).
+# TF_VAR_aws_account_id, TF_VAR_sso_permission_set_name (the owner's Identity
+# Center permission set; it keeps state bucket access), TF_VAR_budget_alert_email
+# and AWS_PROFILE are personal, so they live in the gitignored .env.dev.local,
+# loaded by the gitignored mise.dev.local.toml. `mise run //infra:bootstrap:dev`
+# writes both; without them plan/apply stop with "No value for required variable".
 
 # Secrets granted to infra tasks come from the real account under this env.
 [secrets.fnox]
