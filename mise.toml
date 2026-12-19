@@ -240,8 +240,9 @@ exec docker compose -f compose.floci.yaml --profile pins pull --quiet
 
 [tasks.gen]
 description = "Regenerate every committed generated artefact (each package's `gen`)"
-# Package scope only: `//...:gen` would match this task and recurse.
-run = "mise run '//backend/...:gen'"
+# Per-area patterns: `//...:gen` would match this task and recurse. Contracts
+# first: the frontend client is generated from their OpenAPI document.
+run = "mise run '//backend/...:gen' && mise run '//frontend/...:gen'"
 
 [tasks.gen-check]
 description = "Fail if a committed generated file differs from what `gen` produces (#41)"
@@ -250,11 +251,11 @@ description = "Fail if a committed generated file differs from what `gen` produc
 # also catches an uncommitted hand edit (which `gen` would silently overwrite)
 # and doesn't fail on freshly regenerated files that aren't committed yet.
 # A new `gen` task adds its output paths to GEN_PATHS.
-env = { GEN_PATHS = "backend/shared/contracts/schemas" }
+env = { GEN_PATHS = "backend/shared/contracts/schemas frontend/api-client/src/generated" }
 run = '''
 snapshot() { find $GEN_PATHS -type f 2>/dev/null | LC_ALL=C sort | xargs shasum; }
 before="$(snapshot)"
-mise run '//backend/...:gen'
+mise run gen
 after="$(snapshot)"
 if [ "$before" != "$after" ]; then
   echo "gen-check: generated files are out of date; run 'mise run gen' and commit:" >&2

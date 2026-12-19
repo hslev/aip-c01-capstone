@@ -27,6 +27,7 @@
       "cn": "0.5.2",
       "dependency-cruiser": "18.9.1",
       "lucide-react": "1.90.0",
+      "orval": "8.53.0",
       "oxfmt": "0.82.0",
       "oxlint": "1.97.0",
       "oxlint-tsgolint": "7.0.2009",
