@@ -230,3 +230,14 @@ run "anomaly_monitor_arn_must_name_an_anomaly_monitor" {
 
   expect_failures = [var.anomaly_monitor_arn]
 }
+
+run "anomaly_monitor_arn_must_belong_to_the_target_account" {
+  command = plan
+
+  # Another account's monitor: the subscription would watch the wrong bill.
+  variables {
+    anomaly_monitor_arn = "arn:aws:ce::210987654321:anomalymonitor/00000000-0000-0000-0000-000000000000"
+  }
+
+  expect_failures = [var.anomaly_monitor_arn]
+}

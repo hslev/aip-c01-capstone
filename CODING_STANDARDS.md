@@ -179,7 +179,7 @@ Each rule below is a dependency-cruiser rule in `frontend/web/.dependency-cruise
 - Third-party modules are wrapped in one of our modules and pinned to an exact version.
   *Why:* the community modules don't cover our services, and a floating version changes infra silently. [review]
 - A PR that can change `bootstrap` is planned in CI with the read-only plan role, and the IAM Access Analyzer gate runs on the plan JSON: a planted `iam:PassRole`-on-`*` policy must be blocked first (self-test), then `ERROR`/`SECURITY_WARNING` findings fail, and `check-no-new-access` against `infra/policies/iam-reference.json` is advisory. The apply on `main` runs the same gate before it applies.
-  *Why:* an over-broad policy is caught before it exists, and a dead gate fails loudly instead of passing everything (#61). [tool: `//infra:validate-iam` in the `plan` and `apply` workflows]
+  *Why:* an over-broad policy is caught before it exists, and a dead gate fails loudly instead of passing everything (#61). [tool: `//infra:validate-iam` in the `plan` and `apply` workflows, CI only (real AWS); not in `check`, see Testing]
 - The gate can't see two kinds of policy, so review them: a policy whose JSON is unknown at plan time (it references a resource created in the same plan), and every `aws_lambda_permission` (upstream builds its Resource as an ARN with no partition, region or account, so the vendored config leaves it out).
   *Why:* the tool skips unknown values silently; a passing gate says nothing about them. [review]
 - `tf-policy-validator` is pinned to an upstream commit (0.0.9 crashes on identity reference policies) and its config is vendored as `infra/policies/iam-validator.yaml` with its changes listed at the top. Move back to a PyPI pin with the first release after 0.0.9, and re-copy the config whenever the pin moves.
@@ -188,7 +188,7 @@ Each rule below is a dependency-cruiser rule in `frontend/web/.dependency-cruise
 ## Security
 
 - No secret is ever committed; Betterleaks fails on any finding, at any confidence.
-  *Why:* the repo is private with no GHAS, so there is no push protection behind us (#32). [tool: Betterleaks in `check` (`//:scan-secrets`) and prek; full history in CI]
+  *Why:* the repo is public, so a committed secret is exposed at once, and there is no GHAS push protection behind us (#32). [tool: Betterleaks in `check` (`//:scan-secrets`) and prek; full history in CI]
 - No private key and no file over 500 KiB is committed.
   *Why:* obvious mistakes are cheapest to stop before the commit exists. [tool: prek builtins `detect-private-key`, `check-added-large-files`]
 - GitHub workflows pass zizmor offline; medium severity and up fails.
@@ -224,7 +224,7 @@ Each rule below is a dependency-cruiser rule in `frontend/web/.dependency-cruise
   *Why:* a unit test must never reach real AWS. [tool: root `conftest.py` credential guard]
 - `domain` + `application` keep ≥ 95 % branch coverage per package at `unit`.
   *Why:* the functional core is where behaviour lives. [tool: `mise run :coverage`]
-- Tool rules without a fixture of their own: the import-linter contracts "Sibling modules form no cycles", "capstone_platform never imports contracts", "Deployable entrypoints sit above their core", "Tooling packages are independent", "Contexts and deployables never import tooling", "claimgen never imports contracts" and `unmatched_ignore_imports_alerting` share the gate ten import-linter fixtures prove; tflint's naming and typed-variable rules share the tflint fixture; Ruff `TID251` (mock, Powertools tracing), `PGH` and `RUF100` share the Ruff fixtures; the uv/mise `config_roots` glob, `[monorepo.task_defaults]`, bunfig `exact`/`minimumReleaseAge`, `check-added-large-files`, `tofu init -lockfile=readonly` and `gh actions-lock --verify` would need a network registry, a second repo layout or CI to plant.
+- Tool rules without a fixture of their own: the import-linter contracts "Sibling modules form no cycles", "capstone_platform never imports contracts", "Deployable entrypoints sit above their core", "Tooling packages are independent", "Contexts and deployables never import tooling", "claimgen never imports contracts" and `unmatched_ignore_imports_alerting` share the gate ten import-linter fixtures prove; tflint's naming and typed-variable rules share the tflint fixture; Ruff `TID251` (mock, Powertools tracing), `PGH` and `RUF100` share the Ruff fixtures; the uv/mise `config_roots` glob, `[monorepo.task_defaults]`, bunfig `exact`/`minimumReleaseAge`, `check-added-large-files`, `tofu init -lockfile=readonly` and `gh actions-lock --verify` would need a network registry, a second repo layout or CI to plant. `//infra:validate-iam` needs real AWS, so it is not in `check`; instead it self-tests on every run against its own planted policy (`infra/policies/planted/`) and fails if that isn't blocked.
   *Why:* a fixture per rule is the goal; where one would only re-prove the same tool run, or needs the network, we say so instead of claiming it. [review]
 
 ## Contracts

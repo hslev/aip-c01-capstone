@@ -175,7 +175,7 @@ def _audit_problems(path: Path, today: dt.date) -> _Problems:
                 "suppression-no-rule: each ignore needs an `id` and a "
                 "`tool` (uv, bun or iam-validator)",
             )
-        elif entry["tool"] == "iam-validator" and not _policy_addresses(entry):
+        elif entry["tool"] == "iam-validator" and not _has_policy_addresses(entry):
             yield (
                 number,
                 "suppression-no-rule: an iam-validator ignore needs `resources`, "
@@ -190,7 +190,7 @@ def _audit_problems(path: Path, today: dt.date) -> _Problems:
             yield number, f"suppression-expired: expired on {expires}; fix or renew"
 
 
-def _policy_addresses(entry: dict[str, object]) -> bool:
+def _has_policy_addresses(entry: dict[str, object]) -> bool:
     resources = entry.get("resources")
     return (
         isinstance(resources, list)

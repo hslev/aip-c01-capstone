@@ -26,13 +26,19 @@ reference=policies/iam-reference.json
 validator() { uv run --frozen --all-packages tf-policy-validator "$@"; }
 config=policies/iam-validator.yaml
 summary() { if [[ -n "${GITHUB_STEP_SUMMARY:-}" ]]; then printf '%s\n' "$@" >> "$GITHUB_STEP_SUMMARY"; fi; }
-# Finding codes per type, e.g. "SECURITY_WARNING PASS_ROLE_WITH_STAR_IN_RESOURCE".
-codes() { jq -r '(.BlockingFindings // []) + (.NonBlockingFindings // []) | .[] | "\(.findingType) \(.code) (\(.policyName))"' <<<"$1" 2>/dev/null || true; }
+# One line per finding, e.g. "SECURITY_WARNING PASS_ROLE_WITH_STAR_IN_RESOURCE
+# (aws_iam_role_policy.x)"; FINDING_LINE is the jq format both lists use.
+FINDING_LINE='"\(.findingType) \(.code) (\(.policyName))"'
+finding_lines() { jq -r "(.BlockingFindings // []) + (.NonBlockingFindings // []) | .[] | $FINDING_LINE" <<<"$1" 2>/dev/null || true; }
+# validate_plan PLAN_JSON: ERROR and SECURITY_WARNING findings block.
+validate_plan() {
+  validator validate --config "$config" --template-path "$1" --region "$region" \
+    --treat-finding-type-as-blocking ERROR,SECURITY_WARNING
+}
 
 echo "== self-test: the planted policy must be blocked"
 rc=0
-out=$(validator validate --config "$config" --template-path "$planted" --region "$region" \
-  --treat-finding-type-as-blocking ERROR,SECURITY_WARNING) || rc=$?
+out=$(validate_plan "$planted") || rc=$?
 if (( rc == 0 )) || [[ "$out" != *PASS_ROLE_WITH_STAR_IN_RESOURCE* ]]; then
   printf '%s\n' "$out" >&2
   echo "validate-iam: the planted iam:PassRole-on-* policy was not blocked; the gate is broken" >&2
@@ -42,8 +48,7 @@ echo "ok: blocked (PASS_ROLE_WITH_STAR_IN_RESOURCE)"
 
 echo "== validate $plan_json (ERROR, SECURITY_WARNING block)"
 rc=0
-out=$(validator validate --config "$config" --template-path "$plan_json" --region "$region" \
-  --treat-finding-type-as-blocking ERROR,SECURITY_WARNING) || rc=$?
+out=$(validate_plan "$plan_json") || rc=$?
 printf '%s\n' "$out"
 summary "### IAM Access Analyzer: validate" ""
 if ! jq -e 'has("BlockingFindings")' <<<"$out" >/dev/null 2>&1; then
@@ -59,17 +64,17 @@ out=$(jq --argjson ign "$ignores" '
   def accepted: . as $f | any($ign[]; .code == $f.code and .policyName == $f.policyName);
   .AcceptedFindings = [.BlockingFindings[] | select(accepted)]
   | .BlockingFindings = [.BlockingFindings[] | select(accepted | not)]' <<<"$out")
-accepted=$(jq -r '.AcceptedFindings[] | "\(.findingType) \(.code) (\(.policyName))"' <<<"$out")
+accepted=$(jq -r ".AcceptedFindings[] | $FINDING_LINE" <<<"$out")
 if [[ -n "$accepted" ]]; then
   echo "accepted (audit-ignores.toml):"
   printf '  %s\n' "${accepted//$'\n'/$'\n'  }"
 fi
 if [[ $(jq '.BlockingFindings | length' <<<"$out") != 0 ]]; then
-  summary "**Blocked.** Findings:" "" '```' "$(codes "$out")" '```'
+  summary "**Blocked.** Findings:" "" '```' "$(finding_lines "$out")" '```'
   echo "validate-iam: blocking findings above" >&2
   exit 2
 fi
-findings=$(codes "$out")
+findings=$(finding_lines "$out")
 summary "Passed (no ERROR or SECURITY_WARNING)." "" "${findings:+Non-blocking: }" '```' "${findings:-none}" '```' \
   ${accepted:+"Accepted in audit-ignores.toml:" '```' "$accepted" '```'}
 
@@ -78,7 +83,7 @@ rc=0
 out=$(validator check-no-new-access --config "$config" --template-path "$plan_json" --region "$region" \
   --reference-policy "$reference" --reference-policy-type identity --treat-findings-as-non-blocking) || rc=$?
 printf '%s\n' "$out"
-findings=$(codes "$out")
+findings=$(finding_lines "$out")
 summary "### IAM Access Analyzer: check-no-new-access (advisory)" "" '```' "${findings:-no new access beyond the reference}" '```'
 # --treat-findings-as-non-blocking still files them as blocking and exits 2,
 # so only output that isn't a findings report means the check failed to run.

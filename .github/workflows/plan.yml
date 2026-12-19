@@ -10,6 +10,8 @@ on:
     paths:
       - "infra/**"
       - "backend/tooling/cost-guard/**"
+      # cost-guard bundles capstone-platform: a change there changes the zip.
+      - "backend/shared/platform/**"
       - "pyproject.toml"
       - "uv.lock"
       - "mise.toml"

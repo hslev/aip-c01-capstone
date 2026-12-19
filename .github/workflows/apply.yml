@@ -11,6 +11,8 @@ on:
     paths:
       - "infra/**"
       - "backend/tooling/cost-guard/**"
+      # cost-guard bundles capstone-platform: a change there changes the zip.
+      - "backend/shared/platform/**"
       - "pyproject.toml"
       - "uv.lock"
       - "mise.toml"
@@ -37,11 +39,6 @@ jobs:
     permissions:
       contents: read
       id-token: write
-    env:
-      TF_VAR_aws_account_id: ${{ secrets.AWS_ACCOUNT_ID }}
-      TF_VAR_budget_alert_email: ${{ secrets.BUDGET_ALERT_EMAIL }}
-      TF_VAR_sso_permission_set_name: ${{ vars.SSO_PERMISSION_SET_NAME }}
-      TF_VAR_anomaly_monitor_arn: ${{ vars.ANOMALY_MONITOR_ARN }}
     steps:
       - uses: actions/checkout@v7.0.1
         with:
@@ -57,6 +54,13 @@ jobs:
           aws-region: us-east-1
           mask-aws-account-id: true
       - name: tofu plan
+        # Secrets reach only this step, not the third-party actions; the
+        # apply below runs the saved plan.
+        env:
+          TF_VAR_aws_account_id: ${{ secrets.AWS_ACCOUNT_ID }}
+          TF_VAR_budget_alert_email: ${{ secrets.BUDGET_ALERT_EMAIL }}
+          TF_VAR_sso_permission_set_name: ${{ vars.SSO_PERMISSION_SET_NAME }}
+          TF_VAR_anomaly_monitor_arn: ${{ vars.ANOMALY_MONITOR_ARN }}
         run: mise run //infra:plan
       - name: IAM policy gate
         run: mise run //infra:validate-iam

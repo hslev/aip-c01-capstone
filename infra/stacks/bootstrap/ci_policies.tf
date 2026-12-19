@@ -14,11 +14,12 @@ locals {
   github_oidc_arn   = "arn:aws:iam::${var.aws_account_id}:oidc-provider/${local.github_oidc_host}"
 
   # Spending cap (budget.tf, cost_guard.tf).
-  budget_arns            = "arn:aws:budgets::${var.aws_account_id}:budget/${local.name_prefix}-*"
-  anomaly_arns           = ["arn:aws:ce::${var.aws_account_id}:anomalymonitor/*", "arn:aws:ce::${var.aws_account_id}:anomalysubscription/*"]
-  project_topic_arns     = "arn:aws:sns:${local.account_arn_part}:${local.name_prefix}-*"
-  project_function_arns  = "arn:aws:lambda:${local.account_arn_part}:function:${local.name_prefix}-*"
-  function_log_group_arn = "arn:aws:logs:${local.account_arn_part}:log-group:/aws/lambda/${local.name_prefix}-*"
+  budget_arns               = "arn:aws:budgets::${var.aws_account_id}:budget/${local.name_prefix}-*"
+  anomaly_subscription_arns = "arn:aws:ce::${var.aws_account_id}:anomalysubscription/*"
+  anomaly_arns              = ["arn:aws:ce::${var.aws_account_id}:anomalymonitor/*", local.anomaly_subscription_arns]
+  project_topic_arns        = "arn:aws:sns:${local.account_arn_part}:${local.name_prefix}-*"
+  project_function_arns     = "arn:aws:lambda:${local.account_arn_part}:function:${local.name_prefix}-*"
+  function_log_group_arn    = "arn:aws:logs:${local.account_arn_part}:log-group:/aws/lambda/${local.name_prefix}-*"
 
   # What `tofu plan` needs to refresh the bootstrap stack, and the IAM policy
   # gate that runs on its plan JSON. Shared by plan and apply.
@@ -263,7 +264,7 @@ data "aws_iam_policy_document" "ci_apply" {
       "ce:UntagResource",
       "ce:UpdateAnomalySubscription",
     ]
-    resources = ["arn:aws:ce::${var.aws_account_id}:anomalysubscription/*"]
+    resources = [local.anomaly_subscription_arns]
   }
 
   statement {

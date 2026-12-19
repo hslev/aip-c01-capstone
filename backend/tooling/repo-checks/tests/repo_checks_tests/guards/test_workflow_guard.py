@@ -220,3 +220,26 @@ jobs:
     assert workflow_violations(tmp_path) == [
         ".github/workflows/wf.yml: workflow-apply-off-main: job `apply`"
     ]
+
+
+def test_an_environment_chosen_by_expression_is_not_trusted_with_aws(
+    tmp_path: Path,
+) -> None:
+    """An expression could pick dev-apply at run time, so it never counts."""
+    _workflow(
+        tmp_path,
+        """
+on: pull_request
+jobs:
+  apply:
+    runs-on: ubuntu-latest
+    environment: ${{ 'dev-apply' }}
+    permissions:
+      id-token: write
+    steps: [{run: "true"}]
+""",
+    )
+
+    assert workflow_violations(tmp_path) == [
+        ".github/workflows/wf.yml: workflow-aws-outside-environment: job `apply`"
+    ]

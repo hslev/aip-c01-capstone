@@ -74,6 +74,11 @@ variable "anomaly_monitor_arn" {
     condition     = can(regex("^arn:aws:ce::[0-9]{12}:anomalymonitor/[0-9a-f-]+$", var.anomaly_monitor_arn))
     error_message = "anomaly_monitor_arn must be an anomaly monitor ARN (arn:aws:ce::<account>:anomalymonitor/<id>)."
   }
+
+  validation {
+    condition     = try(split(":", var.anomaly_monitor_arn)[4], "") == var.aws_account_id
+    error_message = "anomaly_monitor_arn must be a monitor in aws_account_id, the account this stack applies to."
+  }
 }
 
 variable "cost_guard_zip" {
