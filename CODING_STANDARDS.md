@@ -4,10 +4,10 @@ The rules every change is held to. `/code-review` and implementing agents read t
 
 **Rule format:** one line stating the rule, then one line of *why*, then a tag:
 
-- `[tool: <gate>]`: `mise run check` fails when the rule is broken. Each tool-enforced rule has a planted-violation fixture under `backend/tooling/repo-checks/planted/`.
+- `[tool: <gate>]`: `mise run check` fails when the rule is broken. Each gate has at least one planted-violation fixture under `backend/tooling/repo-checks/planted/`; Testing lists the rules that have none of their own, and why.
 - `[review]`: tools can't check it; `/code-review` does.
 
-Named fallback tools (what to switch to if a pick fails us) are listed per area, never configured.
+Named fallback tools (what to switch to if a pick fails us) are listed once, under Review-only rules > Named fallbacks, never configured.
 
 ## Structure
 
@@ -17,6 +17,12 @@ Named fallback tools (what to switch to if a pick fails us) are listed per area,
   *Why:* no shared kernel; `platform` would shadow the standard library module. [review]
 - A context `core` has exactly the layers `domain`, `application`, `adapters`; entrypoints live in deployable packages.
   *Why:* see `docs/adr/0001-repo-structure-by-language-with-context-deployables.md`. [tool: import-linter `exhaustive` layers]
+- One deployable package per distinct dependency set, not one per Lambda.
+  *Why:* each zip holds only its own dependency closure. [review]
+- Every package answers to the shared task names `fmt`, `lint`, `typecheck`, `test`, `build`, `check`; a package's `mise.toml` only lists the tasks that apply to it.
+  *Why:* `mise run --affected //...:<task>` works the same everywhere. [tool: `[monorepo.task_defaults]`]
+- Repo-wide gates sit in the root `mise.toml`: `lint-root` (Ruff and ty over root-level files such as `conftest.py`, which no package covers) and `root-config`, a no-op every project `check` depends on, so a root-file change re-runs every `check` under `--affected`.
+  *Why:* root files sit outside every package, and mise's `--affected` doesn't fan a root change out on its own. [tool: `lint-root` in `check`; `root-config`: review]
 
 ### Import boundaries (Python)
 
@@ -34,7 +40,7 @@ Each rule below is an import-linter contract in the root `pyproject.toml`, named
   *Why:* a cycle means two modules are really one; split or merge them. [tool: import-linter]
 - "Domain stays free of I/O and framework libraries": `domain` never imports `boto3`, `botocore`, `pydantic`, `strands` or `aws_lambda_powertools`; "Application layer does not use pydantic".
   *Why:* the domain is pure and synchronous; validation libraries belong at the edges. [tool: import-linter]
-- "Only adapters and entrypoints import contracts and capstone_platform"; "Shared packages never import a context"; "capstone_platform never imports contracts".
+- "Only adapters and entrypoints import contracts and capstone_platform"; "Shared packages never import a context or tooling"; "capstone_platform never imports contracts".
   *Why:* published language and technical helpers stay at the edges and never grow domain knowledge. [tool: import-linter]
 - "Deployable entrypoints sit above their core"; "Deployables call application, never domain": deployables sit in a layer above their context's `core` as independent siblings and never import `<ctx>.domain` directly (a tooling deployable such as `cost_guard` carries its own core, with `entrypoints` on top); each new deployable adds itself to `root_packages` and those contracts (recipe in the root `pyproject.toml`).
   *Why:* entrypoints call use cases, so domain changes don't ripple into handlers. [tool: import-linter]
@@ -42,11 +48,6 @@ Each rule below is an import-linter contract in the root `pyproject.toml`, named
   *Why:* evals measure what is deployed (black-box), and claimgen's Source Record stays its own model. [tool: import-linter]
 - No baseline: `ignore_imports` starts empty, each entry carries an inline comment saying why, and `unmatched_ignore_imports_alerting = "error"` fails stale entries.
   *Why:* exceptions stay visible and die with the code that needed them. [tool: import-linter]
-
-- One deployable package per distinct dependency set, not one per Lambda.
-  *Why:* each zip holds only its own dependency closure. [review]
-- Every package answers to the shared task names `fmt`, `lint`, `typecheck`, `test`, `build`, `check`; a package's `mise.toml` only lists the tasks that apply to it.
-  *Why:* `mise run --affected //...:<task>` works the same everywhere. [tool: `[monorepo.task_defaults]`]
 
 ## Python
 
@@ -68,9 +69,10 @@ Each rule below is an import-linter contract in the root `pyproject.toml`, named
   *Why:* type errors block the build, not just the editor. [tool: ty in `typecheck`, prek, config guard]
 - Every inline suppression names its rule, a reason and an expiry date: `# noqa: S603 -- <why> (expires YYYY-MM-DD)`, same for `# ty: ignore[<rule>]`. It is valid through that date. Blanket `# noqa`/`# type: ignore` are banned.
   *Why:* exceptions can't become permanent; renewing one is a visible decision. [tool: suppression guard, Ruff `PGH`, `RUF100`]
-- Every tool is pinned to an exact version in `mise.toml` or `uv.lock`.
-  *Why:* local machines and CI run the same binaries. [review]
-- Fallback if ty fails us: Pyrefly. [review]
+- Every tool is pinned to an exact version: binaries in `mise.toml`; Ruff and ty in the root uv `dev` group (`uv.lock`), run through `uv run`, and bumped together by one Dependabot group.
+  *Why:* local machines, CI and the editor run the same versions, and a Ruff bump that changes a rule lands with the ty bump it was tested with. [review]
+- Error category classes keep ADR 0003's names (`InvalidInput`, `NotFound`, `Conflict`, `Forbidden`, `Unavailable`, `UpstreamFailed`) without an `Error` suffix; every leaf and context base ends in `Error`. The six names are Ruff `N818`'s `extend-ignore-names`, nothing else is.
+  *Why:* callers and Step Functions match on the category names, which read as outcomes. [tool: Ruff `N818`, config guard]
 
 ## TypeScript
 
@@ -102,6 +104,18 @@ Each rule below is an import-linter contract in the root `pyproject.toml`, named
   *Why:* the React Compiler memoizes automatically. [review]
 - No `React.FC`; type props on the function parameter.
   *Why:* plain functions are simpler to read and type. [review]
+- Code shared by two or more deployables (generated clients, contract types) lives in a bun workspace package such as `frontend/api-client`; everything else is a folder module in `web`.
+  *Why:* packages cost config; folders are enough inside one app (#28 §8). [review]
+- Branded IDs and discriminated unions over loose strings; a branded ID comes from a Zod schema's `.brand<"ClaimId">()`, never an `as` cast.
+  *Why:* passing a `PolicyId` where a `ClaimId` is expected becomes a compile error, mirroring the Python `NewType`s. [review]
+- Exact versions only, pinned through the root `package.json` catalog; one committed `bun.lock`; packages younger than 7 days aren't installed; install scripts run only for packages in the reviewed `trustedDependencies` allowlist.
+  *Why:* reproducible installs, and a window for malicious releases to be caught before we take them. [tool: `bunfig.toml` `exact`, `minimumReleaseAge`; `bun install --frozen-lockfile` in `check`]
+- Tests import nothing from `mock`, `jest` or `vi` in `bun:test`; a feature's fake implements its api type.
+  *Why:* mocks assert on calls, fakes on behaviour (#33). [tool: Oxlint `no-restricted-imports`]
+- `check` builds the production bundle and runs the faked Playwright journeys on it under the production CSP (`frontend/web/security-headers.json`); a journey fails on any `securitypolicyviolation` event or a serious/critical axe finding.
+  *Why:* the CSP and basic accessibility are tested, not hoped for, and only the built bundle shows what the CSP will block. [tool: `build`, `test:e2e` in `check`]
+- Each package's `tsconfig.json` maps its own `@/*` to its `src/`; routes are code-based (`createRoute` in `router.tsx`), not file-based; shadcn's theme variables live in `src/styles/app.css`.
+  *Why:* a per-package alias keeps `@/` meaning "this package" in a workspace; code routes need no generator or plugin; the theme stays in one stylesheet the CSP allows. [review]
 
 ### Import boundaries (TypeScript)
 
@@ -111,20 +125,14 @@ Each rule below is a dependency-cruiser rule in `frontend/web/.dependency-cruise
   *Why:* callers depend on the interface, so the implementation can change freely. [tool: dependency-cruiser]
 - "features-independent": feature folders (every top-level `src/` folder except `shared/` and `styles/`) never import each other; "shared-not-to-features": `shared/` never imports a feature.
   *Why:* contexts stay independent in the UI too; shared code can't grow feature knowledge. [tool: dependency-cruiser]
-- "layers-ui-state-api": inside a feature, `ui/` → `state/` or `hooks/` → `api/`; never upward, and `ui/` never skips to `api/`. "only-api-imports-api-client": only `api/` imports `@capstone/api-client` (generated clients, contract types).
+- "layers-ui-state-api": inside a feature, `ui/` → `state/` or `hooks/` → `api/`; never upward, and `ui/` never skips to `api/` (a test in `ui/` reaches the fake through the feature's `index.ts`). A feature's `api/` declares its api type and gets its provider and hook from `@/shared/api`'s `createApiContext`. "only-api-imports-api-client": only `api/` imports `@capstone/api-client` (generated clients, contract types).
   *Why:* server data flows through TanStack Query hooks, and API responses are parsed in one layer. [tool: dependency-cruiser]
 - "no-runtime-cycle": no import cycles, except through `import type`.
   *Why:* a runtime cycle means two modules are really one; type imports are erased. [tool: dependency-cruiser]
+- "not-to-unresolvable": every import resolves.
+  *Why:* an import that doesn't resolve is invisible to every other rule. [tool: dependency-cruiser]
 - The gate fails if depcruise cruised 0 modules. depcruise needs a TypeScript compiler with a JS API (it supports `<7` and `>=7.1`): root `package.json` `packageExtensions` gives it `typescript@6.0.3`, since the workspace's TS 7.0 has none.
   *Why:* without a compiler depcruise skips every `.ts` file and passes vacuously. [tool: `depcruise` task]
-- Code shared by two or more deployables (generated clients, contract types) lives in a bun workspace package such as `frontend/api-client`; everything else is a folder module in `web`.
-  *Why:* packages cost config; folders are enough inside one app (#28 §8). [review]
-- Branded IDs (`type ClaimId = string & { __brand: "ClaimId" }`) and discriminated unions over loose strings.
-  *Why:* passing a `PolicyId` where a `ClaimId` is expected becomes a compile error. [review]
-- Exact versions only, pinned through the root `package.json` catalog; one committed `bun.lock`; packages younger than 7 days aren't installed; install scripts run only for packages in the reviewed `trustedDependencies` allowlist.
-  *Why:* reproducible installs, and a window for malicious releases to be caught before we take them. [tool: `bunfig.toml` `exact`, `minimumReleaseAge`; `bun install --frozen-lockfile` in `check`]
-
-Named fallbacks: Biome (lint and format), Valibot (if Zod's bundle size hurts).
 
 ## IaC
 
@@ -136,8 +144,8 @@ Named fallbacks: Biome (lint and format), Valibot (if Zod's bundle size hurts).
   *Why:* the same provider build runs locally and in CI; bumps are deliberate. [tool: `tofu init -lockfile=readonly` in `//infra:validate`]
 - Code passes `tofu fmt -check`, `tofu validate` and tflint (`recommended` + `tflint-ruleset-aws`).
   *Why:* one style; catches invalid references and AWS-specific mistakes before plan. [tool: `//infra:lint`, `//infra:validate`, prek]
-- No HIGH or CRITICAL trivy finding; a suppression is `#trivy:ignore:<id>:exp:<yyyy-mm-dd>` plus a reason.
-  *Why:* misconfigurations block merge, and exceptions expire. [tool: `//infra:scan`; reason and expiry: review until the suppression config guard lands]
+- No HIGH or CRITICAL trivy finding; a suppression is `#trivy:ignore:<id> -- <why> (expires YYYY-MM-DD)` on the line above the resource.
+  *Why:* misconfigurations block merge, and exceptions expire. [tool: `//infra:scan`, suppression guard]
 - Modules never call modules; only stacks compose modules.
   *Why:* keeps the module tree flat and each module a leaf. [tool: `opa_deny_module_call_in_module`]
 - Stacks never use `terraform_remote_state` or look up OpenTofu-managed resources by name or tag; a producer writes SSM parameters under `/<project>/<env>/<stack>/<key>` and consumers read its data-only `<stack>-contract` module.
@@ -164,10 +172,12 @@ Named fallbacks: Biome (lint and format), Valibot (if Zod's bundle size hurts).
   *Why:* a bad plan must not delete data or state. [tool: `assert-prevent-destroy.sh` in `//infra:test`]
 - Every stack has `tofu test` files under `tests/` using `mock_provider` and `command = plan`; they assert the security properties the stack exists for.
   *Why:* properties are checked offline, without credentials. [tool: `//infra:test`]
+- Each module's `README.md` carries a terraform-docs section (inputs, outputs, resources) between its markers; run `mise run //infra:docs` after changing a module's interface.
+  *Why:* the README is the module's interface for humans, so it must match the code. [tool: `scripts/module-docs.sh --check` in `//infra:lint`]
+- The cost guard marks every role it denies with the tag `CostGuardDenied=true` next to the `cost-guard-deny-all` inline policy; the apply role is explicitly denied changing either. Never delete them by hand: `cost-guard reset` releases them.
+  *Why:* IAM has no condition key for an inline policy's name, so the tag is what lets a Deny protect the kill switch from a compromised deploy. [tool: `bootstrap` `tofu test`]
 - Third-party modules are wrapped in one of our modules and pinned to an exact version.
   *Why:* the community modules don't cover our services, and a floating version changes infra silently. [review]
-
-Named fallback: an allowlist script over `source =` lines if tflint-ruleset-opa (experimental) breaks.
 
 ## Security
 
@@ -187,38 +197,41 @@ Named fallback: an allowlist script over `source =` lines if tflint-ruleset-opa 
   *Why:* the release age must not block a patch for a known vulnerability. [review]
 - `UV_MALWARE_CHECK=1` stays set in `mise.toml`; it is never bypassed with `UV_MALWARE_CHECK=0`.
   *Why:* uv checks OSV's malicious-package feed before installing. [review]
-- Thresholds: secrets, any finding fails. SCA (`uv audit`, `bun audit`): any advisory with a fix fails at every severity, one without a fix fails at HIGH/CRITICAL. Until the tools expose fix + severity together, `//:audit` fails on any advisory. Trivy config: HIGH/CRITICAL. IAM validator: `ERROR`, `SECURITY_WARNING`. zizmor: medium and up. Ruff `S`: blocking, `S101` allowed in tests only.
+- Thresholds: secrets, any finding fails. SCA (`uv audit`, `bun audit` in `//:audit`): any advisory fails, at every severity, fixed or not (stricter than #32, since the tools don't report fix and severity together). Trivy config: HIGH/CRITICAL. IAM validator: `ERROR`, `SECURITY_WARNING`. zizmor: medium and up. Ruff `S`: blocking, `S101` allowed in tests only.
   *Why:* each gate fails on exit code, since there is no SARIF view (#32). [tool: each gate's own flags]
-- Suppressions are inline only, never a baseline file. Each names its rule and ends with `# why: <one-line reason>; expires: YYYY-MM-DD`, e.g. `x = f()  # noqa: S603  # why: fixed argv, no shell; expires: 2027-03-31`. Betterleaks uses its own marker on the line, `# betterleaks:allow`, plus the same `why`/`expires` tail.
-  *Why:* an exception without a reason and an end date becomes permanent. [tool: suppression-expiry config guard, once added; until then review]
+- Every exception uses one tail, `-- <why> (expires YYYY-MM-DD)`, valid through that date: inline `noqa`/`ty: ignore` (Python), `trivy:ignore:<id>` (IaC) and `oxlint-disable*` (TypeScript), each naming its rule. Baseline files (`.trivyignore`, `.gitleaksignore`, `.betterleaksignore`, ...) are banned. An advisory that can't be fixed yet is an `audit-ignores.toml` entry with `id`, `tool`, `reason` and `expires`. A quarantined test's skip reason (pytest) or the `// quarantine:` comment above its `test.skip` (bun) reads `quarantine: <issue URL> -- <why> (expires YYYY-MM-DD)`.
+  *Why:* an exception without a reason and an end date becomes permanent. [tool: suppression guard in `check`; Betterleaks' inline `betterleaks:allow` takes the same tail, review]
 - Trivy is installed as a pinned binary through mise, never through `trivy-action`.
   *Why:* `trivy-action` tags were hijacked (CVE-2026-33634). [review]
-- Named fallbacks, not configured: Gitleaks (for Betterleaks), pip-audit (for `uv audit`).
-  *Why:* both picks are new; the fallbacks are the mature tools they replace. [review]
 
 ## Testing
 
 - A gate counts only once a planted-violation fixture proves it fails and names the rule.
   *Why:* a gate that can't fail is decoration. [tool: `repo-checks` planted-violation suite]
-- Unmarked tests are `unit` (1 s, loopback only); any other test carries exactly one of `integration`, `cloud`, `eval`.
-  *Why:* `mise run test` / `test:cloud` select tiers by marker, so a test's tier must be unambiguous. [tool: root `conftest.py`, `--strict-markers`]
+- Unmarked tests are `unit` (1 s, loopback only); any other test carries exactly one of `integration`, `cloud`, `eval`. The root `mise run test` runs every package's `unit` + `integration` tests and `//infra:test`; `mise run test:cloud` runs the `cloud` tier.
+  *Why:* tasks select tiers by marker, so a test's tier must be unambiguous. [tool: root `conftest.py`, `--strict-markers`]
+- Per-test timeouts: `unit` 1 s, or 30 s when it uses the moto server fixture (importing moto and building botocore clients takes seconds under a parallel `check`); `integration` 60 s, `cloud` 300 s, `eval` 900 s. A test that needs more sets `pytest.mark.timeout(n)` with a comment saying why; an explicit timeout wins over its tier's.
+  *Why:* a hung test fails fast, and every slow one is visible. [tool: root `conftest.py`, `pytest-timeout`]
 - Outside `cloud`, tests see only dummy AWS credentials and a local endpoint; adapter tests use the `moto` fixture, never `mock_aws` patching.
   *Why:* a unit test must never reach real AWS. [tool: root `conftest.py` credential guard]
 - `domain` + `application` keep ≥ 95 % branch coverage per package at `unit`.
   *Why:* the functional core is where behaviour lives. [tool: `mise run :coverage`]
+- Tool rules without a fixture of their own: the import-linter contracts "Sibling modules form no cycles", "capstone_platform never imports contracts", "Deployable entrypoints sit above their core", "Tooling packages are independent", "Contexts and deployables never import tooling", "claimgen never imports contracts" and `unmatched_ignore_imports_alerting` share the gate ten import-linter fixtures prove; tflint's naming and typed-variable rules share the tflint fixture; Ruff `TID251` (mock, Powertools tracing), `PGH` and `RUF100` share the Ruff fixtures; the uv/mise `config_roots` glob, `[monorepo.task_defaults]`, bunfig `exact`/`minimumReleaseAge`, `check-added-large-files`, `tofu init -lockfile=readonly` and `gh actions-lock --verify` would need a network registry, a second repo layout or CI to plant.
+  *Why:* a fixture per rule is the goal; where one would only re-prove the same tool run, or needs the network, we say so instead of claiming it. [review]
 
 ## Contracts
 
 - Every event model is listed in `contracts.EVENT_SCHEMAS`, and its validation-mode JSON Schema equals its serialization-mode one.
   *Why:* the registry is what `gen` exports, and types like `Decimal` export differently per mode, so the schema would lie. [tool: contracts test `test_validation_schema_equals_serialization_schema`]
 - Every generated artefact is committed and has a mise `gen` task; never hand-edit one.
-  *Why:* reviewers and consumers read the committed file, so it must match its source. [tool: `//:gen-check` in `check`]
+  *Why:* reviewers and consumers read the committed file, so it must match its source. [tool: `//:gen-check`, run from the `contracts` and `api-client` `check`s: it hashes every file under `GEN_PATHS`, runs `mise run gen` (Pydantic event schemas, then Orval's Zod clients once the OpenAPI document exists) and fails if any hash changed, which also catches an uncommitted hand edit]
 - Within a version, event schema changes are additive only (new optional fields).
   *Why:* context stacks deploy independently, so a removed or narrowed field breaks a consumer silently. [tool: `//:compat-check` (oasdiff `--fail-on WARN` vs the merge-base), CI only]
 
 ## Cost
 
-<!-- Filled by the cost and review-rules tickets. -->
+- The `bootstrap` stack keeps a monthly AWS Budget ($30) that emails at 50 % and 80 % actual and 100 % forecast, a Cost Anomaly Detection subscription by service, and at 100 % actual triggers `cost-guard`, which denies every project role except the deploy roles and itself.
+  *Why:* a learning account has no other spend control, and budget data lags by hours, so the cap acts on its own. [tool: `bootstrap` `tofu test` `spending_cap`]
 
 ## Review-only rules
 
@@ -256,7 +269,7 @@ Rules no tool can check, grouped by area. `/code-review` holds every change to t
 
 ### Python: models, errors and composition
 
-- `domain` and `application` types are `@dataclass(frozen=True, slots=True, kw_only=True)`.
+- `domain` and `application` types are `@dataclass(frozen=True, slots=True, kw_only=True)`; exceptions are the one exception (see leaf errors below).
   *Why:* immutable, cheap and unambiguous at the call site. [review]
 - Use cases take a command dataclass and return a result dataclass; conversion happens only in entrypoints (model → command) and adapters (wire ↔ domain).
   *Why:* the core never sees wire shapes. [review]
@@ -278,8 +291,8 @@ Rules no tool can check, grouped by area. `/code-review` holds every change to t
   *Why:* state machines `Retry`/`Catch` on stable names (ADR 0003). [review]
 - Strands `@tool`s catch the context base error and return a structured result (`Forbidden` is never retried by rephrasing); unexpected exceptions propagate.
   *Why:* the model can recover from expected failures but must not paper over bugs. [review]
-- Leaf errors are `@dataclass` exceptions with typed fields, and their message is built from those fields and carries IDs only.
-  *Why:* messages end up in logs, which must hold no PII or document content. [review]
+- Errors, in every layer, are `@dataclass(kw_only=True)` exceptions (never frozen or slotted) with typed fields; a leaf's message is built from those fields and carries IDs only.
+  *Why:* messages end up in logs, which must hold no PII or document content; `contextlib` and `asyncio` assign `__traceback__`, which a frozen dataclass refuses. [review]
 - Each deployable has one hand-written `compose(settings) -> UseCases` in `entrypoints`, run once per cold start; no DI container.
   *Why:* wiring stays explicit, greppable and testable. [review]
 - A use case is a frozen dataclass whose fields are its ports, with `async def __call__(cmd)`.
@@ -310,18 +323,6 @@ Rules no tool can check, grouped by area. `/code-review` holds every change to t
 
 ### TypeScript
 
-- Shapes are declared with `type`, not `interface`.
-  *Why:* one way to declare shapes, and `interface` silently merges same-named declarations. [review]
-- Variants are discriminated unions, and `switch`es end in a `satisfies never` exhaustiveness check.
-  *Why:* adding a variant turns every unhandled place into a compile error. [review]
-- IDs are branded types (`type ClaimId = string & { __brand: "ClaimId" }`).
-  *Why:* mirrors the Python `NewType`s, so passing a `PolicyId` as a `ClaimId` fails to compile. [review]
-- Filenames are kebab-case.
-  *Why:* matches shadcn's generated files and is safe on case-insensitive filesystems. [review]
-- No `React.FC`: props are typed on the function parameter.
-  *Why:* plain functions are simpler to read and type. [review]
-- No manual `useMemo`/`useCallback` unless a profile shows the need.
-  *Why:* the React Compiler memoizes, and hand-written memoization is noise that goes stale. [review]
 - TanStack Query is the one cache for server data; no global store unless a real need appears.
   *Why:* most "global state" here is server data, which Query already owns. [review]
 - API responses are parsed with the generated Zod schemas in the `api` layer, never cast.
@@ -332,10 +333,8 @@ Rules no tool can check, grouped by area. `/code-review` holds every change to t
   *Why:* the UI handles failures by category, and one route crashing doesn't blank the app. [review]
 - Runtime config comes only from `/config.json`, parsed with Zod at startup, and holds public identifiers only.
   *Why:* one build artefact deploys to every environment, with values flowing from OpenTofu. [review]
-- shadcn components in `shared/ui/` are our code: where they trip a rule, add a narrow per-folder override with a reason, never scattered inline disables.
-  *Why:* we edit these components anyway, and unchecked code is where bugs hide. [review]
-- Model output renders as plain text by default; markdown only where a feature needs it, via `react-markdown` without `rehype-raw`.
-  *Why:* model output is untrusted and may carry injected HTML. [review]
+- Model output renders only through `@/shared/model-output`, as sanitised markdown (`react-markdown` without `rehype-raw`, so raw HTML stays text).
+  *Why:* model output is untrusted and may carry injected HTML; one renderer means one place to get it right. [review]
 - Rendered model output has images disabled, `https:`-only links with `rel="noopener noreferrer"` and `target="_blank"`, and code blocks as plain text.
   *Why:* a prompt-injected image URL leaks data the moment it renders. [review]
 - Every model-output renderer has a hostile-output component test (script tags, `javascript:` links, image beacons).
@@ -344,8 +343,6 @@ Rules no tool can check, grouped by area. `/code-review` holds every change to t
   *Why:* tokens never touch persistent JS-readable storage. [review]
 - The build emits no inline scripts or styles, and every new UI dependency is checked for injected `<style>` tags or `eval`.
   *Why:* the strict CSP forbids both. [review]
-- Faked Playwright journeys run on the production build under the production CSP (`frontend/web/security-headers.json`) and fail on any `securitypolicyviolation` event or a serious/critical axe finding.
-  *Why:* the CSP and basic accessibility are tested, not hoped for. [tool: `test:e2e` in `check`]
 
 ### Security
 
@@ -355,13 +352,13 @@ Rules no tool can check, grouped by area. `/code-review` holds every change to t
   *Why:* an allowlist can't leak free text, document content, prompts or completions. [review]
 - The Powertools Logger has a redacting formatter; GenAI content capture is off in OTel, Strands and AgentCore; Bedrock model-invocation logging is off.
   *Why:* backstops for the allowlist, because prompts and completions hold document content. [review]
-- CloudWatch log groups have a fixed 30-day retention.
-  *Why:* bounded exposure and bounded cost. [review]
+- CloudWatch log groups have a fixed 30-day retention; `python-lambda` takes no retention input.
+  *Why:* bounded exposure and bounded cost. [review; `python-lambda` `tofu test`]
 - One IAM role per Lambda, agent and state machine, defined in the concept module that owns the resource.
   *Why:* least privilege per principal, reviewed next to what it grants. [review]
 - IAM policies are written only as `aws_iam_policy_document`, with no AWS managed policies and logs access scoped to the function's own log group.
   *Why:* managed policies grant far more than we need. [review]
-- No `*` in IAM actions; a `*` resource only where the service supports nothing narrower, with a comment saying why.
+- No `*` in IAM actions, except in `Deny` statements (a broader deny is safer) and in KMS key policies, where the key's own account-root statement takes `kms:*`; a `*` resource only where the service supports nothing narrower, with a comment saying why.
   *Why:* wildcards hide privilege growth. [review]
 - Every `iam:PassRole` is constrained by `iam:PassedToService`; no permission boundaries.
   *Why:* `PassRole` is a privilege-escalation path. [review]
@@ -369,8 +366,8 @@ Rules no tool can check, grouped by area. `/code-review` holds every change to t
   *Why:* state files and plans are readable, and SSM standard tier costs $0. [review]
 - Secrets are fetched at cold start through Powertools Parameters, never from environment variables; no `.env` files.
   *Why:* environment variables show up in consoles, logs and crash dumps. [review]
-- Locally, only mise tasks that declare `secrets = [...]` receive secrets; `mise exec` and `mise env` never expose them.
-  *Why:* a secret reaches only the task that needs it. [review]
+- Locally, secrets come from fnox (`fnox.toml`): the `plain` profile holds Floci-tier dummies, and `MISE_ENV=dev` switches to `aws-ps` (the dev account's SSM Parameter Store). Only mise tasks that declare `secrets = [...]` receive them; `mise exec` and `mise env` never expose them.
+  *Why:* a secret reaches only the task that needs it, and no value sits in a file or a shell export. [review]
 - Every boundary validates: API Gateway request validator and body-size limit, Pydantic `extra="forbid"`, presigned POST size and content-type conditions, magic bytes and page count before BDA, consumed events in the anti-corruption adapter.
   *Why:* each boundary trusts nothing from the one before. [review]
 - Document-derived text goes to models as delimited data, never as instructions, and model output is parsed into a schema before anything acts on it.
@@ -381,7 +378,7 @@ Rules no tool can check, grouped by area. `/code-review` holds every change to t
   *Why:* see `docs/adr/0004-guardrails-on-document-derived-text-with-a-switch.md`. [review]
 - Only the document-derived call site's `guardrail` switch can be `off`; "off" is an explicit value, and each bypassed call emits `guardrail_bypassed`.
   *Why:* user input is always guarded, and a bypass is always visible (ADR 0004). [review]
-- Encryption uses AWS-managed or AWS-owned keys unless a service or decision requires a customer-managed key.
+- Encryption uses AWS-managed or AWS-owned keys unless a service or decision requires a customer-managed key. Current ones: the budget alert topic's key (AWS Budgets can't publish to a topic encrypted with `aws/sns`) and the state bucket's key.
   *Why:* customer-managed keys cost money and add key-policy surface. [review]
 - No VPC for Lambdas or agents; Aurora has no public endpoint and is reached only through the Data API.
   *Why:* a NAT Gateway breaks the budget (`docs/adr/0005-no-vpc-aurora-through-the-data-api-only.md`). [review]
@@ -392,10 +389,10 @@ Rules no tool can check, grouped by area. `/code-review` holds every change to t
   *Why:* tests written afterwards test the implementation, not the behaviour. [review]
 - Trophy shape: most tests are use-case tests built from in-memory fakes; direct domain tests only where logic is dense; entrypoint tests only check mapping.
   *Why:* use-case tests survive refactoring and still run the real domain. [review]
-- Tests go through the public interface only; a colocated `_internal/test_*.py` is rare and carries a one-line why.
-  *Why:* refactoring `_internal/` should never change a test. [review]
-- Fakes over mocks: an allowlisted `unittest.mock` or `mock.module` use carries an inline justification and only covers a third-party edge no fake can.
-  *Why:* mocks assert on calls, fakes on behaviour. [review; tool: Oxlint `no-restricted-imports` bans `mock`/`jest`/`vi` from `bun:test`]
+- Fakes over mocks: an allowlisted `unittest.mock`, botocore `Stubber` or `mock.module` use carries an inline justification and only covers a third-party edge no fake can.
+  *Why:* mocks assert on calls, fakes on behaviour. [review]
+- Every test has a one- or two-line docstring saying what it is *for* (the behaviour or risk it guards), never its name reworded.
+  *Why:* the name says what happens; the docstring says why a reader should care if it fails. [review]
 - Each port has one abstract contract suite, covering its error categories, parametrised over the in-memory fake and the real adapter.
   *Why:* it proves the fake behaves like the real thing. [review]
 - Test data comes from each context's `builders` module of plain functions with valid defaults and keyword overrides; no factory_boy or polyfactory.
@@ -408,13 +405,13 @@ Rules no tool can check, grouped by area. `/code-review` holds every change to t
   *Why:* behaviour, not class structure, organises tests. [review]
 - Every `# pragma: no cover` carries an inline why.
   *Why:* the coverage gate is honest only if its exclusions are justified. [review]
-- No automatic retries: a flaky test is fixed, or quarantined with an issue link and an expiry.
+- No automatic retries: a flaky test is fixed, or quarantined (format under Security).
   *Why:* retries hide real races. [review]
 - No session-scoped async fixtures; shared expensive resources (Floci, the moto server) are sync fixtures.
   *Why:* test loops are function-scoped, so a session-scoped async fixture would cross loops. [review]
 - `cloud` tests assert structure and contract, never generated content, and use the cheapest model or configuration that exercises the path.
   *Why:* quality belongs to evals, and `cloud` runs cost money. [review]
-- Frontend tests inject an in-memory fake `api` through a React context provider; no MSW.
+- Frontend tests inject an in-memory fake `api` (e.g. `createFakeClaimsApi`) through the feature's provider, rendered with `web/test/render.tsx`; no MSW.
   *Why:* the same fake backs component tests, faked Playwright journeys and demo mode. [review]
 
 ### Contracts and events
@@ -447,6 +444,7 @@ Rules no tool can check, grouped by area. `/code-review` holds every change to t
 
 What we switch to if a pick fails us. These are listed here, never configured.
 
-- ty → Pyrefly. Oxlint and Oxfmt → Biome. happy-dom → vitest browser mode. Zod → Valibot (if bundle size hurts).
-- Betterleaks → Gitleaks. `uv audit` → pip-audit. fnox → a mise task running `aws ssm get-parameter --with-decryption`.
-- tflint-ruleset-opa direction rules → an allowlist script over `source =` lines.
+- ty → Pyrefly; Oxlint and Oxfmt → Biome; Betterleaks → Gitleaks; `uv audit` → pip-audit; tflint-ruleset-opa direction rules → an allowlist script over `source =` lines.
+  *Why:* each pick is young (ty, Oxfmt, Betterleaks, `uv audit`) or experimental (the OPA ruleset); the fallback is the mature tool, or the plain script, it replaced.
+- happy-dom → vitest browser mode; Zod → Valibot; fnox → a mise task running `aws ssm get-parameter --with-decryption`.
+  *Why:* happy-dom may miss a browser behaviour a test needs; Valibot only if Zod's bundle size hurts; fnox is the newest link in the secrets path.

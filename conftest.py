@@ -160,6 +160,8 @@ def moto_server(pytestconfig: pytest.Config) -> str:
     inside the last test's timeout, which may be a 1 s unit test.
     """
     # Imported here so test runs that never touch moto don't pay for Flask.
+    # The expiry (here and in `floci`) is when we plan to be on Python 3.15,
+    # whose `lazy import` (PEP 810) replaces these function-scoped imports.
     from moto.server import ThreadedMotoServer  # noqa: PLC0415 -- keep Flask off runs that never use moto (expires 2027-06-30)
 
     server = ThreadedMotoServer(ip_address="127.0.0.1", port=0, verbose=False)
