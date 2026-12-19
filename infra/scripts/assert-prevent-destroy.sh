@@ -25,7 +25,10 @@ cp -R "$infra" "$scratch/infra"
 cd "$scratch/infra/${stack#"$infra"/}"
 
 # tofu test exits 0 even when its cleanup fails, so judge by the output.
-output="$(tofu test -no-color -test-directory=tests/destroy_guard 2>&1 || true)"
+# tofu test loads tests/terraform.tfvars only for tests/ itself.
+shared=()
+[[ -f tests/terraform.tfvars ]] && shared=(-var-file=tests/terraform.tfvars)
+output="$(tofu test -no-color -test-directory=tests/destroy_guard ${shared[@]+"${shared[@]}"} 2>&1 || true)"
 
 missing=0
 for address in "$@"; do

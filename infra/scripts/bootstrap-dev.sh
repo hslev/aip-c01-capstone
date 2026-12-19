@@ -237,7 +237,28 @@ ACCEPTANCE_OK=1
 TF_VAR_sso_permission_set_name=""
 TF_VAR_aws_account_id=""
 TF_VAR_budget_alert_email=""
+# Read only through OWNER_VALUES and CI_INPUTS (${!name}).
+# shellcheck disable=SC2034
 TF_VAR_anomaly_monitor_arn=""
+# The owner's values, kept in $ENV_FILE and passed to tofu by mise.
+OWNER_VALUES=(TF_VAR_aws_account_id TF_VAR_sso_permission_set_name TF_VAR_budget_alert_email TF_VAR_anomaly_monitor_arn AWS_PROFILE)
+# How CI's plan/apply jobs get them (#61): "<value> <secret|variable> <GitHub name>".
+# The public log masks secrets, so the account ID and email are secrets.
+CI_INPUTS=(
+  "TF_VAR_aws_account_id secret AWS_ACCOUNT_ID"
+  "TF_VAR_budget_alert_email secret BUDGET_ALERT_EMAIL"
+  "TF_VAR_sso_permission_set_name variable SSO_PERMISSION_SET_NAME"
+  "TF_VAR_anomaly_monitor_arn variable ANOMALY_MONITOR_ARN"
+)
+# ci_inputs KIND: the GitHub names of that kind, e.g. "AWS_ACCOUNT_ID, BUDGET_ALERT_EMAIL".
+ci_inputs() {
+  local input value kind name names=()
+  for input in "${CI_INPUTS[@]}"; do
+    read -r value kind name <<<"$input"
+    [[ "$kind" == "$1" ]] && names+=("$name")
+  done
+  local IFS=,; printf '%s' "${names[*]}" | sed 's/,/, /g'
+}
 
 # tofu in the stack, under MISE_ENV=dev: picks up TF_VAR_environment, the
 # .terraform-dev data dir and the owner's values from $LOCAL_MISE.
@@ -358,10 +379,11 @@ if [[ -z "$monitor_arns" || "$monitor_arns" == "None" ]]; then
 fi
 [[ "$monitor_arns" != *[[:space:]]* ]] || die "More than one per-service monitor found ($monitor_arns); AWS allows one, so check the console."
 write_env TF_VAR_anomaly_monitor_arn "$monitor_arns"
-seen=$(cd "$STACK" && MISE_ENV=dev mise env --json | jq -r '[.TF_VAR_aws_account_id, .TF_VAR_sso_permission_set_name, .TF_VAR_budget_alert_email, .TF_VAR_anomaly_monitor_arn, .AWS_PROFILE] | map(. // "") | join("|")')
-[[ "$seen" == "$TF_VAR_aws_account_id|$TF_VAR_sso_permission_set_name|$TF_VAR_budget_alert_email|$TF_VAR_anomaly_monitor_arn|$AWS_PROFILE" ]] \
-  || die "mise in $STACK doesn't see the values from $ENV_FILE (check $LOCAL_MISE)."
-ok "mise passes all five values to tofu under MISE_ENV=dev"
+for key in "${OWNER_VALUES[@]}"; do
+  seen=$(cd "$STACK" && MISE_ENV=dev mise env --json | jq -r --arg k "$key" '.[$k] // ""')
+  [[ "$seen" == "${!key}" ]] || die "mise in $STACK doesn't see $key from $ENV_FILE (check $LOCAL_MISE)."
+done
+ok "mise passes all ${#OWNER_VALUES[@]} values to tofu under MISE_ENV=dev"
 pause "Press Enter to continue"
 
 # ── 5 ─────────────────────────────────────────────────────────────────────
@@ -512,17 +534,19 @@ else
     gh variable set AWS_ROLE_ARN --env "$env" --body "$arn" -R "$REPO" >/dev/null
     ok "$env → AWS_ROLE_ARN ($key role)"
     if [[ "$env" != dev-test ]]; then
-      # The plan/apply workflows' TF_VARs (#61). The public log masks secrets,
-      # so the account ID and email are secrets; the rest are variables.
-      printf '%s' "$TF_VAR_aws_account_id" | gh secret set AWS_ACCOUNT_ID --env "$env" -R "$REPO" >/dev/null
-      printf '%s' "$TF_VAR_budget_alert_email" | gh secret set BUDGET_ALERT_EMAIL --env "$env" -R "$REPO" >/dev/null
-      gh variable set SSO_PERMISSION_SET_NAME --env "$env" --body "$TF_VAR_sso_permission_set_name" -R "$REPO" >/dev/null
-      gh variable set ANOMALY_MONITOR_ARN --env "$env" --body "$TF_VAR_anomaly_monitor_arn" -R "$REPO" >/dev/null
-      WRITTEN_SECRET+=("$env/AWS_ACCOUNT_ID" "$env/BUDGET_ALERT_EMAIL")
-      ok "$env → secrets AWS_ACCOUNT_ID, BUDGET_ALERT_EMAIL; variables SSO_PERMISSION_SET_NAME, ANOMALY_MONITOR_ARN"
+      for input in "${CI_INPUTS[@]}"; do
+        read -r value kind name <<<"$input"
+        if [[ "$kind" == secret ]]; then
+          printf '%s' "${!value}" | gh secret set "$name" --env "$env" -R "$REPO" >/dev/null
+          WRITTEN_SECRET+=("$env/$name")
+        else
+          gh variable set "$name" --env "$env" --body "${!value}" -R "$REPO" >/dev/null
+        fi
+      done
+      ok "$env → secrets $(ci_inputs secret); variables $(ci_inputs variable)"
     fi
   done
-  EVIDENCE+=("GitHub environments \`dev-plan\`, \`dev-apply\` (deployments from \`main\` only) and \`dev-test\` exist; each holds its role in the variable \`AWS_ROLE_ARN\`. \`dev-plan\` and \`dev-apply\` also hold the plan inputs: secrets \`AWS_ACCOUNT_ID\`, \`BUDGET_ALERT_EMAIL\`; variables \`SSO_PERMISSION_SET_NAME\`, \`ANOMALY_MONITOR_ARN\`.")
+  EVIDENCE+=("GitHub environments \`dev-plan\`, \`dev-apply\` (deployments from \`main\` only) and \`dev-test\` exist; each holds its role in the variable \`AWS_ROLE_ARN\`. \`dev-plan\` and \`dev-apply\` also hold the plan inputs: secrets $(ci_inputs secret); variables $(ci_inputs variable).")
   open_url "https://github.com/$REPO/settings/environments"
   note "Optional: on dev-apply, add yourself under Required reviewers for a manual gate."
 fi
@@ -542,7 +566,8 @@ else
     for e in "${EVIDENCE[@]}"; do printf -- '- %s\n' "$e"; done
     printf '\nDecisions:\n'
     printf -- '- The owner applies through IAM Identity Center (permission set `%s`), not root.\n' "$TF_VAR_sso_permission_set_name"
-    printf -- '- `TF_VAR_aws_account_id`, `TF_VAR_sso_permission_set_name`, `TF_VAR_budget_alert_email`, `TF_VAR_anomaly_monitor_arn` and `AWS_PROFILE` live in the gitignored `infra/.env.dev.local`, loaded by the gitignored `infra/mise.dev.local.toml` under `MISE_ENV=dev`.\n'
+    printf -- '- %s live in the gitignored `infra/.env.dev.local`, loaded by the gitignored `infra/mise.dev.local.toml` under `MISE_ENV=dev`.\n' \
+      "$(IFS=,; printf '%s' "${OWNER_VALUES[*]}" | sed 's/,/, /g')"
     printf -- "- The anomaly subscription attaches to AWS's own per-service monitor (\`Default-Services-Monitor\`): an account allows only one, and AWS creates it.\n"
     printf -- "- CI reads its role as \`vars.AWS_ROLE_ARN\` from the job's \`dev-*\` environment (#61); the account ID and alert email are environment secrets so the public plan log masks them.\n"
   } > "$body"
