@@ -107,11 +107,18 @@ class ScratchRepo:
         env = {
             key: value
             for key, value in _without_git_context().items()
-            if not key.startswith("MISE_") and key != "VIRTUAL_ENV"
+            if not key.startswith(("MISE_", *_CI_RUNNER_PREFIXES))
+            and key not in {"VIRTUAL_ENV", "CI"}
         }
         env["MISE_TRUSTED_CONFIG_PATHS"] = str(self.path)
         env["MISE_YES"] = "1"
         return env
+
+
+# The GitHub runner's own variables: a scratch run behaves as on a laptop.
+# mise --affected takes its head commit from GITHUB_SHA, which a scratch repo
+# never has, and linters switch to their GitHub annotation output.
+_CI_RUNNER_PREFIXES = ("GITHUB_", "RUNNER_", "ACTIONS_")
 
 
 @contextmanager
