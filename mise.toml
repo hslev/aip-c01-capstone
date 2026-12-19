@@ -16,6 +16,8 @@ zizmor = "1.33.1"
 osv-scanner = "2.7.1"
 opentofu = "1.13.11"
 tflint = "0.66.0"
+# Generated README sections for reusable infra modules (//infra:docs).
+terraform-docs = "0.25.1"
 trivy = "0.77.0"
 # Contract breaking-change check (#41); the aqua: and ubi: backends fail for it.
 "github:oasdiff/oasdiff" = "1.46.0"

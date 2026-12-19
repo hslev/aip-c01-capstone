@@ -1,0 +1,3 @@
+why = "Listed stateful resources must carry prevent_destroy (assert-prevent-destroy.sh)"
+task = "//infra:test"
+rule = "prevent_destroy: FAIL aws_s3_bucket.planted_unguarded"

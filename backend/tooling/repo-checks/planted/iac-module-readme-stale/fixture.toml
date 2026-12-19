@@ -1,0 +1,3 @@
+why = "A reusable module's README documents its real inputs and outputs (terraform-docs)"
+task = "//infra:lint"
+rule = "modules/python-lambda/README.md is stale"

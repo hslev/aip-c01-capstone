@@ -1,0 +1,17 @@
+# terraform-docs for reusable modules only (#42): each modules/<module>/README.md
+# carries a generated inputs/outputs section between the markers below, and
+# `mise run //infra:lint` fails if it is stale. Regenerate: `mise run //infra:docs`.
+formatter: markdown table
+output:
+  file: README.md
+  mode: inject
+sort:
+  enabled: true
+  by: required
+sections:
+  # Versions live in versions.tf and the lockfile; repeating them here would
+  # make every provider bump a README diff.
+  hide: [providers, requirements]
+settings:
+  anchor: false
+  escape: false

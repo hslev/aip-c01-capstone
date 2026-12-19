@@ -13,12 +13,17 @@ TF_INPUT = "0"
 description = "Format all OpenTofu code"
 run = "tofu fmt -recursive"
 
+[tasks.docs]
+description = "Regenerate each module's README inputs/outputs (terraform-docs)"
+run = "scripts/module-docs.sh"
+
 [tasks.lint]
-description = "IaC lint: .tofu ban, tofu fmt -check, tflint (recommended + aws + opa direction rules)"
+description = "IaC lint: .tofu ban, tofu fmt -check, module README drift, tflint (recommended + aws + opa direction rules)"
 run = [
   "mkdir -p \"$TF_PLUGIN_CACHE_DIR\"",
   "scripts/ban-tofu-files.sh",
   "tofu fmt -check -recursive -diff",
+  "scripts/module-docs.sh --check",
   "tflint --init",
   "tflint --recursive --config={{config_root}}/.tflint.hcl --format=compact",
 ]
