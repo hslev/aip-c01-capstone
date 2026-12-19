@@ -18,7 +18,10 @@ dev = [
     "pytest-timeout==2.4.0",
     "pytest-xdist==3.9.0",
     "pyyaml==6.0.4",
+    # Linter and type checker: pinned here only, bumped together (dependabot.yml).
+    "ruff==0.17.7",
     "testcontainers-floci==0.4.0",
+    "ty==1.4.0",
     "types-boto3[iam,lambda]==1.44.23",
 ]
 

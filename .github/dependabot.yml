@@ -10,6 +10,11 @@ updates:
       interval: weekly
     cooldown:
       default-days: 7
+    groups:
+      # One PR for both: a Ruff bump and a ty bump can each need code changes
+      # the other then checks (#31 §9).
+      ruff-and-ty:
+        patterns: ["ruff", "ty"]
 
   - package-ecosystem: bun
     directory: /

@@ -9,8 +9,8 @@ config_roots = ["backend/*/*", "frontend/*", "infra"]
 python = "3.14.11"
 uv = "0.14.0"
 prek = "0.6.1"
-ruff = "0.17.8"
-ty = "1.5.0"
+# Ruff and ty are pinned once, in the uv dev group (uv.lock), and run through
+# `uv run`, so Dependabot bumps them together (#31 §9).
 betterleaks = "2.0.3"
 zizmor = "1.33.1"
 osv-scanner = "2.7.1"
@@ -42,11 +42,14 @@ python.uv_venv_auto = "create|source"
 # overrides what differs.
 [monorepo.task_defaults.fmt]
 description = "Format this package"
-run = "ruff format ."
+run = "uv run --frozen --all-packages ruff format ."
 
 [monorepo.task_defaults.lint]
 description = "Lint this package"
-run = ["ruff check --no-fix .", "ruff format --check ."]
+run = [
+  "uv run --frozen --all-packages ruff check --no-fix .",
+  "uv run --frozen --all-packages ruff format --check .",
+]
 
 [monorepo.task_defaults.test]
 description = "Run this package's unit tests (unmarked), with branch coverage"
@@ -123,8 +126,8 @@ run = "true"
 description = "Ruff + ty over root-level Python files (conftest.py), which sit outside every package"
 # Package lint/typecheck run from their own dirs, so nothing else sees these.
 run = [
-  "ruff check --no-fix ./*.py",
-  "ruff format --check ./*.py",
+  "uv run --frozen --all-packages ruff check --no-fix ./*.py",
+  "uv run --frozen --all-packages ruff format --check ./*.py",
   "uv run --frozen --all-packages ty check ./*.py",
 ]
 
