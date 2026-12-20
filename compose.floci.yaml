@@ -15,7 +15,7 @@ services:
     profiles: [pins]
   ryuk:
     # Testcontainers' reaper: removes per-worker containers after a run.
-    image: testcontainers/ryuk:0.8.1@sha256:bf3f74a47dee0acda89aba4b2fc9c7fdcf994a084db02a2d06566f07baae022e
+    image: testcontainers/ryuk:0.14.0@sha256:7c1a8a9a47c780ed0f983770a662f80deb115d95cce3e2daa3d12115b8cd28f0
     profiles: [pins]
 
   floci:
