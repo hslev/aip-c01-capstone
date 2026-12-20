@@ -1,0 +1,14 @@
+# OpenTofu working dirs (.terraform, per-env .terraform-<env>, .terraform-check)
+# and local state. The provider lock file IS committed.
+.terraform*/
+*.tfstate
+*.tfstate.*
+*.tfplan
+
+# The owner's dev values and the bootstrap runbook's temporary files (#57):
+# scripts/bootstrap-dev.sh writes them; they never belong in the public repo.
+.env.dev.local
+mise.*.local.toml
+stacks/*/backend_override.tf
+# Plan JSON from //infra:plan: holds every planned value, sensitive ones too.
+stacks/*/plan.json

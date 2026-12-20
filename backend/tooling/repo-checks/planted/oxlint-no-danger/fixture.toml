@@ -1,0 +1,3 @@
+why = "Oxlint bans dangerouslySetInnerHTML"
+task = "//frontend/web:lint"
+rule = "no-danger"

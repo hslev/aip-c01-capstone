@@ -1,0 +1,3 @@
+why = "A context stack reads only foundation-contract"
+task = "//infra:lint"
+rule = "opa_deny_context_reads_non_foundation_contract"

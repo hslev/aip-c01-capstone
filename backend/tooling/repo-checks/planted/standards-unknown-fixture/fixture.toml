@@ -1,0 +1,3 @@
+why = "The standards guard fails on a rule naming a fixture that does not exist"
+task = "//:check-standards"
+rule = "standards-unknown-fixture"

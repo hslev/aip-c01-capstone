@@ -1,0 +1,3 @@
+why = "Oxlint bans default exports outside tool config files; named exports only"
+task = "//frontend/web:lint"
+rule = "no-default-export"

@@ -1,0 +1,3 @@
+why = "//infra:test runs every module's tofu tests; a broken promise fails the gate"
+task = "//infra:test"
+rule = "planted_retention_promise"

@@ -1,0 +1,69 @@
+# Frontend gates (#48). Tools come from bun.lock via `bunx --no-install`, so the
+# version is pinned once and never fetched ad hoc. Shared lint config: ../.oxlintrc.json.
+
+[tasks.install]
+description = "Install the bun workspace from bun.lock (a no-op when up to date)"
+# One `bun install` covers the whole workspace. Delegating to api-client's task
+# means a run that needs both packages installs once: two concurrent installs
+# into a fresh tree race on node_modules/.bun (EEXIST). web already depends on
+# api-client, so this adds no --affected selection.
+depends = ["//frontend/api-client:install"]
+
+[tasks.fmt]
+description = "Format with Oxfmt"
+depends = [":install"]
+run = "bunx --no-install oxfmt ."
+
+[tasks.lint]
+description = "Oxlint (type-aware, --deny-warnings) and Oxfmt check"
+depends = [":install"]
+run = [
+  "bunx --no-install oxlint -c ../.oxlintrc.json --type-aware --deny-warnings .",
+  "bunx --no-install oxfmt --check .",
+]
+
+[tasks.typecheck]
+description = "Type-check with TypeScript 7 tsc"
+depends = [":install"]
+run = "bunx --no-install tsc -p ."
+
+[tasks.build]
+description = "Build the app to static files in dist/"
+depends = [":install"]
+run = "bunx --no-install vite build"
+
+[tasks.test]
+description = "Component and unit tests (bun test + happy-dom), coverage report-only"
+depends = [":install"]
+# Report-only by decision (#33): no threshold for the frontend.
+run = "bun test --coverage"
+
+[tasks."e2e:browsers"]
+description = "Download Playwright's Chromium (a no-op when already installed)"
+depends = [":install"]
+run = "bunx --no-install --bun playwright install --only-shell chromium"
+
+[tasks."test:e2e"]
+description = "Faked Playwright journeys on the production build under the production CSP, with axe"
+depends = [":build", ":e2e:browsers"]
+run = "bunx --no-install --bun playwright test"
+
+[tasks.depcruise]
+description = "Module boundary rules (.dependency-cruiser.cjs); fails if it cruised 0 modules"
+depends = [":install"]
+# depcruise passes when it cruises nothing: if it can't load a TypeScript
+# compiler it silently skips every .ts/.tsx file. So the run also fails unless
+# the summary reports at least one module.
+run = '''
+status=0
+out=$(bunx --no-install depcruise --config .dependency-cruiser.cjs --output-type err-long src 2>&1) || status=$?
+printf '%s\n' "$out"
+[ "$status" -eq 0 ] || exit "$status"
+printf '%s\n' "$out" | grep -Eq '\(([1-9][0-9]*) modules' || {
+  echo "depcruise cruised 0 modules: is a TypeScript compiler it supports installed? (see package.json packageExtensions)" >&2
+  exit 1
+}
+'''
+
+[tasks.check]
+depends = [":lint", ":typecheck", ":build", ":depcruise", ":test", ":test:e2e", "//:root-config"]

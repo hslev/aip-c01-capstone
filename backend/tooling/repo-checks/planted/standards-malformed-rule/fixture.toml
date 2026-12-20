@@ -1,0 +1,3 @@
+why = "The standards guard fails on a rule bullet with no kebab-case ID"
+task = "//:check-standards"
+rule = "standards-malformed-rule"

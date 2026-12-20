@@ -1,0 +1,8 @@
+# The one ty config for the repo (#31). Every rule is an error; a config guard
+# in backend/tooling/repo-checks fails if this is weakened.
+[rules]
+all = "warn"
+
+[src]
+# Planted-violation fixtures are broken on purpose.
+exclude = ["backend/tooling/repo-checks/planted"]

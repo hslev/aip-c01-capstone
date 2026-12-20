@@ -1,0 +1,27 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "description": "Placeholder event shaped by the contract rules (#41), with no domain meaning.",
+  "properties": {
+    "amount_cents": {
+      "title": "Amount Cents",
+      "type": "integer"
+    },
+    "example_id": {
+      "format": "uuid",
+      "title": "Example Id",
+      "type": "string"
+    },
+    "schema_version": {
+      "const": 1,
+      "default": 1,
+      "title": "Schema Version",
+      "type": "integer"
+    }
+  },
+  "required": [
+    "example_id",
+    "amount_cents"
+  ],
+  "title": "ExampleEventV1",
+  "type": "object"
+}

@@ -1,0 +1,49 @@
+"""Scratch copies hold the working tree, whatever else sits untracked in it.
+
+Agents and people keep untracked clones and worktrees inside the checkout; the
+planted-violation harness and the --affected tests must still be able to copy it.
+"""
+
+import pytest
+
+from repo_checks.scratch import scratch_repo
+
+# Copies the repo and runs git: well past the 1 s unit budget.
+pytestmark = pytest.mark.timeout(600)
+
+
+def test_an_untracked_nested_git_repo_is_left_out_of_the_copy() -> None:
+    """A nested repo is someone else's tree; copying must skip it, not crash."""
+    with scratch_repo(committed=True) as outer:
+        nested = outer.path / "scratch-clone"
+        nested.mkdir()
+        (nested / "notes.txt").write_text("not part of this repo\n")
+        assert outer.run_command("git", "init", "-q", str(nested)).exit_code == 0
+
+        with scratch_repo(source=outer.path) as copy:
+            assert (copy.path / "mise.toml").is_file()
+            assert not (copy.path / "scratch-clone").exists()
+
+
+def test_a_scratch_run_does_not_see_the_outer_ci_runner(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    """On GitHub, mise --affected and oxlint read the runner's variables.
+
+    mise took the PR's merge commit from them as the head, which the scratch
+    repo lacks; a scratch run must behave as it does on a laptop.
+    """
+    monkeypatch.setenv("CI", "true")
+    monkeypatch.setenv("GITHUB_ACTIONS", "true")
+    monkeypatch.setenv("GITHUB_SHA", "0" * 40)
+    monkeypatch.setenv("RUNNER_OS", "Linux")
+    monkeypatch.setenv("ACTIONS_RUNTIME_URL", "https://example.invalid/")
+    with scratch_repo() as repo:
+        seen = repo.run_command("env").output.splitlines()
+
+    leaked = [
+        line
+        for line in seen
+        if line.startswith(("CI=", "GITHUB_", "RUNNER_", "ACTIONS_"))
+    ]
+    assert leaked == []

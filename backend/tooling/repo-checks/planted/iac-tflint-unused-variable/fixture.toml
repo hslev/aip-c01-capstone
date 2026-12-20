@@ -1,0 +1,3 @@
+why = "tflint's recommended preset catches dead declarations (terraform_unused_declarations)"
+task = "//infra:lint"
+rule = "terraform_unused_declarations"

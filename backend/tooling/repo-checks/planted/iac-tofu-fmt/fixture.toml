@@ -1,0 +1,3 @@
+why = "OpenTofu code is canonically formatted, so diffs show only real changes"
+task = "//infra:lint"
+rule = "planted_unformatted.tf"

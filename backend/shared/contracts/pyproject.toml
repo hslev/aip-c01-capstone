@@ -1,0 +1,12 @@
+[project]
+name = "contracts"
+version = "0.0.0"
+description = "Published language between contexts: integration event schemas."
+requires-python = "==3.14.*"
+dependencies = [
+    "pydantic==2.14.4",
+]
+
+[build-system]
+requires = ["uv_build>=0.13,<0.15"]
+build-backend = "uv_build"

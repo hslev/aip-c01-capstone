@@ -1,0 +1,97 @@
+# IaC gates (#35, #37). Every task here runs offline against AWS: no
+# credentials, no AWS API calls. First runs download providers and tflint
+# plugins (cached afterwards).
+
+[env]
+TFLINT_OPA_POLICY_DIR = "{{config_root}}/policies"
+# Shared provider cache, so every stack and every scratch copy inits fast.
+TF_PLUGIN_CACHE_DIR = "{{env.HOME}}/.cache/opentofu/plugin-cache"
+TF_IN_AUTOMATION = "1"
+TF_INPUT = "0"
+
+[tasks.fmt]
+description = "Format all OpenTofu code"
+run = "tofu fmt -recursive"
+
+[tasks.docs]
+description = "Regenerate each module's README inputs/outputs (terraform-docs)"
+run = "scripts/module-docs.sh"
+
+[tasks.lint]
+description = "IaC lint: .tofu ban, tofu fmt -check, module README drift, tflint (recommended + aws + opa direction rules)"
+run = [
+  "mkdir -p \"$TF_PLUGIN_CACHE_DIR\"",
+  "scripts/ban-tofu-files.sh",
+  "tofu fmt -check -recursive -diff",
+  "tflint --init",
+  "tflint --recursive --config={{config_root}}/.tflint.hcl --format=compact",
+  # Last: a new module has no README yet, and the tflint rules above should
+  # still report on it first.
+  "scripts/module-docs.sh --check",
+]
+
+[tasks.validate]
+description = "tofu validate every stack and module (backend disabled)"
+# Own data dir per task: validate and test run in parallel in the same stacks.
+env = { TF_DATA_DIR = ".terraform-validate" }
+run = "scripts/validate-all.sh"
+
+[tasks.scan]
+description = "trivy config: fail on HIGH/CRITICAL misconfigurations"
+# --skip-check-update: use the checks embedded in the pinned trivy binary, so
+# the result only changes when the mise pin does. Plan JSON is skipped: the
+# source is what's scanned, and `//infra:plan` leaves stacks/*/plan.json behind
+# (plus the IAM gate's planted fixture, policies/planted/*.plan.json).
+run = "trivy config --quiet --skip-check-update --severity HIGH,CRITICAL --exit-code 1 --skip-dirs '**/.terraform*' --skip-files '**/*plan.json' ."
+
+[tasks.test]
+description = "tofu test (mock providers) and the prevent_destroy guard for every stack"
+env = { TF_DATA_DIR = ".terraform-test" }
+run = "scripts/test-all.sh"
+
+[tasks."cost-guard:reset"]
+description = "Lift the cost-guard deny from every Project-tagged role: the ONLY way back after the kill switch fired (real AWS, SSO credentials)"
+# Not offline and not part of `check`: invokes the deployed guard with
+# {"action": "reset"} and prints the released roles; exits non-zero if any
+# role still carries the deny (rerun it). Function name follows bootstrap's
+# <project>-<env>-cost-guard; MISE_ENV=dev sets TF_VAR_environment.
+run = 'uv run --frozen --package cost-guard cost-guard-reset --function-name "aip-c01-capstone-${TF_VAR_environment:-dev}-cost-guard"'
+
+# Real-AWS tasks (#61): CI's plan and apply jobs run exactly these, and so can
+# the owner with SSO. MISE_ENV=dev (CI: ci,dev) supplies TF_VAR_environment.
+[tasks.plan]
+description = "tofu plan bootstrap against the dev account; writes stacks/bootstrap/plan.tfplan and plan.json (real AWS, MISE_ENV=dev)"
+# bootstrap plans the cost-guard zip (source_code_hash), so it is built first.
+depends = ["//backend/tooling/cost-guard:build"]
+# cd, not `dir`: a templated task dir makes `--affected` create the scratch
+# venv after printing its JSON (repo-checks' test_affected).
+run = '''
+: "${TF_VAR_environment:?run with MISE_ENV=dev}"
+cd stacks/bootstrap
+tofu init -lockfile=readonly
+tofu plan -lock=true -lock-timeout=10m -out=plan.tfplan
+tofu show -json plan.tfplan > plan.json
+'''
+
+[tasks.apply]
+description = "Apply the saved bootstrap plan from `plan` (real AWS, MISE_ENV=dev; CI: main only)"
+run = '''
+: "${TF_VAR_environment:?run with MISE_ENV=dev}"
+cd stacks/bootstrap
+tofu apply plan.tfplan
+'''
+
+[tasks.validate-iam]
+description = "IAM Access Analyzer on the plan JSON: planted self-test, ERROR/SECURITY_WARNING block, check-no-new-access advisory (real AWS)"
+run = "scripts/validate-iam.sh"
+
+[tasks."bootstrap:dev"]
+description = "Runbook (#57): apply bootstrap to the real dev account, move its state into the bucket, verify alerts and the kill switch, wire the GitHub environments (interactive, SSO)"
+# Not offline and not part of `check`: a human-only wizard. raw = it reads the
+# terminal directly. Re-runnable: it resumes from what is already applied.
+raw = true
+run = "scripts/bootstrap-dev.sh"
+
+[tasks.check]
+description = "Every offline IaC gate"
+depends = [":lint", ":validate", ":scan", ":test", "//:root-config"]

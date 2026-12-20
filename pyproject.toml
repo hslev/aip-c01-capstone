@@ -1,0 +1,248 @@
+# Virtual uv workspace root: no [project], so it is not itself a package.
+[tool.uv.workspace]
+# Every backend package sits at exactly backend/<group>/<package> (#30).
+members = ["backend/*/*"]
+
+[dependency-groups]
+dev = [
+    "boto3==1.44.23",
+    "coverage==7.18.0",
+    "hypothesis==6.173.0",
+    "import-linter==2.17",
+    "moto[server]==5.2.7",
+    "pytest==9.2.0",
+    "pytest-asyncio==1.5.0",
+    "pytest-cov==7.1.0",
+    "pytest-randomly==5.1.0",
+    "pytest-socket==0.8.1",
+    "pytest-timeout==2.4.0",
+    "pytest-xdist==3.9.0",
+    "pyyaml==6.0.4",
+    # Linter and type checker: pinned here only, bumped together (dependabot.yml).
+    "ruff==0.17.7",
+    "testcontainers-floci==0.4.0",
+    # IAM Access Analyzer validator on the plan JSON (//infra:validate-iam, #61).
+    # Pinned to an upstream commit: 0.0.9 (the last PyPI release) crashes on the
+    # `identity` field newer plans carry (upstream #42, fixed by #43). Back to a
+    # PyPI pin once a release > 0.0.9 ships.
+    "tf-policy-validator @ git+https://github.com/awslabs/terraform-iam-policy-validator@0872b5d4a9d1ecb8bc2207e64ff4dd2409a78352",
+    "ty==1.4.0",
+    "types-boto3[iam,lambda]==1.44.23",
+]
+
+[tool.uv]
+required-version = "==0.14.0"
+# Release age (#32): ignore versions uploaded in the last 7 days, aligned with
+# Dependabot's cooldown and bun's minimumReleaseAge. A security fix may bypass it
+# with a commented per-package entry in `exclude-newer-package`.
+exclude-newer = "7 days"
+
+# Repo-wide test harness (#33/#46). Tiers are markers: unmarked tests are `unit`;
+# every other test carries exactly one of the markers below (root conftest.py
+# enforces "exactly one" and sets per-tier timeouts and network access).
+[tool.pytest]
+addopts = [
+  "-ra",
+  "--strict-markers",
+  "--numprocesses=auto",
+  # Loopback only at `unit`; non-unit tiers get the network back in conftest.py.
+  "--allow-hosts=127.0.0.0/8,::1",
+]
+markers = [
+  "integration: real adapters against Floci (needs Docker)",
+  "cloud: against the deployed dev stack in AWS (SSO locally, OIDC in CI)",
+  "eval: quality evals against real models",
+]
+xfail_strict = true
+filterwarnings = ["error"]
+# The `unit` budget; conftest.py raises it for the other tiers.
+timeout = "1"
+asyncio_mode = "auto"
+asyncio_default_fixture_loop_scope = "function"
+asyncio_default_test_loop_scope = "function"
+# pytest's defaults plus the planted-violation fixtures, which are broken on purpose.
+norecursedirs = [
+  "*.egg", ".*", "_darcs", "build", "CVS", "dist", "node_modules", "venv", "{arch}",
+  "planted",
+]
+
+[tool.coverage.run]
+branch = true
+
+[tool.coverage.report]
+show_missing = true
+skip_covered = true
+
+# Architecture gates (#28, #30, #39), run by `mise run lint-imports`. Each
+# contract name is the rule backend/CODING_STANDARDS.md states. No baseline: every
+# contract starts with an empty `ignore_imports`, and an exception must carry an
+# inline comment saying why; `unmatched_ignore_imports_alerting = "error"` makes
+# a stale one fail.
+[tool.importlinter]
+# Every source package and every *_tests package: tests are in scope, so they
+# reach modules only through their interfaces. A new package adds itself here.
+root_packages = [
+  "capstone_platform",
+  "capstone_platform_tests",
+  "contracts",
+  "contracts_tests",
+  "claims_handling",
+  "claims_handling_tests",
+  "portfolio_analytics",
+  "portfolio_analytics_tests",
+  "evals",
+  "claimgen",
+  "repo_checks",
+  "repo_checks_tests",
+  "cost_guard",
+  "cost_guard_tests",
+]
+# Needed to forbid third-party packages (boto3, pydantic, ...) at all.
+include_external_packages = true
+
+[[tool.importlinter.contracts]]
+name = "Private modules are imported only from their own package"
+type = "private_modules"
+unmatched_ignore_imports_alerting = "error"
+
+[[tool.importlinter.contracts]]
+name = "Contexts are independent"
+type = "independence"
+modules = ["claims_handling", "portfolio_analytics"]
+unmatched_ignore_imports_alerting = "error"
+
+[[tool.importlinter.contracts]]
+name = "Context core layers point inward"
+type = "layers"
+containers = ["claims_handling", "portfolio_analytics"]
+layers = ["adapters", "application", "domain"]
+exhaustive = true
+unmatched_ignore_imports_alerting = "error"
+
+[[tool.importlinter.contracts]]
+name = "Sibling modules form no cycles"
+type = "acyclic_siblings"
+ancestors = [
+  "capstone_platform",
+  "contracts",
+  "claims_handling",
+  "portfolio_analytics",
+  "evals",
+  "claimgen",
+  "repo_checks",
+  "cost_guard",
+]
+unmatched_ignore_imports_alerting = "error"
+
+[[tool.importlinter.contracts]]
+name = "Domain stays free of I/O and framework libraries"
+type = "forbidden"
+source_modules = [
+  "claims_handling.domain",
+  "portfolio_analytics.domain",
+  "cost_guard.domain",
+]
+forbidden_modules = [
+  "boto3",
+  "botocore",
+  "pydantic",
+  "strands",
+  "aws_lambda_powertools",
+]
+unmatched_ignore_imports_alerting = "error"
+
+[[tool.importlinter.contracts]]
+name = "Application layer does not use pydantic"
+type = "forbidden"
+source_modules = [
+  "claims_handling.application",
+  "portfolio_analytics.application",
+  "cost_guard.application",
+]
+forbidden_modules = ["pydantic"]
+unmatched_ignore_imports_alerting = "error"
+
+[[tool.importlinter.contracts]]
+name = "Only adapters and entrypoints import contracts and capstone_platform"
+type = "forbidden"
+source_modules = [
+  "claims_handling.domain",
+  "claims_handling.application",
+  "portfolio_analytics.domain",
+  "portfolio_analytics.application",
+  "cost_guard.domain",
+  "cost_guard.application",
+]
+forbidden_modules = ["contracts", "capstone_platform"]
+unmatched_ignore_imports_alerting = "error"
+
+[[tool.importlinter.contracts]]
+name = "Shared packages never import a context or tooling"
+type = "forbidden"
+source_modules = ["capstone_platform", "contracts"]
+forbidden_modules = [
+  "claims_handling",
+  "portfolio_analytics",
+  "evals",
+  "claimgen",
+  "cost_guard",
+]
+unmatched_ignore_imports_alerting = "error"
+
+[[tool.importlinter.contracts]]
+name = "capstone_platform never imports contracts"
+type = "forbidden"
+source_modules = ["capstone_platform"]
+forbidden_modules = ["contracts"]
+unmatched_ignore_imports_alerting = "error"
+
+# Deployables layer (#30). A context deployable (#12 onward) adds itself to
+# root_packages, to a layers contract "<ctx> deployables sit above core" with
+# layers ["<ctx>_a | <ctx>_b", "<ctx>"], to the forbidden contract below (source
+# the deployable, forbid "<ctx>.domain"), and to the tooling contracts.
+# cost-guard is a tooling deployable that carries its own core, so its
+# entrypoints are the layer above that core.
+[[tool.importlinter.contracts]]
+name = "Deployable entrypoints sit above their core"
+type = "layers"
+containers = ["cost_guard"]
+layers = ["entrypoints", "adapters", "application", "domain"]
+exhaustive = true
+unmatched_ignore_imports_alerting = "error"
+
+[[tool.importlinter.contracts]]
+name = "Deployables call application, never domain"
+type = "forbidden"
+source_modules = ["cost_guard.entrypoints"]
+forbidden_modules = ["cost_guard.domain"]
+# Reaching the domain through a use case is the point; only direct imports fail.
+allow_indirect_imports = true
+unmatched_ignore_imports_alerting = "error"
+
+# Tooling contracts (#39).
+[[tool.importlinter.contracts]]
+name = "Tooling never imports a context or deployable"
+type = "forbidden"
+source_modules = ["evals", "claimgen", "cost_guard"]
+forbidden_modules = ["claims_handling", "portfolio_analytics"]
+unmatched_ignore_imports_alerting = "error"
+
+[[tool.importlinter.contracts]]
+name = "Contexts and deployables never import tooling"
+type = "forbidden"
+source_modules = ["claims_handling", "portfolio_analytics"]
+forbidden_modules = ["evals", "claimgen", "cost_guard"]
+unmatched_ignore_imports_alerting = "error"
+
+[[tool.importlinter.contracts]]
+name = "Tooling packages are independent"
+type = "independence"
+modules = ["evals", "claimgen", "cost_guard"]
+unmatched_ignore_imports_alerting = "error"
+
+[[tool.importlinter.contracts]]
+name = "claimgen never imports contracts"
+type = "forbidden"
+source_modules = ["claimgen"]
+forbidden_modules = ["contracts"]
+unmatched_ignore_imports_alerting = "error"

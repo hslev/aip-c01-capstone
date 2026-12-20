@@ -1,0 +1,3 @@
+why = "Only the web stack reads a context's contract"
+task = "//infra:lint"
+rule = "opa_deny_context_contract_outside_web"

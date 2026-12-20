@@ -1,0 +1,3 @@
+why = "Inline role policies are aws_iam_role_policy resources: the IAM gate skips a role's inline_policy copy, which shows the deployed text, not the planned one"
+task = "//infra:lint"
+rule = "opa_deny_role_inline_policy_block"

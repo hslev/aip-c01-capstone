@@ -1,0 +1,3 @@
+why = "mock.module is banned outside a justified allowlist: fakes over mocks"
+task = "//frontend/web:lint"
+rule = "mock.module is banned"

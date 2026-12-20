@@ -1,0 +1,50 @@
+{
+  "format_version": "1.2",
+  "terraform_version": "1.13.11",
+  "planned_values": {
+    "root_module": {
+      "resources": [
+        {
+          "address": "aws_iam_role_policy.planted",
+          "mode": "managed",
+          "type": "aws_iam_role_policy",
+          "name": "planted",
+          "provider_name": "registry.opentofu.org/hashicorp/aws",
+          "schema_version": 0,
+          "values": {
+            "name": "planted-overly-broad",
+            "role": "aip-c01-capstone-dev-planted",
+            "policy": "{\"Version\": \"2012-10-17\", \"Statement\": [{\"Sid\": \"PlantedOverlyBroad\", \"Effect\": \"Allow\", \"Action\": \"iam:PassRole\", \"Resource\": \"*\"}]}"
+          },
+          "sensitive_values": {}
+        }
+      ]
+    }
+  },
+  "resource_changes": [
+    {
+      "address": "aws_iam_role_policy.planted",
+      "mode": "managed",
+      "type": "aws_iam_role_policy",
+      "name": "planted",
+      "provider_name": "registry.opentofu.org/hashicorp/aws",
+      "change": {
+        "actions": [
+          "create"
+        ],
+        "before": null,
+        "after": {
+          "name": "planted-overly-broad",
+          "role": "aip-c01-capstone-dev-planted",
+          "policy": "{\"Version\": \"2012-10-17\", \"Statement\": [{\"Sid\": \"PlantedOverlyBroad\", \"Effect\": \"Allow\", \"Action\": \"iam:PassRole\", \"Resource\": \"*\"}]}"
+        },
+        "after_unknown": {},
+        "before_sensitive": false,
+        "after_sensitive": {}
+      }
+    }
+  ],
+  "configuration": {
+    "root_module": {}
+  }
+}

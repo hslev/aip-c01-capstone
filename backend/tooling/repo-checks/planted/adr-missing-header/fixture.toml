@@ -1,0 +1,4 @@
+why = "The ADR guard fails on an ADR with no header"
+task = "//:check-adrs"
+rule = "adr-missing-header"
+hook = "check-adrs"

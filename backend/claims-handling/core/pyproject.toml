@@ -1,0 +1,14 @@
+[project]
+name = "claims-handling"
+version = "0.0.0"
+description = "Claims Handling context core: domain, application and adapters."
+requires-python = "==3.14.*"
+dependencies = ["capstone-platform", "contracts"]
+
+[tool.uv.sources]
+capstone-platform = { workspace = true }
+contracts = { workspace = true }
+
+[build-system]
+requires = ["uv_build>=0.13,<0.15"]
+build-backend = "uv_build"

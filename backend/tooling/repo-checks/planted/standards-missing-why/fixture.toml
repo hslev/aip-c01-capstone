@@ -1,0 +1,3 @@
+why = "The standards guard fails on a rule with no Why line"
+task = "//:check-standards"
+rule = "standards-missing-why"

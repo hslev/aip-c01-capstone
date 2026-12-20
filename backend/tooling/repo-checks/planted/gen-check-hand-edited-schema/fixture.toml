@@ -1,0 +1,3 @@
+why = "A hand-edited committed schema drifts from the model it is generated from"
+task = "//:gen-check"
+rule = "gen-check: generated files are out of date"

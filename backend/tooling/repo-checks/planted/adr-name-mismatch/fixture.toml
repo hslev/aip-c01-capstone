@@ -1,0 +1,3 @@
+why = "The ADR guard fails when name is not the filename slug"
+task = "//:check-adrs"
+rule = "adr-name-mismatch"

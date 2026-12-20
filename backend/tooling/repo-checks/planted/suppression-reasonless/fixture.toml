@@ -1,0 +1,3 @@
+why = "The suppression guard fails on a suppression with no reason"
+task = "//backend/tooling/repo-checks:guard"
+rule = "suppression-no-reason"

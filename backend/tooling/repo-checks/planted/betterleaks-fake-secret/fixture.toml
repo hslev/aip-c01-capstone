@@ -1,0 +1,4 @@
+why = "Betterleaks fails check and the pre-commit hook on any secret"
+task = "//:scan-secrets"
+hook = "betterleaks"
+rule = "github-pat"

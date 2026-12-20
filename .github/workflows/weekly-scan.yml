@@ -1,0 +1,40 @@
+# Weekly backstop (#26, #32): new advisories land against locks nobody touched,
+# so PR CI alone would never see them.
+name: weekly-scan
+
+on:
+  schedule:
+    - cron: "17 6 * * 1" # Mondays 06:17 UTC
+  workflow_dispatch:
+
+permissions: {}
+
+concurrency:
+  group: weekly-scan
+  cancel-in-progress: false
+
+env:
+  MISE_ENV: ci
+  MISE_VERSION: "2026.12.10"
+
+jobs:
+  scan:
+    name: osv-scanner + audits
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    permissions:
+      contents: read
+    steps:
+      - uses: actions/checkout@v7.0.1
+        with:
+          persist-credentials: false
+      - uses: jdx/mise-action@v5.6.0
+        with:
+          version: ${{ env.MISE_VERSION }}
+          install_args: python uv bun osv-scanner
+      - name: osv-scanner
+        run: mise run osv-scan
+      - name: uv audit + bun audit
+        # Runs even when osv-scanner failed, so one run reports every finding.
+        if: ${{ !cancelled() }}
+        run: mise run audit

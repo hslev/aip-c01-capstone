@@ -1,0 +1,4 @@
+why = "The standards guard fails on a rule ID used twice"
+task = "//:check-standards"
+rule = "standards-duplicate-id"
+hook = "check-standards"

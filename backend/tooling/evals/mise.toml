@@ -1,0 +1,6 @@
+# Bodies come from [monorepo.task_defaults] in the root mise.toml.
+[tasks]
+fmt = {}
+lint = {}
+typecheck = {}
+check = {}

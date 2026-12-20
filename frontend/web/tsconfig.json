@@ -1,0 +1,11 @@
+{
+  "extends": "../tsconfig.base.json",
+  "compilerOptions": {
+    // `bun` types the colocated `*.test.tsx` files (`bun:test`). One tsconfig for
+    // app and tests keeps tsc and type-aware Oxlint on a single project; the cost
+    // is that Bun globals type-check in app code too, which review catches.
+    "types": ["vite/client", "bun"],
+    "paths": { "@/*": ["./src/*"] }
+  },
+  "include": ["src", "test", "e2e", "vite.config.ts", "playwright.config.ts"]
+}

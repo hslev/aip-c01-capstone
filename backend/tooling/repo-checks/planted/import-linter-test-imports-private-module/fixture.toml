@@ -1,0 +1,3 @@
+why = "import-linter covers tests: they reach modules only through interfaces"
+task = "//:lint-imports"
+rule = "Private modules are imported only from their own package BROKEN"

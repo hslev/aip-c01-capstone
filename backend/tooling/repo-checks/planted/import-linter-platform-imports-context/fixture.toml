@@ -1,0 +1,3 @@
+why = "Shared packages serve every context, so they never know one"
+task = "//:lint-imports"
+rule = "Shared packages never import a context or tooling BROKEN"

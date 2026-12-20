@@ -1,0 +1,34 @@
+# The one Ruff config for the repo (#31, #38). A config guard in
+# backend/tooling/repo-checks fails if it is relaxed; see backend/CODING_STANDARDS.md.
+# Kept out of pyproject.toml so planted fixtures can replace it whole.
+target-version = "py314"
+line-length = 88
+# First-party detection for isort, one glob per layer.
+src = ["backend/*/*/src", "backend/*/*/tests"]
+# Planted-violation fixtures are broken on purpose; the harness copies them into
+# a scratch repo where they are linted at their real paths.
+extend-exclude = ["backend/tooling/repo-checks/planted"]
+
+[lint]
+# Explicit stable codes only: no `preview`, no `ALL`, so an upgrade never
+# changes the rules silently. C90 adds C901 (complexity) on top of #31's list.
+select = [
+  "E", "W", "F", "I", "N", "UP", "B", "A", "C4", "C90", "DTZ", "T20", "PT", "RET",
+  "SIM", "TID", "TC", "ARG", "PTH", "ERA", "PL", "RUF", "ASYNC", "S", "BLE", "TRY",
+  "EM", "G", "FBT", "PERF", "D", "ANN", "PGH",
+]
+
+[lint.per-file-ignores]
+# The only per-file ignore: pytest checks with plain asserts.
+"backend/*/*/tests/**" = ["S101"]
+"backend/*/*/src/**" = ["D"]
+
+[lint.pydocstyle]
+convention = "google"
+
+[lint.flake8-tidy-imports.banned-api]
+"anyio".msg = "Use stdlib asyncio; it is the house async API (#31)."
+"unittest.mock".msg = "Use an in-memory fake (#33). Unavoidable third-party edge? `# noqa: TID251 -- <why> (expires YYYY-MM-DD)`."
+"aws_lambda_powertools.Tracer".msg = "Trace with OpenTelemetry, not Powertools Tracer (#31)."
+"aws_lambda_powertools.tracing".msg = "Trace with OpenTelemetry, not Powertools Tracer (#31)."
+"aws_xray_sdk".msg = "Trace with OpenTelemetry, not the X-Ray SDK (#31)."

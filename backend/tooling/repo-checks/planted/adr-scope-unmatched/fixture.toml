@@ -1,0 +1,3 @@
+why = "The ADR guard fails on a scope glob that matches no path"
+task = "//:check-adrs"
+rule = "adr-scope-unmatched"

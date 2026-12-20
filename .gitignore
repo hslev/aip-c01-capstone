@@ -5,3 +5,28 @@ agents.lock
 
 # Local exam-coverage tracker (AIP-C01), never versioned
 .study/
+
+# Local Python environment and caches
+.venv/
+__pycache__/
+.pytest_cache/
+.ruff_cache/
+
+# Deployable zips written by `mise run //<pkg>:build`
+dist/
+
+# Local agent worktrees (Claude Code)
+.claude/worktrees/
+
+# Test runs (coverage data, Hypothesis example database)
+.coverage
+.coverage.*
+.hypothesis/
+
+# Frontend dependencies and build output
+node_modules/
+frontend/*/dist/
+
+# Playwright run output
+frontend/*/test-results/
+frontend/*/playwright-report/

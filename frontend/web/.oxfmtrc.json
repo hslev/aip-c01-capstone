@@ -1,0 +1,12 @@
+{
+  "$schema": "./node_modules/oxfmt/configuration_schema.json",
+  "printWidth": 100,
+  "sortTailwindcss": {
+    // Without `functions`, only className/class is sorted; these cover shadcn's helpers.
+    "functions": ["cn", "cva", "clsx"],
+    // Relative to this file. A wrong path fails silently (nothing gets sorted), so the
+    // `oxfmt-unsorted-cn` planted fixture guards it.
+    "stylesheet": "./src/styles/app.css"
+  },
+  "ignorePatterns": ["dist/**", "test-results/**", "components.json"]
+}

@@ -1,0 +1,3 @@
+why = "Root-level Python files (the root conftest.py) sit outside every package, so a root gate lints and type-checks them"
+task = "//:lint-root"
+rule = "F401"

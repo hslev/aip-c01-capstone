@@ -1,0 +1,3 @@
+why = "The ADR guard fails on a Rules entry no CODING_STANDARDS.md defines"
+task = "//:check-adrs"
+rule = "adr-unknown-rule"
