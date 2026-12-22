@@ -17,8 +17,10 @@ The recipe, each step with its why:
    rebuilt every time (``--refresh-package``): uv's cached wheel of a member
    only changes with its ``pyproject.toml``, not its source.
 3. Zip deterministically (fixed timestamps, sorted), so an unchanged package
-   gives the same ``source_code_hash`` and IaC sees no diff. uv's ``.lock`` and
-   bytecode caches are left out.
+   gives the same ``source_code_hash`` and IaC sees no diff. uv's ``.lock``,
+   bytecode caches and console scripts (``bin/``, whose shebang is the build
+   machine's interpreter path, so a laptop zip would differ from CI's) are
+   left out.
 4. Smoke test: the same locked closure is installed again for the build
    machine's own platform, and ``python -I -S`` with only that directory on
    ``sys.path`` (as Lambda puts only the unzipped artefact on it) imports every
@@ -50,6 +52,7 @@ _LAMBDA_TARGET = (
     "--python-platform", LAMBDA_PLATFORM, "--python-version", LAMBDA_PYTHON,
 )  # fmt: skip
 _UV_LOCK_FILE = ".lock"
+_SCRIPTS_DIR = "bin"
 _FIXED_TIME = (1980, 1, 1, 0, 0, 0)
 
 
@@ -95,7 +98,7 @@ def build(package_dir: Path) -> Path:
         install_closure(
             requirements, target, *_LAMBDA_TARGET, *_wheels_only(requirements)
         )
-        _write_zip(target, zip_path)
+        write_zip(target, zip_path)
         if problems := zip_problems(zip_path):
             sys.exit(f"{zip_path}:\n  " + "\n  ".join(problems))
         host = Path(tmp) / "host"
@@ -150,18 +153,36 @@ def _wheels_only(requirements: Path) -> list[str]:
     return flags
 
 
-def _write_zip(source: Path, zip_path: Path) -> None:
+def write_zip(source: Path, zip_path: Path) -> None:
+    """Zip the install dir ``source`` the same way on every build machine.
+
+    Console scripts (``bin/``) are left out, and dropped from each ``RECORD``:
+    their shebang is the builder's interpreter path, so they would make a
+    laptop build and a CI build differ, and Lambda never runs them.
+    """
     files = sorted(
-        p
+        (p.relative_to(source), p)
         for p in source.rglob("*")
         if p.is_file() and p.name != _UV_LOCK_FILE and "__pycache__" not in p.parts
     )
     with zipfile.ZipFile(zip_path, "w", zipfile.ZIP_DEFLATED) as zf:
-        for path in files:
-            info = zipfile.ZipInfo(path.relative_to(source).as_posix(), _FIXED_TIME)
+        for name, path in files:
+            if name.parts[0] == _SCRIPTS_DIR:
+                continue
+            info = zipfile.ZipInfo(name.as_posix(), _FIXED_TIME)
             info.external_attr = 0o644 << 16
             info.compress_type = zipfile.ZIP_DEFLATED
-            zf.writestr(info, path.read_bytes())
+            body = path.read_bytes()
+            if name.name == "RECORD" and name.parent.name.endswith(".dist-info"):
+                body = _without_scripts(body)
+            zf.writestr(info, body)
+
+
+def _without_scripts(record: bytes) -> bytes:
+    prefix = f"{_SCRIPTS_DIR}/".encode()
+    return b"".join(
+        line for line in record.splitlines(keepends=True) if not line.startswith(prefix)
+    )
 
 
 def _smoke_import(target: Path, handlers: Iterable[str]) -> None:

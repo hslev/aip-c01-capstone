@@ -5,7 +5,7 @@ from typing import TYPE_CHECKING
 
 import pytest
 
-from repo_checks.deployable_zip import install_closure, zip_problems
+from repo_checks.deployable_zip import install_closure, write_zip, zip_problems
 
 if TYPE_CHECKING:
     from pathlib import Path
@@ -40,6 +40,46 @@ def test_plain_packages_and_relative_pth_are_fine(tmp_path: Path) -> None:
     path = _zip(tmp_path, {"cost_guard/__init__.py": "", "extra.pth": "vendored\n"})
 
     assert zip_problems(path) == []
+
+
+def _installed(target: Path, python: str, script_hash: str) -> Path:
+    """An install dir as `uv pip install --target` leaves it, built with ``python``.
+
+    ``script_hash`` stands in for the console script's RECORD hash, which
+    follows its shebang.
+    """
+    (target / "bin").mkdir(parents=True)
+    (target / "bin" / "cost-guard-reset").write_text(f"#!{python}\nimport sys\n")
+    (target / "cost_guard").mkdir()
+    (target / "cost_guard" / "__init__.py").write_text("")
+    info = target / "cost_guard-0.0.0.dist-info"
+    info.mkdir()
+    (info / "RECORD").write_text(
+        "cost_guard/__init__.py,sha256=abc,0\n"
+        f"bin/cost-guard-reset,sha256={script_hash},40\n"
+        "cost_guard-0.0.0.dist-info/RECORD,,\n"
+    )
+    return target
+
+
+def test_the_zip_does_not_depend_on_the_build_machine(tmp_path: Path) -> None:
+    """A laptop build and a CI build must give one source_code_hash, or IaC sees a diff.
+
+    Console scripts embed the builder's interpreter path; Lambda never runs them.
+    """
+    laptop = _installed(
+        tmp_path / "laptop", "/Users/dev/repo/.venv/bin/python", "laptop"
+    )
+    ci = _installed(tmp_path / "ci", "/home/runner/work/repo/.venv/bin/python", "ci")
+
+    write_zip(laptop, tmp_path / "laptop.zip")
+    write_zip(ci, tmp_path / "ci.zip")
+
+    assert (tmp_path / "laptop.zip").read_bytes() == (tmp_path / "ci.zip").read_bytes()
+    with zipfile.ZipFile(tmp_path / "ci.zip") as zf:
+        assert zf.read("cost_guard-0.0.0.dist-info/RECORD").decode() == (
+            "cost_guard/__init__.py,sha256=abc,0\ncost_guard-0.0.0.dist-info/RECORD,,\n"
+        )
 
 
 def _member(root: Path) -> Path:
