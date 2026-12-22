@@ -123,12 +123,4 @@ run "state_bucket_expires_old_state_versions" {
     ])
     error_message = "Noncurrent state versions must expire after 90 days, keeping the 10 newest."
   }
-
-  assert {
-    condition = anytrue([
-      for r in aws_s3_bucket_lifecycle_configuration.state.rule :
-      r.status == "Enabled" && one(r.expiration).expired_object_delete_marker
-    ])
-    error_message = "Delete markers left by released .tflock objects must be removed once alone."
-  }
 }

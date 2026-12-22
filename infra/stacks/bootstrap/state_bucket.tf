@@ -33,9 +33,10 @@ resource "aws_s3_bucket_versioning" "state" {
 
 # Versioning keeps every state write, and every plan's .tflock put + delete
 # (use_lockfile) leaves a version and a delete marker, so without a rule they
-# pile up forever (#65). 90 days covers noticing a bad apply and rolling back
-# to an older state version; the 10 newest noncurrent versions are kept however
-# old, so a stack that is rarely applied never loses its whole history.
+# pile up forever (#65); expiring noncurrent versions bounds both. 90 days
+# covers noticing a bad apply and rolling back to an older state version; the
+# 10 newest noncurrent versions are kept however old, so a stack that is rarely
+# applied never loses its whole history.
 resource "aws_s3_bucket_lifecycle_configuration" "state" {
   bucket = aws_s3_bucket.state.id
 
@@ -49,11 +50,7 @@ resource "aws_s3_bucket_lifecycle_configuration" "state" {
       newer_noncurrent_versions = 10
     }
 
-    # A released lock leaves a delete marker; drop it once no versions remain.
-    expiration {
-      expired_object_delete_marker = true
-    }
-
+    # An interrupted upload's parts are billed but never listed as versions.
     abort_incomplete_multipart_upload {
       days_after_initiation = 7
     }

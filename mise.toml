@@ -97,7 +97,7 @@ run = "uv run --frozen --all-packages ty check ."
 [monorepo.task_defaults.build]
 description = "Build this package's deployable artefact (deployables only)"
 # Writes dist/<package>.zip: `uv export --no-editable` + `uv pip install --no-deps
-# --target` (Lambda platform, wheels only) from the monorepo root, then the same
+# --target` (Lambda platform, third-party wheels only) from the monorepo root, then the same
 # closure installed again for the host, and a `python -I -S` import of each declared
 # handler with only that host install on the path. Recipe and whys:
 # repo_checks/deployable_zip.py.
