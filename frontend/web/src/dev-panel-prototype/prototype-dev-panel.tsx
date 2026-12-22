@@ -107,11 +107,11 @@ function ToolNav({
 
 // React 19: `ref` is a plain prop, so Radix's asChild can attach to it.
 function CollapsedButton({
-  style,
+  look,
   open,
   className,
   ...props
-}: { style: ButtonStyle; open: boolean } & ComponentProps<"button">) {
+}: { look: ButtonStyle; open: boolean } & ComponentProps<"button">) {
   const Icon = open ? X : Wrench;
   return (
     <button
@@ -119,7 +119,7 @@ function CollapsedButton({
       aria-label={open ? "Close Dev Panel" : "Open Dev Panel"}
       className={cn(
         "flex items-center gap-2 rounded-full bg-primary text-primary-foreground shadow-lg transition-all outline-none hover:bg-primary/90 focus-visible:ring-[3px] focus-visible:ring-ring/50 active:scale-95",
-        style === "icon" ? "size-11 justify-center" : "h-9 py-1 pr-3 pl-2.5 text-xs",
+        look === "icon" ? "size-11 justify-center" : "h-9 py-1 pr-3 pl-2.5 text-xs",
         className,
       )}
       {...props}
@@ -128,7 +128,7 @@ function CollapsedButton({
         className={cn("size-4 transition-transform duration-200", open && "rotate-90")}
         aria-hidden
       />
-      {style === "badge" && (
+      {look === "badge" && (
         <>
           <span className="rounded bg-amber-400 px-1.5 py-0.5 font-semibold text-amber-950 uppercase">
             local
@@ -166,7 +166,7 @@ function PopoverShape({ open, setOpen, button, body }: ShapeProps) {
     <Popover.Root open={open} onOpenChange={setOpen}>
       <div className="fixed right-4 bottom-4 z-50">
         <Popover.Trigger asChild>
-          <CollapsedButton style={button} open={open} />
+          <CollapsedButton look={button} open={open} />
         </Popover.Trigger>
       </div>
       <Popover.Portal>
@@ -189,16 +189,23 @@ function PopoverShape({ open, setOpen, button, body }: ShapeProps) {
 // shadcn's Sheet: a modal Radix Dialog sliding in from the right with an overlay.
 // Locks page scroll and focus while open.
 
+// Non-modal: a modal Dialog's scroll lock injects an inline <style> that the
+// CSP blocks. The overlay is a plain div (Dialog.Overlay renders only when
+// modal); a click on it is an outside click, so it still closes the sheet.
 function SheetShape({ open, setOpen, button, body }: ShapeProps) {
   return (
-    <Dialog.Root open={open} onOpenChange={setOpen}>
+    <Dialog.Root open={open} onOpenChange={setOpen} modal={false}>
       <div className="fixed right-4 bottom-4 z-50">
         <Dialog.Trigger asChild>
-          <CollapsedButton style={button} open={false} />
+          <CollapsedButton look={button} open={false} />
         </Dialog.Trigger>
       </div>
       <Dialog.Portal>
-        <Dialog.Overlay className="fixed inset-0 z-50 bg-black/30 data-[state=closed]:animate-out data-[state=closed]:fade-out-0 data-[state=open]:animate-in data-[state=open]:fade-in-0" />
+        <div
+          data-state={open ? "open" : "closed"}
+          aria-hidden
+          className="fixed inset-0 z-50 bg-black/30 data-[state=closed]:animate-out data-[state=closed]:fade-out-0 data-[state=open]:animate-in data-[state=open]:fade-in-0"
+        />
         <Dialog.Content className="fixed inset-y-0 right-0 z-50 flex w-[28rem] max-w-[90vw] flex-col border-l bg-background shadow-xl ease-in-out data-[state=closed]:animate-out data-[state=closed]:duration-300 data-[state=closed]:slide-out-to-right data-[state=open]:animate-in data-[state=open]:duration-500 data-[state=open]:slide-in-from-right">
           <PanelHeader>
             <Dialog.Close
@@ -244,7 +251,7 @@ function DockedShape({ open, setOpen, button, body }: ShapeProps) {
       {!open && (
         <Collapsible.Trigger asChild>
           <CollapsedButton
-            style={button}
+            look={button}
             open={false}
             className="animate-in duration-200 fade-in-0 zoom-in-75"
           />
