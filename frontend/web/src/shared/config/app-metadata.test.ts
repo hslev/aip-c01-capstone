@@ -31,7 +31,7 @@ test("a build time that isn't an ISO timestamp is rejected", () => {
 test("the module exposes the metadata stamped in at build time", () => {
   // bunfig.toml `define` stands in for Vite's, with a fixed test stamp.
   expect(appMetadata).toEqual({
-    version: "0.0.0-test",
+    version: "9.9.9",
     commitSha: "unknown",
     buildTime: "2000-01-01T00:00:00.000Z",
   });

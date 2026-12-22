@@ -566,7 +566,7 @@ else
         gh api -X POST "repos/$REPO/rulesets" --input "$RULESET" >/dev/null
       fi
       ok "ruleset $name"
-      EVIDENCE+=("Ruleset \`$name\` (\`$RULESET\`) is active.")
+      EVIDENCE+=("Ruleset \`$name\` (\`$RULESET\`) is active: $(jq -r '[.rules[] | .type] | join(", ")' "$RULESET").")
     else
       SKIPPED+=("Ruleset $RULESET (re-run stage 10)")
     fi

@@ -226,7 +226,7 @@ fail() { echo "release: $*" >&2; exit 1; }
 git fetch --quiet --tags origin main
 [ "$(git rev-parse HEAD)" = "$(git rev-parse origin/main)" ] || fail "main isn't at origin/main; pull first"
 
-tag="$(git-cliff --bumped-version --bump "${usage_bump:-auto}" 2>/dev/null)"
+tag="$(git-cliff --bumped-version --bump "${usage_bump:-auto}")"
 version="${tag#v}"
 ! git rev-parse -q --verify "refs/tags/$tag" >/dev/null || fail "$tag already exists: no releasable commits since it"
 echo "release: $tag"
@@ -244,8 +244,8 @@ for package in frontend/*/; do
 done
 # bun.lock records workspace versions, and --frozen-lockfile doesn't notice them.
 bun install --lockfile-only >/dev/null
-git-cliff --tag "$tag" --output CHANGELOG.md 2>/dev/null
-uv run --frozen --all-packages python -m repo_checks.versions
+git-cliff --tag "$tag" --output CHANGELOG.md
+mise run check-versions
 
 branch="release/$tag"
 git switch --quiet -c "$branch"

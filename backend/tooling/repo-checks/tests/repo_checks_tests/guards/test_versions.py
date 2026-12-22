@@ -30,7 +30,10 @@ def _rules(violations: list[str]) -> list[str]:
 
 
 def test_manifests_matching_version_pass(tmp_path: Path) -> None:
-    """A repo in lockstep must pass, whitespace around VERSION included."""
+    """A gate that fails a correct repo gets bypassed.
+
+    An editor's trailing newline or stray space in VERSION is not drift.
+    """
     assert version_violations(_repo(tmp_path, "  0.3.1 \n")) == []
 
 

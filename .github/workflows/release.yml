@@ -48,6 +48,11 @@ jobs:
         run: |
           version="$(tr -d '[:space:]' < VERSION)"
           tag="v$version"
+          # 0.0.0 is the pre-release placeholder VERSION was added with; never a release.
+          if [ "$version" = 0.0.0 ]; then
+            echo "VERSION is 0.0.0; nothing to release"
+            exit 0
+          fi
           # A rerun after a partial failure, or a revert back to a released version.
           if gh release view "$tag" >/dev/null 2>&1; then
             echo "$tag is already released; nothing to do"
