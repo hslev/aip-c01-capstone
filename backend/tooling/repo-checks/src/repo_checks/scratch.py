@@ -55,8 +55,20 @@ class ScratchRepo:
     path: Path
 
     def overlay(self, files: Path) -> None:
-        """Copy ``files`` over the repo, keeping their repo-relative paths."""
-        shutil.copytree(files, self.path, dirs_exist_ok=True, symlinks=True)
+        """Copy ``files`` over the repo, keeping their repo-relative paths.
+
+        Each copy gets a fresh mtime (``shutil.copy``, not ``copy2``): a
+        fixture keeping its checkout mtime, with the same size as the file it
+        overwrites in place, looks unchanged to git's stat cache on a fast CI
+        runner, so its hook would see no staged files.
+        """
+        shutil.copytree(
+            files,
+            self.path,
+            dirs_exist_ok=True,
+            symlinks=True,
+            copy_function=shutil.copy,
+        )
 
     def run(self, *args: str, env: Mapping[str, str] | None = None) -> RunResult:
         """Run ``mise run <args>`` in the scratch repo, with ``env`` added."""
