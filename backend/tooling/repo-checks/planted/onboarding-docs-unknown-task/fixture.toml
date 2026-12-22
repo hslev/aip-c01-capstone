@@ -1,0 +1,4 @@
+why = "Every `mise run <task>` in DEVS.md or README.md names a task that exists"
+task = "//:check-onboarding-docs"
+rule = "onboarding-docs-unknown-task"
+hook = "check-onboarding-docs"

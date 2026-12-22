@@ -1,0 +1,182 @@
+# Developer onboarding
+
+This guide is for a developer who knows git and a terminal but is new to this repo's toolchain. It covers how to set up your machine and how the pipelines work. Coding agents start from [AGENTS.md](AGENTS.md), which sends them here only when they change setup or CI. For what the system is and how the repo is laid out, start with the [README](README.md).
+
+This file doesn't repeat anything that already has a home elsewhere:
+
+- The rules every change is held to: [CODING_STANDARDS.md](CODING_STANDARDS.md), plus the one in each area you touch.
+- Domain language: [GLOSSARY-MAP.md](GLOSSARY-MAP.md).
+- Why things are the way they are: the [ADRs](docs/adr/).
+- Issues, labels and milestones: [docs/agents/issue-tracker.md](docs/agents/issue-tracker.md) and [docs/agents/triage-labels.md](docs/agents/triage-labels.md). They're written for agents, and humans follow the same process.
+
+## The toolchain
+
+Every tool is pinned to an exact version, so your laptop, CI and your editor all run the same versions. The versions live in [mise.toml](mise.toml) (binaries) and [uv.lock](uv.lock) (Ruff and ty). Floci's container images are pinned by digest in [compose.floci.yaml](compose.floci.yaml). This file never copies a version number.
+
+| Tool | Its job here |
+| --- | --- |
+| [mise](https://mise.jdx.dev/) | Installs every other tool at its pinned version and runs every task (`mise run <task>`). It replaces Makefiles, `nvm`, `pyenv` and the like. |
+| [uv](https://docs.astral.sh/uv/) | The Python package manager. One workspace holds every backend package, and `uv.lock` pins every dependency. |
+| [bun](https://bun.sh/docs) | The JavaScript runtime and package manager for `frontend/`. One workspace, pinned by `bun.lock`. |
+| [OpenTofu](https://opentofu.org/docs/) | The open-source Terraform fork. Every AWS resource is defined in `infra/`. |
+| [prek](https://github.com/j178/prek) | Runs Git pre-commit hooks: the fast subset of the gates, on staged files only. |
+| [fnox](https://fnox.jdx.dev/) | Local secrets. It hands a secret to the one mise task that asks for it, and never puts it in a file or a shell export. |
+| [Floci](https://floci.io/) | A local AWS emulator (like LocalStack), used by the `integration` test tier. |
+| [Ruff](https://docs.astral.sh/ruff/), [ty](https://docs.astral.sh/ty/) | Python lint/format and type checking. |
+| [Betterleaks](https://github.com/betterleaks/betterleaks), [zizmor](https://docs.zizmor.sh/), [Trivy](https://trivy.dev/), [tflint](https://github.com/terraform-linters/tflint), [osv-scanner](https://google.github.io/osv-scanner/) | Security and IaC gates: secrets, workflow injection, misconfigurations, Terraform lint, vulnerable dependencies. |
+
+Why one task runner for everything? Each package answers to the same task names (`fmt`, `lint`, `typecheck`, `test`, `check`). That lets mise run only the packages your change affects, the same way on your machine and in CI. To see every task, run `mise tasks ls --all`.
+
+## Setup
+
+The setup has three levels. Climb only as far as your work needs: most changes need only level 1.
+
+The repo supports **macOS and Linux**. On Windows, use WSL. Native Windows isn't supported.
+
+### Level 1: offline gates
+
+**What it unlocks:** running every offline gate (lint, types, unit tests, IaC checks, security scans), the same gates CI runs on your PR.
+**What it needs:** git, and [mise installed and activated in your shell](https://mise.jdx.dev/getting-started.html).
+
+```sh
+git clone https://github.com/hslev/aip-c01-capstone.git
+cd aip-c01-capstone
+mise trust                          # allow this repo's mise.toml files to run
+mise install                        # every pinned tool
+prek install                        # the pre-commit hooks
+mise run //frontend/web:e2e:browsers  # Playwright's Chromium, for the e2e journeys `check` runs
+mise run check                      # every offline gate; a first run takes a while
+```
+
+Activating mise matters. When mise is activated, its pinned tools come before anything installed system-wide, and it creates and activates the Python venv for you. If a command complains that `uv` is the wrong version, your shell isn't using mise's environment. Run `mise x -- <command>` or activate mise.
+
+For day-to-day work, run only what your change affects:
+
+```sh
+mise run --affected //...:check
+```
+
+The planted-violation fixtures in [backend/tooling/repo-checks/planted/](backend/tooling/repo-checks/planted/) prove that each gate can fail. If you think a gate's rule is wrong, change the rule and its fixture together.
+
+Optional: if you use a coding agent, install the agent skills pinned in `agents.toml` with `dotagents --project install`.
+
+### Level 2: local AWS (Floci)
+
+**What it unlocks:** the `integration` test tier, which runs adapters against an emulated AWS instead of moto.
+**What it needs:** a Docker-compatible runtime with Docker Compose. Any one works. The maintainer uses [Colima](https://github.com/abiosoft/colima). [OrbStack](https://orbstack.dev/) and Docker Desktop work too.
+
+With Colima on macOS:
+
+```sh
+brew install colima docker docker-compose
+colima start
+```
+
+Homebrew's `docker-compose` needs one line of Docker CLI config before `docker compose` finds it; see the formula's caveats (`brew info docker-compose`).
+
+Then:
+
+```sh
+mise run test:integration                     # each test worker starts its own Floci container
+mise run --affected //...:test:integration    # only what your change affects
+```
+
+To reuse one Floci across runs instead of starting fresh containers each time:
+
+```sh
+mise run floci:up                             # starts it on :4566
+export FLOCI_ENDPOINT=http://127.0.0.1:4566
+mise run test:integration
+mise run floci:down
+```
+
+The images are pinned by digest in [compose.floci.yaml](compose.floci.yaml). Tests get dummy AWS credentials from the root [conftest.py](conftest.py), and fnox's `plain` profile ([fnox.toml](fnox.toml)) is where dummy values for tasks go. No task needs a secret yet. No real secret is involved at this level.
+
+If Testcontainers can't find Docker under Colima, point it at Colima's socket: `export DOCKER_HOST="unix://$HOME/.colima/default/docker.sock"`. The root `conftest.py` already handles the separate socket path that Testcontainers' reaper (Ryuk) needs inside the VM.
+
+### Level 3: the real AWS account
+
+**What it unlocks:** planning and applying `infra/` by hand, and the `cloud` test tier.
+**What it needs:** access to the dev AWS account through IAM Identity Center (SSO), and the [AWS CLI](https://docs.aws.amazon.com/cli/). Today that means the maintainer. You don't need this level to contribute: CI plans every infra PR and applies on `main`.
+
+First time only: run the bootstrap runbook. It's an interactive wizard that resumes from wherever it stopped:
+
+```sh
+mise run //infra:bootstrap:dev
+```
+
+It applies the `bootstrap` stack, moves its state into the S3 bucket it just created, checks that the budget alerts and the kill switch work, and wires up GitHub (see [One-time wiring](#one-time-wiring)). It also writes your personal values into the gitignored `infra/.env.dev.local` and `infra/mise.dev.local.toml`.
+
+After that, the day-to-day commands are:
+
+```sh
+aws sso login
+MISE_ENV=dev mise run //infra:plan          # writes stacks/bootstrap/plan.tfplan + plan.json
+MISE_ENV=dev mise run //infra:validate-iam  # IAM Access Analyzer gate on that plan
+MISE_ENV=dev mise run //infra:apply         # applies that saved plan: runbook and emergencies only
+mise run test:cloud                         # cloud tests against the deployed dev stack
+```
+
+`MISE_ENV=dev` layers [infra/mise.dev.toml](infra/mise.dev.toml) on top: the dev state key, plus fnox's `aws-ps` profile, which reads secrets from the account's SSM Parameter Store. Applying by hand is for the runbook and for emergencies. Normally, changes reach AWS only through the `apply` workflow.
+
+The account runs under a $30/month budget. When actual spend reaches 100 %, the cost-guard Lambda attaches a deny-all policy to every project role. The only way back is the manual `MISE_ENV=dev mise run //infra:cost-guard:reset`.
+
+## Pipelines
+
+Four workflows, all in [.github/workflows/](.github/workflows/). Every tool comes from mise in CI as well, so if a job fails, the same `mise run` command reproduces the failure locally. No workflow holds AWS keys. Only jobs in a `dev-*` GitHub environment can assume an AWS role, through OIDC.
+
+### [ci.yml](.github/workflows/ci.yml): the PR gate
+
+Triggers: every pull request that's ready for review, and every push to `main`. Draft PRs run nothing; marking a PR ready runs everything. **Blocks merge:** every job below is a required check.
+
+| Job (required check) | What it does | Run it locally |
+| --- | --- | --- |
+| `prek + check` | Every prek hook over every file, then `check`: only affected packages on a PR, the whole repo on `main` | `mise x -- prek run --all-files` and `mise run --affected //...:check` |
+| `integration tests (Floci)` | The `integration` tier (affected packages on a PR) | `mise run --affected //...:test:integration` |
+| `Betterleaks (full history)` | Secret scan over every commit, not just the working tree | `mise run scan-secrets:history` |
+| `uv audit + bun audit` | Any known advisory in a lockfile fails | `mise run audit` |
+| `zizmor (online) + actions lockfile` | Workflow security audit with online checks; every action pinned in `actions.lock` | `mise run zizmor:online` (needs `GH_TOKEN`) |
+| `contract compat-check` | PRs only: breaking changes to the event schemas, compared with the merge base | `mise run compat-check` |
+
+### [plan.yml](.github/workflows/plan.yml): the infra plan on PRs
+
+Triggers: every ready pull request. A `changes` job first asks whether the PR touches anything the `bootstrap` stack builds or runs. If it doesn't, `plan` is skipped, and a skipped required check counts as passed. If `changes` itself fails, `plan` runs anyway, so a broken check can never skip the plan by accident. **Blocks merge:** yes, `bootstrap plan + IAM policy gate` is a required check.
+
+The `bootstrap plan + IAM policy gate` job runs in the `dev-plan` environment. It assumes the read-only plan role, runs `tofu plan`, and then runs the IAM Access Analyzer gate: `ERROR` and `SECURITY_WARNING` findings fail the PR. The log is public, so the job summary shows only the plan's add/change/destroy counts, and the account ID and alert email come from masked environment secrets. PRs from forks and from Dependabot don't get those secrets, so they skip this job. The same gate runs again in `apply` before anything reaches AWS.
+
+### [apply.yml](.github/workflows/apply.yml): deploy from `main`
+
+Triggers: every push to `main`, which in practice means every merged PR. It asks the same `changes` question as `plan`. If the answer is yes, it assumes the apply role in the `dev-apply` environment. That environment accepts deployments from `main` only, and a repo-check stops any other workflow from using it. It then plans, runs the IAM gate on that exact plan, and applies the saved plan. Applies queue one after another and are never cancelled halfway. **Blocks merge:** no, it runs after the merge. A failed apply shows up as a red run on `main`.
+
+### [weekly-scan.yml](.github/workflows/weekly-scan.yml): the weekly backstop
+
+Triggers: Mondays at 06:17 UTC, or by hand from the Actions tab. It runs `osv-scanner` and the audits over the lockfiles. A new advisory can appear against a lockfile nobody has touched, and PR CI would never see it. Run it locally with `mise run osv-scan` and `mise run audit`. **Blocks merge:** no. A finding fails the run, and the fix lands in a normal PR.
+
+### The life of a change
+
+1. **Branch** from `main`.
+2. **Commit.** prek runs the fast subset of the gates on your staged files. Before you push, run `mise run --affected //...:check` for the full offline picture.
+3. **Open a PR.** Open it as a draft while it's in progress; drafts run nothing. Mark it ready, and `ci` plus `plan` run.
+4. **Merge.** The ruleset in [.github/rulesets/main.json](.github/rulesets/main.json) requires every `ci` job in the table above, plus `bootstrap plan + IAM policy gate`, to pass. Force-pushes to `main` and deleting `main` are blocked.
+5. **On `main`.** `ci` runs again over the whole repo, and `apply` deploys the bootstrap stack if your change touched it.
+
+**Dependabot** ([.github/dependabot.yml](.github/dependabot.yml)) opens weekly PRs for uv, bun, GitHub Actions, the Docker Compose images and OpenTofu providers. Version updates wait 7 days after each release (security updates don't wait), matching the 7-day minimum release age that uv and bun enforce, so a bump it proposes is one the lockfiles will accept. Its PRs go through the same `ci` checks. `plan` is skipped for them, so for an infra bump the IAM gate first runs in `apply`, after the merge.
+
+### One-time wiring
+
+These things can't be seen in the workflow YAML, but the workflows depend on them. `mise run //infra:bootstrap:dev` sets up all of them. To rebuild the setup in a fresh account, run it again.
+
+- **The [bootstrap stack](infra/stacks/bootstrap/)**: the S3 state bucket, the three OIDC CI roles (plan, apply, test runner) that each trust exactly one GitHub environment, the $30 budget, and the cost-guard kill switch.
+- **GitHub environments**: `dev-plan`, `dev-apply` (deployments from `main` only) and `dev-test`. Each holds its role ARN in the variable `AWS_ROLE_ARN`. `dev-plan` and `dev-apply` also hold the plan inputs: the secrets `AWS_ACCOUNT_ID` and `BUDGET_ALERT_EMAIL`, and the variables `SSO_PERMISSION_SET_NAME` and `ANOMALY_MONITOR_ARN`.
+- **The `main` ruleset**, uploaded from [.github/rulesets/main.json](.github/rulesets/main.json).
+
+## Keeping this file true
+
+The `check-onboarding-docs` gate (`mise run check-onboarding-docs`, which also runs in `check` and prek) fails when:
+
+- a workflow isn't mentioned here,
+- a `mise run` command in this file or the README names a task that doesn't exist,
+- a relative link is broken, or
+- the README's file tree goes stale.
+
+It can't check the prose. When you change how something works, update the paragraph that explains it in the same PR.

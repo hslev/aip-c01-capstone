@@ -126,7 +126,7 @@ description = "Every offline gate in the repo; for a change, run: mise run --aff
 # Root-only gates (whole-tree scans) are root tasks, so `depends` is safe here.
 # gen-check is a dependency of the contracts package's `check` instead, so a
 # contracts-only change runs it under --affected too.
-depends = ["scan-secrets", "zizmor", "check-agent-docs", "check-standards", "check-adrs", "lint-root"]
+depends = ["scan-secrets", "zizmor", "check-agent-docs", "check-onboarding-docs", "check-standards", "check-adrs", "lint-root"]
 run = '''
 if [ "${MISE_AFFECTED:-}" = 1 ]; then exit 0; fi
 exec mise run '//backend/...:check' ::: '//frontend/...:check' ::: '//infra:check'
@@ -196,6 +196,12 @@ description = "AGENTS.md line budgets and CLAUDE.md symlinks (#38); takes paths,
 # Thresholds are constants in repo_checks/agent_docs.py. Args (prek's staged
 # files) are appended to the command.
 run = "uv run --frozen --all-packages python -m repo_checks.agent_docs"
+
+[tasks.check-onboarding-docs]
+description = "README.md and DEVS.md: every workflow covered, every `mise run` task real, links and the file tree live"
+# Always the whole tree: a new workflow, task or folder breaks the docs
+# without touching them. Rules: repo_checks/onboarding_docs.py.
+run = "uv run --frozen --all-packages python -m repo_checks.onboarding_docs"
 
 [tasks.check-standards]
 description = "Every CODING_STANDARDS.md rule has a unique ID, a Why and an Enforced line whose fixtures exist"

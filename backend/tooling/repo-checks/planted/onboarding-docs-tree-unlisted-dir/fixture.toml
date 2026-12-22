@@ -1,0 +1,3 @@
+why = "Every top-level folder appears in the README.md file tree"
+task = "//:check-onboarding-docs"
+rule = "onboarding-docs-tree-unlisted-dir"

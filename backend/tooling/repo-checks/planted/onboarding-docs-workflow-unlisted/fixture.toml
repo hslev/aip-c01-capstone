@@ -1,0 +1,4 @@
+why = "DEVS.md describes every workflow, so a new one fails until it is documented"
+task = "//:check-onboarding-docs"
+rule = "onboarding-docs-workflow-unlisted"
+hook = "check-onboarding-docs"
