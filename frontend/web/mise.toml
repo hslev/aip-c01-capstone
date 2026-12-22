@@ -35,6 +35,9 @@ run = "bunx --no-install vite build"
 [tasks.test]
 description = "Component and unit tests (bun test + happy-dom), coverage report-only"
 depends = [":install"]
+# Pinned, not inherited: NODE_ENV=production in a shell loads React's
+# production build, which has no `act`, so every Testing Library render throws.
+env = { NODE_ENV = "test" }
 # Report-only by decision (#33): no threshold for the frontend.
 run = "bun test --coverage"
 
