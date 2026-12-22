@@ -42,8 +42,12 @@ def test_plain_packages_and_relative_pth_are_fine(tmp_path: Path) -> None:
     assert zip_problems(path) == []
 
 
-def _installed(target: Path, python: str) -> Path:
-    """An install dir as `uv pip install --target` leaves it, built with ``python``."""
+def _installed(target: Path, python: str, script_hash: str) -> Path:
+    """An install dir as `uv pip install --target` leaves it, built with ``python``.
+
+    ``script_hash`` stands in for the console script's RECORD hash, which
+    follows its shebang.
+    """
     (target / "bin").mkdir(parents=True)
     (target / "bin" / "cost-guard-reset").write_text(f"#!{python}\nimport sys\n")
     (target / "cost_guard").mkdir()
@@ -52,7 +56,7 @@ def _installed(target: Path, python: str) -> Path:
     info.mkdir()
     (info / "RECORD").write_text(
         "cost_guard/__init__.py,sha256=abc,0\n"
-        f"bin/cost-guard-reset,sha256={hash(python)},{len(python)}\n"
+        f"bin/cost-guard-reset,sha256={script_hash},40\n"
         "cost_guard-0.0.0.dist-info/RECORD,,\n"
     )
     return target
@@ -63,8 +67,10 @@ def test_the_zip_does_not_depend_on_the_build_machine(tmp_path: Path) -> None:
 
     Console scripts embed the builder's interpreter path; Lambda never runs them.
     """
-    laptop = _installed(tmp_path / "laptop", "/Users/dev/repo/.venv/bin/python")
-    ci = _installed(tmp_path / "ci", "/home/runner/work/repo/.venv/bin/python")
+    laptop = _installed(
+        tmp_path / "laptop", "/Users/dev/repo/.venv/bin/python", "laptop"
+    )
+    ci = _installed(tmp_path / "ci", "/home/runner/work/repo/.venv/bin/python", "ci")
 
     write_zip(laptop, tmp_path / "laptop.zip")
     write_zip(ci, tmp_path / "ci.zip")

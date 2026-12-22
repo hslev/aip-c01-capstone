@@ -161,26 +161,28 @@ def write_zip(source: Path, zip_path: Path) -> None:
     laptop build and a CI build differ, and Lambda never runs them.
     """
     files = sorted(
-        p
+        (p.relative_to(source), p)
         for p in source.rglob("*")
-        if p.is_file()
-        and p.name != _UV_LOCK_FILE
-        and "__pycache__" not in p.parts
-        and p.relative_to(source).parts[0] != _SCRIPTS_DIR
+        if p.is_file() and p.name != _UV_LOCK_FILE and "__pycache__" not in p.parts
     )
     with zipfile.ZipFile(zip_path, "w", zipfile.ZIP_DEFLATED) as zf:
-        for path in files:
-            info = zipfile.ZipInfo(path.relative_to(source).as_posix(), _FIXED_TIME)
+        for name, path in files:
+            if name.parts[0] == _SCRIPTS_DIR:
+                continue
+            info = zipfile.ZipInfo(name.as_posix(), _FIXED_TIME)
             info.external_attr = 0o644 << 16
             info.compress_type = zipfile.ZIP_DEFLATED
             body = path.read_bytes()
-            if path.name == "RECORD" and path.parent.name.endswith(".dist-info"):
-                body = b"".join(
-                    line
-                    for line in body.splitlines(keepends=True)
-                    if not line.startswith(f"{_SCRIPTS_DIR}/".encode())
-                )
+            if name.name == "RECORD" and name.parent.name.endswith(".dist-info"):
+                body = _without_scripts(body)
             zf.writestr(info, body)
+
+
+def _without_scripts(record: bytes) -> bytes:
+    prefix = f"{_SCRIPTS_DIR}/".encode()
+    return b"".join(
+        line for line in record.splitlines(keepends=True) if not line.startswith(prefix)
+    )
 
 
 def _smoke_import(target: Path, handlers: Iterable[str]) -> None:
