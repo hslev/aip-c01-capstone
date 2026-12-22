@@ -20,7 +20,7 @@ hooks = [
   # CLAUDE.md is a symlink, so symlinks must reach the hook too.
   { id = "check-agent-docs", name = "agent docs budget + symlinks", language = "system", entry = "mise run check-agent-docs", files = '(^|/)(AGENTS|CLAUDE)\.md$', types_or = ["file", "symlink"] },
   # Whole tree: a workflow or task change breaks the docs without touching them. A new
-  # top-level folder matches no filter here; `check` catches it.
+  # top-level folder, or a renamed file a doc links to, matches no filter here; `check` catches it.
   { id = "check-onboarding-docs", name = "README + DEVS.md in sync", language = "system", entry = "mise run check-onboarding-docs", files = '^((README|DEVS)\.md|\.github/workflows/.*|(.*/)?mise(\.[^/]*)?\.toml)$', pass_filenames = false },
   # IDs are unique across files and fixtures live elsewhere, so it checks the whole tree.
   { id = "check-standards", name = "standards rule IDs + template", language = "system", entry = "mise run check-standards", files = '(^|/)CODING_STANDARDS\.md$', pass_filenames = false },

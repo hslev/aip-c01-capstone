@@ -50,7 +50,7 @@ Every rule is one bullet:
   - *Enforced:* `//:gen-check`, run from the `contracts` and `api-client` `check`s: it hashes every file under `GEN_PATHS`, runs `mise run gen` (Pydantic event schemas, then Orval's Zod clients once the OpenAPI document exists) and fails if any hash changed, which also catches an uncommitted hand edit · fixture `planted/gen-check-hand-edited-schema`
 - **`onboarding-docs-in-sync`** · The root `README.md` (the front door) and `DEVS.md` (human onboarding) stay true to the repo: DEVS.md names every workflow, every `mise run <task>` in either resolves, relative links resolve, and README's file tree lists only real paths and every top-level folder. Neither copies tool versions; they point at `mise.toml`.
   - *Why:* both files are mostly pointers, and a pointer goes stale silently when what it points at moves.
-  - *Enforced:* `//:check-onboarding-docs` in `check` and prek · fixture `planted/onboarding-docs-workflow-unlisted` · fixture `planted/onboarding-docs-unknown-task` · fixture `planted/onboarding-docs-broken-link` · fixture `planted/onboarding-docs-tree-missing-path` · fixture `planted/onboarding-docs-tree-unlisted-dir`
+  - *Enforced:* `//:check-onboarding-docs` in `check` and prek · fixture `planted/onboarding-docs-workflow-unlisted` · fixture `planted/onboarding-docs-unknown-task` · fixture `planted/onboarding-docs-broken-link` · fixture `planted/onboarding-docs-tree-missing-path` · fixture `planted/onboarding-docs-tree-unlisted-dir`; no copied versions: review
 
 ## Security
 

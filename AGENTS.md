@@ -22,7 +22,7 @@ AWS AIP-C01 capstone: a generative-AI flood-claims system with two bounded conte
 - name a domain concept (class, test, issue title): read `GLOSSARY-MAP.md`, then the context's `GLOSSARY.md`.
 - file, triage or close an issue: read `docs/agents/issue-tracker.md` and `docs/agents/triage-labels.md`.
 - explore an unfamiliar area: read `docs/agents/domain.md`.
-- set up an environment, or change a workflow, Floci or the bootstrap wiring: read `DEVS.md`; it must keep describing every workflow (`//:check-onboarding-docs`).
+- set up an environment, or change a workflow, Floci or the bootstrap wiring: read `DEVS.md`.
 
 ## Agent skills
 

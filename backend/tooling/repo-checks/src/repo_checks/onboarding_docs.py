@@ -40,12 +40,22 @@ _WORKFLOWS = ".github/workflows"
 
 # `mise run [flags] <task>` up to the end of the code span or line.
 _MISE_RUN = re.compile(r"\bmise run[ \t]+([^`\n]+)")
-# `mise run` flags that take a value; every other flag stands alone.
-_VALUED_FLAGS = frozenset({"--affected-base", "-j", "--jobs"})
-# Fenced code blocks, then inline `[text](target)` links outside them.
-_FENCE = re.compile(r"^```.*?^```", re.MULTILINE | re.DOTALL)
+# `mise run` flags that take a value (`mise run --help`); others stand alone.
+_VALUED_FLAGS = frozenset(
+    {
+        *("-C", "--cd", "-j", "--jobs", "-o", "--output", "-s", "--shell"),
+        *("-t", "--tool", "--affected-base", "--affected-head", "--allow-env"),
+        *("--at", "--at-setup", "--matrix", "--on", "--report-file", "--secrets"),
+    }
+)
+# Separates the tasks of one `mise run` that runs several.
+_TASK_CHAIN = ":::"
+# Fenced code blocks (also indented inside list items), and inline code spans.
+_FENCE = re.compile(r"^[ \t]*```.*?^[ \t]*```", re.MULTILINE | re.DOTALL)
 _CODE_SPAN = re.compile(r"`([^`\n]+)`")
-_LINK = re.compile(r"\[[^\]]*\]\(([^)\s]+)\)")
+# `[text](target)` or `[text](target "title")`; targets with a scheme or a
+# bare `#anchor` leave the repo.
+_LINK = re.compile(r"\[[^\]]*\]\(([^)\s]+)(?:\s+\"[^\"]*\")?\)")
 _EXTERNAL = re.compile(r"^(#|[a-z][a-z0-9+.-]*:)")
 # One tree entry: indent (4 columns a level), connector, name, then a comment.
 _TREE_ENTRY = re.compile(r"^(?P<indent>(?:│   |    )*)[├└]── (?P<name>\S+)")
@@ -54,20 +64,27 @@ _INDENT = 4
 _NOT_LAYOUT = frozenset({"node_modules", "__pycache__"})
 
 
-def onboarding_doc_violations(root: Path, task_names: frozenset[str]) -> list[str]:
+def onboarding_doc_violations(
+    root: Path,
+    task_names: frozenset[str],
+    *,
+    ignored_dirs: frozenset[str] = frozenset(),
+) -> list[str]:
     """Every rule broken by the root README.md and DEVS.md under ``root``.
 
     ``task_names`` holds every mise task as ``//<path>:<name>`` (``//:<name>``
     at the root), as ``mise tasks ls --all --json`` prints them.
+    ``ignored_dirs`` are top-level folders git ignores (build output, local
+    caches): they exist on one machine only, so the tree needn't list them.
     """
-    devs = _read(root / _DEVS)
+    docs = {_README: _read(root / _README), _DEVS: _read(root / _DEVS)}
     violations = [
         f"{_DEVS}: onboarding-docs-workflow-unlisted: {_WORKFLOWS}/{workflow.name}"
         " is never mentioned; describe what triggers it and what it does"
         for workflow in sorted((root / _WORKFLOWS).glob("*.y*ml"))
-        if workflow.name not in devs
+        if not _mentions(docs[_DEVS], workflow.name)
     ]
-    tree = _tree_paths(_read(root / _README))
+    tree = _tree_paths(docs[_README])
     violations += [
         f"{_README}: onboarding-docs-tree-missing-path: {path} is in the tree"
         " but not in the repo"
@@ -80,15 +97,14 @@ def onboarding_doc_violations(root: Path, task_names: frozenset[str]) -> list[st
         for folder in sorted(root.iterdir())
         if folder.is_dir()
         and not folder.name.startswith(".")
-        and folder.name not in _NOT_LAYOUT
+        and folder.name not in _NOT_LAYOUT | ignored_dirs
         and f"{folder.name}/" not in tree
     ]
-    for name in (_README, _DEVS):
-        text = _read(root / name)
+    for name, text in docs.items():
         violations += [
             f"{name}: onboarding-docs-broken-link: {target} does not exist"
             for target in _relative_links(text)
-            if not (root / target.partition("#")[0]).exists()
+            if not (root / target.partition("#")[0].lstrip("/")).exists()
         ]
         violations += [
             f"{name}: onboarding-docs-unknown-task: `mise run {task}` names no task;"
@@ -99,6 +115,11 @@ def onboarding_doc_violations(root: Path, task_names: frozenset[str]) -> list[st
     return violations
 
 
+def _mentions(text: str, file_name: str) -> bool:
+    """Whether ``text`` names ``file_name`` as a whole word, not inside another."""
+    return re.search(rf"(?<![\w.-]){re.escape(file_name)}(?![\w-])", text) is not None
+
+
 def _code(text: str) -> str:
     """Only the code in ``text``: fenced blocks, then inline code spans."""
     fences = [match[0] for match in _FENCE.finditer(text)]
@@ -106,10 +127,17 @@ def _code(text: str) -> str:
     return "\n".join([*fences, *spans])
 
 
-def _mise_run_tasks(text: str) -> list[str]:
-    """The task each ``mise run`` command in ``text``'s code names, in order.
+def _prose(text: str) -> str:
+    """``text`` without its code: what a reader sees as rendered Markdown."""
+    return _CODE_SPAN.sub("", _FENCE.sub("", text))
 
-    Prose ("lets mise run only ...") and ``<placeholder>`` words are skipped.
+
+def _mise_run_tasks(text: str) -> list[str]:
+    """Every task the ``mise run`` commands in ``text``'s code name, in order.
+
+    Prose ("lets mise run only ..."), flag values, a line-continuation
+    backslash and ``<placeholder>`` words are skipped; after ``:::`` comes
+    another task.
     """
     tasks: list[str] = []
     for match in _MISE_RUN.finditer(_code(text)):
@@ -117,16 +145,20 @@ def _mise_run_tasks(text: str) -> list[str]:
             words = shlex.split(match.group(1))
         except ValueError:
             words = match.group(1).split()
-        skip_value = False
+        expect_task, skip_value = True, False
         for word in words:
-            if skip_value:
+            if word == _TASK_CHAIN:
+                expect_task, skip_value = True, False
+            elif not expect_task or word == "\\":
+                continue
+            elif skip_value:
                 skip_value = False
             elif word.startswith("-"):
                 skip_value = word in _VALUED_FLAGS
             else:
                 if not word.startswith("<"):
                     tasks.append(word)
-                break
+                expect_task = False
     return tasks
 
 
@@ -153,9 +185,8 @@ def _tree_paths(text: str) -> list[str]:
 
 
 def _relative_links(text: str) -> list[str]:
-    """Link targets in ``text`` outside code blocks that point into the repo."""
-    prose = _FENCE.sub("", text)
-    return [target for target in _LINK.findall(prose) if not _EXTERNAL.match(target)]
+    """Link targets in ``text``'s prose that point into the repo."""
+    return [t for t in _LINK.findall(_prose(text)) if not _EXTERNAL.match(t)]
 
 
 def _resolves(task: str, task_names: frozenset[str]) -> bool:
@@ -169,6 +200,26 @@ def _resolves(task: str, task_names: frozenset[str]) -> bool:
 
 def _read(path: Path) -> str:
     return path.read_text() if path.is_file() else ""
+
+
+def _git_ignored_dirs(root: Path) -> frozenset[str]:
+    """Top-level folders git ignores; none outside a git checkout.
+
+    The planted-fixture scratch copies hold no ignored files and no ``.git``,
+    so there is nothing to ask there.
+    """
+    git = shutil.which("git")
+    if git is None or not (root / ".git").exists():
+        return frozenset()
+    names = [p.name for p in root.iterdir() if p.is_dir() and p.name != ".git"]
+    ignored = subprocess.run(  # noqa: S603 -- fixed argv, no shell (expires 2027-06-30)
+        [git, "check-ignore", "--", *names],
+        cwd=root,
+        capture_output=True,
+        text=True,
+        check=False,
+    )
+    return frozenset(ignored.stdout.split())
 
 
 def _mise_task_names(root: Path) -> frozenset[str]:
@@ -190,7 +241,9 @@ def _mise_task_names(root: Path) -> frozenset[str]:
 def main() -> int:
     """Report violations for the whole repo; 1 if any."""
     root = repo_root()
-    violations = onboarding_doc_violations(root, _mise_task_names(root))
+    violations = onboarding_doc_violations(
+        root, _mise_task_names(root), ignored_dirs=_git_ignored_dirs(root)
+    )
     for violation in violations:
         sys.stderr.write(violation + "\n")
     return 1 if violations else 0

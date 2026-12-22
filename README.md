@@ -62,6 +62,8 @@ The design decisions behind this picture are recorded as [ADRs](docs/adr/). For 
 │   └── web/                    the React SPA
 ├── infra/                      OpenTofu
 │   ├── modules/                flat, reusable modules
+│   ├── policies/               OPA direction rules and the IAM validator config
+│   ├── scripts/                lint, test and validation helpers, the bootstrap runbook
 │   └── stacks/                 deployable roots, starting with bootstrap
 ├── AGENTS.md                   instructions for coding agents (CLAUDE.md links to it)
 ├── CODING_STANDARDS.md         the rules every change is held to, by ID

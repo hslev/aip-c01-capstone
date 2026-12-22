@@ -1,6 +1,6 @@
 # Developer onboarding
 
-This guide is for a developer who knows git and a terminal but is new to this repo's toolchain. It covers how to set up your machine and how the pipelines work. Coding agents read [AGENTS.md](AGENTS.md) instead. For what the system is and how the repo is laid out, start with the [README](README.md).
+This guide is for a developer who knows git and a terminal but is new to this repo's toolchain. It covers how to set up your machine and how the pipelines work. Coding agents start from [AGENTS.md](AGENTS.md), which sends them here only when they change setup or CI. For what the system is and how the repo is laid out, start with the [README](README.md).
 
 This file doesn't repeat anything that already has a home elsewhere:
 
@@ -11,7 +11,7 @@ This file doesn't repeat anything that already has a home elsewhere:
 
 ## The toolchain
 
-Every tool is pinned to an exact version, so your laptop, CI and your editor all run the same versions. The versions live in [mise.toml](mise.toml) (binaries) and [uv.lock](uv.lock) (Ruff and ty). This file never copies a version number.
+Every tool is pinned to an exact version, so your laptop, CI and your editor all run the same versions. The versions live in [mise.toml](mise.toml) (binaries) and [uv.lock](uv.lock) (Ruff and ty). Floci's container images are pinned by digest in [compose.floci.yaml](compose.floci.yaml). This file never copies a version number.
 
 | Tool | Its job here |
 | --- | --- |
@@ -90,7 +90,7 @@ mise run test:integration
 mise run floci:down
 ```
 
-The images are pinned by digest in [compose.floci.yaml](compose.floci.yaml). Tests get dummy AWS credentials from the root [conftest.py](conftest.py), and fnox's `plain` profile ([fnox.toml](fnox.toml)) holds dummy values for tasks. No real secret is involved at this level.
+The images are pinned by digest in [compose.floci.yaml](compose.floci.yaml). Tests get dummy AWS credentials from the root [conftest.py](conftest.py), and fnox's `plain` profile ([fnox.toml](fnox.toml)) is where dummy values for tasks go. No task needs a secret yet. No real secret is involved at this level.
 
 If Testcontainers can't find Docker under Colima, point it at Colima's socket: `export DOCKER_HOST="unix://$HOME/.colima/default/docker.sock"`. The root `conftest.py` already handles the separate socket path that Testcontainers' reaper (Ryuk) needs inside the VM.
 
@@ -113,12 +113,13 @@ After that, the day-to-day commands are:
 aws sso login
 MISE_ENV=dev mise run //infra:plan          # writes stacks/bootstrap/plan.tfplan + plan.json
 MISE_ENV=dev mise run //infra:validate-iam  # IAM Access Analyzer gate on that plan
+MISE_ENV=dev mise run //infra:apply         # applies that saved plan: runbook and emergencies only
 mise run test:cloud                         # cloud tests against the deployed dev stack
 ```
 
-`MISE_ENV=dev` layers [infra/mise.dev.toml](infra/mise.dev.toml) on top: the dev state key, plus fnox's `aws-ps` profile, which reads secrets from the account's SSM Parameter Store. `mise run //infra:apply` exists for the runbook and for emergencies. Normally, changes reach AWS only through the `apply` workflow.
+`MISE_ENV=dev` layers [infra/mise.dev.toml](infra/mise.dev.toml) on top: the dev state key, plus fnox's `aws-ps` profile, which reads secrets from the account's SSM Parameter Store. Applying by hand is for the runbook and for emergencies. Normally, changes reach AWS only through the `apply` workflow.
 
-The account runs under a $30/month budget. When actual spend reaches 100 %, the cost-guard Lambda attaches a deny-all policy to every project role. The only way back is the manual `mise run //infra:cost-guard:reset`.
+The account runs under a $30/month budget. When actual spend reaches 100 %, the cost-guard Lambda attaches a deny-all policy to every project role. The only way back is the manual `MISE_ENV=dev mise run //infra:cost-guard:reset`.
 
 ## Pipelines
 
@@ -126,7 +127,7 @@ Four workflows, all in [.github/workflows/](.github/workflows/). Every tool come
 
 ### [ci.yml](.github/workflows/ci.yml): the PR gate
 
-Triggers: every pull request that's ready for review, and every push to `main`. Draft PRs run nothing; marking a PR ready runs everything.
+Triggers: every pull request that's ready for review, and every push to `main`. Draft PRs run nothing; marking a PR ready runs everything. **Blocks merge:** every job below is a required check.
 
 | Job (required check) | What it does | Run it locally |
 | --- | --- | --- |
@@ -139,27 +140,27 @@ Triggers: every pull request that's ready for review, and every push to `main`. 
 
 ### [plan.yml](.github/workflows/plan.yml): the infra plan on PRs
 
-Triggers: every ready pull request. A `changes` job first asks whether the PR touches anything the `bootstrap` stack builds or runs. If it doesn't, `plan` is skipped, and a skipped required check counts as passed. If `changes` itself fails, `plan` runs anyway, so a broken check can never skip the plan by accident.
+Triggers: every ready pull request. A `changes` job first asks whether the PR touches anything the `bootstrap` stack builds or runs. If it doesn't, `plan` is skipped, and a skipped required check counts as passed. If `changes` itself fails, `plan` runs anyway, so a broken check can never skip the plan by accident. **Blocks merge:** yes, `bootstrap plan + IAM policy gate` is a required check.
 
 The `bootstrap plan + IAM policy gate` job runs in the `dev-plan` environment. It assumes the read-only plan role, runs `tofu plan`, and then runs the IAM Access Analyzer gate: `ERROR` and `SECURITY_WARNING` findings fail the PR. The log is public, so the job summary shows only the plan's add/change/destroy counts, and the account ID and alert email come from masked environment secrets. PRs from forks and from Dependabot don't get those secrets, so they skip this job. The same gate runs again in `apply` before anything reaches AWS.
 
 ### [apply.yml](.github/workflows/apply.yml): deploy from `main`
 
-Triggers: every push to `main`, which in practice means every merged PR. It asks the same `changes` question as `plan`. If the answer is yes, it assumes the apply role in the `dev-apply` environment. That environment accepts deployments from `main` only, and a repo-check stops any other workflow from using it. It then plans, runs the IAM gate on that exact plan, and applies the saved plan. Applies queue one after another and are never cancelled halfway.
+Triggers: every push to `main`, which in practice means every merged PR. It asks the same `changes` question as `plan`. If the answer is yes, it assumes the apply role in the `dev-apply` environment. That environment accepts deployments from `main` only, and a repo-check stops any other workflow from using it. It then plans, runs the IAM gate on that exact plan, and applies the saved plan. Applies queue one after another and are never cancelled halfway. **Blocks merge:** no, it runs after the merge. A failed apply shows up as a red run on `main`.
 
 ### [weekly-scan.yml](.github/workflows/weekly-scan.yml): the weekly backstop
 
-Triggers: Mondays at 06:17 UTC, or by hand from the Actions tab. It runs `osv-scanner` and the audits over the lockfiles. A new advisory can appear against a lockfile nobody has touched, and PR CI would never see it. Run it locally with `mise run osv-scan` and `mise run audit`.
+Triggers: Mondays at 06:17 UTC, or by hand from the Actions tab. It runs `osv-scanner` and the audits over the lockfiles. A new advisory can appear against a lockfile nobody has touched, and PR CI would never see it. Run it locally with `mise run osv-scan` and `mise run audit`. **Blocks merge:** no. A finding fails the run, and the fix lands in a normal PR.
 
 ### The life of a change
 
 1. **Branch** from `main`.
-2. **Commit.** prek runs the fast hooks on your staged files (lint, types, secrets, agent-docs and standards checks). Before you push, run `mise run --affected //...:check` for the full offline picture.
+2. **Commit.** prek runs the fast subset of the gates on your staged files. Before you push, run `mise run --affected //...:check` for the full offline picture.
 3. **Open a PR.** Open it as a draft while it's in progress; drafts run nothing. Mark it ready, and `ci` plus `plan` run.
-4. **Merge.** The ruleset in [.github/rulesets/main.json](.github/rulesets/main.json) requires every check in the tables above to pass. Force-pushes to `main` and deleting `main` are blocked.
+4. **Merge.** The ruleset in [.github/rulesets/main.json](.github/rulesets/main.json) requires every `ci` job in the table above, plus `bootstrap plan + IAM policy gate`, to pass. Force-pushes to `main` and deleting `main` are blocked.
 5. **On `main`.** `ci` runs again over the whole repo, and `apply` deploys the bootstrap stack if your change touched it.
 
-**Dependabot** ([.github/dependabot.yml](.github/dependabot.yml)) opens weekly PRs for uv, bun, GitHub Actions, the Docker Compose images and OpenTofu providers. It waits 7 days after each release, matching the 7-day minimum release age that uv and bun enforce, so a bump it proposes is one the lockfiles will accept. Its PRs go through the same `ci` checks. `plan` is skipped for them, so for an infra bump the IAM gate first runs in `apply`, after the merge.
+**Dependabot** ([.github/dependabot.yml](.github/dependabot.yml)) opens weekly PRs for uv, bun, GitHub Actions, the Docker Compose images and OpenTofu providers. Version updates wait 7 days after each release (security updates don't wait), matching the 7-day minimum release age that uv and bun enforce, so a bump it proposes is one the lockfiles will accept. Its PRs go through the same `ci` checks. `plan` is skipped for them, so for an infra bump the IAM gate first runs in `apply`, after the merge.
 
 ### One-time wiring
 
