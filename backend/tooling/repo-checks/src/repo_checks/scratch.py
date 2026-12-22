@@ -107,12 +107,21 @@ class ScratchRepo:
         env = {
             key: value
             for key, value in _without_git_context().items()
-            if not key.startswith(("MISE_", *_CI_RUNNER_PREFIXES))
+            # PYTEST_: the outer worker's own (PYTEST_XDIST_WORKER, ...).
+            if not key.startswith(("MISE_", "PYTEST_", *_CI_RUNNER_PREFIXES))
             and key not in {"VIRTUAL_ENV", "CI"}
         }
         env["MISE_TRUSTED_CONFIG_PATHS"] = str(self.path)
         env["MISE_YES"] = "1"
+        env["PYTEST_ADDOPTS"] = _NESTED_PYTEST_ADDOPTS
         return env
+
+
+# Scratch runs already run one per xdist worker of the outer suite. A nested
+# pytest that fanned out again (N x N processes) under the 1 s unit budget timed
+# out on load instead of failing on its planted rule (#69). The outer run still
+# holds the real tree to that budget; tier markers keep their own timeouts.
+_NESTED_PYTEST_ADDOPTS = "--numprocesses=0 --timeout=0"
 
 
 # The GitHub runner's own variables: a scratch run behaves as on a laptop.

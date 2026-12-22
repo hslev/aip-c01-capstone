@@ -31,7 +31,11 @@ dev = [
 ]
 
 [tool.uv]
-required-version = "==0.14.0"
+# A range, not mise's exact pin: Dependabot's updater ships an older uv and
+# refuses to run outside this range (#70). mise still pins the exact uv for
+# every local and CI run; the lower bound is Dependabot's uv, the upper bound
+# keeps a newer uv from rewriting uv.lock.
+required-version = ">=0.13.7,<0.15"
 # Release age (#32): ignore versions uploaded in the last 7 days, aligned with
 # Dependabot's cooldown and bun's minimumReleaseAge. A security fix may bypass it
 # with a commented per-package entry in `exclude-newer-package`.

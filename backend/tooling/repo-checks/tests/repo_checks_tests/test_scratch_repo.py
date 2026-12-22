@@ -47,3 +47,31 @@ def test_a_scratch_run_does_not_see_the_outer_ci_runner(
         if line.startswith(("CI=", "GITHUB_", "RUNNER_", "ACTIONS_"))
     ]
     assert leaked == []
+
+
+_NESTED_PROBE = """\
+import os
+import time
+
+
+def test_nested_run_is_one_process_without_the_unit_budget() -> None:
+    assert "PYTEST_XDIST_WORKER" not in os.environ
+    time.sleep(1.5)
+"""
+
+
+def test_a_nested_pytest_run_is_serial_and_has_no_unit_timeout() -> None:
+    """The planted suite already runs one gate per xdist worker (#69).
+
+    A nested pytest that fanned out again, under the 1 s unit budget, timed out
+    on load instead of failing on its planted rule.
+    """
+    with scratch_repo() as repo:
+        probe = repo.path / "backend/tooling/repo-checks/tests/test_nested_probe.py"
+        probe.write_text(_NESTED_PROBE)
+        result = repo.run_command(
+            "uv", "run", "--frozen", "--all-packages", "pytest", str(probe)
+        )
+
+    assert result.exit_code == 0, result.output
+    assert "1 passed" in result.output, result.output

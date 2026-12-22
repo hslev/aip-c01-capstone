@@ -3,7 +3,9 @@
 fmt = {}
 lint = {}
 typecheck = {}
-test = {}
+# The planted suite's IaC fixtures run `//infra:lint` in parallel scratch
+# copies; the plugins must be installed before any of them starts (#69).
+test = { depends = ["//infra:tflint-init"] }
 "test:cloud" = {}
 "test:integration" = {}
 check = {}

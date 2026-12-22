@@ -17,13 +17,22 @@ run = "tofu fmt -recursive"
 description = "Regenerate each module's README inputs/outputs (terraform-docs)"
 run = "scripts/module-docs.sh"
 
+[tasks.tflint-init]
+description = "Install the tflint plugins pinned in .tflint.hcl into ~/.tflint.d (no-op once installed)"
+# A task of its own so it runs once, before everything that execs the plugins:
+# `lint` here, and the planted-violation suite (repo-checks' `test`), whose
+# scratch copies each run `lint`. tflint writes a plugin binary in place, so a
+# concurrent init on a fresh machine (every CI run) failed the others' exec
+# with "text file busy" (#69).
+run = "tflint --init"
+
 [tasks.lint]
 description = "IaC lint: .tofu ban, tofu fmt -check, module README drift, tflint (recommended + aws + opa direction rules)"
+depends = [":tflint-init"]
 run = [
   "mkdir -p \"$TF_PLUGIN_CACHE_DIR\"",
   "scripts/ban-tofu-files.sh",
   "tofu fmt -check -recursive -diff",
-  "tflint --init",
   "tflint --recursive --config={{config_root}}/.tflint.hcl --format=compact",
   # Last: a new module has no README yet, and the tflint rules above should
   # still report on it first.
