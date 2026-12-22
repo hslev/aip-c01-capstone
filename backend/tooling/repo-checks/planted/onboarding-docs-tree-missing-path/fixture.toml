@@ -1,0 +1,4 @@
+why = "Every entry in the README.md file tree exists"
+task = "//:check-onboarding-docs"
+rule = "onboarding-docs-tree-missing-path"
+hook = "check-onboarding-docs"

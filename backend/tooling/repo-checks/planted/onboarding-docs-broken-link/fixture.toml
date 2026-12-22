@@ -1,0 +1,4 @@
+why = "Relative links in README.md and DEVS.md point at files that exist"
+task = "//:check-onboarding-docs"
+rule = "onboarding-docs-broken-link"
+hook = "check-onboarding-docs"
