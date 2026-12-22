@@ -1,0 +1,4 @@
+why = "Every pyproject.toml and package.json carries the version in the root VERSION file"
+task = "//:check-versions"
+rule = "versions-manifest-drift"
+hook = "check-versions"

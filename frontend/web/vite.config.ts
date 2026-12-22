@@ -1,3 +1,4 @@
+import { execFileSync } from "node:child_process";
 import { readFileSync } from "node:fs";
 
 import babel from "@rolldown/plugin-babel";
@@ -29,6 +30,25 @@ function fakeRuntimeConfig(): Plugin {
   };
 }
 
+// The HEAD commit; CI checkouts also set GITHUB_SHA. A build outside a git
+// checkout (the planted-fixture scratch copies) reports "unknown".
+function commitSha(): string {
+  if (process.env["GITHUB_SHA"]) return process.env["GITHUB_SHA"];
+  try {
+    return execFileSync("git", ["rev-parse", "HEAD"], { encoding: "utf8" }).trim();
+  } catch {
+    return "unknown";
+  }
+}
+
+// Build metadata for src/shared/config/app-metadata.ts (#75); the root VERSION
+// file is the one repo version.
+const appMetadata = {
+  version: readFileSync(new URL("../../VERSION", import.meta.url), "utf8").trim(),
+  commitSha: commitSha(),
+  buildTime: new Date().toISOString(),
+};
+
 // Vite requires a default export from its config file (oxlint override in frontend/.oxlintrc.json).
 export default defineConfig({
   // React Compiler through Babel: the stable path (plugin-react's Rust compiler is experimental).
@@ -38,6 +58,8 @@ export default defineConfig({
     tailwindcss(),
     fakeRuntimeConfig(),
   ],
+  // Replaces the identifier in app code with this literal at build time.
+  define: { APP_BUILD_METADATA: JSON.stringify(appMetadata) },
   // Resolve `@/*` from tsconfig `paths`, so the alias is declared once.
   resolve: { tsconfigPaths: true },
   build: { outDir: "dist", emptyOutDir: true },

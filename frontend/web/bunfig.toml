@@ -1,6 +1,12 @@
 # `bun test` settings for this package (#50). Bun reads bunfig.toml from the
 # working directory only, so the root file's [test] section would never apply
 # here. Install settings stay in the root bunfig.toml.
+
+# Vite stamps APP_BUILD_METADATA in at build time (vite.config.ts); tests get a
+# fixed stand-in, which app-metadata.test.ts asserts. A top-level key, so it
+# sits above [test]: `define` is a transpiler setting, not a test one.
+define = { "APP_BUILD_METADATA" = '{"version":"0.0.0-test","commitSha":"unknown","buildTime":"2000-01-01T00:00:00.000Z"}' }
+
 [test]
 # A DOM (happy-dom) and Testing Library cleanup before any test file loads.
 preload = ["./test/setup.ts"]
