@@ -70,3 +70,10 @@ printf '%s\n' "$out" | grep -Eq '\(([1-9][0-9]*) modules' || {
 
 [tasks.check]
 depends = [":lint", ":typecheck", ":build", ":depcruise", ":test", ":test:e2e", "//:root-config"]
+
+# PROTOTYPE (#79), throwaway branch only: the production bundle under the
+# production CSP (vite preview), built in "prototype" mode so the panel renders.
+[tasks."prototype:dev-panel"]
+description = "PROTOTYPE: Dev Panel shapes on the built app under the production CSP"
+depends = [":install"]
+run = "bunx --no-install vite build --mode prototype && bunx --no-install vite preview --port 4173"

@@ -8,6 +8,7 @@ import {
 } from "@tanstack/react-router";
 
 import { ClaimsPage } from "@/claims";
+import { PrototypeDevPanel, prototypeSearchSchema } from "@/dev-panel-prototype";
 import { PortfolioPage } from "@/portfolio";
 
 // Shown in place of a route whose loader or component throws. The error text
@@ -24,14 +25,22 @@ function RouteError({ error }: ErrorComponentProps) {
 // Code-based routes: no generated route tree to keep in sync. Revisit
 // file-based routing (with a gen-check) once there are more than a handful.
 const rootRoute = createRootRoute({
+  // PROTOTYPE (#79): ?variant=&nav=&button= for the Dev Panel prototype.
+  validateSearch: prototypeSearchSchema,
   component: function AppLayout() {
     return (
       <div className="mx-auto max-w-4xl p-6">
         <nav className="mb-6 flex gap-4">
-          <Link to="/">Claims</Link>
-          <Link to="/portfolio">Portfolio</Link>
+          <Link to="/" search={(prev) => prev}>
+            Claims
+          </Link>
+          <Link to="/portfolio" search={(prev) => prev}>
+            Portfolio
+          </Link>
         </nav>
         <Outlet />
+        {/* PROTOTYPE (#79): never in a production-mode build. */}
+        {import.meta.env.MODE !== "production" && <PrototypeDevPanel />}
       </div>
     );
   },
