@@ -57,6 +57,9 @@ jobs:
       - name: check
         env:
           BASE_REF: ${{ github.base_ref }}
+          # `tflint --init` fetches plugin releases from the GitHub API;
+          # anonymous calls share the runner IP's 60/h limit and 403'd (#66).
+          GITHUB_TOKEN: ${{ github.token }}
         run: |
           if [ "$GITHUB_EVENT_NAME" = pull_request ]; then
             # Flags go before the task pattern (else mise forwards them to the tasks).
