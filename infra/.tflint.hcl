@@ -1,5 +1,5 @@
 # One tflint config for every stack and module (#35, #37). Plugin versions are
-# pinned here; `mise run //infra:lint` installs them with `tflint --init`.
+# pinned here; `mise run //infra:tflint-init` installs them.
 
 config {
   call_module_type = "local"
