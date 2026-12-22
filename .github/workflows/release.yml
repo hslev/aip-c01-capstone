@@ -1,0 +1,64 @@
+# Tag and publish a release (#75) when a push to main changes VERSION, which
+# only a merged `mise run release` PR does: tag v<VERSION> on that commit and
+# a GitHub Release whose body is the version's CHANGELOG.md section. Nothing
+# deploys from the tag; apply.yml keeps applying main. A tag created with
+# GITHUB_TOKEN triggers no other workflow, so a tag-triggered deploy needs its
+# own token. Tags v* can't be moved or deleted (.github/rulesets/tags.json).
+name: release
+
+on:
+  push:
+    branches: [main]
+    paths: [VERSION]
+
+permissions: {}
+
+env:
+  MISE_ENV: ci
+  MISE_VERSION: "2026.12.10"
+
+jobs:
+  release:
+    name: tag + GitHub Release
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    # Releases queue in order; one is never killed halfway.
+    concurrency:
+      group: release
+      cancel-in-progress: false
+    # Creating a tag and a Release is all it does; no id-token, no AWS.
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/checkout@v7.0.1
+        with:
+          persist-credentials: false
+      - uses: jdx/mise-action@v5.6.0
+        with:
+          version: ${{ env.MISE_VERSION }}
+          install_args: python
+          # A workflow that publishes must not restore a cache a PR could poison.
+          cache: false
+      - name: Tag and publish
+        env:
+          GH_TOKEN: ${{ github.token }}
+          GH_REPO: ${{ github.repository }}
+          SHA: ${{ github.sha }}
+          PYTHONPATH: backend/tooling/repo-checks/src
+        run: |
+          version="$(tr -d '[:space:]' < VERSION)"
+          tag="v$version"
+          # 0.0.0 is the pre-release placeholder VERSION was added with; never a release.
+          if [ "$version" = 0.0.0 ]; then
+            echo "VERSION is 0.0.0; nothing to release"
+            exit 0
+          fi
+          # A rerun after a partial failure, or a revert back to a released version.
+          if gh release view "$tag" >/dev/null 2>&1; then
+            echo "$tag is already released; nothing to do"
+            exit 0
+          fi
+          # The same gate as `check`: never tag a version the manifests disagree with.
+          python -m repo_checks.versions
+          python -m repo_checks.release_notes "$version" > notes.md
+          gh release create "$tag" --target "$SHA" --title "$tag" --notes-file notes.md

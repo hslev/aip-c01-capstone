@@ -16,6 +16,9 @@ workflows:
         - 'actions/checkout@v7.0.1'
         - 'aws-actions/configure-aws-credentials@v6.3.2'
         - 'jdx/mise-action@v5.6.0'
+    '.github/workflows/release.yml':
+        - 'actions/checkout@v7.0.1'
+        - 'jdx/mise-action@v5.6.0'
     '.github/workflows/weekly-scan.yml':
         - 'actions/checkout@v7.0.1'
         - 'jdx/mise-action@v5.6.0'

@@ -46,7 +46,7 @@ The rules every change under `infra/` is held to. Rule format, IDs and the rules
 - **`refactor-blocks`** · Refactors use `moved`, `removed` and `import` blocks, never `tofu state` commands.
   - *Why:* the change is reviewed and replayed in every environment.
   - *Enforced:* review
-- **`provider-guards-and-tags`** · Every stack's provider sets `allowed_account_ids` and `default_tags` with `Project`, `Environment`, `BoundedContext`, `Stack`, `ManagedBy`.
+- **`provider-guards-and-tags`** · Every stack's provider sets `allowed_account_ids` and `default_tags` with `Project`, `Environment`, `BoundedContext`, `Stack`, `ManagedBy` and `Version` (the root `VERSION` file, `trimspace(file("${path.root}/../../../VERSION"))`, so it changes once per release; never a git SHA, which would put a diff on every resource on every merge).
   - *Why:* an apply can't hit the wrong account, and every resource is attributable (and caught by `cost-guard`).
   - *Enforced:* review; `bootstrap`: `tofu test`
 - **`backend-key-per-env`** · The backend `key` is `"${var.environment}/<stack>.tfstate"` (early-evaluated; `MISE_ENV` sets `TF_VAR_environment`) with `use_lockfile = true`; per-env sizing lives in `envs/<env>.tfvars`.

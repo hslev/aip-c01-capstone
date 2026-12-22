@@ -33,6 +33,8 @@ _FILES = frozenset(
     {
         "pyproject.toml",
         "uv.lock",
+        # The provider's `Version` default tag (#75).
+        "VERSION",
         "mise.toml",
         "mise.ci.toml",
         "audit-ignores.toml",

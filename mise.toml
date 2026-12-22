@@ -30,6 +30,8 @@ bun = "1.4.5"
 "npm:shadcn" = "4.24.1"
 # Agent skills from agents.toml: run `dotagents --project install`, never `npx` (unpinned).
 "npm:@sentry/dotagents" = "3.5.0"
+# Release versioning (#75): next version and CHANGELOG.md from conventional commits.
+git-cliff = "2.14.2"
 
 [env]
 # Interpreters come only from mise, so local and CI run the same Python.
@@ -126,7 +128,7 @@ description = "Every offline gate in the repo; for a change, run: mise run --aff
 # Root-only gates (whole-tree scans) are root tasks, so `depends` is safe here.
 # gen-check is a dependency of the contracts package's `check` instead, so a
 # contracts-only change runs it under --affected too.
-depends = ["scan-secrets", "zizmor", "check-agent-docs", "check-onboarding-docs", "check-standards", "check-adrs", "lint-root"]
+depends = ["scan-secrets", "zizmor", "check-agent-docs", "check-onboarding-docs", "check-versions", "check-standards", "check-adrs", "lint-root"]
 run = '''
 if [ "${MISE_AFFECTED:-}" = 1 ]; then exit 0; fi
 exec mise run '//backend/...:check' ::: '//frontend/...:check' ::: '//infra:check'
@@ -202,6 +204,57 @@ description = "README.md and DEVS.md: every workflow covered, every `mise run` t
 # Always the whole tree: a new workflow, task or folder breaks the docs
 # without touching them. Rules: repo_checks/onboarding_docs.py.
 run = "uv run --frozen --all-packages python -m repo_checks.onboarding_docs"
+
+[tasks.check-versions]
+description = "VERSION is plain semver and every pyproject.toml and package.json copies it (#75)"
+# Always the whole tree: a new package at 0.0.0 fails until it's set to the
+# current version. Rules: repo_checks/versions.py.
+run = "uv run --frozen --all-packages python -m repo_checks.versions"
+
+[tasks.release]
+description = "Cut a release from a clean main: bump VERSION and every manifest, regenerate CHANGELOG.md, open the release PR"
+# One version for the whole repo (#75). git-cliff (cliff.toml) works out the
+# next one from the conventional commits since the last v* tag; the argument
+# overrides it. Merging the PR makes release.yml tag v<version> and publish
+# the GitHub Release; nothing deploys from the tag.
+usage = 'arg "[bump]" help="Override the computed bump" { choices "major" "minor" "patch" }'
+run = '''
+set -euo pipefail
+fail() { echo "release: $*" >&2; exit 1; }
+[ -z "$(git status --porcelain)" ] || fail "the working tree isn't clean"
+[ "$(git branch --show-current)" = main ] || fail "run it on main"
+git fetch --quiet --tags origin main
+[ "$(git rev-parse HEAD)" = "$(git rev-parse origin/main)" ] || fail "main isn't at origin/main; pull first"
+
+tag="$(git-cliff --bumped-version --bump "${usage_bump:-auto}")"
+version="${tag#v}"
+! git rev-parse -q --verify "refs/tags/$tag" >/dev/null || fail "$tag already exists: no releasable commits since it"
+echo "release: $tag"
+
+printf '%s\n' "$version" > VERSION
+# Each member's pyproject.toml, and its entry in uv.lock (so `uv sync
+# --locked` keeps passing); no sync, nothing else is re-resolved.
+for package in backend/*/*/; do
+  uv version "$version" --no-sync --directory "$package" >/dev/null
+done
+# --no-git-tag-version: bun would otherwise commit and tag on its own.
+for package in frontend/*/; do
+  [ -f "$package/package.json" ] || continue
+  (cd "$package" && bun pm version "$version" --no-git-tag-version --allow-same-version >/dev/null)
+done
+# bun.lock records workspace versions, and --frozen-lockfile doesn't notice them.
+bun install --lockfile-only >/dev/null
+git-cliff --tag "$tag" --output CHANGELOG.md
+mise run check-versions
+
+branch="release/$tag"
+git switch --quiet -c "$branch"
+git add VERSION CHANGELOG.md uv.lock bun.lock backend/*/*/pyproject.toml frontend/*/package.json
+git commit --quiet -m "chore(release): $tag"
+git push --quiet -u origin "$branch"
+notes="$(uv run --frozen --all-packages python -m repo_checks.release_notes "$version")"
+gh pr create --base main --head "$branch" --title "chore(release): $tag" --body "$notes"
+'''
 
 [tasks.check-standards]
 description = "Every CODING_STANDARDS.md rule has a unique ID, a Why and an Enforced line whose fixtures exist"

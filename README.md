@@ -47,7 +47,7 @@ The design decisions behind this picture are recorded as [ADRs](docs/adr/). For 
 ```text
 .
 ├── .agents/                    agent skills, installed by dotagents from agents.toml
-├── .github/                    CI workflows, Dependabot, the main-branch ruleset
+├── .github/                    CI workflows, Dependabot, the main-branch and release-tag rulesets
 ├── backend/                    Python, one uv workspace; every package at backend/<group>/<package>
 │   ├── claims-handling/        context: core (domain, application, adapters) + deployables
 │   ├── portfolio-analytics/    context, same shape
@@ -70,7 +70,8 @@ The design decisions behind this picture are recorded as [ADRs](docs/adr/). For 
 ├── DEVS.md                     onboarding for human developers: setup and pipelines
 ├── GLOSSARY-MAP.md             the two contexts and how their language relates
 ├── LICENSE                     MIT
-└── mise.toml                   pins every tool and defines every task
+├── mise.toml                   pins every tool and defines every task
+└── VERSION                     the one repo version, copied into every package manifest
 ```
 
 ## Where to go next

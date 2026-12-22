@@ -16,6 +16,8 @@ from repo_checks.bootstrap_paths import main, touches_bootstrap
         # The zip build and the IAM gate's ignore list run from repo-checks.
         ["backend/tooling/repo-checks/src/repo_checks/deployable_zip.py"],
         ["uv.lock"],
+        # The stack's `Version` default tag reads it (#75).
+        ["VERSION"],
         ["mise.ci.toml"],
         ["audit-ignores.toml"],
         [".github/workflows/plan.yml"],

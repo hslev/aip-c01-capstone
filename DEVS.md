@@ -123,7 +123,7 @@ The account runs under a $30/month budget. When actual spend reaches 100 %, the 
 
 ## Pipelines
 
-Four workflows, all in [.github/workflows/](.github/workflows/). Every tool comes from mise in CI as well, so if a job fails, the same `mise run` command reproduces the failure locally. No workflow holds AWS keys. Only jobs in a `dev-*` GitHub environment can assume an AWS role, through OIDC.
+Five workflows, all in [.github/workflows/](.github/workflows/). Every tool comes from mise in CI as well, so if a job fails, the same `mise run` command reproduces the failure locally. No workflow holds AWS keys. Only jobs in a `dev-*` GitHub environment can assume an AWS role, through OIDC.
 
 ### [ci.yml](.github/workflows/ci.yml): the PR gate
 
@@ -152,6 +152,10 @@ Triggers: every push to `main`, which in practice means every merged PR. It asks
 
 Triggers: Mondays at 06:17 UTC, or by hand from the Actions tab. It runs `osv-scanner` and the audits over the lockfiles. A new advisory can appear against a lockfile nobody has touched, and PR CI would never see it. Run it locally with `mise run osv-scan` and `mise run audit`. **Blocks merge:** no. A finding fails the run, and the fix lands in a normal PR.
 
+### [release.yml](.github/workflows/release.yml): tag a release
+
+Triggers: a push to `main` that changes `VERSION`, which in practice means a merged release PR (see [Releases](#releases)). It checks that every package manifest matches `VERSION`, creates the tag `v<version>` on that commit, and publishes a GitHub Release whose body is the version's `CHANGELOG.md` section. It holds only `contents: write`: no AWS, and nothing deploys from the tag; `apply` keeps deploying `main`. **Blocks merge:** no, it runs after the merge.
+
 ### The life of a change
 
 1. **Branch** from `main`.
@@ -159,6 +163,19 @@ Triggers: Mondays at 06:17 UTC, or by hand from the Actions tab. It runs `osv-sc
 3. **Open a PR.** Open it as a draft while it's in progress; drafts run nothing. Mark it ready, and `ci` plus `plan` run.
 4. **Merge.** The ruleset in [.github/rulesets/main.json](.github/rulesets/main.json) requires every `ci` job in the table above, plus `bootstrap plan + IAM policy gate`, to pass. Force-pushes to `main` and deleting `main` are blocked.
 5. **On `main`.** `ci` runs again over the whole repo, and `apply` deploys the bootstrap stack if your change touched it.
+
+### Releases
+
+The repo has one version, in the root `VERSION` file, and every `pyproject.toml` and `package.json` copies it: the deployables ship together, so per-package versions would only add bookkeeping. The `check-versions` gate (in `check` and prek) fails if any manifest differs. A new package starts at the current version, not `0.0.0`.
+
+To cut a release, on an up-to-date `main` with a clean tree:
+
+```sh
+mise run release          # the next version, worked out from the commits since the last v* tag
+mise run release minor    # or force the bump: major, minor or patch
+```
+
+[git-cliff](https://git-cliff.org/) reads the [conventional commit](https://www.conventionalcommits.org/) titles since the last `v*` tag (so PR titles matter: `feat:` bumps the minor, `fix:` the patch; before 1.0 a breaking change bumps the minor too). The task writes `VERSION`, sets it in every manifest, `uv.lock` and `bun.lock`, regenerates `CHANGELOG.md` from [cliff.toml](cliff.toml), and opens a PR from `release/v<version>`. That PR goes through CI like any other; merging it runs `release.yml`. At runtime the version is a `Version` tag on every AWS resource, the SPA's `appMetadata`, and `capstone_platform.service_version()`, the value for OTel `service.version` once a tracing setup sets it (none exists yet).
 
 **Dependabot** ([.github/dependabot.yml](.github/dependabot.yml)) opens weekly PRs for uv, bun, GitHub Actions, the Docker Compose images and OpenTofu providers. Version updates wait 7 days after each release (security updates don't wait), matching the 7-day minimum release age that uv and bun enforce, so a bump it proposes is one the lockfiles will accept. Its PRs go through the same `ci` checks. `plan` is skipped for them, so for an infra bump the IAM gate first runs in `apply`, after the merge.
 
@@ -169,6 +186,7 @@ These things can't be seen in the workflow YAML, but the workflows depend on the
 - **The [bootstrap stack](infra/stacks/bootstrap/)**: the S3 state bucket, the three OIDC CI roles (plan, apply, test runner) that each trust exactly one GitHub environment, the $30 budget, and the cost-guard kill switch.
 - **GitHub environments**: `dev-plan`, `dev-apply` (deployments from `main` only) and `dev-test`. Each holds its role ARN in the variable `AWS_ROLE_ARN`. `dev-plan` and `dev-apply` also hold the plan inputs: the secrets `AWS_ACCOUNT_ID` and `BUDGET_ALERT_EMAIL`, and the variables `SSO_PERMISSION_SET_NAME` and `ANOMALY_MONITOR_ARN`.
 - **The `main` ruleset**, uploaded from [.github/rulesets/main.json](.github/rulesets/main.json).
+- **The release-tag ruleset**, uploaded from [.github/rulesets/tags.json](.github/rulesets/tags.json): anyone with write access can create a `v*` tag, but nobody can move or delete one.
 
 ## Keeping this file true
 

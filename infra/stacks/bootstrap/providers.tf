@@ -9,6 +9,8 @@ provider "aws" {
       BoundedContext = "platform"
       Stack          = "bootstrap"
       ManagedBy      = "opentofu"
+      # The repo release (#75): changes once per release, never per merge.
+      Version = trimspace(file("${path.root}/../../../VERSION"))
     }
   }
 }

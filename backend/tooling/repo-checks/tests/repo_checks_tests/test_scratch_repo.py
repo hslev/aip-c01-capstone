@@ -4,9 +4,15 @@ Agents and people keep untracked clones and worktrees inside the checkout; the
 planted-violation harness and the --affected tests must still be able to copy it.
 """
 
+import os
+from typing import TYPE_CHECKING
+
 import pytest
 
 from repo_checks.scratch import scratch_repo
+
+if TYPE_CHECKING:
+    from pathlib import Path
 
 # Copies the repo and runs git: well past the 1 s unit budget.
 pytestmark = pytest.mark.timeout(600)
@@ -75,3 +81,31 @@ def test_a_nested_pytest_run_is_serial_and_has_no_unit_timeout() -> None:
 
     assert result.exit_code == 0, result.output
     assert "1 passed" in result.output, result.output
+
+
+def test_an_overlay_the_same_size_and_age_as_the_file_it_replaces_is_staged(
+    tmp_path: Path,
+) -> None:
+    """In a fresh CI checkout every file shares one mtime.
+
+    An overlay that kept its own mtime and matched the replaced file's size
+    looked unchanged to git's stat cache, so a fixture's hook saw no files.
+    Copy and commit within one second made the ctimes match too on CI; turning
+    ctime off here stands in for that without depending on timing.
+    """
+    files = tmp_path / "files"
+    with scratch_repo(committed=True) as repo:
+        target = repo.path / "VERSION"
+        planted = files / "VERSION"
+        planted.parent.mkdir()
+        planted.write_text("9" * (len(target.read_text()) - 1) + "\n")
+        repo.run_command("git", "config", "core.trustctime", "false")
+        stat = target.stat()
+        os.utime(planted, ns=(stat.st_atime_ns, stat.st_mtime_ns))
+
+        repo.overlay(files)
+
+        assert repo.run_command("git", "status", "--porcelain").output.split() == [
+            "M",
+            "VERSION",
+        ]
