@@ -7,7 +7,7 @@
     },
     "frontend/api-client": {
       "name": "@capstone/api-client",
-      "version": "0.0.0",
+      "version": "0.1.0",
       "devDependencies": {
         "orval": "catalog:",
         "oxfmt": "catalog:",
@@ -18,7 +18,7 @@
     },
     "frontend/web": {
       "name": "@capstone/web",
-      "version": "0.0.0",
+      "version": "0.1.0",
       "dependencies": {
         "@capstone/api-client": "workspace:*",
         "@tanstack/react-query": "catalog:",

@@ -1,6 +1,6 @@
 [project]
 name = "cost-guard"
-version = "0.0.0"
+version = "0.1.0"
 description = "Spending kill switch: denies every Project-tagged IAM role (#37)."
 requires-python = "==3.14.*"
 dependencies = [

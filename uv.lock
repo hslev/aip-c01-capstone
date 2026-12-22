@@ -128,7 +128,7 @@ wheels = [
 
 [[package]]
 name = "capstone-platform"
-version = "0.0.0"
+version = "0.1.0"
 source = { editable = "backend/shared/platform" }
 
 [[package]]
@@ -256,7 +256,7 @@ wheels = [
 
 [[package]]
 name = "claimgen"
-version = "0.0.0"
+version = "0.1.0"
 source = { editable = "backend/tooling/claimgen" }
 dependencies = [
     { name = "capstone-platform" },
@@ -267,7 +267,7 @@ requires-dist = [{ name = "capstone-platform", editable = "backend/shared/platfo
 
 [[package]]
 name = "claims-handling"
-version = "0.0.0"
+version = "0.1.0"
 source = { editable = "backend/claims-handling/core" }
 dependencies = [
     { name = "capstone-platform" },
@@ -300,7 +300,7 @@ wheels = [
 
 [[package]]
 name = "contracts"
-version = "0.0.0"
+version = "0.1.0"
 source = { editable = "backend/shared/contracts" }
 dependencies = [
     { name = "pydantic" },
@@ -311,7 +311,7 @@ requires-dist = [{ name = "pydantic", specifier = "==2.14.4" }]
 
 [[package]]
 name = "cost-guard"
-version = "0.0.0"
+version = "0.1.0"
 source = { editable = "backend/tooling/cost-guard" }
 dependencies = [
     { name = "boto3" },
@@ -451,7 +451,7 @@ wheels = [
 
 [[package]]
 name = "evals"
-version = "0.0.0"
+version = "0.1.0"
 source = { editable = "backend/tooling/evals" }
 dependencies = [
     { name = "capstone-platform" },
@@ -964,7 +964,7 @@ wheels = [
 
 [[package]]
 name = "portfolio-analytics"
-version = "0.0.0"
+version = "0.1.0"
 source = { editable = "backend/portfolio-analytics/core" }
 dependencies = [
     { name = "capstone-platform" },
@@ -1289,7 +1289,7 @@ wheels = [
 
 [[package]]
 name = "repo-checks"
-version = "0.0.0"
+version = "0.1.0"
 source = { editable = "backend/tooling/repo-checks" }
 
 [[package]]
