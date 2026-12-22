@@ -87,7 +87,7 @@ Each rule below is an import-linter contract in the root `pyproject.toml`, named
 
 ## Testing (Python)
 
-- **`test-tiers`** · Unmarked tests are `unit` (1 s, loopback only); any other test carries exactly one of `integration`, `cloud`, `eval`. The root `mise run test` runs every package's `unit` + `integration` tests and `//infra:test`; `mise run test:cloud` runs the `cloud` tier.
+- **`test-tiers`** · Unmarked tests are `unit` (1 s, loopback only); any other test carries exactly one of `integration`, `cloud`, `eval`. The root `mise run test` runs every project's default `test` (`unit` for Python, plus bun and `//infra:test`); `mise run test:integration` runs the `integration` tier (its own required CI job); `mise run test:cloud` runs the `cloud` tier.
   - *Why:* tasks select tiers by marker, so a test's tier must be unambiguous.
   - *Enforced:* root `conftest.py`, `--strict-markers` · fixture `planted/pytest-two-tier-markers` · fixture `planted/pytest-unknown-marker` · fixture `planted/pytest-unit-socket`
 - **`test-timeouts`** · Per-test timeouts: `unit` 1 s, or 30 s when it uses the moto server fixture (importing moto and building botocore clients takes seconds under a parallel `check`); `integration` 60 s, `cloud` 300 s, `eval` 900 s. A test that needs more sets `pytest.mark.timeout(n)` with a comment saying why; an explicit timeout wins over its tier's.

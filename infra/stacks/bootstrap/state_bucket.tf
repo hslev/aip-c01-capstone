@@ -31,6 +31,38 @@ resource "aws_s3_bucket_versioning" "state" {
   }
 }
 
+# Versioning keeps every state write, and every plan's .tflock put + delete
+# (use_lockfile) leaves a version and a delete marker, so without a rule they
+# pile up forever (#65). 90 days covers noticing a bad apply and rolling back
+# to an older state version; the 10 newest noncurrent versions are kept however
+# old, so a stack that is rarely applied never loses its whole history.
+resource "aws_s3_bucket_lifecycle_configuration" "state" {
+  bucket = aws_s3_bucket.state.id
+
+  rule {
+    id     = "expire-old-state-versions"
+    status = "Enabled"
+    filter {}
+
+    noncurrent_version_expiration {
+      noncurrent_days           = 90
+      newer_noncurrent_versions = 10
+    }
+
+    # A released lock leaves a delete marker; drop it once no versions remain.
+    expiration {
+      expired_object_delete_marker = true
+    }
+
+    abort_incomplete_multipart_upload {
+      days_after_initiation = 7
+    }
+  }
+
+  # S3 rejects a noncurrent-version rule until versioning is on.
+  depends_on = [aws_s3_bucket_versioning.state]
+}
+
 resource "aws_s3_bucket_server_side_encryption_configuration" "state" {
   bucket = aws_s3_bucket.state.id
 

@@ -108,3 +108,27 @@ run "state_bucket_name_follows_the_environment" {
     error_message = "Bucket name must be <project>-<env>-tfstate-<account id>, matching the backend block."
   }
 }
+
+run "state_bucket_expires_old_state_versions" {
+  command = plan
+
+  # #65: versioning keeps every state write and every .tflock put/delete; without
+  # a rule they pile up forever. Recent history must survive for recovery.
+  assert {
+    condition = anytrue([
+      for r in aws_s3_bucket_lifecycle_configuration.state.rule :
+      r.status == "Enabled"
+      && one(r.noncurrent_version_expiration).noncurrent_days == 90
+      && one(r.noncurrent_version_expiration).newer_noncurrent_versions == 10
+    ])
+    error_message = "Noncurrent state versions must expire after 90 days, keeping the 10 newest."
+  }
+
+  assert {
+    condition = anytrue([
+      for r in aws_s3_bucket_lifecycle_configuration.state.rule :
+      r.status == "Enabled" && one(r.expiration).expired_object_delete_marker
+    ])
+    error_message = "Delete markers left by released .tflock objects must be removed once alone."
+  }
+}

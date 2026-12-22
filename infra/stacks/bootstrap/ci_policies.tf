@@ -193,6 +193,7 @@ data "aws_iam_policy_document" "ci_apply" {
       "s3:PutBucketTagging",
       "s3:PutBucketVersioning",
       "s3:PutEncryptionConfiguration",
+      "s3:PutLifecycleConfiguration",
     ]
     resources = [local.state_bucket_arn]
   }

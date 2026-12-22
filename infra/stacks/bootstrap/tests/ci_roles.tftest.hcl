@@ -294,3 +294,18 @@ run "ci_policies_name_every_action_and_constrain_pass_role" {
     error_message = "Every iam:PassRole must be constrained by iam:PassedToService (#32)."
   }
 }
+
+run "apply_role_can_manage_the_state_bucket_lifecycle_rule" {
+  command = plan
+
+  # #65: without it, CI's apply of the lifecycle rule fails with AccessDenied.
+  assert {
+    condition = anytrue([
+      for s in data.aws_iam_policy_document.ci_apply.statement :
+      s.effect == "Allow"
+      && contains(s.actions, "s3:PutLifecycleConfiguration")
+      && contains(s.resources, "arn:aws:s3:::aip-c01-capstone-dev-tfstate-123456789012")
+    ])
+    error_message = "The apply role must be able to put the state bucket's lifecycle configuration."
+  }
+}
