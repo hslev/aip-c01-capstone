@@ -31,6 +31,21 @@ def test_an_untracked_nested_git_repo_is_left_out_of_the_copy() -> None:
             assert not (copy.path / "scratch-clone").exists()
 
 
+def test_a_git_lfs_file_is_an_empty_stand_in_in_the_copy() -> None:
+    """The NFIP file is 108 MB, and every planted fixture makes its own copy.
+
+    No gate reads an LFS file's content, so the copy only keeps its path.
+    """
+    with scratch_repo(committed=True) as outer:
+        (outer.path / ".gitattributes").write_text("*.big filter=lfs -text\n")
+        (outer.path / "data.big").write_text("many megabytes\n")
+        (outer.path / "data.small").write_text("a few bytes\n")
+
+        with scratch_repo(source=outer.path) as copy:
+            assert (copy.path / "data.big").read_text() == ""
+            assert (copy.path / "data.small").read_text() == "a few bytes\n"
+
+
 def test_a_scratch_run_does_not_see_the_outer_ci_runner(
     monkeypatch: pytest.MonkeyPatch,
 ) -> None:

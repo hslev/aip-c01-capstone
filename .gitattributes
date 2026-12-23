@@ -1,0 +1,3 @@
+# Git LFS: files too big for Git history. Run `mise run lfs:setup` once per
+# clone (DEVS.md); without it these are small pointer files, which is all the
+# gates and CI need.

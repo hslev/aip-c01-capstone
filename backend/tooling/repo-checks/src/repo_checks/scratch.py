@@ -1,8 +1,10 @@
 """Scratch copies of the repo for running gates without touching the real tree.
 
 A scratch repo holds the working tree (tracked plus untracked, unignored
-files), so uncommitted edits are checked too. Tasks run with the outer mise and
-venv context stripped, so the copy resolves its own config roots.
+files), so uncommitted edits are checked too. A Git LFS file is copied as an
+empty stand-in: no gate reads its content, and there is a copy per fixture. Tasks
+run with the outer mise and venv context stripped, so the copy resolves its own
+config roots.
 """
 
 import json
@@ -173,6 +175,7 @@ def _copy_working_tree(source: Path, target: Path) -> None:
         capture_output=True,
         check=True,
     ).stdout.decode()
+    lfs_files = _lfs_files(source, listed)
     for relative in filter(None, listed.split("\0")):
         src = source / relative
         if not src.exists() and not src.is_symlink():
@@ -183,8 +186,28 @@ def _copy_working_tree(source: Path, target: Path) -> None:
         dst.parent.mkdir(parents=True, exist_ok=True)
         if src.is_symlink():
             dst.symlink_to(src.readlink())
+        elif relative in lfs_files:
+            dst.touch()
         else:
             shutil.copy2(src, dst)
+
+
+def _lfs_files(source: Path, listed: str) -> frozenset[str]:
+    """Paths in the NUL-separated ``listed`` that ``.gitattributes`` puts in LFS."""
+    fields = subprocess.run(  # noqa: S603 -- fixed argv from this module, no shell (expires 2027-06-30)
+        [_executable("git"), "check-attr", "-z", "--stdin", "filter"],
+        input=listed.encode(),
+        cwd=source,
+        capture_output=True,
+        check=True,
+    ).stdout.decode()
+    # <path> NUL <attribute> NUL <value> NUL, repeated.
+    parts = fields.split("\0")
+    return frozenset(
+        path
+        for path, value in zip(parts[::3], parts[2::3], strict=False)
+        if value == "lfs"
+    )
 
 
 def _git(path: Path, *args: str) -> None:
