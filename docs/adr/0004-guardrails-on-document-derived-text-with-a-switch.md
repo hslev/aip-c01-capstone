@@ -16,7 +16,7 @@ Claimant documents are attacker-controlled. Text extracted from them flows into 
 
 - Every Bedrock or Strands model call that carries user input or document-derived text goes through a Guardrail. The model adapter requires the context's Guardrail ID and version as settings with no default.
 - A call without a Guardrail is allowed only for pure internal transforms with no user or document text, and it carries a comment saying why.
-- There are two call sites. Each has a `guardrail: on | off` setting, delivered as an AppConfig flag and shown in the dev QA panel:
+- There are two call sites. Each has a `guardrail: on | off` setting, delivered as an AppConfig flag and shown in the Dev Panel:
   - **document-derived:** extraction and summarisation over document text;
   - **user-input:** agent prompts and text-to-SQL questions.
 - Both default to `on`. Only **document-derived** can be switched `off`. User-input calls always carry a Guardrail, because the Refusal matrix eval depends on it.
@@ -36,6 +36,6 @@ Claimant documents are attacker-controlled. Text extracted from them flows into 
 
 ## Consequences
 
-- The default is the safe configuration, and turning it off shows up in metrics, logs and the QA panel.
+- The default is the safe configuration, and turning it off shows up in metrics, logs and the Dev Panel.
 - A misconfigured deployable fails at startup instead of silently calling models without a Guardrail.
 - Evals pay for running the document-derived path twice.

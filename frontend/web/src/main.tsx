@@ -10,6 +10,7 @@ import { createRoot } from "react-dom/client";
 import { ClaimsApiProvider, createFakeClaimsApi } from "@/claims";
 import { router } from "@/router";
 import { loadConfig } from "@/shared/config";
+import { DevPanelGate } from "@/shared/dev-panel";
 
 const rootElement = document.querySelector("#root");
 if (rootElement === null) {
@@ -17,7 +18,7 @@ if (rootElement === null) {
 }
 
 // Fails startup loudly if config.json is missing or malformed.
-await loadConfig();
+const config = await loadConfig();
 
 // Only the fake api exists until #12 adds the HTTP one (built from the config
 // above); the fake then stays as demo mode and backs the Playwright journeys.
@@ -32,6 +33,8 @@ createRoot(rootElement).render(
     <QueryClientProvider client={queryClient}>
       <ClaimsApiProvider api={claimsApi}>
         <RouterProvider router={router} />
+        {/* Beside the router, so it renders last and is the last Tab stop. */}
+        <DevPanelGate config={config} />
       </ClaimsApiProvider>
     </QueryClientProvider>
   </StrictMode>,
