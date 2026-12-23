@@ -1,9 +1,13 @@
+// Before any schema is built, in whichever chunk this module lands: see zod-setup.ts.
+import "@/zod-setup";
 import { z } from "zod";
 
 // Runtime config (#34 §11): public identifiers only. OpenTofu writes
 // /config.json from its outputs at deploy time, so one build serves every
 // environment. Dev, preview and Playwright serve dev/config.json instead.
+// `environment` has no default: it decides whether developer-only UI ships.
 const AppConfigSchema = z.object({
+  environment: z.enum(["local", "dev", "prod"]),
   apiUrl: z.url({ protocol: /^https$/ }),
   cognito: z.object({
     userPoolId: z.string().min(1),
