@@ -16,6 +16,7 @@ members = [
     "evals",
     "portfolio-analytics",
     "repo-checks",
+    "staff-users",
 ]
 
 [manifest.dependency-groups]
@@ -37,7 +38,7 @@ dev = [
     { name = "testcontainers-floci", specifier = "==0.4.0" },
     { name = "tf-policy-validator", git = "https://github.com/awslabs/terraform-iam-policy-validator?rev=0872b5d4a9d1ecb8bc2207e64ff4dd2409a78352" },
     { name = "ty", specifier = "==1.4.0" },
-    { name = "types-boto3", extras = ["iam", "lambda"], specifier = "==1.44.23" },
+    { name = "types-boto3", extras = ["cognito-idp", "iam", "lambda", "ssm"], specifier = "==1.44.23" },
 ]
 
 [[package]]
@@ -1439,6 +1440,17 @@ wheels = [
 ]
 
 [[package]]
+name = "staff-users"
+version = "0.1.0"
+source = { editable = "backend/tooling/staff-users" }
+dependencies = [
+    { name = "boto3" },
+]
+
+[package.metadata]
+requires-dist = [{ name = "boto3" }]
+
+[[package]]
 name = "sympy"
 version = "1.14.0"
 source = { registry = "https://pypi.org/simple" }
@@ -1526,11 +1538,26 @@ wheels = [
 ]
 
 [package.optional-dependencies]
+cognito-idp = [
+    { name = "types-boto3-cognito-idp" },
+]
 iam = [
     { name = "types-boto3-iam" },
 ]
 lambda = [
     { name = "types-boto3-lambda" },
+]
+ssm = [
+    { name = "types-boto3-ssm" },
+]
+
+[[package]]
+name = "types-boto3-cognito-idp"
+version = "1.44.7"
+source = { registry = "https://pypi.org/simple" }
+sdist = { url = "https://files.pythonhosted.org/packages/7f/cd/93fa50f3bc7a5d598822734ec569fa01037a3d9ab697604840ec790b540a/types_boto3_cognito_idp-1.44.7.tar.gz", hash = "sha256:959e2f09da83a54c82e85f6f4d0ceaf93e2b4b4558c662f1817298b6a0370932", size = 62696, upload-time = "2026-11-20T00:01:28.446Z" }
+wheels = [
+    { url = "https://files.pythonhosted.org/packages/ec/bc/ba99473a44444dc7b0b81311992a6210d9895e2f7ad16b4059a8f0a7f0f7/types_boto3_cognito_idp-1.44.7-py3-none-any.whl", hash = "sha256:1e06fcf9a379d9056d1fc1ced89314cdbfe1c6269fec022bf5ee02f56c969711", size = 69413, upload-time = "2026-11-20T00:01:26.516Z" },
 ]
 
 [[package]]
@@ -1549,6 +1576,15 @@ source = { registry = "https://pypi.org/simple" }
 sdist = { url = "https://files.pythonhosted.org/packages/63/5a/90471f1a1a552be1b7e86ea8236966a02d2046cb3efb2ba0b3d7e61cfa4d/types_boto3_lambda-1.44.22.tar.gz", hash = "sha256:78ada4e16275ae55950e6c5d459d94cb369cd8b7a61d6c3c6a439cf64748ef60", size = 55549, upload-time = "2026-12-10T03:50:05.428Z" }
 wheels = [
     { url = "https://files.pythonhosted.org/packages/ae/ad/4e7b3badfcaf7665069202ef2f4ee7a2a0e6655add53a56ad4ac078f1c60/types_boto3_lambda-1.44.22-py3-none-any.whl", hash = "sha256:73cc84b26c7e70a66296423d2742b993c7ede71d8c4eb738d417ac9f441d348a", size = 64387, upload-time = "2026-12-10T03:50:02.717Z" },
+]
+
+[[package]]
+name = "types-boto3-ssm"
+version = "1.44.3"
+source = { registry = "https://pypi.org/simple" }
+sdist = { url = "https://files.pythonhosted.org/packages/d9/18/9783ac6adeafa3742f905676f35b19b7f1f4ade9b258a3793953c7b7b870/types_boto3_ssm-1.44.3.tar.gz", hash = "sha256:43a798928a3c1ac2ba3f4dcf57eed2ad76eabb3b9ee3b7d2d1c349b238906391", size = 99095, upload-time = "2026-11-13T22:19:22.731Z" }
+wheels = [
+    { url = "https://files.pythonhosted.org/packages/17/08/8eab2c64bb0c8e78c5b697d24e051230b6640e1340ca12443f2befa2df48/types_boto3_ssm-1.44.3-py3-none-any.whl", hash = "sha256:94ed5ceee3becbccd8ece7845e877a637a5c909e146cf8f67e1dd273c054b807", size = 100830, upload-time = "2026-11-13T22:19:20.382Z" },
 ]
 
 [[package]]
