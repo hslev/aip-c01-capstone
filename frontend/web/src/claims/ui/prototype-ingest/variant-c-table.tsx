@@ -198,6 +198,7 @@ export function ReviewTable({
   badge,
   reviewedFooter,
   stickyFooter = false,
+  crumb = false,
 }: {
   sim: Sim;
   claimId: string;
@@ -207,6 +208,8 @@ export function ReviewTable({
   badge?: React.ReactNode;
   reviewedFooter?: React.ReactNode;
   stickyFooter?: boolean;
+  // C1: the id is the breadcrumb's current item, so it is sized like the rest of it.
+  crumb?: boolean;
 }) {
   const [filter, setFilter] = useState<"attention" | "all">("attention");
   const [doc, setDoc] = useState<string | null>(null);
@@ -233,7 +236,12 @@ export function ReviewTable({
     <section className="flex flex-col gap-3 pb-6">
       <div className="flex items-center gap-3">
         {nav}
-        <h1 className="font-mono text-xl font-semibold">{claimId}</h1>
+        <h1
+          aria-current={crumb ? "page" : undefined}
+          className={crumb ? "text-sm font-medium" : "font-mono text-xl font-semibold"}
+        >
+          {claimId}
+        </h1>
         {badge ?? <LifecycleBadge stage={sim.stage} />}
         <div className="flex-1" />
         <Button

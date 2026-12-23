@@ -190,6 +190,7 @@ export function VariantCNav({
       nextAfterSubmit={nextAfterSubmit?.id}
       go={go}
       confirm={confirm}
+      crumb={isC1}
       nav={
         isC1 ? (
           <nav aria-label="Breadcrumb" className="flex items-center gap-1 text-sm">
@@ -509,6 +510,7 @@ function Detail({
   nextAfterSubmit,
   go,
   confirm,
+  crumb,
 }: {
   row: ClaimRow;
   nav: ReactNode;
@@ -517,12 +519,18 @@ function Detail({
   nextAfterSubmit: string | undefined;
   go: (id: string | undefined) => void;
   confirm: Confirm;
+  crumb: boolean;
 }) {
   const sim = row.sim;
   const header = (
     <div className="flex items-center gap-3">
       {nav}
-      <h1 className="font-mono text-xl font-semibold">{row.id}</h1>
+      <h1
+        aria-current={crumb ? "page" : undefined}
+        className={crumb ? "text-sm font-medium" : "font-mono text-xl font-semibold"}
+      >
+        {row.id}
+      </h1>
       <LifecycleBadge stage={row.stage} />
     </div>
   );
@@ -557,6 +565,7 @@ function Detail({
           sim={sim}
           claimId={row.id}
           nav={nav}
+          crumb={crumb}
           compact={compact}
           stickyFooter={confirm === "footer"}
           trailing={
