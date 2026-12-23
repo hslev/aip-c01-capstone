@@ -1,0 +1,133 @@
+import { expect, test } from "bun:test";
+import { fireEvent, render, screen } from "@testing-library/react";
+import { Bug, Gauge, Palette } from "lucide-react";
+import { Component, type ReactNode } from "react";
+
+import type { AppConfig } from "@/shared/config";
+import { type DevTool, DevPanelGate } from "@/shared/dev-panel";
+
+const localConfig: AppConfig = {
+  environment: "local",
+  apiUrl: "https://api.example.com",
+  cognito: {
+    userPoolId: "eu-central-1_example",
+    userPoolClientId: "example-client-id",
+    domain: "auth.example.com",
+  },
+};
+
+function fakeTool(id: string, title: string, extra: Partial<DevTool> = {}): DevTool {
+  return {
+    id,
+    title,
+    icon: Bug,
+    Body: function FakeBody() {
+      return <p>{title} body</p>;
+    },
+    ...extra,
+  };
+}
+
+const tools: DevTool[] = [
+  fakeTool("first", "First tool", { icon: Gauge, defaultOpen: true }),
+  fakeTool("second", "Second tool", { icon: Palette }),
+  fakeTool("third", "Third tool"),
+];
+
+async function openPanel(devTools: DevTool[]): Promise<void> {
+  render(<DevPanelGate config={localConfig} loadTools={async () => devTools} />);
+  fireEvent.click(await screen.findByRole("button", { name: /^Open Dev Panel/ }));
+}
+
+function sectionTrigger(title: string): HTMLElement {
+  return screen.getByRole("button", { name: title });
+}
+
+// Every Dev Tool gets its own section, in the order the tools list gives.
+test("opening the Dev Panel shows one section per Dev Tool, in order", async () => {
+  await openPanel(tools);
+
+  const titles = screen
+    .getAllByRole("button", { name: /tool$/ })
+    .map((trigger) => trigger.textContent);
+  expect(titles).toEqual(["First tool", "Second tool", "Third tool"]);
+});
+
+// A tool chooses whether its section starts expanded; the rest start collapsed.
+test("only Dev Tools marked defaultOpen start expanded", async () => {
+  await openPanel(tools);
+
+  expect(sectionTrigger("First tool").getAttribute("aria-expanded")).toBe("true");
+  expect(sectionTrigger("Second tool").getAttribute("aria-expanded")).toBe("false");
+  expect(sectionTrigger("Third tool").getAttribute("aria-expanded")).toBe("false");
+});
+
+// Opening one section never closes another, so tools can be compared side by side.
+test("several Dev Panel sections can be open at once", async () => {
+  await openPanel(tools);
+
+  fireEvent.click(sectionTrigger("Third tool"));
+
+  expect(sectionTrigger("First tool").getAttribute("aria-expanded")).toBe("true");
+  expect(sectionTrigger("Third tool").getAttribute("aria-expanded")).toBe("true");
+  expect(screen.getByText("Third tool body")).toBeDefined();
+});
+
+// Catches what the lazy shell throws while loading, so the test can read it.
+class CaughtError extends Component<{ children: ReactNode }, { message: string | null }> {
+  override state = { message: null };
+
+  static getDerivedStateFromError(error: unknown) {
+    return { message: error instanceof Error ? error.message : String(error) };
+  }
+
+  override render() {
+    return this.state.message === null ? (
+      this.props.children
+    ) : (
+      <p role="alert">{this.state.message}</p>
+    );
+  }
+}
+
+// Two tools with one id would share a React key and a settings namespace, so
+// the Dev Panel refuses to start instead of mixing them up.
+test("a duplicate Dev Tool id fails Dev Panel startup", async () => {
+  const silenced = console.error;
+  console.error = () => {};
+  try {
+    render(
+      <CaughtError>
+        <DevPanelGate
+          config={localConfig}
+          loadTools={async () => [fakeTool("same", "One tool"), fakeTool("same", "Other tool")]}
+        />
+      </CaughtError>,
+    );
+
+    expect((await screen.findByRole("alert")).textContent).toContain('"same"');
+  } finally {
+    console.error = silenced;
+  }
+});
+
+function FakeOverlay() {
+  return <p>overlay on</p>;
+}
+
+// An Overlay outlives the closed sheet, e.g. an outline drawn over the app.
+test("a Dev Tool's Overlay is mounted while the sheet is closed", async () => {
+  render(
+    <DevPanelGate
+      config={localConfig}
+      loadTools={async () => [
+        fakeTool("outlined", "Outlined tool", {
+          Overlay: FakeOverlay,
+        }),
+      ]}
+    />,
+  );
+
+  expect(await screen.findByText("overlay on")).toBeDefined();
+  expect(screen.queryByRole("dialog")).toBeNull();
+});
