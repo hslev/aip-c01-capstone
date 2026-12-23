@@ -1,7 +1,7 @@
 /* oxlint-disable max-lines-per-function -- throwaway prototype (#85), never merged */
 // PROTOTYPE (#79, #85), throwaway: branch prototype/app-theme-palette only.
 // The Dev Panel in its decided shape (#79 side sheet + stacked sections +
-// badge button, #82 bottom-left), now hosting the Appearance tool. The bottom
+// badge button; bottom-right per #82's ADR proposal), now hosting the Appearance tool. The bottom
 // bar cycles the palette candidate and the colour scheme (also ← / →) and
 // reads out <html>'s theme state and CSP violations.
 import { cn } from "cn";
@@ -109,7 +109,7 @@ export function PrototypeDevPanel() {
   return (
     <>
       <Dialog.Root open={open} onOpenChange={setOpen} modal={false}>
-        <div className="fixed bottom-4 left-4 z-40">
+        <div className="fixed right-4 bottom-4 z-40">
           <Dialog.Trigger asChild>
             <CollapsedButton />
           </Dialog.Trigger>
@@ -120,7 +120,7 @@ export function PrototypeDevPanel() {
             aria-hidden
             className="fixed inset-0 z-50 bg-black/30 data-[state=closed]:animate-out data-[state=closed]:fade-out-0 data-[state=open]:animate-in data-[state=open]:fade-in-0"
           />
-          <Dialog.Content className="fixed inset-y-0 left-0 z-50 flex w-[30rem] max-w-[90vw] flex-col border-r bg-background text-foreground shadow-xl ease-in-out data-[state=closed]:animate-out data-[state=closed]:duration-300 data-[state=closed]:slide-out-to-left data-[state=open]:animate-in data-[state=open]:duration-500 data-[state=open]:slide-in-from-left">
+          <Dialog.Content className="fixed inset-y-0 right-0 z-50 flex w-[30rem] max-w-[90vw] flex-col border-l bg-background text-foreground shadow-xl ease-in-out data-[state=closed]:animate-out data-[state=closed]:duration-300 data-[state=closed]:slide-out-to-right data-[state=open]:animate-in data-[state=open]:duration-500 data-[state=open]:slide-in-from-right">
             <div className="flex items-center gap-2 border-b px-4 py-2.5">
               <Wrench className="size-4" aria-hidden />
               <Dialog.Title className="flex-1 text-sm font-semibold">Dev Panel</Dialog.Title>
@@ -156,7 +156,7 @@ export function PrototypeDevPanel() {
         </Dialog.Portal>
       </Dialog.Root>
 
-      <div className="fixed right-4 bottom-4 z-[60] flex flex-col items-end gap-1 rounded-2xl bg-zinc-900 px-4 py-2 font-[system-ui] text-xs text-white shadow-2xl ring-2 ring-fuchsia-500">
+      <div className="fixed bottom-4 left-1/2 z-[60] flex -translate-x-1/2 flex-col items-center gap-1 rounded-2xl bg-zinc-900 px-4 py-2 font-[system-ui] text-xs text-white shadow-2xl ring-2 ring-fuchsia-500">
         <div className="flex items-center gap-3">
           <span className="font-semibold text-fuchsia-300">PROTOTYPE</span>
           <Axis
