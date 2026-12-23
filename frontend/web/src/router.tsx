@@ -9,6 +9,7 @@ import {
 
 import { ClaimsPage } from "@/claims";
 import { PortfolioPage } from "@/portfolio";
+import { UserMenu } from "@/shared/auth";
 
 // Shown in place of a route whose loader or component throws. The error text
 // stays out of the page: it may hold internals, and is logged to the console.
@@ -27,10 +28,13 @@ const rootRoute = createRootRoute({
   component: function AppLayout() {
     return (
       <div className="mx-auto max-w-4xl p-6">
-        <nav className="mb-6 flex gap-4">
-          <Link to="/">Claims</Link>
-          <Link to="/portfolio">Portfolio</Link>
-        </nav>
+        <header className="mb-6 flex items-center justify-between gap-4">
+          <nav className="flex gap-4">
+            <Link to="/">My Claims</Link>
+            <Link to="/portfolio">Portfolio</Link>
+          </nav>
+          <UserMenu />
+        </header>
         <Outlet />
       </div>
     );
