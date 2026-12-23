@@ -21,5 +21,5 @@ An answer withheld because it needs data beyond the asker's **Entitlement**.
 _Avoid_: Error, denial, block
 
 **Region**:
-One US state; the unit **Loss Records** roll up to. Means the same as in Claims Handling.
+One US state, the District of Columbia, or one US territory; the unit **Loss Records** roll up to. A historical NFIP record with an unknown location has no **Region**. Means the same as in Claims Handling.
 _Avoid_: Territory, area

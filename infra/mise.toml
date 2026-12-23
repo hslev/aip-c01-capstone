@@ -68,30 +68,65 @@ run = 'uv run --frozen --package cost-guard cost-guard-reset --function-name "ai
 
 # Real-AWS tasks (#61): CI's plan and apply jobs run exactly these, and so can
 # the owner with SSO. MISE_ENV=dev (CI: ci,dev) supplies TF_VAR_environment.
+# `plan` and `apply` take a stack, `bootstrap` when left out: CI deploys only that
+# one so far, and `foundation` and `web` are applied from a developer's machine.
 [tasks.plan]
-description = "tofu plan bootstrap against the dev account; writes stacks/bootstrap/plan.tfplan and plan.json (real AWS, MISE_ENV=dev)"
+description = "tofu plan a stack (default bootstrap) against the dev account; writes stacks/<stack>/plan.tfplan and plan.json (real AWS, MISE_ENV=dev)"
+usage = 'arg "[stack]" help="folder under stacks/" default="bootstrap"'
 # bootstrap plans the cost-guard zip (source_code_hash), so it is built first.
 depends = ["//backend/tooling/cost-guard:build"]
 # cd, not `dir`: a templated task dir makes `--affected` create the scratch
 # venv after printing its JSON (repo-checks' test_affected).
 run = '''
 : "${TF_VAR_environment:?run with MISE_ENV=dev}"
-cd stacks/bootstrap
+cd "stacks/${usage_stack:?}"
 tofu init -lockfile=readonly
-tofu plan -lock=true -lock-timeout=10m -out=plan.tfplan
+set --
+if [ -f "envs/$TF_VAR_environment.tfvars" ]; then set -- "-var-file=envs/$TF_VAR_environment.tfvars"; fi
+tofu plan -lock=true -lock-timeout=10m -out=plan.tfplan "$@"
 tofu show -json plan.tfplan > plan.json
 '''
 
 [tasks.apply]
-description = "Apply the saved bootstrap plan from `plan` (real AWS, MISE_ENV=dev; CI: main only)"
+description = "Apply a stack's saved plan from `plan` (default bootstrap; real AWS, MISE_ENV=dev; CI: main only)"
+usage = 'arg "[stack]" help="folder under stacks/" default="bootstrap"'
 run = '''
 : "${TF_VAR_environment:?run with MISE_ENV=dev}"
-cd stacks/bootstrap
+cd "stacks/${usage_stack:?}"
 tofu apply plan.tfplan
 '''
 
+[tasks."web:publish"]
+description = "Build the web app and upload it to the deployed site (real AWS, MISE_ENV=dev, after applying the web stack)"
+depends = ["//frontend/web:build"]
+# config.json belongs to the web stack, so it isn't touched. Old assets stay: an
+# open tab may still load a chunk of the build it started with. index.html goes
+# last, so it never names an asset that isn't there yet.
+run = '''
+: "${TF_VAR_environment:?run with MISE_ENV=dev}"
+dist="$PWD/../frontend/web/dist"
+cd stacks/web
+tofu init -lockfile=readonly
+bucket=$(tofu output -raw site_bucket_name)
+distribution=$(tofu output -raw distribution_id)
+aws s3 sync "$dist/assets" "s3://$bucket/assets" --cache-control "public,max-age=31536000,immutable"
+aws s3 sync "$dist" "s3://$bucket" --exclude "assets/*" --exclude index.html --exclude config.json --cache-control no-cache
+aws s3 cp "$dist/index.html" "s3://$bucket/index.html" --cache-control no-cache
+aws cloudfront create-invalidation --distribution-id "$distribution" --paths "/*" --query Invalidation.Status --output text
+tofu output -raw site_url
+'''
+
+[tasks."users:create"]
+description = "Create a staff user with one role and a Region, or change an existing one's: --username --email --name --role --region (real AWS, SSO credentials)"
+# mise appends the arguments to this line; `-- --help` lists the roles.
+run = 'uv run --frozen --package staff-users staff-users --environment "${TF_VAR_environment:-dev}" create'
+
+[tasks."users:evals-adjuster"]
+description = "Create the evals-adjuster user, or give it a new password, kept as an SSM SecureString (real AWS, SSO credentials)"
+run = 'uv run --frozen --package staff-users staff-users --environment "${TF_VAR_environment:-dev}" evals-adjuster'
+
 [tasks.validate-iam]
-description = "IAM Access Analyzer on the plan JSON: planted self-test, ERROR/SECURITY_WARNING block, check-no-new-access advisory (real AWS)"
+description = "IAM Access Analyzer on the plan JSON (argument: another stack's, e.g. stacks/web/plan.json): planted self-test, ERROR/SECURITY_WARNING block, check-no-new-access advisory (real AWS)"
 run = "scripts/validate-iam.sh"
 
 [tasks."bootstrap:dev"]
