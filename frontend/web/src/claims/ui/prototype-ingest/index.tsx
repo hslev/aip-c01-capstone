@@ -16,7 +16,10 @@ import { NAME as C_NAME, VariantC } from "./variant-c-table";
 
 // Round 2: C won; the switcher now cycles C's navigation shells. Round 1's
 // A, B and C stay reachable via ?variant=A|B|C.
-const VARIANTS = (["C1", "C2", "C3"] as const).map((key) => ({ key, name: SHELL_NAMES[key] }));
+const VARIANTS = (["C1a", "C1b", "C1c", "C1"] as const).map((key) => ({
+  key,
+  name: SHELL_NAMES[key],
+}));
 const ROUND_1 = { A: A_NAME, B: B_NAME, C: C_NAME };
 
 export type PrototypeSearch = {
@@ -30,7 +33,7 @@ export type PrototypeSearch = {
 export function PrototypeIngest() {
   const search: PrototypeSearch = useSearch({ strict: false });
   const navigate = useNavigate();
-  const variant = search.variant ?? "C1";
+  const variant = search.variant ?? "C1a";
   const scenario = search.scenario ?? "clean";
   const threshold = search.threshold ?? 0.8;
   const set = (patch: Partial<PrototypeSearch>) =>
@@ -109,8 +112,8 @@ function Flow({
       {variant === "A" && <VariantA sim={sim} />}
       {variant === "B" && <VariantB sim={sim} />}
       {variant === "C" && <VariantC sim={sim} />}
-      {(variant === "C1" || variant === "C2" || variant === "C3") && (
-        <VariantCNav sim={sim} shell={variant satisfies Shell} threshold={threshold} />
+      {(["C1", "C1a", "C1b", "C1c", "C2", "C3"] as const).some((v) => v === variant) && (
+        <VariantCNav sim={sim} shell={variant as Shell} threshold={threshold} />
       )}
       <pre className="mt-10 border-t pt-2 text-[10px] text-muted-foreground">
         state: {sim.stage} · opened via {sim.openedVia} · {sim.reviewed}/{sim.fields.length}{" "}

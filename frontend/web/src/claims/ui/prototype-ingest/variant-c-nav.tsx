@@ -11,8 +11,16 @@
 // j / k next / previous Claim.
 import { useNavigate, useSearch } from "@tanstack/react-router";
 import { cn } from "cn";
-import { ChevronLeft, ChevronRight, ChevronRight as Sep, Plus, X } from "lucide-react";
-import { type ReactNode, useEffect, useState } from "react";
+import {
+  ArrowRight,
+  Check,
+  ChevronLeft,
+  ChevronRight,
+  ChevronRight as Sep,
+  Plus,
+  X,
+} from "lucide-react";
+import { type ReactNode, useEffect, useRef, useState } from "react";
 
 import { Button } from "@/shared/ui/button";
 
@@ -21,9 +29,22 @@ import { type Sim, type Stage, useIngestSim } from "./use-ingest-sim";
 import { NewClaimDialog, ReviewTable } from "./variant-c-table";
 import { LifecycleBadge } from "./widgets";
 
-export type Shell = "C1" | "C2" | "C3";
+// Round 3: C1 won; C1a–C1c try where the Awaiting Review → Reviewed change shows.
+export type Shell = "C1" | "C1a" | "C1b" | "C1c" | "C2" | "C3";
+type Confirm = "banner" | "header" | "footer" | "toast";
+const CONFIRM: Record<Shell, Confirm> = {
+  C1: "banner",
+  C1a: "header",
+  C1b: "footer",
+  C1c: "toast",
+  C2: "banner",
+  C3: "banner",
+};
 export const SHELL_NAMES: Record<Shell, string> = {
-  C1: "Breadcrumb + pager",
+  C1: "Breadcrumb + pager · banner on top (round 2)",
+  C1a: "Status in the header",
+  C1b: "Status at the submit bar",
+  C1c: "Toast + auto-advance",
   C2: "Split view",
   C3: "Sheet over list",
 };
@@ -52,6 +73,10 @@ export function VariantCNav({
   const search: { open?: string } = useSearch({ strict: false });
   const navigate = useNavigate();
   const [dialog, setDialog] = useState(false);
+  const [toast, setToast] = useState<{ id: string; next: string | undefined } | null>(null);
+  const prevStages = useRef<Record<string, Stage>>({});
+  const confirm = CONFIRM[shell];
+  const isC1 = shell.startsWith("C1");
 
   const rows: ClaimRow[] = [
     ...(sim.stage === "start"
@@ -128,6 +153,24 @@ export function VariantCNav({
     return () => window.removeEventListener("keydown", onKey);
   });
 
+  // C1c: on submit, move straight on (next Claim, or the list) and confirm with a toast.
+  useEffect(() => {
+    for (const r of rows) {
+      const prev = prevStages.current[r.id];
+      if (confirm === "toast" && prev === "review" && r.stage === "reviewed" && open?.id === r.id) {
+        const next = queue.find((q) => q.id !== r.id)?.id;
+        setToast({ id: r.id, next });
+        go(next);
+      }
+      prevStages.current[r.id] = r.stage;
+    }
+  });
+  useEffect(() => {
+    if (toast === null) return undefined;
+    const t = setTimeout(() => setToast(null), 8000);
+    return () => clearTimeout(t);
+  }, [toast]);
+
   // Unsubmitted decisions live only in this tab: warn before it closes.
   const dirty = rows.some((r) => r.sim && r.stage === "review" && r.sim.reviewed > 0);
   useEffect(() => {
@@ -146,8 +189,9 @@ export function VariantCNav({
       compact={shell === "C2"}
       nextAfterSubmit={nextAfterSubmit?.id}
       go={go}
+      confirm={confirm}
       nav={
-        shell === "C1" ? (
+        isC1 ? (
           <nav aria-label="Breadcrumb" className="flex items-center gap-1 text-sm">
             <button
               type="button"
@@ -181,16 +225,50 @@ export function VariantCNav({
     />
   );
 
+  const toastEl = toast && (
+    <div
+      role="status"
+      className="fixed bottom-20 left-6 z-50 flex animate-in items-center gap-3 rounded-xl bg-neutral-900 px-4 py-3 text-sm text-white shadow-2xl slide-in-from-bottom-4"
+    >
+      <Check className="size-4 text-emerald-400" />
+      <span>
+        <span className="font-mono">{toast.id}</span> is now <b>Reviewed</b>
+        {toast.next ? (
+          <span className="text-neutral-400"> · moved on to the next Claim</span>
+        ) : (
+          <span className="text-neutral-400"> · queue empty</span>
+        )}
+      </span>
+      <button type="button" className="underline" onClick={() => go(toast.id)}>
+        View
+      </button>
+      <button type="button" aria-label="Dismiss" onClick={() => setToast(null)}>
+        <X className="size-4" />
+      </button>
+    </div>
+  );
+
   switch (shell) {
     case "C1":
+    case "C1a":
+    case "C1b":
+    case "C1c":
       return (
         <>
           {open ? (
             detail
           ) : (
-            <Worklist rows={rows} go={go} newClaim={() => setDialog(true)} queue={queue.length} />
+            <Worklist
+              rows={rows}
+              go={go}
+              newClaim={() => setDialog(true)}
+              queue={queue.length}
+              activeId={confirm === "toast" ? toast?.id : undefined}
+              flash={confirm === "toast" ? toast?.id : undefined}
+            />
           )}
           {newClaim}
+          {toastEl}
         </>
       );
     case "C2":
@@ -295,12 +373,14 @@ function Worklist({
   newClaim,
   queue,
   activeId,
+  flash,
 }: {
   rows: readonly ClaimRow[];
   go: (id: string) => void;
   newClaim: () => void;
   queue: number;
   activeId?: string | undefined;
+  flash?: string | undefined;
 }) {
   return (
     <section className="flex flex-col gap-4">
@@ -332,6 +412,7 @@ function Worklist({
               className={cn(
                 "group cursor-pointer hover:bg-neutral-50",
                 activeId === r.id && "bg-sky-50",
+                flash === r.id && "bg-emerald-50 transition-colors duration-1000",
               )}
             >
               <td className="py-2.5 font-mono">{r.id}</td>
@@ -341,6 +422,9 @@ function Worklist({
               <td>
                 <LifecycleBadge stage={r.stage} />
                 <Progress row={r} />
+                {flash === r.id && (
+                  <span className="ml-2 text-xs text-emerald-700">just now, by you</span>
+                )}
                 {r.stage === "uploading" && (
                   <span className="ml-2 text-xs">{r.sim?.uploadPct}% uploaded</span>
                 )}
@@ -424,6 +508,7 @@ function Detail({
   compact,
   nextAfterSubmit,
   go,
+  confirm,
 }: {
   row: ClaimRow;
   nav: ReactNode;
@@ -431,6 +516,7 @@ function Detail({
   compact: boolean;
   nextAfterSubmit: string | undefined;
   go: (id: string | undefined) => void;
+  confirm: Confirm;
 }) {
   const sim = row.sim;
   const header = (
@@ -452,7 +538,7 @@ function Detail({
   if (row.stage === "review" || row.stage === "reviewed")
     return (
       <div className="flex flex-col gap-3">
-        {row.stage === "reviewed" && (
+        {row.stage === "reviewed" && confirm === "banner" && (
           <div className="flex items-center gap-3 rounded-lg border border-emerald-300 bg-emerald-50 p-3 text-sm text-emerald-950">
             <span className="flex-1">
               <b>Review submitted.</b> Originals are kept beside your corrections.
@@ -467,7 +553,46 @@ function Detail({
             </Button>
           </div>
         )}
-        <ReviewTable sim={sim} claimId={row.id} nav={nav} trailing={trailing} compact={compact} />
+        <ReviewTable
+          sim={sim}
+          claimId={row.id}
+          nav={nav}
+          compact={compact}
+          stickyFooter={confirm === "footer"}
+          trailing={
+            confirm === "header" && row.stage === "reviewed" ? (
+              <NextActions next={nextAfterSubmit} go={go} />
+            ) : (
+              trailing
+            )
+          }
+          {...(confirm === "header" && row.stage === "reviewed"
+            ? {
+                badge: <StatusChange />,
+                reviewedFooter: (
+                  <p className="border-t pt-3 text-right text-xs text-muted-foreground">
+                    Reviewed just now by you · originals kept beside your corrections
+                  </p>
+                ),
+              }
+            : {})}
+          {...(confirm === "footer"
+            ? {
+                reviewedFooter: (
+                  <div className="sticky bottom-0 z-30 -mx-4 flex animate-in items-center gap-3 rounded-t-xl border-t-4 border-emerald-500 bg-emerald-50 px-4 py-3 text-sm text-emerald-950 shadow-[0_-4px_12px_rgba(0,0,0,0.06)] fade-in">
+                    <Check className="size-5 text-emerald-600" />
+                    <span className="flex-1">
+                      <b>Reviewed.</b>{" "}
+                      {sim.fields.filter((f) => f.decision.status === "corrected").length}{" "}
+                      corrected, {sim.fields.filter((f) => f.decision.status === "accepted").length}{" "}
+                      accepted · originals kept beside your corrections.
+                    </span>
+                    <NextActions next={nextAfterSubmit} go={go} />
+                  </div>
+                ),
+              }
+            : {})}
+        />
       </div>
     );
   return (
@@ -501,5 +626,43 @@ function Detail({
         )}
       </div>
     </section>
+  );
+}
+
+// C1a: the badge itself shows the transition, where the Claim's state always lives.
+function StatusChange() {
+  return (
+    <span className="flex animate-in items-center gap-1.5 text-xs zoom-in-95 fade-in">
+      <span className="rounded-full bg-neutral-100 px-2 py-0.5 text-neutral-500 line-through">
+        Awaiting Review
+      </span>
+      <ArrowRight className="size-3 text-muted-foreground" />
+      <span className="flex items-center gap-1 rounded-full bg-emerald-100 px-2 py-0.5 font-medium text-emerald-800 ring-2 ring-emerald-300">
+        <Check className="size-3" /> Reviewed
+      </span>
+    </span>
+  );
+}
+
+function NextActions({
+  next,
+  go,
+}: {
+  next: string | undefined;
+  go: (id: string | undefined) => void;
+}) {
+  return (
+    <div className="flex items-center gap-2">
+      {next ? (
+        <Button size="sm" onClick={() => go(next)}>
+          Next: {next} <kbd className="ml-1 text-xs opacity-70">j</kbd>
+        </Button>
+      ) : (
+        <span className="text-xs text-muted-foreground">Nothing else awaiting review</span>
+      )}
+      <Button size="sm" variant="outline" onClick={() => go(undefined)}>
+        My Claims <kbd className="ml-1 text-xs opacity-70">Esc</kbd>
+      </Button>
+    </div>
   );
 }

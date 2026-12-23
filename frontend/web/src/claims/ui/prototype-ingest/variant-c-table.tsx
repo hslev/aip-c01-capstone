@@ -195,12 +195,18 @@ export function ReviewTable({
   nav,
   trailing,
   compact = false,
+  badge,
+  reviewedFooter,
+  stickyFooter = false,
 }: {
   sim: Sim;
   claimId: string;
   nav?: React.ReactNode;
   trailing?: React.ReactNode;
   compact?: boolean;
+  badge?: React.ReactNode;
+  reviewedFooter?: React.ReactNode;
+  stickyFooter?: boolean;
 }) {
   const [filter, setFilter] = useState<"attention" | "all">("attention");
   const [doc, setDoc] = useState<string | null>(null);
@@ -228,7 +234,7 @@ export function ReviewTable({
       <div className="flex items-center gap-3">
         {nav}
         <h1 className="font-mono text-xl font-semibold">{claimId}</h1>
-        <LifecycleBadge stage={sim.stage} />
+        {badge ?? <LifecycleBadge stage={sim.stage} />}
         <div className="flex-1" />
         <Button
           variant="outline"
@@ -332,21 +338,31 @@ export function ReviewTable({
           </aside>
         )}
       </div>
-      <div className="flex items-center justify-end gap-3 border-t pt-3">
-        <span className="text-sm">
-          {sim.reviewed}/{sim.fields.length} reviewed · {attention.length} flagged left
-        </span>
-        {sim.submitErrors.length > 0 && (
-          <span className="text-xs text-red-700">{sim.submitErrors.join(" ")}</span>
-        )}
-        {sim.stage === "reviewed" ? (
-          <span className="rounded-md bg-emerald-100 px-3 py-2 text-sm text-emerald-900">
-            ✓ Review submitted
+      {sim.stage === "reviewed" && reviewedFooter !== undefined ? (
+        reviewedFooter
+      ) : (
+        <div
+          className={cn(
+            "flex items-center justify-end gap-3 border-t pt-3",
+            stickyFooter &&
+              "sticky bottom-0 z-30 -mx-4 rounded-t-xl bg-white/95 px-4 pb-3 shadow-[0_-4px_12px_rgba(0,0,0,0.06)] backdrop-blur",
+          )}
+        >
+          <span className="text-sm">
+            {sim.reviewed}/{sim.fields.length} reviewed · {attention.length} flagged left
           </span>
-        ) : (
-          <Button onClick={sim.submit}>Submit review</Button>
-        )}
-      </div>
+          {sim.submitErrors.length > 0 && (
+            <span className="text-xs text-red-700">{sim.submitErrors.join(" ")}</span>
+          )}
+          {sim.stage === "reviewed" ? (
+            <span className="rounded-md bg-emerald-100 px-3 py-2 text-sm text-emerald-900">
+              ✓ Review submitted
+            </span>
+          ) : (
+            <Button onClick={sim.submit}>Submit review</Button>
+          )}
+        </div>
+      )}
     </section>
   );
 }
