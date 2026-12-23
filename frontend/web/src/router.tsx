@@ -26,7 +26,7 @@ function RouteError({ error }: ErrorComponentProps) {
 const rootRoute = createRootRoute({
   component: function AppLayout() {
     return (
-      <div className="mx-auto max-w-4xl p-6">
+      <div className="mx-auto max-w-6xl p-6">
         <nav className="mb-6 flex gap-4">
           <Link to="/">Claims</Link>
           <Link to="/portfolio">Portfolio</Link>
@@ -41,6 +41,15 @@ const claimsRoute = createRoute({
   getParentRoute: () => rootRoute,
   path: "/",
   component: ClaimsPage,
+  // PROTOTYPE: variant switcher params (#101).
+  validateSearch: (s: Record<string, unknown>) => ({
+    ...(typeof s["variant"] === "string" ? { variant: s["variant"] } : {}),
+    ...(s["scenario"] === "clean" || s["scenario"] === "duplicate" || s["scenario"] === "failed"
+      ? { scenario: s["scenario"] }
+      : {}),
+    ...(s["stage"] === "start" || s["stage"] === "review" ? { stage: s["stage"] } : {}),
+    ...(typeof s["threshold"] === "number" ? { threshold: s["threshold"] } : {}),
+  }),
 });
 
 const portfolioRoute = createRoute({
