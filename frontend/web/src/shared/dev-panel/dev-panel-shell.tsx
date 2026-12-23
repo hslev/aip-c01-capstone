@@ -80,7 +80,7 @@ export type DevPanelShellProps = { config: AppConfig; tools: readonly DevTool[] 
 export function DevPanelShell({ config, tools }: DevPanelShellProps) {
   const [open, setOpen] = useState(false);
   return (
-    <DevPanelProvider value={{ config }}>
+    <DevPanelProvider value={{ config, enabled: true }}>
       {tools.map(({ id, Overlay: ToolOverlay }) =>
         ToolOverlay === undefined ? null : <ToolOverlay key={id} />,
       )}

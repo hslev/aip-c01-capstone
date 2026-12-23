@@ -8,7 +8,9 @@ GlobalRegistrator.register();
 
 const { cleanup } = await import("@testing-library/react");
 
-// Unmount whatever a test rendered, so tests never see each other's DOM.
+// Unmount whatever a test rendered and forget stored Dev Settings, so tests
+// never see each other's DOM or state.
 afterEach(() => {
   cleanup();
+  localStorage.clear();
 });
