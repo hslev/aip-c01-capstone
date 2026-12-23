@@ -25,6 +25,7 @@ async function openClaims(page: Page, scheme: Scheme): Promise<void> {
   await expect(page.getByRole("heading", { name: "Claims" })).toBeVisible();
 }
 
+// Device mode is the default, so a user's OS preference must restyle the app.
 test("the app follows the device's colour scheme", async ({
   page,
   expectNoSeriousA11yViolations,
@@ -40,6 +41,7 @@ test("the app follows the device's colour scheme", async ({
   expect(dark).not.toBe(light);
 });
 
+// Light and Dark modes pin the scheme by class, so it must win over the OS.
 test("a class on the root pins the colour scheme against the device", async ({ page }) => {
   await openClaims(page, "light");
   const light = await bodyBackground(page);
@@ -55,6 +57,7 @@ test("a class on the root pins the colour scheme against the device", async ({ p
 });
 
 for (const scheme of ["light", "dark"] as const) {
+  // Outline buttons once rendered transparent without the theme tokens (#86).
   test(`the outline button shows a border and a background in ${scheme}`, async ({ page }) => {
     await openClaims(page, scheme);
     const button = page.getByRole("button", { name: "Upload claim document" });

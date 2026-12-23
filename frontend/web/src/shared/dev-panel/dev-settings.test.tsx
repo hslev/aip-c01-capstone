@@ -3,18 +3,12 @@ import { fireEvent, render, screen } from "@testing-library/react";
 import { Bug } from "lucide-react";
 import { z } from "zod";
 
-import type { AppConfig } from "@/shared/config";
 import { type DevTool, DevPanelGate, useDevSetting } from "@/shared/dev-panel";
 
-const localConfig: AppConfig = {
-  environment: "local",
-  apiUrl: "https://api.example.com",
-  cognito: {
-    userPoolId: "eu-central-1_example",
-    userPoolClientId: "example-client-id",
-    domain: "auth.example.com",
-  },
-};
+import { testConfig } from "../../../test/config";
+import { renderWithQueryClient } from "../../../test/render";
+
+const localConfig = testConfig({ environment: "local" });
 
 function fakeTool(id: string, title: string, Body: DevTool["Body"]): DevTool {
   return { id, title, icon: Bug, Body };
@@ -46,7 +40,7 @@ const counterTool: DevTool = {
 };
 
 function renderGate(tools: DevTool[]) {
-  return render(<DevPanelGate config={localConfig} loadTools={async () => tools} />);
+  return renderWithQueryClient(<DevPanelGate config={localConfig} loadTools={async () => tools} />);
 }
 
 async function openPanel(): Promise<void> {

@@ -1,20 +1,15 @@
 import { expect, test } from "bun:test";
-import { fireEvent, render, screen } from "@testing-library/react";
+import { useQueryClient } from "@tanstack/react-query";
+import { fireEvent, screen } from "@testing-library/react";
 import { Bug, Gauge, Palette } from "lucide-react";
 import { Component, type ReactNode } from "react";
 
-import type { AppConfig } from "@/shared/config";
 import { type DevTool, DevPanelGate } from "@/shared/dev-panel";
 
-const localConfig: AppConfig = {
-  environment: "local",
-  apiUrl: "https://api.example.com",
-  cognito: {
-    userPoolId: "eu-central-1_example",
-    userPoolClientId: "example-client-id",
-    domain: "auth.example.com",
-  },
-};
+import { testConfig } from "../../../test/config";
+import { renderWithQueryClient } from "../../../test/render";
+
+const localConfig = testConfig({ environment: "local" });
 
 function fakeTool(id: string, title: string, extra: Partial<DevTool> = {}): DevTool {
   return {
@@ -35,7 +30,7 @@ const tools: DevTool[] = [
 ];
 
 async function openPanel(devTools: DevTool[]): Promise<void> {
-  render(<DevPanelGate config={localConfig} loadTools={async () => devTools} />);
+  renderWithQueryClient(<DevPanelGate config={localConfig} loadTools={async () => devTools} />);
   fireEvent.click(await screen.findByRole("button", { name: /^Open Dev Panel/ }));
 }
 
@@ -96,7 +91,7 @@ test("a duplicate Dev Tool id fails Dev Panel startup", async () => {
   const silenced = console.error;
   console.error = () => {};
   try {
-    render(
+    renderWithQueryClient(
       <CaughtError>
         <DevPanelGate
           config={localConfig}
@@ -117,7 +112,7 @@ function FakeOverlay() {
 
 // An Overlay outlives the closed sheet, e.g. an outline drawn over the app.
 test("a Dev Tool's Overlay is mounted while the sheet is closed", async () => {
-  render(
+  renderWithQueryClient(
     <DevPanelGate
       config={localConfig}
       loadTools={async () => [
@@ -138,7 +133,7 @@ test("a Dev Tool with the Dev Panel's reserved id fails Dev Panel startup", asyn
   const silenced = console.error;
   console.error = () => {};
   try {
-    render(
+    renderWithQueryClient(
       <CaughtError>
         <DevPanelGate
           config={localConfig}
@@ -151,4 +146,20 @@ test("a Dev Tool with the Dev Panel's reserved id fails Dev Panel startup", asyn
   } finally {
     console.error = silenced;
   }
+});
+
+// A tool that reads the app's query cache, as one inspecting queries would.
+function QueryClientBody() {
+  const queryClient = useQueryClient();
+  return <p>{queryClient.getQueryCache().getAll().length} queries cached</p>;
+}
+
+// The gate renders inside main.tsx's providers, so a tool body can use the
+// app's query client instead of building its own.
+test("a Dev Tool body renders inside the app's query client", async () => {
+  await openPanel([
+    fakeTool("queries", "Queries tool", { Body: QueryClientBody, defaultOpen: true }),
+  ]);
+
+  expect(screen.getByText("0 queries cached")).toBeDefined();
 });

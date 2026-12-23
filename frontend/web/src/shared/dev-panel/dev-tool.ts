@@ -17,9 +17,14 @@ export type DevTool = {
   Overlay?: ComponentType;
 };
 
+// The Dev Panel's name, shared by the localStorage prefix of every Dev Setting
+// and the Dev Panel's own settings namespace.
+export const DEV_PANEL_NAMESPACE = "dev-panel";
+
 // The Dev Panel's own Dev Settings namespace (e.g. its expanded sections),
-// so no Dev Tool may take this id.
-export const PANEL_SETTINGS_ID = "dev-panel";
+// so no Dev Tool may take this id. Its keys read `dev-panel:dev-panel:<key>`
+// on purpose: prefix, then the namespace, like any tool's.
+export const PANEL_SETTINGS_ID = DEV_PANEL_NAMESPACE;
 
 // A duplicate id would share a React key and a settings namespace, so it
 // fails startup loudly instead, as does the reserved id. Runs only where the Dev Panel is enabled.

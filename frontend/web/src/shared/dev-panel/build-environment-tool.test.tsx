@@ -1,24 +1,20 @@
 import { expect, test } from "bun:test";
-import { fireEvent, render, screen, within } from "@testing-library/react";
+import { fireEvent, screen, within } from "@testing-library/react";
 
-import type { AppConfig } from "@/shared/config";
 import { DevPanelGate } from "@/shared/dev-panel";
 import { buildEnvironmentTool } from "@/shared/dev-panel/build-environment-tool";
 
-const config: AppConfig = {
-  environment: "dev",
-  apiUrl: "https://api.dev.example.com",
-  cognito: {
-    userPoolId: "eu-central-1_example",
-    userPoolClientId: "example-client-id",
-    domain: "auth.example.com",
-  },
-};
+import { testConfig } from "../../../test/config";
+import { renderWithQueryClient } from "../../../test/render";
+
+const config = testConfig({ environment: "dev", apiUrl: "https://api.dev.example.com" });
 
 // Developers read which build and which environment they are looking at.
 // Metadata comes from bunfig.toml's test define; the config is the injected one.
 test("Build & environment shows the build metadata and the runtime config", async () => {
-  render(<DevPanelGate config={config} loadTools={async () => [buildEnvironmentTool]} />);
+  renderWithQueryClient(
+    <DevPanelGate config={config} loadTools={async () => [buildEnvironmentTool]} />,
+  );
   fireEvent.click(await screen.findByRole("button", { name: /^Open Dev Panel/ }));
 
   const section = screen.getByRole("region", { name: "Build & environment" });
@@ -30,6 +26,6 @@ test("Build & environment shows the build metadata and the runtime config", asyn
     ["Commit", "unknown"],
     ["Build time", "2000-01-01T00:00:00.000Z"],
     ["Environment", "dev"],
-    ["API URL", "https://api.dev.example.com"],
+    ["API", "https://api.dev.example.com"],
   ]);
 });

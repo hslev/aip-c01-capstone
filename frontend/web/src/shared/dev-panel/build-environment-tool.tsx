@@ -26,7 +26,7 @@ function BuildEnvironmentBody() {
       <Field label="Commit" value={appMetadata.commitSha} />
       <Field label="Build time" value={appMetadata.buildTime} />
       <Field label="Environment" value={config.environment} />
-      <Field label="API URL" value={config.apiUrl} />
+      <Field label="API" value={config.apiUrl} />
     </dl>
   );
 }

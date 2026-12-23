@@ -1,20 +1,14 @@
 import { expect, test } from "bun:test";
-import { render, screen } from "@testing-library/react";
+import { screen } from "@testing-library/react";
 
 import type { AppConfig } from "@/shared/config";
 import { DevPanelGate } from "@/shared/dev-panel";
 
-const base: Omit<AppConfig, "environment"> = {
-  apiUrl: "https://api.example.com",
-  cognito: {
-    userPoolId: "eu-central-1_example",
-    userPoolClientId: "example-client-id",
-    domain: "auth.example.com",
-  },
-};
+import { testConfig } from "../../../test/config";
+import { renderWithQueryClient } from "../../../test/render";
 
 function configFor(environment: AppConfig["environment"]): AppConfig {
-  return { ...base, environment };
+  return testConfig({ environment });
 }
 
 async function noTools() {
@@ -24,7 +18,7 @@ async function noTools() {
 // Developers reach the Dev Panel through its button wherever it is enabled.
 for (const environment of ["local", "dev"] as const) {
   test(`the Dev Panel button shows in ${environment}`, async () => {
-    render(<DevPanelGate config={configFor(environment)} loadTools={noTools} />);
+    renderWithQueryClient(<DevPanelGate config={configFor(environment)} loadTools={noTools} />);
 
     expect(await screen.findByRole("button", { name: /^Open Dev Panel/ })).toBeDefined();
   });
@@ -34,7 +28,7 @@ for (const environment of ["local", "dev"] as const) {
 // renders beside the prod one: once its button appears, the shell has loaded,
 // and a second button would have come from the prod gate.
 test("the Dev Panel button never shows in prod", async () => {
-  render(
+  renderWithQueryClient(
     <>
       <DevPanelGate config={configFor("prod")} loadTools={noTools} />
       <DevPanelGate config={configFor("local")} loadTools={noTools} />
@@ -48,7 +42,7 @@ test("the Dev Panel button never shows in prod", async () => {
 // through loadTools, which a prod gate never calls.
 test("a prod Dev Panel gate never loads the Dev Tools", async () => {
   let prodLoads = 0;
-  render(
+  renderWithQueryClient(
     <>
       <DevPanelGate
         config={configFor("prod")}

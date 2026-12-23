@@ -2,6 +2,7 @@ import { useState } from "react";
 import type { z } from "zod";
 
 import { useDevPanelEnabled } from "./dev-panel-context";
+import { DEV_PANEL_NAMESPACE } from "./dev-tool";
 
 export type DevSettingOptions<T> = {
   // The Dev Tool's id, which namespaces its settings.
@@ -14,7 +15,7 @@ export type DevSettingOptions<T> = {
 };
 
 function storageKey(toolId: string, key: string): string {
-  return `dev-panel:${toolId}:${key}`;
+  return `${DEV_PANEL_NAMESPACE}:${toolId}:${key}`;
 }
 
 function readStored<T>({ toolId, key, schema, defaultValue }: DevSettingOptions<T>): T {
