@@ -9,3 +9,11 @@
 
 - **Claims Handling → Portfolio Analytics**: Claims Handling publishes each Settled Claim; Portfolio Analytics consumes it as a Loss Record alongside historical NFIP records. One-way; Analytics never changes a Claim.
 - **Shared language**: Region, and the staff roles (Adjuster, Claims Supervisor, Analyst, Admin), mean the same in both contexts.
+
+## Tooling terms
+
+Developer tooling, not domain language: they stay out of both context glossaries, and may name tests and code anywhere.
+
+- **Dev Panel**: the developer-only sheet behind a bottom-right button, enabled by the runtime config's environment (never in prod).
+- **Dev Tool**: one section of the **Dev Panel**, plugged in through its contract.
+- **Dev Settings**: a **Dev Tool**'s per-browser state, kept in localStorage across reloads.

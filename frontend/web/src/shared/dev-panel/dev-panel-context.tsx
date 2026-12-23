@@ -3,9 +3,9 @@ import { createContext, type ReactNode, use } from "react";
 import type { AppConfig } from "@/shared/config";
 
 // What the shell hands every Dev Tool, so no tool re-fetches /config.json.
-// `enabled` is what lets Dev Settings touch storage: only the mounted shell
-// provides this context, so outside it (as in prod) they never do.
-export type DevPanelContextValue = { config: AppConfig; enabled: boolean };
+// Only the mounted shell provides this context, so its presence is what lets
+// Dev Settings touch storage: outside it (as in prod) they never do.
+export type DevPanelContextValue = { config: AppConfig };
 
 const DevPanelContext = createContext<DevPanelContextValue | null>(null);
 
@@ -30,5 +30,5 @@ export function useDevPanel(): DevPanelContextValue {
 
 // For Dev Settings, which may render anywhere: false outside the shell.
 export function useDevPanelEnabled(): boolean {
-  return use(DevPanelContext)?.enabled === true;
+  return use(DevPanelContext) !== null;
 }

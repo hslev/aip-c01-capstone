@@ -1,18 +1,11 @@
 import { expect, test } from "bun:test";
 
+import { testConfig } from "../../../test/config";
 import { type AppConfig, loadConfig } from "./config";
 
 // Runtime config arrives as untrusted JSON from /config.json, written by
 // OpenTofu at deploy time; it must be parsed, never trusted.
-const valid: AppConfig = {
-  environment: "local",
-  apiUrl: "https://api.example.com",
-  cognito: {
-    userPoolId: "eu-central-1_example",
-    userPoolClientId: "example-client-id",
-    domain: "auth.example.com",
-  },
-};
+const valid: AppConfig = testConfig();
 
 function serving(body: unknown, status = 200): () => Promise<Response> {
   return () => Promise.resolve(Response.json(body, { status }));

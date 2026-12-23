@@ -4,6 +4,7 @@ import { Dialog } from "radix-ui";
 import { type ComponentProps, useState } from "react";
 
 import { type AppConfig, appMetadata } from "@/shared/config";
+import { buttonVariants } from "@/shared/ui/button";
 
 import { DevPanelProvider } from "./dev-panel-context";
 import { DevPanelSections } from "./dev-panel-sections";
@@ -21,7 +22,8 @@ function OpenButton({ environment, className, ...props }: OpenButtonProps) {
     <button
       type="button"
       className={cn(
-        "flex h-9 items-center gap-2 rounded-full bg-primary px-2.5 text-xs text-primary-foreground shadow-lg transition-all outline-none hover:bg-primary/90 focus-visible:ring-[3px] focus-visible:ring-ring/50 active:scale-95 sm:pr-3",
+        buttonVariants(),
+        "rounded-full px-2.5 text-xs shadow-lg active:scale-95 has-[>svg]:px-2.5 sm:pr-3",
         className,
       )}
       {...props}
@@ -40,7 +42,7 @@ function OpenButton({ environment, className, ...props }: OpenButtonProps) {
 // A plain div, because Dialog.Overlay renders only in modal mode. A click on it
 // is an outside click, so it closes the sheet; Dialog.Portal mounts and
 // unmounts it with the sheet, after its fade.
-function Overlay({ open }: { open: boolean }) {
+function SheetBackdrop({ open }: { open: boolean }) {
   return (
     <div
       aria-hidden
@@ -58,7 +60,10 @@ function Sheet({ tools }: { tools: readonly DevTool[] }) {
         <Dialog.Title className="flex-1 text-sm font-semibold">Dev Panel</Dialog.Title>
         <Dialog.Close
           aria-label="Close Dev Panel"
-          className="rounded-sm p-1 opacity-70 transition-opacity outline-none hover:bg-accent hover:opacity-100 focus-visible:ring-[3px] focus-visible:ring-ring/50"
+          className={cn(
+            buttonVariants({ variant: "ghost", size: "icon-xs" }),
+            "opacity-70 hover:opacity-100",
+          )}
         >
           <X className="size-4" aria-hidden />
         </Dialog.Close>
@@ -80,7 +85,7 @@ export type DevPanelShellProps = { config: AppConfig; tools: readonly DevTool[] 
 export function DevPanelShell({ config, tools }: DevPanelShellProps) {
   const [open, setOpen] = useState(false);
   return (
-    <DevPanelProvider value={{ config, enabled: true }}>
+    <DevPanelProvider value={{ config }}>
       {tools.map(({ id, Overlay: ToolOverlay }) =>
         ToolOverlay === undefined ? null : <ToolOverlay key={id} />,
       )}
@@ -91,7 +96,7 @@ export function DevPanelShell({ config, tools }: DevPanelShellProps) {
           </Dialog.Trigger>
         </div>
         <Dialog.Portal>
-          <Overlay open={open} />
+          <SheetBackdrop open={open} />
           <Sheet tools={tools} />
         </Dialog.Portal>
       </Dialog.Root>

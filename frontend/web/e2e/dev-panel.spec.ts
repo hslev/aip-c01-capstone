@@ -76,6 +76,7 @@ test("a developer expands every Dev Panel section", async ({
 
   const build = sheet.getByRole("region", { name: "Build & environment" });
   await expect(build).toContainText(version);
+  await expect(build.getByText("API", { exact: true })).toBeVisible();
   await expect(build).toContainText("https://api.invalid");
 
   await expandEverySection(sheet);
