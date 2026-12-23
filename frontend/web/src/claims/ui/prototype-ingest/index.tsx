@@ -11,25 +11,26 @@ import { SCENARIOS, type ScenarioKey } from "./fixtures";
 import { type Stage, useIngestSim } from "./use-ingest-sim";
 import { NAME as A_NAME, VariantA } from "./variant-a-split";
 import { NAME as B_NAME, VariantB } from "./variant-b-guided";
+import { type Shell, SHELL_NAMES, VariantCNav } from "./variant-c-nav";
 import { NAME as C_NAME, VariantC } from "./variant-c-table";
 
-const VARIANTS = [
-  { key: "A", name: A_NAME },
-  { key: "B", name: B_NAME },
-  { key: "C", name: C_NAME },
-];
+// Round 2: C won; the switcher now cycles C's navigation shells. Round 1's
+// A, B and C stay reachable via ?variant=A|B|C.
+const VARIANTS = (["C1", "C2", "C3"] as const).map((key) => ({ key, name: SHELL_NAMES[key] }));
+const ROUND_1 = { A: A_NAME, B: B_NAME, C: C_NAME };
 
 export type PrototypeSearch = {
   variant?: string;
   scenario?: ScenarioKey;
   stage?: Stage;
   threshold?: number;
+  open?: string;
 };
 
 export function PrototypeIngest() {
   const search: PrototypeSearch = useSearch({ strict: false });
   const navigate = useNavigate();
-  const variant = search.variant ?? "A";
+  const variant = search.variant ?? "C1";
   const scenario = search.scenario ?? "clean";
   const threshold = search.threshold ?? 0.8;
   const set = (patch: Partial<PrototypeSearch>) =>
@@ -45,7 +46,14 @@ export function PrototypeIngest() {
         threshold={threshold}
       />
       <PrototypeSwitcher
-        variants={VARIANTS}
+        variants={
+          variant in ROUND_1
+            ? [
+                ...VARIANTS,
+                { key: variant, name: `round 1: ${ROUND_1[variant as keyof typeof ROUND_1]}` },
+              ]
+            : VARIANTS
+        }
         current={variant}
         onChange={(v) => set({ variant: v })}
       >
@@ -101,6 +109,9 @@ function Flow({
       {variant === "A" && <VariantA sim={sim} />}
       {variant === "B" && <VariantB sim={sim} />}
       {variant === "C" && <VariantC sim={sim} />}
+      {(variant === "C1" || variant === "C2" || variant === "C3") && (
+        <VariantCNav sim={sim} shell={variant satisfies Shell} threshold={threshold} />
+      )}
       <pre className="mt-10 border-t pt-2 text-[10px] text-muted-foreground">
         state: {sim.stage} · opened via {sim.openedVia} · {sim.reviewed}/{sim.fields.length}{" "}
         reviewed · duplicate ack {String(sim.dupAck)} · warnings {sim.warnings.length}

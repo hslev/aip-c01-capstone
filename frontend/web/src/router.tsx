@@ -26,7 +26,7 @@ function RouteError({ error }: ErrorComponentProps) {
 const rootRoute = createRootRoute({
   component: function AppLayout() {
     return (
-      <div className="mx-auto max-w-6xl p-6">
+      <div className="mx-auto max-w-7xl p-6">
         <nav className="mb-6 flex gap-4">
           <Link to="/">Claims</Link>
           <Link to="/portfolio">Portfolio</Link>
@@ -49,6 +49,7 @@ const claimsRoute = createRoute({
       : {}),
     ...(s["stage"] === "start" || s["stage"] === "review" ? { stage: s["stage"] } : {}),
     ...(typeof s["threshold"] === "number" ? { threshold: s["threshold"] } : {}),
+    ...(typeof s["open"] === "string" ? { open: s["open"] } : {}),
   }),
 });
 

@@ -18,7 +18,21 @@ export const NAME = "Worklist + table";
 export function VariantC({ sim }: { sim: Sim }) {
   const [reviewOpen, setReviewOpen] = useState(sim.stage === "review");
   if (sim.stage === "review" && reviewOpen)
-    return <Table sim={sim} close={() => setReviewOpen(false)} />;
+    return (
+      <ReviewTable
+        sim={sim}
+        claimId={CLAIM_ID}
+        nav={
+          <button
+            type="button"
+            className="text-sm text-sky-700 underline"
+            onClick={() => setReviewOpen(false)}
+          >
+            ← My Claims
+          </button>
+        }
+      />
+    );
   return <Worklist sim={sim} openReview={() => setReviewOpen(true)} />;
 }
 
@@ -120,7 +134,7 @@ function Worklist({ sim, openReview }: { sim: Sim; openReview: () => void }) {
   );
 }
 
-function NewClaimDialog({ sim, close }: { sim: Sim; close: () => void }) {
+export function NewClaimDialog({ sim, close }: { sim: Sim; close: () => void }) {
   const [tab, setTab] = useState<"upload" | "form">("upload");
   return (
     <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/40">
@@ -175,10 +189,25 @@ function NewClaimDialog({ sim, close }: { sim: Sim; close: () => void }) {
   );
 }
 
-function Table({ sim, close }: { sim: Sim; close: () => void }) {
+export function ReviewTable({
+  sim,
+  claimId,
+  nav,
+  trailing,
+  compact = false,
+}: {
+  sim: Sim;
+  claimId: string;
+  nav?: React.ReactNode;
+  trailing?: React.ReactNode;
+  compact?: boolean;
+}) {
   const [filter, setFilter] = useState<"attention" | "all">("attention");
   const [doc, setDoc] = useState<string | null>(null);
   const attention = sim.fields.filter((f) => f.needsAttention && f.decision.status === "pending");
+  const unflagged = sim.fields.filter(
+    (f) => !f.needsAttention && f.decision.status === "pending",
+  ).length;
   const rows = filter === "all" ? sim.fields : sim.fields.filter((f) => f.needsAttention);
   const issues = [
     ...(sim.scenario.failure
@@ -197,10 +226,8 @@ function Table({ sim, close }: { sim: Sim; close: () => void }) {
   return (
     <section className="flex flex-col gap-3 pb-6">
       <div className="flex items-center gap-3">
-        <button type="button" className="text-sm text-sky-700 underline" onClick={close}>
-          ← My Claims
-        </button>
-        <h1 className="font-mono text-xl font-semibold">{CLAIM_ID}</h1>
+        {nav}
+        <h1 className="font-mono text-xl font-semibold">{claimId}</h1>
         <LifecycleBadge stage={sim.stage} />
         <div className="flex-1" />
         <Button
@@ -215,6 +242,7 @@ function Table({ sim, close }: { sim: Sim; close: () => void }) {
             Re-upload
           </Button>
         )}
+        {trailing}
       </div>
       {issues.length > 0 && (
         <div className="flex flex-wrap gap-2">
@@ -251,20 +279,24 @@ function Table({ sim, close }: { sim: Sim; close: () => void }) {
           All ({sim.fields.length})
         </FilterChip>
         <div className="flex-1" />
-        <Button
-          size="sm"
-          variant="outline"
-          onClick={() => sim.acceptWhere((f) => !f.needsAttention)}
-        >
-          Accept{" "}
-          {sim.fields.filter((f) => !f.needsAttention && f.decision.status === "pending").length}{" "}
-          unflagged
-        </Button>
+        {unflagged > 0 && (
+          <Button
+            size="sm"
+            variant="outline"
+            onClick={() => sim.acceptWhere((f) => !f.needsAttention)}
+          >
+            Accept {unflagged} unflagged
+          </Button>
+        )}
       </div>
       <div
         className={cn(
           "grid gap-4",
-          doc !== null ? "grid-cols-[minmax(0,1fr)_480px]" : "grid-cols-1",
+          doc === null
+            ? "grid-cols-1"
+            : compact
+              ? "grid-cols-[minmax(0,1fr)_380px]"
+              : "grid-cols-[minmax(0,1fr)_480px]",
         )}
       >
         <table className="w-full text-sm">
@@ -307,7 +339,13 @@ function Table({ sim, close }: { sim: Sim; close: () => void }) {
         {sim.submitErrors.length > 0 && (
           <span className="text-xs text-red-700">{sim.submitErrors.join(" ")}</span>
         )}
-        <Button onClick={sim.submit}>Submit review</Button>
+        {sim.stage === "reviewed" ? (
+          <span className="rounded-md bg-emerald-100 px-3 py-2 text-sm text-emerald-900">
+            ✓ Review submitted
+          </span>
+        ) : (
+          <Button onClick={sim.submit}>Submit review</Button>
+        )}
       </div>
     </section>
   );
