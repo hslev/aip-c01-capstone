@@ -62,7 +62,13 @@ export default defineConfig({
   define: { APP_BUILD_METADATA: JSON.stringify(appMetadata) },
   // Resolve `@/*` from tsconfig `paths`, so the alias is declared once.
   resolve: { tsconfigPaths: true },
-  build: { outDir: "dist", emptyOutDir: true },
+  build: {
+    outDir: "dist",
+    emptyOutDir: true,
+    // Never inline small assets as data: URIs (Vite's default is under 4 KB):
+    // the production CSP's `font-src 'self'` and `img-src 'self'` block them.
+    assetsInlineLimit: 0,
+  },
   // The production headers (security-headers.json, also the source for the
   // CloudFront response headers), so Playwright journeys run under the real CSP.
   // Not on the dev server: its HMR client needs inline scripts.

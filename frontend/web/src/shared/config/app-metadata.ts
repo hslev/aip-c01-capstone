@@ -1,3 +1,5 @@
+// Before any schema is built, in whichever chunk this module lands: see zod-setup.ts.
+import "@/zod-setup";
 import { z } from "zod";
 
 // Build metadata (#75), stamped in by Vite `define` from the root VERSION

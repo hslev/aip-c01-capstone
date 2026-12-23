@@ -1,3 +1,5 @@
+// Before any schema is built, in whichever chunk this module lands: see zod-setup.ts.
+import "@/zod-setup";
 import { z } from "zod";
 
 import { createApiContext } from "@/shared/api";

@@ -1,4 +1,5 @@
 {
+  "environment": "local",
   "apiUrl": "https://api.invalid",
   "cognito": {
     "userPoolId": "us-east-1_fake",
