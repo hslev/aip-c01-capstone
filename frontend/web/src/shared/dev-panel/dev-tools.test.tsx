@@ -131,3 +131,24 @@ test("a Dev Tool's Overlay is mounted while the sheet is closed", async () => {
   expect(await screen.findByText("overlay on")).toBeDefined();
   expect(screen.queryByRole("dialog")).toBeNull();
 });
+
+// The Dev Panel keeps its own Dev Settings under a reserved id; a tool taking
+// it would overwrite them, so the Dev Panel refuses to start.
+test("a Dev Tool with the Dev Panel's reserved id fails Dev Panel startup", async () => {
+  const silenced = console.error;
+  console.error = () => {};
+  try {
+    render(
+      <CaughtError>
+        <DevPanelGate
+          config={localConfig}
+          loadTools={async () => [fakeTool("dev-panel", "Sly tool")]}
+        />
+      </CaughtError>,
+    );
+
+    expect((await screen.findByRole("alert")).textContent).toContain("reserved");
+  } finally {
+    console.error = silenced;
+  }
+});

@@ -1,15 +1,26 @@
+// Before any schema is built, in whichever chunk this module lands: see zod-setup.ts.
+import "@/zod-setup";
 import { ChevronDown } from "lucide-react";
 import { Accordion } from "radix-ui";
+import { z } from "zod";
 
-import type { DevTool } from "./dev-tool";
+import { useDevSetting } from "./dev-setting";
+import { PANEL_SETTINGS_ID, type DevTool } from "./dev-tool";
+
+const ExpandedSectionsSchema = z.array(z.string());
 
 // One accordion section per tool, in list order; several can be open at once.
+// Which sections are expanded is a Dev Setting, so it survives a reload; until
+// one is stored, the tools marked defaultOpen are.
 export function DevPanelSections({ tools }: { tools: readonly DevTool[] }) {
+  const [expanded, setExpanded] = useDevSetting({
+    toolId: PANEL_SETTINGS_ID,
+    key: "expanded-sections",
+    schema: ExpandedSectionsSchema,
+    defaultValue: tools.filter((tool) => tool.defaultOpen === true).map((tool) => tool.id),
+  });
   return (
-    <Accordion.Root
-      type="multiple"
-      defaultValue={tools.filter((tool) => tool.defaultOpen === true).map((tool) => tool.id)}
-    >
+    <Accordion.Root type="multiple" value={expanded} onValueChange={setExpanded}>
       {tools.map((tool) => (
         <Accordion.Item key={tool.id} value={tool.id} className="border-b last:border-b-0">
           <Accordion.Header className="flex">
