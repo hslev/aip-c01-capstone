@@ -36,7 +36,9 @@ async function snap(name: string, fullPage = true) {
 const acceptUnflagged = (p: Page) =>
   p.getByRole("button", { name: /^Accept \d+ unflagged$/ }).click();
 async function acceptAllAndSubmit(p: Page) {
-  await acceptUnflagged(p);
+  // After browser Back the unflagged ones are already accepted, so the button is gone.
+  const bulk = p.getByRole("button", { name: /^Accept \d+ unflagged$/ });
+  if ((await bulk.count()) > 0) await bulk.click();
   for (let b = p.getByRole("button", { name: "Accept", exact: true }); (await b.count()) > 0;)
     await b.first().click();
   await p.getByRole("button", { name: "Submit review" }).click();
