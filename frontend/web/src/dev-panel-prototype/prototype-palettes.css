@@ -1,0 +1,113 @@
+/* PROTOTYPE (#85), throwaway: branch prototype/app-theme-palette only.
+   Palette candidates for the Appearance Dev Tool. Each is a [data-palette]
+   block bundling colours (light-dark(), so one block holds both schemes), a
+   radius and a font pairing. The selector is an attribute, not :root, so a
+   preview chip can carry data-palette and render in that palette. Fonts are
+   self-hosted @fontsource woff2 (font-src 'self'). */
+@import "@fontsource-variable/inter/index.css";
+@import "@fontsource-variable/jetbrains-mono/index.css";
+@import "@fontsource/ibm-plex-sans/latin-400.css";
+@import "@fontsource/ibm-plex-sans/latin-500.css";
+@import "@fontsource/ibm-plex-sans/latin-600.css";
+@import "@fontsource/ibm-plex-mono/latin-400.css";
+
+/* Baseline: shadcn's stock neutral, repeated so the token editor reads both
+   schemes from one place. */
+[data-palette="neutral"] {
+  --app-font-sans: ui-sans-serif, system-ui, sans-serif;
+  --app-font-mono: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+  --radius: 0.625rem;
+  --background: light-dark(oklch(1 0 0), oklch(0.145 0 0));
+  --foreground: light-dark(oklch(0.145 0 0), oklch(0.985 0 0));
+  --card: light-dark(oklch(1 0 0), oklch(0.205 0 0));
+  --card-foreground: light-dark(oklch(0.145 0 0), oklch(0.985 0 0));
+  --popover: light-dark(oklch(1 0 0), oklch(0.205 0 0));
+  --popover-foreground: light-dark(oklch(0.145 0 0), oklch(0.985 0 0));
+  --primary: light-dark(oklch(0.205 0 0), oklch(0.922 0 0));
+  --primary-foreground: light-dark(oklch(0.985 0 0), oklch(0.205 0 0));
+  --secondary: light-dark(oklch(0.97 0 0), oklch(0.269 0 0));
+  --secondary-foreground: light-dark(oklch(0.205 0 0), oklch(0.985 0 0));
+  --muted: light-dark(oklch(0.97 0 0), oklch(0.269 0 0));
+  --muted-foreground: light-dark(oklch(0.556 0 0), oklch(0.708 0 0));
+  --accent: light-dark(oklch(0.97 0 0), oklch(0.269 0 0));
+  --accent-foreground: light-dark(oklch(0.205 0 0), oklch(0.985 0 0));
+  --destructive: light-dark(oklch(0.577 0.245 27.325), oklch(0.704 0.191 22.216));
+  --border: light-dark(oklch(0.922 0 0), oklch(1 0 0 / 10%));
+  --input: light-dark(oklch(0.922 0 0), oklch(1 0 0 / 15%));
+  --ring: light-dark(oklch(0.708 0 0), oklch(0.556 0 0));
+}
+
+/* A · Tide: blue-tinted greys, a deep blue primary; system fonts only. */
+[data-palette="tide"] {
+  --app-font-sans: ui-sans-serif, system-ui, sans-serif;
+  --app-font-mono: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+  --radius: 0.5rem;
+  --background: light-dark(oklch(0.99 0.003 250), oklch(0.17 0.025 255));
+  --foreground: light-dark(oklch(0.2 0.03 255), oklch(0.95 0.01 250));
+  --card: light-dark(oklch(1 0 0), oklch(0.21 0.03 255));
+  --card-foreground: light-dark(oklch(0.2 0.03 255), oklch(0.95 0.01 250));
+  --popover: light-dark(oklch(1 0 0), oklch(0.21 0.03 255));
+  --popover-foreground: light-dark(oklch(0.2 0.03 255), oklch(0.95 0.01 250));
+  --primary: light-dark(oklch(0.48 0.16 255), oklch(0.7 0.14 250));
+  --primary-foreground: light-dark(oklch(0.98 0.01 250), oklch(0.18 0.04 255));
+  --secondary: light-dark(oklch(0.95 0.015 250), oklch(0.28 0.035 255));
+  --secondary-foreground: light-dark(oklch(0.28 0.05 255), oklch(0.95 0.01 250));
+  --muted: light-dark(oklch(0.96 0.01 250), oklch(0.26 0.03 255));
+  --muted-foreground: light-dark(oklch(0.5 0.03 255), oklch(0.7 0.03 250));
+  --accent: light-dark(oklch(0.93 0.03 245), oklch(0.3 0.05 255));
+  --accent-foreground: light-dark(oklch(0.3 0.08 255), oklch(0.95 0.01 250));
+  --destructive: light-dark(oklch(0.56 0.21 25), oklch(0.68 0.19 22));
+  --border: light-dark(oklch(0.9 0.015 250), oklch(0.9 0.02 250 / 12%));
+  --input: light-dark(oklch(0.88 0.02 250), oklch(0.9 0.02 250 / 16%));
+  --ring: light-dark(oklch(0.6 0.14 255), oklch(0.6 0.12 250));
+}
+
+/* B · Estuary: teal on cool greys, rounder; Inter + JetBrains Mono. */
+[data-palette="estuary"] {
+  --app-font-sans: "Inter Variable", ui-sans-serif, system-ui, sans-serif;
+  --app-font-mono: "JetBrains Mono Variable", ui-monospace, monospace;
+  --radius: 0.75rem;
+  --background: light-dark(oklch(0.985 0.005 190), oklch(0.18 0.02 200));
+  --foreground: light-dark(oklch(0.22 0.03 200), oklch(0.95 0.01 190));
+  --card: light-dark(oklch(1 0 0), oklch(0.22 0.025 200));
+  --card-foreground: light-dark(oklch(0.22 0.03 200), oklch(0.95 0.01 190));
+  --popover: light-dark(oklch(1 0 0), oklch(0.22 0.025 200));
+  --popover-foreground: light-dark(oklch(0.22 0.03 200), oklch(0.95 0.01 190));
+  --primary: light-dark(oklch(0.5 0.1 190), oklch(0.75 0.12 185));
+  --primary-foreground: light-dark(oklch(0.985 0.01 190), oklch(0.2 0.04 200));
+  --secondary: light-dark(oklch(0.95 0.02 185), oklch(0.28 0.03 200));
+  --secondary-foreground: light-dark(oklch(0.3 0.05 195), oklch(0.95 0.01 190));
+  --muted: light-dark(oklch(0.96 0.01 190), oklch(0.27 0.025 200));
+  --muted-foreground: light-dark(oklch(0.5 0.03 200), oklch(0.7 0.03 190));
+  --accent: light-dark(oklch(0.93 0.04 180), oklch(0.32 0.05 190));
+  --accent-foreground: light-dark(oklch(0.3 0.06 195), oklch(0.95 0.01 190));
+  --destructive: light-dark(oklch(0.57 0.2 25), oklch(0.68 0.19 22));
+  --border: light-dark(oklch(0.9 0.015 190), oklch(0.9 0.03 190 / 12%));
+  --input: light-dark(oklch(0.88 0.02 190), oklch(0.9 0.03 190 / 16%));
+  --ring: light-dark(oklch(0.65 0.1 190), oklch(0.6 0.1 190));
+}
+
+/* C · Ledger: warm paper neutrals, a rust primary, squarer; IBM Plex Sans + Mono. */
+[data-palette="ledger"] {
+  --app-font-sans: "IBM Plex Sans", ui-sans-serif, system-ui, sans-serif;
+  --app-font-mono: "IBM Plex Mono", ui-monospace, monospace;
+  --radius: 0.25rem;
+  --background: light-dark(oklch(0.98 0.008 85), oklch(0.19 0.012 60));
+  --foreground: light-dark(oklch(0.24 0.02 60), oklch(0.94 0.012 80));
+  --card: light-dark(oklch(0.995 0.004 85), oklch(0.23 0.014 60));
+  --card-foreground: light-dark(oklch(0.24 0.02 60), oklch(0.94 0.012 80));
+  --popover: light-dark(oklch(0.995 0.004 85), oklch(0.23 0.014 60));
+  --popover-foreground: light-dark(oklch(0.24 0.02 60), oklch(0.94 0.012 80));
+  --primary: light-dark(oklch(0.52 0.15 40), oklch(0.7 0.14 45));
+  --primary-foreground: light-dark(oklch(0.98 0.01 80), oklch(0.2 0.03 50));
+  --secondary: light-dark(oklch(0.94 0.015 80), oklch(0.29 0.015 60));
+  --secondary-foreground: light-dark(oklch(0.3 0.03 60), oklch(0.94 0.012 80));
+  --muted: light-dark(oklch(0.95 0.012 80), oklch(0.27 0.014 60));
+  --muted-foreground: light-dark(oklch(0.52 0.025 60), oklch(0.7 0.02 70));
+  --accent: light-dark(oklch(0.93 0.03 70), oklch(0.32 0.03 55));
+  --accent-foreground: light-dark(oklch(0.32 0.05 50), oklch(0.94 0.012 80));
+  --destructive: light-dark(oklch(0.5 0.2 15), oklch(0.66 0.2 18));
+  --border: light-dark(oklch(0.89 0.015 80), oklch(0.9 0.02 80 / 12%));
+  --input: light-dark(oklch(0.86 0.02 80), oklch(0.9 0.02 80 / 16%));
+  --ring: light-dark(oklch(0.62 0.13 40), oklch(0.6 0.12 45));
+}

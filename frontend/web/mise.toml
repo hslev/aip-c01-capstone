@@ -77,3 +77,9 @@ depends = [":lint", ":typecheck", ":build", ":depcruise", ":test", ":test:e2e", 
 description = "PROTOTYPE: Dev Panel shapes on the built app under the production CSP"
 depends = [":install"]
 run = "bunx --no-install vite build --mode prototype && bunx --no-install vite preview --port 4173"
+
+# PROTOTYPE (#85), throwaway branch only: palette candidates + Appearance tool.
+[tasks."prototype:theme"]
+description = "PROTOTYPE: app theme palettes and the Appearance Dev Tool under the production CSP"
+depends = [":install"]
+run = "bunx --no-install vite build --mode prototype && bunx --no-install vite preview --port 4173"

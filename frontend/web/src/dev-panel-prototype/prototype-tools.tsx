@@ -1,11 +1,13 @@
-// PROTOTYPE (#79), throwaway. Placeholder Dev Tools, so the navigation is
+// PROTOTYPE (#79, #85), throwaway. Placeholder Dev Tools, so the navigation is
 // judged with more than one tool. Nothing here touches a real backend.
 import { cn } from "cn";
-import { Database, Info, type LucideIcon, ShieldCheck } from "lucide-react";
+import { Database, Info, type LucideIcon, Palette, ShieldCheck } from "lucide-react";
 import { Switch } from "radix-ui";
 import { type ReactNode, useEffect, useState } from "react";
 
 import { appMetadata, loadConfig } from "@/shared/config";
+
+import { type Appearance, AppearanceTool } from "./prototype-appearance";
 
 export type PrototypeTool = {
   id: string;
@@ -117,10 +119,16 @@ function FakeApiTool() {
   );
 }
 
-export function usePrototypeTools() {
+export function usePrototypeTools(appearance: Appearance) {
   const [documentDerived, setDocumentDerived] = useState(true);
   const tools: PrototypeTool[] = [
     { id: "info", title: "Build & environment", icon: Info, render: () => <InfoTool /> },
+    {
+      id: "appearance",
+      title: "Appearance",
+      icon: Palette,
+      render: () => <AppearanceTool a={appearance} />,
+    },
     {
       id: "guardrails",
       title: "Guardrails",

@@ -1,37 +1,29 @@
 import { z } from "zod";
 
-// PROTOTYPE (#79), throwaway: lives on branch prototype/dev-panel-shape only.
-// Three independent axes, each a URL search param so a combination is
-// shareable and survives reloads and route changes.
-export const shapes = ["popover", "sheet", "docked"] as const;
-export const navs = ["tabs", "list", "sections"] as const;
-export const buttons = ["icon", "badge"] as const;
+// PROTOTYPE (#85), throwaway: branch prototype/app-theme-palette only.
+// The Dev Panel shape is settled (#79: side sheet, stacked sections, badge
+// button; #82: bottom-left). The axes now are the palette candidate and the
+// colour scheme, each a search param so a combination survives reloads.
+export const palettes = ["neutral", "tide", "estuary", "ledger"] as const;
+export const schemes = ["device", "light", "dark"] as const;
 
-export type Shape = (typeof shapes)[number];
-export type Nav = (typeof navs)[number];
-export type ButtonStyle = (typeof buttons)[number];
+export type Palette = (typeof palettes)[number];
+export type Scheme = (typeof schemes)[number];
 
 export const prototypeSearchSchema = z.object({
-  variant: z.enum(shapes).optional(),
-  nav: z.enum(navs).optional(),
-  button: z.enum(buttons).optional(),
+  palette: z.enum(palettes).optional(),
+  scheme: z.enum(schemes).optional(),
 });
 
-export type PrototypeSearch = z.infer<typeof prototypeSearchSchema>;
-
-export const shapeLabels: Record<Shape, string> = {
-  popover: "A · Popover card",
-  sheet: "B · Side sheet",
-  docked: "C · Docked card",
+export const paletteInfo: Record<Palette, { label: string; fonts: string }> = {
+  neutral: { label: "Baseline · shadcn neutral", fonts: "System sans + mono" },
+  tide: { label: "A · Tide", fonts: "System sans + mono" },
+  estuary: { label: "B · Estuary", fonts: "Inter + JetBrains Mono" },
+  ledger: { label: "C · Ledger", fonts: "IBM Plex Sans + Plex Mono" },
 };
 
-export const navLabels: Record<Nav, string> = {
-  tabs: "Tabs",
-  list: "Side list",
-  sections: "Stacked sections",
-};
-
-export const buttonLabels: Record<ButtonStyle, string> = {
-  icon: "Icon only",
-  badge: "Icon + env badge",
+export const schemeLabels: Record<Scheme, string> = {
+  device: "Device",
+  light: "Light",
+  dark: "Dark",
 };
