@@ -17,10 +17,14 @@ function configFor(environment: AppConfig["environment"]): AppConfig {
   return { ...base, environment };
 }
 
+async function noTools() {
+  return [];
+}
+
 // Developers reach the Dev Panel through its button wherever it is enabled.
 for (const environment of ["local", "dev"] as const) {
   test(`the Dev Panel button shows in ${environment}`, async () => {
-    render(<DevPanelGate config={configFor(environment)} />);
+    render(<DevPanelGate config={configFor(environment)} loadTools={noTools} />);
 
     expect(await screen.findByRole("button", { name: /^Open Dev Panel/ })).toBeDefined();
   });
@@ -32,10 +36,31 @@ for (const environment of ["local", "dev"] as const) {
 test("the Dev Panel button never shows in prod", async () => {
   render(
     <>
-      <DevPanelGate config={configFor("prod")} />
-      <DevPanelGate config={configFor("local")} />
+      <DevPanelGate config={configFor("prod")} loadTools={noTools} />
+      <DevPanelGate config={configFor("local")} loadTools={noTools} />
     </>,
   );
 
   expect(await screen.findAllByRole("button", { name: /^Open Dev Panel/ })).toHaveLength(1);
+});
+
+// prod must not even download the Dev Tools: their chunk is requested only
+// through loadTools, which a prod gate never calls.
+test("a prod Dev Panel gate never loads the Dev Tools", async () => {
+  let prodLoads = 0;
+  render(
+    <>
+      <DevPanelGate
+        config={configFor("prod")}
+        loadTools={async () => {
+          prodLoads += 1;
+          return [];
+        }}
+      />
+      <DevPanelGate config={configFor("local")} loadTools={noTools} />
+    </>,
+  );
+
+  await screen.findByRole("button", { name: /^Open Dev Panel/ });
+  expect(prodLoads).toBe(0);
 });

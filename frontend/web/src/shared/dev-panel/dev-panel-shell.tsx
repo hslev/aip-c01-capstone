@@ -5,6 +5,10 @@ import { type ComponentProps, useState } from "react";
 
 import { type AppConfig, appMetadata } from "@/shared/config";
 
+import { DevPanelProvider } from "./dev-panel-context";
+import { DevPanelSections } from "./dev-panel-sections";
+import type { DevTool } from "./dev-tool";
+
 // Loaded only through the gate's dynamic import(); never import it statically.
 
 type OpenButtonProps = ComponentProps<"button"> & { environment: AppConfig["environment"] };
@@ -46,7 +50,7 @@ function Overlay({ open }: { open: boolean }) {
   );
 }
 
-function Sheet() {
+function Sheet({ tools }: { tools: readonly DevTool[] }) {
   return (
     <Dialog.Content className="fixed inset-y-0 right-0 z-50 flex h-full w-3/4 flex-col border-l bg-background text-foreground shadow-lg transition ease-in-out data-[state=closed]:animate-out data-[state=closed]:duration-300 data-[state=closed]:slide-out-to-right data-[state=open]:animate-in data-[state=open]:duration-500 data-[state=open]:slide-in-from-right sm:max-w-sm">
       <div className="flex items-center gap-2 border-b px-4 py-2.5">
@@ -60,29 +64,37 @@ function Sheet() {
         </Dialog.Close>
       </div>
       <Dialog.Description className="sr-only">Developer tools for this build</Dialog.Description>
-      <div className="min-h-0 flex-1 overflow-y-auto" />
+      <div className="min-h-0 flex-1 overflow-y-auto">
+        <DevPanelSections tools={tools} />
+      </div>
     </Dialog.Content>
   );
 }
 
-export type DevPanelShellProps = { config: AppConfig };
+export type DevPanelShellProps = { config: AppConfig; tools: readonly DevTool[] };
 
 // Non-modal on purpose: a modal Dialog's scroll lock injects an inline <style>,
 // which the CSP blocks. Radix still moves focus into the sheet on open and back
 // to the button on Escape or the close button; there is no focus trap.
-export function DevPanelShell({ config }: DevPanelShellProps) {
+// Each tool's Overlay mounts outside the Dialog, so it stays while the sheet is closed.
+export function DevPanelShell({ config, tools }: DevPanelShellProps) {
   const [open, setOpen] = useState(false);
   return (
-    <Dialog.Root open={open} onOpenChange={setOpen} modal={false}>
-      <div className="fixed right-4 bottom-4 z-40">
-        <Dialog.Trigger asChild>
-          <OpenButton environment={config.environment} />
-        </Dialog.Trigger>
-      </div>
-      <Dialog.Portal>
-        <Overlay open={open} />
-        <Sheet />
-      </Dialog.Portal>
-    </Dialog.Root>
+    <DevPanelProvider value={{ config }}>
+      {tools.map(({ id, Overlay: ToolOverlay }) =>
+        ToolOverlay === undefined ? null : <ToolOverlay key={id} />,
+      )}
+      <Dialog.Root open={open} onOpenChange={setOpen} modal={false}>
+        <div className="fixed right-4 bottom-4 z-40">
+          <Dialog.Trigger asChild>
+            <OpenButton environment={config.environment} />
+          </Dialog.Trigger>
+        </div>
+        <Dialog.Portal>
+          <Overlay open={open} />
+          <Sheet tools={tools} />
+        </Dialog.Portal>
+      </Dialog.Root>
+    </DevPanelProvider>
   );
 }

@@ -34,7 +34,10 @@ createRoot(rootElement).render(
       <ClaimsApiProvider api={claimsApi}>
         <RouterProvider router={router} />
         {/* Beside the router, so it renders last and is the last Tab stop. */}
-        <DevPanelGate config={config} />
+        <DevPanelGate
+          config={config}
+          loadTools={async () => (await import("@/dev-tools")).devTools}
+        />
       </ClaimsApiProvider>
     </QueryClientProvider>
   </StrictMode>,
