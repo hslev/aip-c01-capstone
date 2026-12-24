@@ -132,9 +132,15 @@ run "no_log_can_hold_a_claimants_data" {
       "$context.requestId", "$context.httpMethod", "$context.resourcePath", "$context.status",
       "$context.error.responseType", "$context.authorizer.claims.sub",
       "$context.responseLatency", "$context.integrationLatency",
-      "$context.requestTime", "$context.xrayTraceId",
+      "$context.requestTime", "$context.integration.requestId",
     ])
     error_message = "Access logs must hold the route's template, never a real path, a query string or a header."
+  }
+
+  # $context.xrayTraceId would always be empty here: the gateway itself isn't traced.
+  assert {
+    condition     = jsondecode(one(aws_api_gateway_stage.claims.access_log_settings).format).function_request_id == "$context.integration.requestId"
+    error_message = "An access log line must lead to the function's own log lines, and from there to the trace."
   }
 
   assert {

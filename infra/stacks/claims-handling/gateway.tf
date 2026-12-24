@@ -50,9 +50,12 @@ resource "aws_api_gateway_stage" "claims" {
     # The route's template, never the real path, query string or a header: those
     # can hold ids and the token.
     format = jsonencode({
-      time           = "$context.requestTime"
-      request_id     = "$context.requestId"
-      trace_id       = "$context.xrayTraceId"
+      time       = "$context.requestTime"
+      request_id = "$context.requestId"
+      # Lambda's id of the invocation; "-" if the function wasn't called. The gateway
+      # isn't traced, so it knows no trace id: the function's log has it (DEVS.md).
+      function_request_id = "$context.integration.requestId"
+
       method         = "$context.httpMethod"
       route          = "$context.resourcePath"
       status         = "$context.status"

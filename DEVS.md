@@ -267,6 +267,8 @@ A stopped run counts as aborted, not as failed, so no other alarm goes off. If m
 
 **To follow one Claim**, open X-Ray traces in the CloudWatch console and search for `annotation[claim_id] = "<id>"`, or the same with `upload_id`. You get one trace per API request and one per pipeline run. A `trace_id` from a log line opens its trace directly.
 
+**From a line in the access log** `/aws/apigateway/<project>-<env>-claims-handling-api` to its trace: that log has no `trace_id`, because API Gateway itself isn't traced. Search the log group `/aws/lambda/<project>-<env>-claims-handling-api` for the line's `request_id`, with `filter request_id = "<id>"`. That line of ours has the `trace_id`. If there is none, because the function crashed or ran out of time, take the line's `function_request_id` and search for `filter record.requestId = "<id>"`: Lambda's own lines name the trace too, after `Root=`. A `function_request_id` of `-` means that the request never reached the function, and `gateway_error` says why.
+
 ### The NFIP data
 
 The historical NFIP records come from one FEMA file, pinned by checksum. [DATA_SOURCES.md](DATA_SOURCES.md) has the citation, the terms and every copy. The file itself is not in the repo: you work from a git-ignored copy in `.data/`. CI never downloads or loads it: loading is a person's job, from a level 3 setup.
