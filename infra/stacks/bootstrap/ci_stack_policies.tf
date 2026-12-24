@@ -51,6 +51,8 @@ locals {
   edge_settings_kinds = ["origin-access-control", "origin-request-policy", "response-headers-policy"]
   edge_settings_arns  = [for kind in local.edge_settings_kinds : "${local.cloudfront_prefix}:${kind}/*"]
 
+  macie_identifier_arns = ["arn:aws:macie2:${local.account_arn_part}:custom-data-identifier/*"]
+
   # `tofu plan` reads every setting the provider knows, set or not.
   bucket_settings_read = [
     "s3:GetAccelerateConfiguration",
@@ -159,6 +161,11 @@ locals {
         resources = ["*"]
         actions   = ["cloudfront:ListCachePolicies"]
       }
+      MacieRead = {
+        # macie2:GetMacieSession supports no resource-level permissions.
+        resources = ["*"]
+        actions   = ["macie2:GetMacieSession"]
+      }
     }
 
     read-contexts = {
@@ -229,6 +236,11 @@ locals {
         resources = local.glue_arns
         actions   = ["glue:GetDatabase", "glue:GetTags"]
       }
+      MacieIdentifiersRead = {
+        # An identifier's id is random, so its name can't narrow this.
+        resources = local.macie_identifier_arns
+        actions   = ["macie2:GetCustomDataIdentifier", "macie2:ListTagsForResource"]
+      }
     }
   }
 
@@ -275,6 +287,16 @@ locals {
           values   = ["rds.amazonaws.com"]
         }]
       }
+      # Turning Macie on creates it, once per account.
+      MacieServiceRoleCreate = {
+        resources = ["arn:aws:iam::${var.aws_account_id}:role/aws-service-role/macie.amazonaws.com/AWSServiceRoleForAmazonMacie"]
+        actions   = ["iam:CreateServiceLinkedRole"]
+        conditions = [{
+          test     = "StringEquals"
+          variable = "iam:AWSServiceName"
+          values   = ["macie.amazonaws.com"]
+        }]
+      }
     }
 
     # No cognito-idp:DeleteUserPool: the users are in it.
@@ -318,6 +340,13 @@ locals {
       ApiGatewayAccountManage = {
         resources = [local.api_account_arn]
         actions   = ["apigateway:PATCH"]
+      }
+      # No macie2:UpdateMacieSession, so that no deploy can undo cost-guard's pause, and
+      # no macie2:DisableMacie, which deletes the findings.
+      MacieEnable = {
+        # macie2:EnableMacie supports no resource-level permissions.
+        resources = ["*"]
+        actions   = ["macie2:EnableMacie"]
       }
     }
 
@@ -453,6 +482,29 @@ locals {
           "bedrock:UntagResource",
           "bedrock:UpdateBlueprint",
           "bedrock:UpdateDataAutomationProject",
+        ]
+      }
+      MacieIdentifiersManage = {
+        resources = local.macie_identifier_arns
+        actions = [
+          "macie2:CreateCustomDataIdentifier",
+          "macie2:DeleteCustomDataIdentifier",
+          "macie2:TagResource",
+          "macie2:UntagResource",
+        ]
+      }
+      # What `//infra:macie:configure` needs after claims-handling is applied.
+      MacieDiscoveryConfigure = {
+        # None of these supports resource-level permissions.
+        resources = ["*"]
+        actions = [
+          "macie2:GetAutomatedDiscoveryConfiguration",
+          "macie2:GetClassificationScope",
+          "macie2:GetSensitivityInspectionTemplate",
+          "macie2:UpdateAutomatedDiscoveryConfiguration",
+          "macie2:UpdateClassificationScope",
+          "macie2:UpdateSensitivityInspectionTemplate",
+          "s3:ListAllMyBuckets",
         ]
       }
     }

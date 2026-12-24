@@ -141,6 +141,8 @@ run "ci_cannot_delete_what_must_survive" {
         "glue:DeleteDatabase",
         "glue:DeleteTable",
         "athena:DeleteWorkGroup",
+        # Deletes every finding and setting.
+        "macie2:DisableMacie",
       ]),
       toset(flatten([for doc in values(data.aws_iam_policy_document.ci_stack) : [for s in doc.statement : s.actions]])),
     )) == 0
@@ -194,6 +196,15 @@ run "ci_rights_are_narrow_where_the_service_allows_it" {
         "cloudfront:ListCachePolicies",
         "cognito-idp:CreateUserPool",
         "cognito-idp:DescribeUserPoolDomain",
+        "macie2:EnableMacie",
+        "macie2:GetAutomatedDiscoveryConfiguration",
+        "macie2:GetClassificationScope",
+        "macie2:GetMacieSession",
+        "macie2:GetSensitivityInspectionTemplate",
+        "macie2:UpdateAutomatedDiscoveryConfiguration",
+        "macie2:UpdateClassificationScope",
+        "macie2:UpdateSensitivityInspectionTemplate",
+        "s3:ListAllMyBuckets",
         "ssm:DescribeParameters",
         "states:ValidateStateMachineDefinition",
       ]),
@@ -288,5 +299,45 @@ run "ci_can_manage_the_websocket_and_what_becomes_of_a_failed_event" {
       ])) == toset(["arn:aws:lambda:us-east-1:123456789012:function:aip-c01-capstone-dev-*"])
     ])
     error_message = "CI must manage where a failed event of this project's functions goes, and of no others."
+  }
+}
+
+# Macie (#120). cost-guard pauses it at the budget cap; a deploy must leave it paused.
+run "ci_can_set_macie_up_but_never_undo_a_pause" {
+  command = plan
+
+  assert {
+    condition = !contains(flatten([
+      for doc in concat(
+        [data.aws_iam_policy_document.ci_plan, data.aws_iam_policy_document.ci_apply],
+        values(data.aws_iam_policy_document.ci_stack),
+      ) : [for s in doc.statement : s.actions]
+    ]), "macie2:UpdateMacieSession")
+    error_message = "Only cost-guard may pause Macie or turn it back on."
+  }
+
+  assert {
+    condition = alltrue([
+      for action in ["Create", "Delete", "Get"] : toset(flatten([
+        for doc in values(data.aws_iam_policy_document.ci_stack) : [
+          for s in doc.statement : s.resources if contains(s.actions, "macie2:${action}CustomDataIdentifier")
+        ]
+      ])) == toset(["arn:aws:macie2:us-east-1:123456789012:custom-data-identifier/*"])
+    ])
+    error_message = "CI must manage the identifier for our policy numbers, and no other kind of Macie resource."
+  }
+
+  # Turning Macie on for the first time creates its service-linked role.
+  assert {
+    condition = anytrue(flatten([
+      for doc in values(data.aws_iam_policy_document.ci_stack) : [
+        for s in doc.statement :
+        s.resources == toset(["arn:aws:iam::123456789012:role/aws-service-role/macie.amazonaws.com/AWSServiceRoleForAmazonMacie"])
+        && one(s.condition).variable == "iam:AWSServiceName"
+        && one(s.condition).values == tolist(["macie.amazonaws.com"])
+        if contains(s.actions, "iam:CreateServiceLinkedRole")
+      ]
+    ]))
+    error_message = "Apply must be able to create Macie's own role, and only that one for Macie."
   }
 }
