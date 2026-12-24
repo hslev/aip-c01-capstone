@@ -48,6 +48,7 @@ function toDetail(answer: z.output<typeof ClaimDetailSchema>): ClaimDetail {
     requiredFields: answer.required_fields,
     warnings: answer.warnings,
     extractionFailure: answer.extraction_failure,
+    hasRedactionFailed: answer.redaction_failed,
     hasDocument: answer.document !== null,
     likelyDuplicate:
       answer.likely_duplicate === null

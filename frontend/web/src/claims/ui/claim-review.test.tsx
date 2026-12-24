@@ -1,5 +1,5 @@
 import { expect, test } from "bun:test";
-import { fireEvent, screen, waitFor, within } from "@testing-library/react";
+import { cleanup, fireEvent, screen, waitFor, within } from "@testing-library/react";
 
 import {
   claimId,
@@ -204,6 +204,17 @@ test("a Claim whose document couldn't be read says why, and is reviewed by hand"
   click("Submit review");
 
   expect(await screen.findByText("Reviewed")).toBeDefined();
+});
+
+// The Adjuster can't mend it and needn't, so it asks for nothing and blocks nothing.
+test("a Claim without a redacted copy says so, and only then", async () => {
+  await openReview({ ...CLAIM, hasRedactionFailed: true });
+
+  expect(screen.getByText(/no redacted copy/iu)).toBeDefined();
+  cleanup();
+
+  await openReview(CLAIM);
+  expect(screen.queryByText(/redacted copy/iu)).toBeNull();
 });
 
 // The answer got lost on its way back and the browser asked again. The Review

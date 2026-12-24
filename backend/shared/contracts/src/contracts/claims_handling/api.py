@@ -218,6 +218,9 @@ class ClaimDetail(ClaimSummary):
     extraction_failure: (
         Literal["not_a_pdf", "too_many_pages", "not_a_proof_of_loss", "failed"] | None
     )
+    # The fields were read, but there is no copy of the document without its personal
+    # details. The Review doesn't need one.
+    redaction_failed: bool
     # Null until a document has arrived.
     document: DocumentLink | None
     # The upload that counts now, whether its document has arrived or not; null for a

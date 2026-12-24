@@ -143,6 +143,7 @@ const DETAIL = {
   required_fields: ["policy_number"],
   warnings: [{ check: "net_amount_mismatch", fields: ["net_amount_claimed"] }],
   extraction_failure: "too_many_pages",
+  redaction_failed: true,
   document: { url: LINK, expires_at: "2026-05-01T09:15:00Z" },
   upload_id: UPLOAD_ID,
   likely_duplicate: { claim_number: "CLM-2026-000003", opener: "Robin Reyes" },
@@ -164,6 +165,7 @@ test("a Claim's detail comes with everything its Review needs", async () => {
     requiredFields: ["policy_number"],
     warnings: [{ check: "net_amount_mismatch", fields: ["net_amount_claimed"] }],
     extractionFailure: "too_many_pages",
+    hasRedactionFailed: true,
     hasDocument: true,
     likelyDuplicate: { claimNumber: "CLM-2026-000003", opener: "Robin Reyes" },
   });

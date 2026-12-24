@@ -97,6 +97,10 @@
             ],
             "title": "Policyholder Name"
           },
+          "redaction_failed": {
+            "title": "Redaction Failed",
+            "type": "boolean"
+          },
           "required_fields": {
             "items": {
               "$ref": "#/components/schemas/FieldKey"
@@ -146,6 +150,7 @@
           "required_fields",
           "warnings",
           "extraction_failure",
+          "redaction_failed",
           "document",
           "upload_id",
           "likely_duplicate"
