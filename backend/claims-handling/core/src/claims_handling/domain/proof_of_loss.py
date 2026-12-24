@@ -7,7 +7,7 @@ from typing import TYPE_CHECKING, override
 from uuid import UUID
 
 from claims_handling.domain.claim import ClaimId, UploadId
-from claims_handling.domain.errors import InvalidInput
+from claims_handling.domain.errors import Conflict, InvalidInput
 
 if TYPE_CHECKING:
     from datetime import datetime
@@ -61,6 +61,17 @@ class NotAProofOfLossError(InvalidInput):
         return "the document isn't a Proof of Loss"
 
 
+@dataclass(kw_only=True)
+class NotAcceptingUploadsError(Conflict):
+    """The Claim's document is being read or was reviewed, so it stays."""
+
+    claim_id: ClaimId
+
+    @override
+    def __str__(self) -> str:
+        return f"Claim {self.claim_id} takes no Proof of Loss now"
+
+
 @dataclass(frozen=True, slots=True, kw_only=True)
 class Upload:
     """One upload of a Proof of Loss: whose Claim, and which try."""
@@ -83,6 +94,14 @@ class Upload:
         if (match := _KEY.fullmatch(key)) is None:
             raise UnknownDocumentKeyError
         return cls(claim_id=ClaimId(UUID(match[1])), id=UploadId(UUID(match[2])))
+
+
+@dataclass(frozen=True, slots=True, kw_only=True)
+class Replacement:
+    """The upload that counts from now on, instead of any before it."""
+
+    upload: Upload
+    at: datetime
 
 
 @dataclass(frozen=True, slots=True, kw_only=True)

@@ -1,5 +1,9 @@
 """Claims Handling use cases, their ports and the error categories they raise."""
 
+from claims_handling.application.attach_proof_of_loss import (
+    AttachedProofOfLoss,
+    AttachProofOfLoss,
+)
 from claims_handling.application.extract_fields import (
     AbandonedExtraction,
     ArrivedDocument,
@@ -90,6 +94,8 @@ from claims_handling.domain import (
     Forbidden,
     IncompleteReviewError,
     InvalidInput,
+    LikelyDuplicate,
+    NotAcceptingUploadsError,
     NotFound,
     ReviewedField,
     Unavailable,
@@ -103,6 +109,8 @@ __all__ = [
     "AbandonedExtraction",
     "AdjusterId",
     "ArrivedDocument",
+    "AttachProofOfLoss",
+    "AttachedProofOfLoss",
     "AwaitedRun",
     "CheckExtraction",
     "Claim",
@@ -148,8 +156,10 @@ __all__ = [
     "IncompleteReviewError",
     "IngestMetrics",
     "InvalidInput",
+    "LikelyDuplicate",
     "ListClaims",
     "MalformedCursorError",
+    "NotAcceptingUploadsError",
     "NotFound",
     "OpenClaim",
     "OpenClaimByForm",

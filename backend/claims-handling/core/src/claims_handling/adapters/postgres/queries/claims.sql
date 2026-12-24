@@ -17,14 +17,24 @@ ON CONFLICT (year) DO UPDATE
 RETURNING last_value;
 
 -- name: insert_claim
+-- Its Likely Duplicate is the first Claim opened with the same two values, if any.
 INSERT INTO
     claims (
         id, claim_number, state, opened_via, opening_key, assignee_sub,
-        policy_number, date_of_loss, opened_at, updated_at
+        policy_number, date_of_loss, opened_at, updated_at, likely_duplicate_of
     )
 VALUES (
     :id, :claim_number, :state, :opened_via, :opening_key, :assignee_sub,
-    :policy_number, :date_of_loss, :opened_at, :opened_at
+    :policy_number, :date_of_loss, :opened_at, :opened_at,
+    (
+        SELECT others.id
+        FROM claims AS others
+        WHERE
+            others.policy_number = :policy_number
+            AND others.date_of_loss = :date_of_loss
+        ORDER BY others.opened_at, others.id
+        LIMIT 1
+    )
 );
 
 -- name: insert_entered_value
@@ -148,13 +158,32 @@ WHERE
 
 -- name: record_extraction
 -- One row when the Claim begins to wait for its Review; none when the upload no
--- longer counts or was recorded before.
+-- longer counts or was recorded before. The Claim's own values here are still those
+-- typed in the form, so its Likely Duplicate matches either those or the read ones.
 WITH claim AS (
     UPDATE claims
     SET
         state = 'awaiting_review',
         policy_number = coalesce(policy_number, :policy_number),
         date_of_loss = coalesce(date_of_loss, :date_of_loss),
+        likely_duplicate_of = (
+            SELECT others.id
+            FROM claims AS others
+            WHERE
+                others.id != claims.id
+                AND (
+                    (
+                        others.policy_number = claims.policy_number
+                        AND others.date_of_loss = claims.date_of_loss
+                    )
+                    OR (
+                        others.policy_number = :policy_number
+                        AND others.date_of_loss = :date_of_loss
+                    )
+                )
+            ORDER BY others.opened_at, others.id
+            LIMIT 1
+        ),
         updated_at = :at
     WHERE
         id = :claim_id
@@ -217,6 +246,64 @@ WHERE
     AND proof_of_loss_documents.id = claims.current_proof_of_loss_id
 RETURNING proof_of_loss_documents.id;
 
+-- name: lock_replaceable_claim
+SELECT id FROM claims
+WHERE id = :claim_id AND state IN ('opened', 'awaiting_review')
+FOR UPDATE;
+
+-- name: supersede_uploads
+-- Every superseded upload of the Claim, those of earlier times included: a run that
+-- waits for one of them keeps its token here until it has been told.
+UPDATE proof_of_loss_documents
+SET status = 'superseded', superseded_at = coalesce(superseded_at, :at)
+WHERE claim_id = :claim_id
+RETURNING task_token, extracted_at;
+
+-- name: reopen_claim
+-- Back to what the form said, or to nothing: the rest came from the old document.
+WITH typed AS (
+    SELECT
+        max(normalised) FILTER (WHERE field_key = 'policy_number')
+            AS policy_number,
+        (max(normalised) FILTER (WHERE field_key = 'date_of_loss'))::date
+            AS date_of_loss
+    FROM field_values
+    WHERE claim_id = :claim_id AND origin = 'form'
+),
+
+first_match AS (
+    SELECT others.id
+    FROM claims AS others
+    INNER JOIN typed
+        ON
+            others.policy_number = typed.policy_number
+            AND others.date_of_loss = typed.date_of_loss
+    WHERE others.id != :claim_id
+    ORDER BY others.opened_at, others.id
+    LIMIT 1
+)
+
+UPDATE claims
+SET
+    state = 'opened',
+    policy_number = typed.policy_number,
+    date_of_loss = typed.date_of_loss,
+    likely_duplicate_of = (SELECT first_match.id FROM first_match),
+    updated_at = :at
+FROM typed
+WHERE claims.id = :claim_id;
+
+-- name: find_likely_duplicate
+-- A Claim's assignee is whoever opened it, as nothing reassigns Claims yet.
+SELECT
+    others.claim_number,
+    adjusters.display_name,
+    claims.duplicate_acknowledged_at
+FROM claims
+INNER JOIN claims AS others ON claims.likely_duplicate_of = others.id
+INNER JOIN adjusters ON others.assignee_sub = adjusters.sub
+WHERE claims.id = :claim_id;
+
 -- name: finish_review
 -- The run that waited, in one row; none when the Claim doesn't wait for this Review.
 -- The Claim is locked first, so of two Reviews at once the second finds nothing.
@@ -260,6 +347,9 @@ SET
     state = 'reviewed',
     policy_number = :policy_number,
     date_of_loss = :date_of_loss,
+    duplicate_acknowledged_at = CASE
+        WHEN :is_duplicate_acknowledged::boolean THEN :at::timestamptz
+    END,
     reviewed_at = :at,
     updated_at = :at
 FROM waiting
