@@ -160,7 +160,7 @@ mise run //infra:users:create --username ada --email ada@example.com --name "Ada
 mise run //infra:users:evals-adjuster        # the user that cloud tests and evals sign in as
 mise run //infra:users:cloud-test-users      # a second Adjuster and an Analyst, for the tests of who sees what
 mise run //backend/tooling/staff-users:test:cloud
-mise run //backend/claims-handling/api:test:cloud   # opens Claims by form and one by upload through the site, and leaves them there
+mise run //backend/claims-handling/api:test:cloud   # opens Claims by form and by upload through the site, listens on its WebSocket, and leaves the Claims there
 mise run //frontend/web:test:cloud           # signs in to the site as the Analyst in a real browser
 ```
 
@@ -179,6 +179,8 @@ After a deploy, check what no local test can:
 1. Run `mise run //backend/claims-handling/api:test:cloud`. It uploads a synthetic document and compares all 21 fields with what was printed on it. If `start-extraction` fails because the blueprint isn't usable, look at the blueprint's `LIVE` stage in the BDA console.
 2. After a change to the blueprint or to `pol-001`, record the test responses again. Those in `backend/claims-handling/core/tests/bda_recorded/` come from a real run. Copy the `job_metadata.json` and the `custom_output` `result.json` of the new run from `extraction/<claim id>/<upload id>/` in the intake bucket, which deletes them after 30 days. Put back the placeholders the folder's `README.txt` lists, so that no account id or bucket name is committed, and run the unit and integration tests again.
 3. When the first bill arrives, compare BDA's price per page with the expected $0.04. The project asks for standard output as well as the blueprint's, which may add $0.01.
+
+Open Claim pages hear of each step over a WebSocket at `/ws` on the site's own origin. A new environment needs `bootstrap` applied first, for the rights to deploy it. After `claims-handling` and `web`, publish the site: `config.json` then gets the `liveUrl` that the new app won't start without. Then look at the access log `/aws/apigateway/<project>-<env>-claims-handling-live` once: each connection shows an id, a route and the user's `sub`, and never a token.
 
 A document that can't be read is no failed run. Its Claim reaches Awaiting Review with blank fields and the reason, and the Adjuster types in what the paper says. The run then waits, like any other, until the Review is submitted, however long that takes. A run that does fail is one that couldn't even store that: an alarm tells you, see the next section.
 
@@ -219,6 +221,8 @@ A stopped run counts as aborted, not as failed, so no other alarm goes off. If m
 **Unexpected API error.** It's a bug. Search the log group `/aws/lambda/<project>-<env>-claims-handling-api` in Logs Insights with `filter error_category = "about:blank"`. The line has the exception, the stack and the `trace_id`.
 
 **API failing.** Look at the Aurora cluster first (is it available, does it wake up?), then at the API function's log.
+
+**Live update undelivered.** The notifier couldn't tell an Adjuster's open pages that a Claim changed, and the event went to the queue `<project>-<env>-claims-handling-undelivered-live-updates`. Nothing is lost: a page asks the API again when it reconnects and when somebody comes back to its tab. Search the log group `/aws/lambda/<project>-<env>-claims-handling-live-notifier` for `notifier failed`, whose `error_leaf` names the cause. Fix that and purge the queue. Don't send the events again; they are old news.
 
 **To follow one Claim**, open X-Ray traces in the CloudWatch console and search for `annotation[claim_id] = "<id>"`, or the same with `upload_id`. You get one trace per API request and one per pipeline run. A `trace_id` from a log line opens its trace directly.
 

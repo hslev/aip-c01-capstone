@@ -3,11 +3,13 @@
 import json
 import time
 import uuid
-from dataclasses import dataclass
+from dataclasses import dataclass, field
 from http import HTTPMethod, HTTPStatus
 from typing import TYPE_CHECKING, Any, get_args
 from urllib.error import HTTPError
 from urllib.request import Request, urlopen
+
+import urllib3
 
 from contracts.claims_handling.api import FieldKey
 
@@ -38,7 +40,8 @@ class HttpClient:
     """One signed-in user of the API at ``base_url``."""
 
     base_url: str
-    token: str | None
+    # Pytest prints a failed test's arguments, and this is one of them.
+    token: str | None = field(repr=False)
 
     def send(
         self,
@@ -99,6 +102,17 @@ def open_a_claim_and_find_it(client: HttpClient) -> None:
     assert page.status == HTTPStatus.OK
     listed = {name: value for name, value in opened.json.items() if name != "upload"}
     assert page.json["claims"].count(listed) == 1
+
+
+def open_by_upload(client: HttpClient, content: bytes) -> str:
+    """Open a Claim and upload ``content`` as its Proof of Loss; returns its id."""
+    opened = client.open_claim(key=str(uuid.uuid4()), body={"opened_by": "upload"})
+    assert opened.status == HTTPStatus.CREATED, opened.json
+    grant = opened.json["upload"]
+    form = {**grant["fields"], "file": ("claim.pdf", content, "application/pdf")}
+    sent = urllib3.request("POST", grant["url"], fields=form)
+    assert sent.status == HTTPStatus.NO_CONTENT, sent.data
+    return str(opened.json["claim_id"])
 
 
 def review_by_hand(client: HttpClient, claim_id: str, *, failure: str) -> None:

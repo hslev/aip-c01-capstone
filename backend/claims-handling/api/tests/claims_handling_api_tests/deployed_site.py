@@ -25,6 +25,13 @@ def base_url() -> str:
     return f"{_parameter(ssm, 'web/site-url')}/api"
 
 
+def live_url() -> str:
+    """The WebSocket as a browser reaches it: on the same origin as the API."""
+    ssm = boto3.session.Session().client("ssm")
+    site = _parameter(ssm, "web/site-url")
+    return f"{site.replace('https://', 'wss://', 1)}/ws"
+
+
 def sign_in(username: str, *, stored_in: str) -> HttpClient:
     """Sign a test user in; their password is in the SSM parameter ``stored_in``."""
     session = boto3.session.Session()
