@@ -12,6 +12,10 @@ from claimgen import NotEnoughAnchorsError, sample_anchors
 if TYPE_CHECKING:
     from pathlib import Path
 
+# A draw takes 0.04 s alone, but opens DuckDB anew: on a CI runner that tests every
+# package at once, two of them ran out of the 1 s that a unit test has.
+pytestmark = pytest.mark.timeout(10)
+
 _COLUMNS = """
   i AS id, {state} AS state, '7' || lpad((i % 10000)::VARCHAR, 4, '0') AS reportedZipCode,
   {lost} AS dateOfLoss, {cause} AS causeOfDamage, 11::SMALLINT AS occupancyType,
@@ -51,8 +55,6 @@ def _small_file(tmp_path: Path) -> Path:
     )
 
 
-# Two tests, as each draw opens DuckDB anew: three in one ran out of the 1 s that a
-# unit test has on a busy machine.
 def test_the_sample_is_the_same_for_a_seed(tmp_path: Path) -> None:
     """A second developer has to get the same anchors from the same refresh."""
     file = _small_file(tmp_path)

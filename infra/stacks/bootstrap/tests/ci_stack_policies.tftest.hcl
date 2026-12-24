@@ -338,6 +338,17 @@ run "ci_can_set_macie_up_but_never_undo_a_pause" {
     error_message = "Apply must be able to read which buckets Macie knows."
   }
 
+  # The provider looks the login page's style up by listing the pool's clients.
+  assert {
+    condition = alltrue(flatten([
+      for doc in values(data.aws_iam_policy_document.ci_stack) : [
+        for s in doc.statement : contains(s.actions, "cognito-idp:ListUserPoolClients")
+        if contains(s.actions, "cognito-idp:DescribeManagedLoginBrandingByClient")
+      ]
+    ]))
+    error_message = "A plan must be able to refresh the login page's style."
+  }
+
   # Turning Macie on for the first time creates its service-linked role.
   assert {
     condition = anytrue(flatten([

@@ -113,6 +113,7 @@ locals {
           "cognito-idp:GetGroup",
           "cognito-idp:GetUserPoolMfaConfig",
           "cognito-idp:ListTagsForResource",
+          "cognito-idp:ListUserPoolClients",
         ]
       }
       UserPoolDomainsRead = {
