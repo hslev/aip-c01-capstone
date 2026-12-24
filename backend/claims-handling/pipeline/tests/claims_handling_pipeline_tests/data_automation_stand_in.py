@@ -1,8 +1,8 @@
 """Bedrock Data Automation for Floci, which has none: a Lambda behind a function URL.
 
-It answers the two calls the pipeline makes and writes the files in
-``bda_recorded``, which come from a real job, where this one was told to. A Lambda rather than a server in the
-test, because Floci's containers can't reach the test's process on every machine.
+It answers the two calls the pipeline makes and writes the files in ``bda_recorded``,
+which come from a real job, where this one was told to. A Lambda rather than a server in
+the test, because Floci's containers can't reach the test's process on every machine.
 
 Runs in the plain Lambda runtime, so it may import only that: no package of ours.
 """
