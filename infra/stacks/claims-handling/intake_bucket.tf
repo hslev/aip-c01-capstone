@@ -52,18 +52,8 @@ resource "aws_s3_bucket_versioning" "intake" {
 resource "aws_s3_bucket_lifecycle_configuration" "intake" {
   bucket = aws_s3_bucket.intake.id
 
-  # The fields are in the database by then, and BDA can write them again.
-  rule {
-    id     = "expire-extraction-output"
-    status = "Enabled"
-    filter {
-      prefix = "extraction/"
-    }
-    expiration {
-      days = 30
-    }
-  }
-
+  # Nothing current expires, the extraction output included: BDA is paid by the page,
+  # so a document is read once. A deleted Claim takes all its files with it.
   rule {
     id     = "clean-up"
     status = "Enabled"

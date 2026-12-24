@@ -105,6 +105,26 @@ run "the_intake_bucket_is_private_and_keeps_versions" {
   }
 }
 
+# The spec keeps the extraction output: reading a document again would cost again.
+run "only_old_versions_expire" {
+  command = plan
+
+  assert {
+    condition = alltrue([
+      for rule in aws_s3_bucket_lifecycle_configuration.intake.rule : length(rule.expiration) == 0
+    ])
+    error_message = "No lifecycle rule may expire a current object of the intake bucket."
+  }
+
+  assert {
+    condition = anytrue([
+      for rule in aws_s3_bucket_lifecycle_configuration.intake.rule :
+      try(one(rule.noncurrent_version_expiration).noncurrent_days, 0) == 30
+    ])
+    error_message = "What was replaced or deleted must be gone for good after 30 days."
+  }
+}
+
 # The site's CSP and every upload grant show the bucket's name to a browser.
 run "the_buckets_name_does_not_give_the_account_away" {
   command = plan
