@@ -5,7 +5,7 @@ lint = {}
 typecheck = {}
 test = {}
 "test:cloud" = {}
-"test:integration" = {}
+"test:integration" = { depends = ["//:floci:pull", ":build:floci"] }
 build = {}
 
 [tasks.check]
@@ -19,6 +19,10 @@ depends = [
   "//:root-config",
   "//:gen-check",
 ]
+
+[tasks."build:floci"]
+description = "Build this package's zip for a Lambda in Floci: same closure, this machine's processor"
+run = "uv run --frozen --all-packages python -m repo_checks.deployable_zip . --for-this-machine"
 
 [tasks.gen]
 description = "Write the OpenAPI document of the routes to shared/contracts/openapi/"

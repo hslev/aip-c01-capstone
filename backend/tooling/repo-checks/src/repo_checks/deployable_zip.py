@@ -1,7 +1,9 @@
 """Build a deployable package's Lambda zip and prove it imports on its own (#30).
 
 Run from a package dir by the generic ``build`` task:
-``python -m repo_checks.deployable_zip .`` writes ``dist/<package>.zip``.
+``python -m repo_checks.deployable_zip .`` writes ``dist/<package>.zip``. With
+``--for-this-machine`` it writes ``dist/<package>-local.zip`` instead, for the build
+machine's own processor: Floci runs a Lambda on that one, and CI's is x86.
 
 The recipe, each step with its why:
 
@@ -31,6 +33,7 @@ The recipe, each step with its why:
 """
 
 import argparse
+import platform
 import subprocess
 import sys
 import tempfile
@@ -46,11 +49,9 @@ if TYPE_CHECKING:
 
 # Lambda python3.14 on arm64 (Amazon Linux 2023, glibc 2.34).
 LAMBDA_PLATFORM = "aarch64-manylinux_2_28"
+_X86_PLATFORM = "x86_64-manylinux_2_28"
 LAMBDA_PYTHON = "3.14"
 ENTRY_POINT_GROUP = "capstone.lambda"
-_LAMBDA_TARGET = (
-    "--python-platform", LAMBDA_PLATFORM, "--python-version", LAMBDA_PYTHON,
-)  # fmt: skip
 _UV_LOCK_FILE = ".lock"
 _SCRIPTS_DIR = "bin"
 _FIXED_TIME = (1980, 1, 1, 0, 0, 0)
@@ -72,8 +73,10 @@ def zip_problems(zip_path: Path) -> list[str]:
     return problems
 
 
-def build(package_dir: Path) -> Path:
+def build(package_dir: Path, *, for_this_machine: bool = False) -> Path:
     """Build, check and smoke-test ``package_dir``'s zip; return its path.
+
+    ``for_this_machine`` builds for a Lambda in this machine's Docker, not in AWS.
 
     Raises:
         SystemExit: the package declares no handler, or a check fails.
@@ -90,13 +93,20 @@ def build(package_dir: Path) -> Path:
 
     dist = package_dir / "dist"
     dist.mkdir(exist_ok=True)
-    zip_path = dist / f"{name}.zip"
+    zip_path = dist / (f"{name}-local.zip" if for_this_machine else f"{name}.zip")
+    is_x86 = for_this_machine and platform.machine() == "x86_64"
     with tempfile.TemporaryDirectory() as tmp:
         requirements = Path(tmp) / "requirements.txt"
         _export_closure(name, requirements)
         target = Path(tmp) / "lambda"
         install_closure(
-            requirements, target, *_LAMBDA_TARGET, *_wheels_only(requirements)
+            requirements,
+            target,
+            "--python-platform",
+            _X86_PLATFORM if is_x86 else LAMBDA_PLATFORM,
+            "--python-version",
+            LAMBDA_PYTHON,
+            *_wheels_only(requirements),
         )
         write_zip(target, zip_path)
         if problems := zip_problems(zip_path):
@@ -116,7 +126,7 @@ def _export_closure(name: str, requirements: Path) -> None:
 
 
 def install_closure(
-    requirements: Path, target: Path, *platform: str, root: Path | None = None
+    requirements: Path, target: Path, *target_flags: str, root: Path | None = None
 ) -> None:
     """Install the exported closure in ``requirements`` into ``target``.
 
@@ -125,7 +135,7 @@ def install_closure(
     root = root or repo_root()
     _run(
         "uv", "pip", "install", "--quiet", "--no-deps", "--no-installer-metadata",
-        "--no-compile-bytecode", *platform, "--target", str(target),
+        "--no-compile-bytecode", *target_flags, "--target", str(target),
         "--requirements", str(requirements), *_rebuild_members(requirements, root),
         cwd=root,
     )  # fmt: skip
@@ -202,10 +212,12 @@ def _run(*cmd: str, cwd: Path, env: dict[str, str] | None = None) -> None:
 
 
 def main() -> None:
-    """CLI: build the zip for the package dir given as the only argument."""
+    """CLI: build the zip for the given package dir."""
     parser = argparse.ArgumentParser(description=__doc__.splitlines()[0])
     parser.add_argument("package_dir", type=Path)
-    zip_path = build(parser.parse_args().package_dir.resolve())
+    parser.add_argument("--for-this-machine", action="store_true")
+    args = parser.parse_args()
+    zip_path = build(args.package_dir.resolve(), for_this_machine=args.for_this_machine)
     sys.stdout.write(f"built {zip_path} (isolated import ok)\n")
 
 

@@ -23,6 +23,7 @@ _log = logging.getLogger(__name__)
 ROLE = "adjuster"
 # A REST API can't limit a body itself without WAF, which costs $5 a month.
 LARGEST_BODY = 64 * 1024
+_NO_STORE = {"Cache-Control": "no-store"}
 
 configure_logging(
     service="claims-handling-api",
@@ -49,6 +50,8 @@ class ApiHandler:
         """Turn one API Gateway proxy event into its proxy response."""
         started = time.monotonic()
         response = self._answer(event, context)
+        # Every answer belongs to one caller; no cache on the way may keep it.
+        response["headers"] = {**(response.get("headers") or {}), **_NO_STORE}
         _log.info(
             "request handled",
             extra={

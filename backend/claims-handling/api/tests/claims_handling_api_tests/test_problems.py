@@ -113,6 +113,13 @@ def test_a_failure_of_ours_says_what_to_do_and_never_what_broke(
     assert "planted" not in reply.text + logged
 
 
+def test_no_answer_may_be_cached(api: Api) -> None:
+    """A browser or CDN that kept one could show it to the next user."""
+    replies = [call(api.handler, "GET", path) for path in ("/claims", NO_CLAIM)]
+
+    assert {reply.headers["Cache-Control"] for reply in replies} == {"no-store"}
+
+
 def test_a_path_without_a_route_is_a_problem_too(api: Api) -> None:
     """The framework's own answer has another shape."""
     reply = call(api.handler, "GET", "/nothing")
