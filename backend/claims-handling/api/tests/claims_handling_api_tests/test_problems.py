@@ -54,7 +54,12 @@ def test_opening_without_a_key_is_refused(api: Api) -> None:
 @pytest.mark.parametrize(
     ("query", "path"),
     [
+        ({"cursor": ""}, "/query/cursor"),
         ({"cursor": "nonsense"}, "/query/cursor"),
+        ({"cursor": "a" * 21 + "!"}, "/query/cursor"),
+        ({"cursor": "\u00e9"}, "/query/cursor"),
+        # Reads as a Claim's id, but isn't how a page writes it.
+        ({"cursor": "A" * 21 + "B"}, "/query/cursor"),
         ({"cursor": "x" * 65}, "/query/cursor"),
         ({"limit": "0"}, "/query/limit"),
         ({"limit": "101"}, "/query/limit"),

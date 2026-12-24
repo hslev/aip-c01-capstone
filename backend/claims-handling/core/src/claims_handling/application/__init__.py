@@ -29,7 +29,6 @@ from claims_handling.application.list_claims import (
     ClaimPage,
     ClaimPageRequest,
     ListClaims,
-    MalformedCursorError,
 )
 from claims_handling.application.live_updates import (
     AnnounceState,
@@ -211,7 +210,6 @@ __all__ = [
     "InvalidInput",
     "LikelyDuplicate",
     "ListClaims",
-    "MalformedCursorError",
     "NewConnection",
     "NotATestUserError",
     "NotAcceptingUploadsError",
