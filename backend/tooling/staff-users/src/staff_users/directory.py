@@ -19,7 +19,7 @@ class StaffUser:
     name: str
     role: str
     region: str
-    # None only for machine users, which nobody invites.
+    # None for a user that only machines sign in as.
     email: str | None = None
 
 
@@ -30,11 +30,11 @@ class StaffDirectory:
     cognito: CognitoIdentityProviderClient
     user_pool_id: str
 
-    def save(self, user: StaffUser) -> bool:
+    def save(self, user: StaffUser, *, invite: bool) -> bool:
         """Create the user, or bring an existing one in line; True if created.
 
-        Cognito emails a new user with an address a temporary password. An
-        existing user keeps their password. Role and Region reach the user's
+        Cognito emails an invited new user a temporary password. An existing
+        user keeps their password. Role and Region reach the user's
         tokens at their next refresh, within an hour.
         """
         attributes: list[AttributeTypeTypeDef] = [
@@ -48,7 +48,7 @@ class StaffDirectory:
                 # reset a password.
                 {"Name": "email_verified", "Value": "true"},
             ]
-        created = self._create(user, attributes)
+        created = self._create(user, attributes, invite=invite)
         if not created:
             self.cognito.admin_update_user_attributes(
                 UserPoolId=self.user_pool_id,
@@ -67,21 +67,23 @@ class StaffDirectory:
             Permanent=True,
         )
 
-    def _create(self, user: StaffUser, attributes: list[AttributeTypeTypeDef]) -> bool:
+    def _create(
+        self, user: StaffUser, attributes: list[AttributeTypeTypeDef], *, invite: bool
+    ) -> bool:
         try:
-            if user.email is None:
+            if invite:
                 self.cognito.admin_create_user(
                     UserPoolId=self.user_pool_id,
                     Username=user.username,
                     UserAttributes=attributes,
-                    MessageAction="SUPPRESS",
+                    DesiredDeliveryMediums=["EMAIL"],
                 )
             else:
                 self.cognito.admin_create_user(
                     UserPoolId=self.user_pool_id,
                     Username=user.username,
                     UserAttributes=attributes,
-                    DesiredDeliveryMediums=["EMAIL"],
+                    MessageAction="SUPPRESS",
                 )
         except self.cognito.exceptions.UsernameExistsException:
             return False

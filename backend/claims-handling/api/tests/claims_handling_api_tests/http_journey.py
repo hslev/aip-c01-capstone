@@ -78,19 +78,22 @@ class HttpClient:
 
 
 def open_a_claim_and_find_it(client: HttpClient) -> None:
-    """Open one Claim with a retry, then see it first in My Claims."""
+    """Open one Claim with a retry, then see it once in My Claims.
+
+    Not first: the `cloud` tests run in parallel as the same Adjuster.
+    """
     key = str(uuid.uuid4())
 
     opened = client.open_claim(key=key)
     again = client.open_claim(key=key)
-    page = client.send(HTTPMethod.GET, "/claims?limit=2")
+    page = client.send(HTTPMethod.GET, "/claims?limit=20")
 
     assert opened.status == HTTPStatus.CREATED, opened.json
     assert opened.json["state"] == "opened"
     assert again.json == opened.json
     assert page.status == HTTPStatus.OK
     listed = {name: value for name, value in opened.json.items() if name != "upload"}
-    assert page.json["claims"][0] == listed
+    assert page.json["claims"].count(listed) == 1
 
 
 def refuses_a_request_without_a_token(base_url: str) -> None:

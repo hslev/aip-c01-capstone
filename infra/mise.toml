@@ -129,6 +129,10 @@ run = 'uv run --frozen --package staff-users staff-users --environment "${TF_VAR
 description = "Create the evals-adjuster user, or give it a new password, kept as an SSM SecureString (real AWS, SSO credentials)"
 run = 'uv run --frozen --package staff-users staff-users --environment "${TF_VAR_environment:-dev}" evals-adjuster'
 
+[tasks."users:cloud-test-users"]
+description = "Create the second Adjuster and the Analyst of the cloud tests, or give them new passwords, kept as SSM SecureStrings (real AWS, SSO credentials)"
+run = 'uv run --frozen --package staff-users staff-users --environment "${TF_VAR_environment:-dev}" cloud-test-users'
+
 [tasks.validate-iam]
 description = "IAM Access Analyzer on the plan JSON (argument: another stack's, e.g. stacks/web/plan.json): planted self-test, ERROR/SECURITY_WARNING block, check-no-new-access advisory (real AWS)"
 run = "scripts/validate-iam.sh"
