@@ -14,8 +14,8 @@ from capstone_platform.data_api import (
     Json,
     StatementFailedError,
     UniqueViolationError,
-    wait_until_awake,
     UnsupportedValueError,
+    wait_until_awake,
 )
 from capstone_platform_tests.rds_data import FakeRdsData, aws_error, database
 
