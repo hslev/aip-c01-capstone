@@ -47,6 +47,22 @@ data "aws_iam_policy_document" "api" {
     actions   = ["s3:PutObject"]
     resources = ["${aws_s3_bucket.intake.arn}/claims/*"]
   }
+
+  # The same goes for the link to a Claim's document.
+  statement {
+    sid       = "LinkToDocuments"
+    effect    = "Allow"
+    actions   = ["s3:GetObject"]
+    resources = ["${aws_s3_bucket.intake.arn}/claims/*"]
+  }
+
+  # A submitted Review ends the run that waited for it.
+  statement {
+    sid       = "SignalReviews"
+    effect    = "Allow"
+    actions   = ["states:SendTaskSuccess"]
+    resources = [local.state_machine_arn]
+  }
 }
 
 # Which Claim an Idempotency-Key opened, for 24 hours. Hashes and Claim ids only,

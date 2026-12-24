@@ -151,8 +151,16 @@ run "the_function_reaches_its_own_data_only" {
     condition = toset(flatten([for s in data.aws_iam_policy_document.api.statement : s.resources])) == toset([
       "arn:aws:dynamodb:us-east-1:123456789012:table/idempotency",
       "arn:aws:s3:::intake/claims/*",
+      "arn:aws:states:us-east-1:123456789012:stateMachine:aip-c01-capstone-dev-claims-handling-proof-of-loss",
     ])
-    error_message = "Besides the database, the API may use the idempotency table and grant uploads."
+    error_message = "Besides the database, the API may use the idempotency table, the uploads and the pipeline."
+  }
+
+  assert {
+    condition = toset(flatten([
+      for s in data.aws_iam_policy_document.api.statement : s.actions if !contains(s.resources, "arn:aws:dynamodb:us-east-1:123456789012:table/idempotency")
+    ])) == toset(["s3:GetObject", "s3:PutObject", "states:SendTaskSuccess"])
+    error_message = "The API may grant uploads, link to documents and signal a Review, and nothing else."
   }
 
   assert {

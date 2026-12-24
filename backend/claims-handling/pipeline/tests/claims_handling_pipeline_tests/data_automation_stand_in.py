@@ -1,8 +1,10 @@
 """Bedrock Data Automation for Floci, which has none: a Lambda behind a function URL.
 
 It answers the two calls the pipeline makes and writes the files in ``bda_recorded``,
-which come from a real job, where this one was told to. A Lambda rather than a server in
-the test, because Floci's containers can't reach the test's process on every machine.
+which come from a real job, where this one was told to. The job of a document that
+contains ``PlantedFailure`` fails, as if the service had a bad day. A Lambda rather
+than a server in the test, because Floci's containers can't reach the test's process on
+every machine.
 
 Runs in the plain Lambda runtime, so it may import only that: no package of ours.
 """
@@ -54,15 +56,23 @@ def _start(request: dict[str, Any]) -> dict[str, object]:
         s3.put_object(
             Bucket=bucket, Key=f"{prefix}/JOB_ID/{key}", Body=content.encode()
         )
+    source = request["inputConfiguration"]
+    _, _, key = source["s3Uri"].removeprefix("s3://").partition("/")
+    document = s3.get_object(Bucket=bucket, Key=key)["Body"].read()
+    status = "ServiceError" if b"PlantedFailure" in document else "Success"
     # The job's id carries what a real service would remember.
-    return {"invocationArn": _ARN + base64.urlsafe_b64encode(output.encode()).decode()}
+    job = base64.urlsafe_b64encode(f"{status} {output}".encode()).decode()
+    return {"invocationArn": _ARN + job}
 
 
 def _status(request: dict[str, Any]) -> dict[str, object]:
-    output = base64.urlsafe_b64decode(request["invocationArn"].removeprefix(_ARN))
+    job = base64.urlsafe_b64decode(request["invocationArn"].removeprefix(_ARN)).decode()
+    status, _, output = job.partition(" ")
+    if status != "Success":
+        return {"status": status}
     return {
-        "status": "Success",
-        "outputConfiguration": {"s3Uri": f"{output.decode()}/JOB_ID/job_metadata.json"},
+        "status": status,
+        "outputConfiguration": {"s3Uri": f"{output}/JOB_ID/job_metadata.json"},
     }
 
 

@@ -1,8 +1,15 @@
 # From an uploaded object to a run of the pipeline: S3 tells EventBridge, and one rule
 # starts the state machine. An event that can't be delivered lands in a queue.
 
+locals {
+  # Put together by hand for the roles of its own steps: the state machine needs their
+  # functions first, so asking it for its ARN would be a cycle.
+  state_machine_name = "${local.name_prefix}-proof-of-loss"
+  state_machine_arn  = "arn:aws:states:${var.region}:${var.aws_account_id}:stateMachine:${local.state_machine_name}"
+}
+
 resource "aws_sfn_state_machine" "proof_of_loss" {
-  name     = "${local.name_prefix}-proof-of-loss"
+  name     = local.state_machine_name
   type     = "STANDARD"
   role_arn = aws_iam_role.state_machine.arn
   definition = templatefile("${path.module}/state_machines/proof-of-loss.asl.json", {

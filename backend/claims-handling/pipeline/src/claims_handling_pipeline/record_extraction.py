@@ -1,20 +1,59 @@
-"""Stores the fields and moves the Claim to Awaiting Review."""
+"""Moves the Claim to Awaiting Review, with its fields or with why there are none.
 
+The state machine then waits until somebody uses the task token this step was given.
+"""
+
+import json
+import re
 from typing import TYPE_CHECKING
 
-from claims_handling.application import FinishedExtraction
+from claims_handling.application import AbandonedExtraction, FinishedExtraction
 from claims_handling_pipeline.task import TaskHandler, upload_in
 
 if TYPE_CHECKING:
     from claims_handling_pipeline.compose import UseCases
     from claims_handling_pipeline.task import Payload
 
+_NAME = re.compile(r"[A-Za-z][A-Za-z.]{0,99}")
+
 
 async def _record_extraction(use_cases: UseCases, event: Payload) -> dict[str, object]:
-    await use_cases.record_extraction(
-        FinishedExtraction(upload=upload_in(event), results_key=event["results_key"])
-    )
+    upload, task_token = upload_in(event), event["task_token"]
+    if "failure" in event:
+        await use_cases.record_failed_extraction(
+            AbandonedExtraction(
+                upload=upload, error=error_name(event["failure"]), task_token=task_token
+            )
+        )
+    else:
+        await use_cases.record_extraction(
+            FinishedExtraction(
+                upload=upload, results_key=event["results_key"], task_token=task_token
+            )
+        )
     return {}
+
+
+def error_name(failure: Payload) -> str:
+    """The most telling name in what Step Functions caught.
+
+    A step of ours fails as its category, with the leaf's name as the message
+    (``task_error``). What Lambda or Step Functions raise has only a name; its text
+    is left out, because nobody can say what is in it.
+    """
+    error, cause = str(failure["error"]), str(failure["cause"])
+    try:
+        message = json.loads(cause)["errorMessage"]
+    except ValueError, LookupError, TypeError:
+        message = cause
+    return next(
+        (
+            name
+            for name in (message, error)
+            if isinstance(name, str) and _NAME.fullmatch(name)
+        ),
+        "Unknown",
+    )
 
 
 handler = TaskHandler("record_extraction", _record_extraction)

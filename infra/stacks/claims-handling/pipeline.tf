@@ -108,4 +108,12 @@ data "aws_iam_policy_document" "record_extraction" {
     actions   = ["s3:GetObject"]
     resources = ["${aws_s3_bucket.intake.arn}/extraction/*"]
   }
+
+  # A run whose Claim has moved on without it ends itself.
+  statement {
+    sid       = "EndItsOwnRun"
+    effect    = "Allow"
+    actions   = ["states:SendTaskSuccess"]
+    resources = [local.state_machine_arn]
+  }
 }
