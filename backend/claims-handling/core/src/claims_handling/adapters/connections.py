@@ -4,7 +4,6 @@ import asyncio
 from functools import partial
 from typing import TYPE_CHECKING
 
-import boto3
 from botocore.config import Config
 
 from claims_handling.adapters.aws_errors import translated
@@ -18,6 +17,7 @@ if TYPE_CHECKING:
     from collections.abc import Callable
     from datetime import datetime
 
+    from boto3.session import Session
     from types_boto3_dynamodb import DynamoDBClient
 
     from claims_handling.application import AdjusterId
@@ -33,11 +33,10 @@ _translated = partial(
 )
 
 
-def connect_to_dynamodb(*, region: str) -> DynamoDBClient:
+def connect_to_dynamodb(session: Session) -> DynamoDBClient:
     """Build the one DynamoDB client of a cold start."""
-    return boto3.session.Session().client(
+    return session.client(
         "dynamodb",
-        region_name=region,
         config=Config(
             connect_timeout=1,
             read_timeout=2,

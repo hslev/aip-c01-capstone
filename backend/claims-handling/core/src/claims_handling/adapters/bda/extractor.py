@@ -9,7 +9,6 @@ import json
 from functools import partial
 from typing import TYPE_CHECKING, Any
 
-import boto3
 from botocore.config import Config
 
 from claims_handling.adapters.aws_errors import translated
@@ -31,6 +30,7 @@ from claims_handling.application import (
 if TYPE_CHECKING:
     from collections.abc import Callable, Mapping
 
+    from boto3.session import Session
     from types_boto3_bedrock_data_automation_runtime import (
         RuntimeforBedrockDataAutomationClient,
     )
@@ -49,11 +49,12 @@ _translated = partial(
 _MALFORMED = (ArithmeticError, AttributeError, LookupError, TypeError, ValueError)
 
 
-def connect_to_data_automation(*, region: str) -> RuntimeforBedrockDataAutomationClient:
+def connect_to_data_automation(
+    session: Session,
+) -> RuntimeforBedrockDataAutomationClient:
     """Build the one BDA client of a cold start."""
-    return boto3.session.Session().client(
+    return session.client(
         "bedrock-data-automation-runtime",
-        region_name=region,
         config=Config(
             connect_timeout=2,
             read_timeout=15,

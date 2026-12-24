@@ -74,7 +74,9 @@ def extractor(
     """The adapter, reaching the stand-in as botocore itself allows."""
     monkeypatch.setenv("AWS_ENDPOINT_URL_BEDROCK_DATA_AUTOMATION_RUNTIME", bda.url)
     return BdaExtractor(
-        client=connect_to_data_automation(region="us-east-1"),
+        client=connect_to_data_automation(
+            boto3.session.Session(region_name="us-east-1")
+        ),
         s3=s3,
         bucket=BUCKET,
         project_arn="arn:project",
@@ -206,7 +208,9 @@ async def test_an_unreachable_service_may_be_back_soon(
         "AWS_ENDPOINT_URL_BEDROCK_DATA_AUTOMATION_RUNTIME", "http://127.0.0.1:9"
     )
     extractor = BdaExtractor(
-        client=connect_to_data_automation(region="us-east-1"),
+        client=connect_to_data_automation(
+            boto3.session.Session(region_name="us-east-1")
+        ),
         s3=s3,
         bucket=BUCKET,
         project_arn="arn:project",
@@ -333,7 +337,10 @@ async def test_a_document_is_read_in_one_version(s3: S3Client, upload: Upload) -
     """The run checks the bytes its own event was about."""
     old = s3.put_object(Bucket=BUCKET, Key=upload.key, Body=b"old")["VersionId"]
     s3.put_object(Bucket=BUCKET, Key=upload.key, Body=b"new")
-    documents = S3Documents(client=connect_to_s3(region="us-east-1"), bucket=BUCKET)
+    documents = S3Documents(
+        client=connect_to_s3(boto3.session.Session(region_name="us-east-1")),
+        bucket=BUCKET,
+    )
 
     assert await documents.read(upload, version_id=old) == b"old"
 
@@ -343,7 +350,10 @@ async def test_a_document_that_is_gone_is_not_an_outage(
     upload: Upload,
 ) -> None:
     """Waiting won't bring it back."""
-    documents = S3Documents(client=connect_to_s3(region="us-east-1"), bucket=BUCKET)
+    documents = S3Documents(
+        client=connect_to_s3(boto3.session.Session(region_name="us-east-1")),
+        bucket=BUCKET,
+    )
 
     with pytest.raises(DocumentNotFoundError):
         await documents.read(upload, version_id="null")

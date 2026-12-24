@@ -23,6 +23,7 @@ from capstone_platform.named_queries import load_queries
 from claims_handling.adapters.postgres import (
     MIGRATIONS,
     QUERIES,
+    DatabaseAddress,
     PostgresClaims,
     connect,
 )
@@ -102,9 +103,12 @@ def pool(floci: str, resource_name: str) -> _Pool:  # noqa: ARG001 -- points bot
 def claims(aurora_database: AuroraDatabase) -> PostgresClaims:
     """The Claims of a migrated, empty database, as the pipeline reaches them."""
     database = connect(
-        cluster_arn=aurora_database.cluster_arn,
-        secret_arn=aurora_database.secret_arn,
-        database=aurora_database.name,
+        boto3.session.Session(),
+        DatabaseAddress(
+            cluster_arn=aurora_database.cluster_arn,
+            secret_arn=aurora_database.secret_arn,
+            name=aurora_database.name,
+        ),
         concurrency=1,
     )
     asyncio.run(

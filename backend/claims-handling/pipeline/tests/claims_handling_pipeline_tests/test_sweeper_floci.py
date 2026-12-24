@@ -15,6 +15,7 @@ from claims_handling.adapters import SystemClock, Uuid7Ids
 from claims_handling.adapters.postgres import (
     MIGRATIONS,
     QUERIES,
+    DatabaseAddress,
     PostgresClaims,
     connect,
 )
@@ -148,9 +149,12 @@ def test_only_the_evals_adjusters_old_claim_and_its_file_go(
 ) -> None:
     """Everything between the schedule and the three services, as deployed."""
     database = connect(
-        cluster_arn=aurora_database.cluster_arn,
-        secret_arn=aurora_database.secret_arn,
-        database=aurora_database.name,
+        boto3.session.Session(),
+        DatabaseAddress(
+            cluster_arn=aurora_database.cluster_arn,
+            secret_arn=aurora_database.secret_arn,
+            name=aurora_database.name,
+        ),
         concurrency=1,
     )
     claims = PostgresClaims(database=database, queries=load_queries(QUERIES))

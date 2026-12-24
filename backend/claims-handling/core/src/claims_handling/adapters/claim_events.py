@@ -6,7 +6,6 @@ from functools import partial
 from typing import TYPE_CHECKING, Any
 from uuid import UUID
 
-import boto3
 from botocore.config import Config
 from pydantic import BaseModel, ConfigDict
 
@@ -23,6 +22,7 @@ from claims_handling.application import (
 if TYPE_CHECKING:
     from collections.abc import Callable, Mapping
 
+    from boto3.session import Session
     from types_boto3_events import EventBridgeClient
     from types_boto3_events.type_defs import PutEventsRequestEntryTypeDef
 
@@ -48,14 +48,13 @@ class _Detail(BaseModel):
     assignee: str
 
 
-def connect_to_event_bus(*, region: str) -> EventBridgeClient:
+def connect_to_event_bus(session: Session) -> EventBridgeClient:
     """Build the one EventBridge client of a cold start.
 
     It gives up soon: the pipeline step that publishes has its real work done.
     """
-    return boto3.session.Session().client(
+    return session.client(
         "events",
-        region_name=region,
         config=Config(
             connect_timeout=1,
             read_timeout=2,

@@ -5,7 +5,6 @@ import json
 from functools import partial
 from typing import TYPE_CHECKING
 
-import boto3
 from botocore.config import Config
 from botocore.exceptions import ClientError
 
@@ -20,6 +19,7 @@ from claims_handling.application import (
 if TYPE_CHECKING:
     from collections.abc import Callable
 
+    from boto3.session import Session
     from types_boto3_stepfunctions import SFNClient
 
     from claims_handling.domain import ClaimId
@@ -42,11 +42,10 @@ _run_translated = partial(
 SUPERSEDED_ERROR = "Conflict"
 
 
-def connect_to_step_functions(*, region: str) -> SFNClient:
+def connect_to_step_functions(session: Session) -> SFNClient:
     """Build the one Step Functions client of a cold start."""
-    return boto3.session.Session().client(
+    return session.client(
         "stepfunctions",
-        region_name=region,
         config=Config(
             connect_timeout=1,
             read_timeout=3,

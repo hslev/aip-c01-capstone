@@ -7,6 +7,7 @@ from datetime import timedelta
 from typing import TYPE_CHECKING
 from urllib.parse import parse_qs, urlsplit
 
+import boto3
 import pytest
 from botocore.exceptions import CredentialRetrievalError
 
@@ -43,7 +44,8 @@ def grant_upload(monkeypatch: pytest.MonkeyPatch) -> GrantUpload:
     monkeypatch.delenv("AWS_CONFIG_FILE", raising=False)
     return GrantUpload(
         grants=S3UploadGrants(
-            client=connect_to_s3(region="us-east-1"), bucket="intake"
+            client=connect_to_s3(boto3.session.Session(region_name="us-east-1")),
+            bucket="intake",
         ),
         clock=FixedClock(),
     )
@@ -82,7 +84,10 @@ async def test_a_document_link_reads_one_pdf_for_five_minutes(
     """Whoever gets hold of it later gets nothing."""
     monkeypatch.delenv("AWS_ENDPOINT_URL", raising=False)
     monkeypatch.delenv("AWS_CONFIG_FILE", raising=False)
-    links = S3DocumentLinks(client=connect_to_s3(region="us-east-1"), bucket="intake")
+    links = S3DocumentLinks(
+        client=connect_to_s3(boto3.session.Session(region_name="us-east-1")),
+        bucket="intake",
+    )
 
     link = await links.link(upload, version_id="v7", now=NOON)
 
@@ -103,7 +108,7 @@ async def test_a_document_link_reads_one_pdf_for_five_minutes(
 @pytest.fixture
 def client_without_credentials(monkeypatch: pytest.MonkeyPatch) -> S3Client:
     """Signing renews the role's credentials, and this time nobody hands them out."""
-    client = connect_to_s3(region="us-east-1")
+    client = connect_to_s3(boto3.session.Session(region_name="us-east-1"))
 
     def refuse(*_args: object, **_request: object) -> None:
         raise CredentialRetrievalError(provider="container-role", error_msg="timeout")

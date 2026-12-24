@@ -6,7 +6,6 @@ from datetime import timedelta
 from functools import partial
 from typing import TYPE_CHECKING
 
-import boto3
 from botocore.config import Config
 from botocore.exceptions import ClientError
 
@@ -23,6 +22,7 @@ if TYPE_CHECKING:
     from collections.abc import Generator
     from datetime import datetime
 
+    from boto3.session import Session
     from types_boto3_s3 import S3Client
     from types_boto3_s3.type_defs import ObjectIdentifierTypeDef
 
@@ -45,15 +45,14 @@ _GONE = frozenset({"NoSuchKey", "NoSuchVersion", "404"})
 _KINDS = ("claims", "extraction", "redacted")
 
 
-def connect_to_s3(*, region: str) -> S3Client:
+def connect_to_s3(session: Session) -> S3Client:
     """Build the one S3 client of a cold start.
 
     With regional addresses: the web page's security policy lists exactly one for
     the bucket, and botocore would otherwise sign grants for the global one.
     """
-    return boto3.session.Session().client(
+    return session.client(
         "s3",
-        region_name=region,
         config=Config(
             signature_version="s3v4",
             s3={"us_east_1_regional_endpoint": "regional"},

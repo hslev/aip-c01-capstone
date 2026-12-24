@@ -1,10 +1,14 @@
 """The one composition root: settings in, the wired use cases out."""
 
 from dataclasses import dataclass
+from datetime import UTC, datetime
 from functools import partial
 from typing import TYPE_CHECKING
 
+import boto3
+
 from capstone_platform.data_api import wait_until_awake
+from capstone_platform.migrations import apply_migrations, load_migrations
 from capstone_platform.named_queries import load_queries
 from capstone_platform.tracing import trace_header
 from claims_handling.adapters import IngestCounters, SystemClock
@@ -18,7 +22,13 @@ from claims_handling.adapters.comprehend import (
     ComprehendPiiDetector,
     connect_to_comprehend,
 )
-from claims_handling.adapters.postgres import QUERIES, PostgresClaims, connect
+from claims_handling.adapters.postgres import (
+    MIGRATIONS,
+    QUERIES,
+    DatabaseAddress,
+    PostgresClaims,
+    connect,
+)
 from claims_handling.adapters.s3 import (
     S3ClaimFiles,
     S3Documents,
@@ -44,9 +54,15 @@ from claims_handling_pipeline.pages import PdfPages
 from claims_handling_pipeline.telemetry import metrics
 
 if TYPE_CHECKING:
-    from collections.abc import Awaitable, Callable
+    from collections.abc import Awaitable, Callable, Coroutine
+    from typing import Any
 
     from claims_handling_pipeline.settings import Settings
+
+type Migration = Callable[[], Coroutine[Any, Any, list[str]]]
+
+# Above the Data API's own 45 s limit on one statement.
+_MIGRATION_TIMEOUT_S = 60
 
 
 @dataclass(frozen=True, slots=True, kw_only=True)
@@ -66,24 +82,20 @@ class UseCases:
 
 def compose(settings: Settings) -> UseCases:
     """Build every client and use case once per cold start."""
-    s3 = connect_to_s3(region=settings.region)
+    session = boto3.session.Session(region_name=settings.region)
+    s3 = connect_to_s3(session)
     extractor = BdaExtractor(
-        client=connect_to_data_automation(region=settings.region),
+        client=connect_to_data_automation(session),
         s3=s3,
         bucket=settings.intake_bucket,
         project_arn=settings.data_automation_project_arn,
         profile_arn=settings.data_automation_profile_arn,
     )
-    database = connect(
-        cluster_arn=settings.database_cluster_arn,
-        secret_arn=settings.database_secret_arn,
-        database=settings.database_name,
-        concurrency=settings.concurrency,
-    )
+    database = connect(session, _address(settings), concurrency=settings.concurrency)
     claims = PostgresClaims(database=database, queries=load_queries(QUERIES))
     clock = SystemClock()
     counters = IngestCounters(metrics)
-    step_functions = connect_to_step_functions(region=settings.region)
+    step_functions = connect_to_step_functions(session)
     signals = StepFunctionsReviewSignals(client=step_functions)
     return UseCases(
         receive_upload=ReceiveUpload(claims=claims, clock=clock),
@@ -96,9 +108,7 @@ def compose(settings: Settings) -> UseCases:
         check_extraction=CheckExtraction(extractor=extractor),
         redact_document=RedactDocument(
             texts=extractor,
-            detector=ComprehendPiiDetector(
-                client=connect_to_comprehend(region=settings.region)
-            ),
+            detector=ComprehendPiiDetector(client=connect_to_comprehend(session)),
             copies=S3RedactedCopies(client=s3, bucket=settings.intake_bucket),
         ),
         record_extraction=RecordExtraction(
@@ -114,13 +124,13 @@ def compose(settings: Settings) -> UseCases:
         announce_state=AnnounceState(
             claims=claims,
             events=EventBridgeClaimEvents(
-                client=connect_to_event_bus(region=settings.region),
+                client=connect_to_event_bus(session),
                 trace_header=trace_header,
             ),
         ),
         sweep_test_claims=SweepTestClaims(
             staff=CognitoStaffUsers(
-                client=connect_to_cognito(region=settings.region),
+                client=connect_to_cognito(session),
                 user_pool_id=settings.user_pool_id,
             ),
             claims=claims,
@@ -131,4 +141,34 @@ def compose(settings: Settings) -> UseCases:
         wake_database=partial(
             wait_until_awake, database, timeout_s=settings.wake_timeout_s
         ),
+    )
+
+
+def compose_migration(settings: Settings) -> Migration:
+    """Build what the migrator needs, and no client that its role can't use.
+
+    What it returns applies the missing migrations and names their files.
+    """
+    database = connect(
+        boto3.session.Session(region_name=settings.region),
+        _address(settings),
+        concurrency=settings.concurrency,
+        read_timeout_s=_MIGRATION_TIMEOUT_S,
+    )
+
+    async def migrate() -> list[str]:
+        migrations = load_migrations(MIGRATIONS)
+        await wait_until_awake(database, timeout_s=settings.wake_timeout_s)
+        return await apply_migrations(
+            database, migrations, now=lambda: datetime.now(UTC)
+        )
+
+    return migrate
+
+
+def _address(settings: Settings) -> DatabaseAddress:
+    return DatabaseAddress(
+        cluster_arn=settings.database_cluster_arn,
+        secret_arn=settings.database_secret_arn,
+        name=settings.database_name,
     )

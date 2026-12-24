@@ -4,7 +4,6 @@ import asyncio
 from functools import partial
 from typing import TYPE_CHECKING
 
-import boto3
 from botocore.config import Config
 from botocore.exceptions import ClientError
 
@@ -16,6 +15,7 @@ from claims_handling.application import (
 )
 
 if TYPE_CHECKING:
+    from boto3.session import Session
     from types_boto3_cognito_idp import CognitoIdentityProviderClient
 
 _DEPENDENCY = "cognito"
@@ -27,11 +27,10 @@ _translated = partial(
 )
 
 
-def connect_to_cognito(*, region: str) -> CognitoIdentityProviderClient:
+def connect_to_cognito(session: Session) -> CognitoIdentityProviderClient:
     """Build the one Cognito client of a cold start."""
-    return boto3.session.Session().client(
+    return session.client(
         "cognito-idp",
-        region_name=region,
         config=Config(
             connect_timeout=2,
             read_timeout=10,

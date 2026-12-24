@@ -4,7 +4,6 @@ import asyncio
 from functools import partial
 from typing import TYPE_CHECKING
 
-import boto3
 from botocore.config import Config
 from botocore.exceptions import ClientError
 
@@ -13,6 +12,7 @@ from claims_handling.application import SocketsFailedError, SocketsUnavailableEr
 from contracts import ClaimChangedV1
 
 if TYPE_CHECKING:
+    from boto3.session import Session
     from types_boto3_apigatewaymanagementapi import ApiGatewayManagementApiClient
 
     from claims_handling.application import ClaimStateChanged, ConnectionId
@@ -26,11 +26,12 @@ _translated = partial(
 )
 
 
-def connect_to_sockets(*, region: str, endpoint: str) -> ApiGatewayManagementApiClient:
+def connect_to_sockets(
+    session: Session, *, endpoint: str
+) -> ApiGatewayManagementApiClient:
     """Build the one client of a cold start, for the stage at ``endpoint``."""
-    return boto3.session.Session().client(
+    return session.client(
         "apigatewaymanagementapi",
-        region_name=region,
         endpoint_url=endpoint,
         config=Config(
             connect_timeout=1,

@@ -32,6 +32,7 @@ from claims_handling.adapters import (
 from claims_handling.adapters.postgres import (
     MIGRATIONS,
     QUERIES,
+    DatabaseAddress,
     PostgresClaims,
     connect,
 )
@@ -193,9 +194,12 @@ class _Pipeline:
 def claims(aurora_database: AuroraDatabase) -> PostgresClaims:
     """The Claims of a migrated, empty database."""
     database = connect(
-        cluster_arn=aurora_database.cluster_arn,
-        secret_arn=aurora_database.secret_arn,
-        database=aurora_database.name,
+        boto3.session.Session(),
+        DatabaseAddress(
+            cluster_arn=aurora_database.cluster_arn,
+            secret_arn=aurora_database.secret_arn,
+            name=aurora_database.name,
+        ),
         concurrency=1,
     )
     asyncio.run(
@@ -335,7 +339,10 @@ def _open_and_upload(
 
 
 def _send(upload: Upload, *, bucket: str, document: bytes) -> None:
-    grants = S3UploadGrants(client=connect_to_s3(region="us-east-1"), bucket=bucket)
+    grants = S3UploadGrants(
+        client=connect_to_s3(boto3.session.Session(region_name="us-east-1")),
+        bucket=bucket,
+    )
     grant = asyncio.run(GrantUpload(grants=grants, clock=SystemClock())(upload))
     answer = urllib3.request(
         "POST",
@@ -379,7 +386,7 @@ def _attach(claims: PostgresClaims, claim_id: ClaimId) -> Upload:
 
 def _signals() -> StepFunctionsReviewSignals:
     return StepFunctionsReviewSignals(
-        client=connect_to_step_functions(region="us-east-1")
+        client=connect_to_step_functions(boto3.session.Session(region_name="us-east-1"))
     )
 
 

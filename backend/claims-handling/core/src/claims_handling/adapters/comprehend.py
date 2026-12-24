@@ -9,7 +9,6 @@ import re
 from functools import partial
 from typing import TYPE_CHECKING
 
-import boto3
 from botocore.config import Config
 
 from claims_handling.adapters.aws_errors import translated
@@ -20,6 +19,7 @@ from claims_handling.application import (
 from claims_handling.domain import PiiSpan
 
 if TYPE_CHECKING:
+    from boto3.session import Session
     from types_boto3_comprehend import ComprehendClient
     from types_boto3_comprehend.type_defs import PiiEntityTypeDef
 
@@ -33,11 +33,10 @@ _translated = partial(
 _BEYOND_BASIC_PLANE = re.compile("[\U00010000-\U0010ffff]")
 
 
-def connect_to_comprehend(*, region: str) -> ComprehendClient:
+def connect_to_comprehend(session: Session) -> ComprehendClient:
     """Build the one Comprehend client of a cold start."""
-    return boto3.session.Session().client(
+    return session.client(
         "comprehend",
-        region_name=region,
         config=Config(
             connect_timeout=2,
             read_timeout=10,
