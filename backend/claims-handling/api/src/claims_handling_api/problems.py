@@ -16,6 +16,7 @@ from aws_lambda_powertools.utilities.idempotency.exceptions import (
     IdempotencyValidationError,
 )
 
+from claims_handling.adapters import Metric
 from claims_handling.application import (
     Conflict,
     Forbidden,
@@ -24,6 +25,7 @@ from claims_handling.application import (
     Unavailable,
     UpstreamFailed,
 )
+from claims_handling_api.telemetry import metrics
 from contracts.claims_handling.api import Problem, ProblemError
 
 if TYPE_CHECKING:
@@ -102,6 +104,8 @@ def problem_for(error: Exception) -> Response[str]:
         (_CATEGORIES[cls] for cls in type(error).__mro__ if cls in _CATEGORIES),
         "about:blank",
     )
+    if category == "about:blank":
+        metrics.count(Metric.UNEXPECTED_ERRORS)
     response = problem(category, errors=_errors_of(error))
     unexpected = response.status_code >= HTTPStatus.INTERNAL_SERVER_ERROR
     _log.log(

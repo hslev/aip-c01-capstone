@@ -8,6 +8,7 @@ from uuid import UUID  # noqa: TC003 -- the resolver reads it at runtime (expire
 from aws_lambda_powertools.event_handler import APIGatewayRestResolver, Response
 from aws_lambda_powertools.event_handler.openapi.params import Body, Header, Path, Query
 
+from capstone_platform.tracing import annotate
 from claims_handling.application import (
     AdjusterId,
     ClaimId,
@@ -135,6 +136,7 @@ def create_app(
             context=app.lambda_context,
             open_claim=run,
         )
+        annotate(claim_id=claim_id)
         # A retry gets the Claim as it is now.
         claim = opened[0] if opened else _get(me, claim_id)
         return Response(
@@ -175,6 +177,7 @@ def create_app(
         responses=_responses(ok=ClaimDetail, problems=[404, 422]),
     )
     def get_claim(claim_id: Annotated[UUID, Path()]) -> ClaimDetail:
+        annotate(claim_id=claim_id)
         detail = runner.run(
             use_cases.get_claim_detail(
                 ClaimRequest(caller=caller().id, claim_id=ClaimId(claim_id))
@@ -195,6 +198,7 @@ def create_app(
         # grant ran out, and it is for the same upload.
         if claim.current_upload_id is None:
             return None
+        annotate(upload_id=claim.current_upload_id)
         grant = runner.run(
             use_cases.grant_upload(
                 Upload(claim_id=claim.id, id=claim.current_upload_id)

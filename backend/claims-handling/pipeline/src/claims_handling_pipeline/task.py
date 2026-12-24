@@ -10,7 +10,9 @@ from typing import TYPE_CHECKING, Any
 from uuid import UUID
 
 from capstone_platform import HandlerRunner, configure_logging, task_error
-from claims_handling.adapters import LOG_FIELDS
+from capstone_platform.metrics import Metrics
+from capstone_platform.tracing import annotate, configure_tracing, trace_id
+from claims_handling.adapters import LOG_FIELDS, METRIC_NAMESPACE
 from claims_handling.application import (
     ClaimId,
     Conflict,
@@ -43,11 +45,17 @@ _CATEGORIES = (
 )
 _log = logging.getLogger(__name__)
 
+SERVICE = "claims-handling-pipeline"
+# What the steps count. The names are in ``claims_handling.adapters.Metric``.
+metrics = Metrics(namespace=METRIC_NAMESPACE, service=SERVICE)
+
 configure_logging(
-    service="claims-handling-pipeline",
+    service=SERVICE,
     first_party=["claims_handling", "claims_handling_pipeline", "capstone_platform"],
     fields=LOG_FIELDS,
+    trace_id=trace_id,
 )
+configure_tracing(distribution=SERVICE)
 
 
 def _build() -> tuple[UseCases, HandlerRunner]:
@@ -80,12 +88,9 @@ class TaskHandler:
                 same input would only find it again.
         """
         started = time.monotonic()
-        fields = {
-            "operation": self._operation,
-            **{
-                name: event[name] for name in ("claim_id", "upload_id") if name in event
-            },
-        }
+        ids = {name: event[name] for name in ("claim_id", "upload_id") if name in event}
+        fields = {"operation": self._operation, **ids}
+        annotate(**ids)
         try:
             if self._built is None:
                 self._built = self._build()

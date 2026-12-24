@@ -16,6 +16,7 @@ from capstone_platform.migrations import (
     apply_migrations,
     load_migrations,
 )
+from capstone_platform.tracing import configure_tracing, trace_id
 from claims_handling.adapters.postgres import MIGRATIONS, connect
 from claims_handling_pipeline.settings import Settings
 
@@ -29,7 +30,9 @@ _STATEMENT_TIMEOUT_S = 60
 configure_logging(
     service="claims-handling-migrator",
     first_party=["claims_handling", "claims_handling_pipeline", "capstone_platform"],
+    trace_id=trace_id,
 )
+configure_tracing(distribution="claims-handling-pipeline")
 
 
 @dataclass(kw_only=True)
