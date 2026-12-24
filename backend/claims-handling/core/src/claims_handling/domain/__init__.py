@@ -52,6 +52,7 @@ from claims_handling.domain.policy_number import (
 from claims_handling.domain.proof_of_loss import (
     Extraction,
     FailedExtraction,
+    IntakePrefix,
     NotAcceptingUploadsError,
     NotAPdfError,
     NotAProofOfLossError,
@@ -122,6 +123,7 @@ __all__ = [
     "FieldValue",
     "Forbidden",
     "IncompleteReviewError",
+    "IntakePrefix",
     "InvalidBoxError",
     "InvalidConfidenceError",
     "InvalidInput",

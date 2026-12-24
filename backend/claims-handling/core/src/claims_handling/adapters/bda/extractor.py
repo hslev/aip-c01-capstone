@@ -89,8 +89,7 @@ class BdaExtractor:
                 clientToken=f"{upload.id}-{attempt}",
                 inputConfiguration={"s3Uri": f"s3://{self._bucket}/{upload.key}"},
                 outputConfiguration={
-                    "s3Uri": f"s3://{self._bucket}/extraction/"
-                    f"{upload.claim_id}/{upload.id}"
+                    "s3Uri": f"s3://{self._bucket}/{upload.extraction_prefix}"
                 },
                 dataAutomationConfiguration={
                     "dataAutomationProjectArn": self._project_arn,

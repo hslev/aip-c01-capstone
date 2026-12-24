@@ -1,10 +1,13 @@
 """A one-time Macie job over the redacted copies proves that redaction works (#120)."""
 
+import re
+from pathlib import Path
 from typing import TYPE_CHECKING
 
 import pytest
 
 from macie_checks.cli import main
+from macie_checks.redacted_copies import PREFIX
 
 from .conftest import INTAKE
 from .macie_api import Finding
@@ -159,3 +162,10 @@ def test_without_a_running_macie_no_job_is_started(
     assert _verify() == 1
 
     assert macie.jobs == []
+
+
+def test_the_stack_calls_the_folder_of_the_copies_the_same() -> None:
+    """Otherwise the job would read nothing."""
+    stack = Path(__file__).parents[5] / "infra/stacks/claims-handling/locals.tf"
+
+    assert re.findall(r'redacted += "([^"]+)"', stack.read_text()) == [PREFIX]

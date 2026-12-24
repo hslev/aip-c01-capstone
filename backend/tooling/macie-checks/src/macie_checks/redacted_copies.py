@@ -13,6 +13,7 @@ if TYPE_CHECKING:
     from types_boto3_s3 import S3Client
 
 # Where claims-handling's redaction step writes: redacted/<claim>/<upload>.txt.
+# Tooling can't import a context, so a test compares this with the stack's own list.
 PREFIX = "redacted/"
 # GetFindings takes no more ids at once.
 _FINDINGS_PER_CALL = 50

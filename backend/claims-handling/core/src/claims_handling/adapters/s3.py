@@ -17,6 +17,7 @@ from claims_handling.application import (
     DocumentsUnavailableError,
     UploadGrant,
 )
+from claims_handling.domain import IntakePrefix
 
 if TYPE_CHECKING:
     from collections.abc import Generator
@@ -41,8 +42,6 @@ _GOOD_FOR = timedelta(minutes=15)
 _READABLE_FOR = timedelta(minutes=5)
 # A HEAD has no body to name the error in, so its code is only the status.
 _GONE = frozenset({"NoSuchKey", "NoSuchVersion", "404"})
-# The first part of every key; the second is always the Claim's id.
-_KINDS = ("claims", "extraction", "redacted")
 
 
 def connect_to_s3(session: Session) -> S3Client:
@@ -186,9 +185,9 @@ class S3ClaimFiles:
     async def delete(self, claim_id: ClaimId) -> None:
         """Delete by version id: a plain delete would only hide the file."""
         with _translated():
-            for kind in _KINDS:
+            for prefix in IntakePrefix:
                 # With the slash, or it would match every id that starts the same.
-                await asyncio.to_thread(self._delete_under, f"{kind}/{claim_id}/")
+                await asyncio.to_thread(self._delete_under, f"{prefix}{claim_id}/")
 
     def _delete_under(self, prefix: str) -> None:
         pages = self._client.get_paginator("list_object_versions").paginate(

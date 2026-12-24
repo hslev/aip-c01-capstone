@@ -36,7 +36,7 @@ locals {
               [
                 [local.metric_namespace, "StaleRuns", "service", local.pipeline_service],
                 # The API writes it: it ends those runs.
-                [local.metric_namespace, "SupersededRuns", "service", "claims-handling-api"],
+                [local.metric_namespace, "SupersededRuns", "service", local.api_service],
               ],
             )
           }
@@ -78,7 +78,7 @@ locals {
           properties = {
             title = "Time in Awaiting Review (s)"
             metrics = [for stat in ["p50", "p90"] :
-              [local.metric_namespace, "ReviewWaitSeconds", "service", "claims-handling-api", { stat = stat, label = stat }]
+              [local.metric_namespace, "ReviewWaitSeconds", "service", local.api_service, { stat = stat, label = stat }]
             ]
           }
         },
@@ -90,7 +90,7 @@ locals {
             stat  = "Sum"
             metrics = [
               [local.metric_namespace, "ExtractionsFailed", "service", local.pipeline_service],
-              [local.metric_namespace, "ReviewSignalsFailed", "service", "claims-handling-api"],
+              [local.metric_namespace, "ReviewSignalsFailed", "service", local.api_service],
             ]
           }
         },
@@ -136,7 +136,7 @@ locals {
             metrics = concat(
               [for name in ["Count", "4XXError", "5XXError"] :
               ["AWS/ApiGateway", name, "ApiName", local.api_dimensions.ApiName, "Stage", local.api_dimensions.Stage]],
-              [[local.metric_namespace, "UnexpectedErrors", "service", "claims-handling-api"]],
+              [[local.metric_namespace, "UnexpectedErrors", "service", local.api_service]],
             )
           }
         },
@@ -171,7 +171,7 @@ locals {
             stat  = "Sum"
             metrics = [
               ["AWS/ApiGateway", "ConnectCount", "ApiId", aws_apigatewayv2_api.live.id, "Stage", aws_apigatewayv2_stage.live.name],
-              [local.metric_namespace, "NotifierSendsFailed", "service", "claims-handling-live"],
+              [local.metric_namespace, "NotifierSendsFailed", "service", local.live_service],
             ]
           }
         },
@@ -191,7 +191,6 @@ locals {
     },
   ]
 
-  pipeline_service = "claims-handling-pipeline"
   # A heading of 1, then widgets of 6, in a grid 24 wide.
   dashboard_row_height = 7
 

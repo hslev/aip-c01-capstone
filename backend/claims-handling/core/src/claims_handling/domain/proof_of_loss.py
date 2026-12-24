@@ -2,6 +2,7 @@
 
 import re
 from dataclasses import dataclass
+from enum import StrEnum
 from typing import TYPE_CHECKING, override
 from uuid import UUID
 
@@ -14,8 +15,22 @@ if TYPE_CHECKING:
     from claims_handling.domain.extracted_field import ExtractedField
     from claims_handling.domain.redaction import Redaction
 
+
+class IntakePrefix(StrEnum):
+    """What the intake bucket holds, by the start of the key.
+
+    A Claim's id always follows. infra/stacks/claims-handling/locals.tf has the same
+    list, and gives each function rights on some of it.
+    """
+
+    # An upload here starts a pipeline run.
+    UPLOADS = "claims/"
+    EXTRACTION = "extraction/"
+    REDACTED = "redacted/"
+
+
 _UUID = r"[0-9a-f]{8}(?:-[0-9a-f]{4}){3}-[0-9a-f]{12}"
-_KEY = re.compile(rf"claims/({_UUID})/proof-of-loss/({_UUID})\.pdf")
+_KEY = re.compile(rf"{IntakePrefix.UPLOADS}({_UUID})/proof-of-loss/({_UUID})\.pdf")
 _PDF_MAGIC = b"%PDF-"
 
 
@@ -93,12 +108,17 @@ class Upload:
     @property
     def key(self) -> str:
         """The one object key its grant accepts."""
-        return f"claims/{self.claim_id}/proof-of-loss/{self.id}.pdf"
+        return f"{IntakePrefix.UPLOADS}{self.claim_id}/proof-of-loss/{self.id}.pdf"
+
+    @property
+    def extraction_prefix(self) -> str:
+        """Where the extractor writes what it read, under names of its own."""
+        return f"{IntakePrefix.EXTRACTION}{self.claim_id}/{self.id}"
 
     @property
     def redacted_key(self) -> str:
         """The object key of its Redacted Copy."""
-        return f"redacted/{self.claim_id}/{self.id}.txt"
+        return f"{IntakePrefix.REDACTED}{self.claim_id}/{self.id}.txt"
 
     @classmethod
     def from_key(cls, key: str) -> Upload:

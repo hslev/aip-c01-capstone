@@ -2,9 +2,11 @@
 
 import io
 import json
+import re
 import secrets
 import threading
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
+from pathlib import Path
 from typing import TYPE_CHECKING, Any, cast, override
 from uuid import UUID
 
@@ -13,7 +15,7 @@ import pytest
 
 from contracts.claims_handling.api import SubmitReviewRequest, UploadGrant
 from evals.collect import SiteBusyError, SiteError
-from evals.deployed import DeployedSite
+from evals.deployed import REDACTED_PREFIX, DeployedSite
 from evals.recording import Submission
 
 from .recorded_run import NOW, case_of, perfect_detail
@@ -272,3 +274,10 @@ def test_an_environment_that_is_not_applied_is_named(moto: str) -> None:
     assert str(error.value) == (
         "/aip-c01-capstone/dev/web/site-url can't be read: ParameterNotFound"
     )
+
+
+def test_the_stack_calls_the_folder_of_the_copies_the_same() -> None:
+    """Otherwise every Eval Run would find no copy to check."""
+    stack = Path(__file__).parents[5] / "infra/stacks/claims-handling/locals.tf"
+
+    assert re.findall(r'redacted += "([^"]+)"', stack.read_text()) == [REDACTED_PREFIX]

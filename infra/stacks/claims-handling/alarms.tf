@@ -49,7 +49,7 @@ locals {
           name      = "ReviewSignalsFailed"
           stat      = "Sum"
           # The API writes it, not the pipeline.
-          dimensions = { service = "claims-handling-api" }
+          dimensions = { service = local.api_service }
         }
       }
     }
@@ -60,7 +60,7 @@ locals {
           namespace  = local.metric_namespace
           name       = "UnexpectedErrors"
           stat       = "Sum"
-          dimensions = { service = "claims-handling-api" }
+          dimensions = { service = local.api_service }
         }
       }
     }

@@ -65,14 +65,14 @@ data "aws_iam_policy_document" "start_extraction" {
     sid       = "ReadUploads"
     effect    = "Allow"
     actions   = ["s3:GetObject", "s3:GetObjectVersion"]
-    resources = ["${aws_s3_bucket.intake.arn}/claims/*"]
+    resources = [local.intake_objects.uploads]
   }
 
   statement {
     sid       = "WriteExtractionOutput"
     effect    = "Allow"
     actions   = ["s3:GetObject", "s3:PutObject"]
-    resources = ["${aws_s3_bucket.intake.arn}/extraction/*"]
+    resources = [local.intake_objects.extraction]
   }
 
   # Without it S3 answers 403 instead of 404 for a document that is gone.
@@ -121,14 +121,14 @@ data "aws_iam_policy_document" "redact_document" {
     sid       = "ReadExtractionOutput"
     effect    = "Allow"
     actions   = ["s3:GetObject"]
-    resources = ["${aws_s3_bucket.intake.arn}/extraction/*"]
+    resources = [local.intake_objects.extraction]
   }
 
   statement {
     sid       = "WriteRedactedCopies"
     effect    = "Allow"
     actions   = ["s3:PutObject"]
-    resources = ["${aws_s3_bucket.intake.arn}/redacted/*"]
+    resources = [local.intake_objects.redacted]
   }
 
   # Comprehend has no resource to name for this call.
@@ -147,7 +147,7 @@ data "aws_iam_policy_document" "record_extraction" {
     sid       = "ReadExtractionOutput"
     effect    = "Allow"
     actions   = ["s3:GetObject"]
-    resources = ["${aws_s3_bucket.intake.arn}/extraction/*"]
+    resources = [local.intake_objects.extraction]
   }
 
   # A run whose Claim has moved on without it ends itself.
