@@ -16,6 +16,7 @@ from portfolio_analytics.adapters import S3SnapshotArchive
 from portfolio_analytics.application import (
     DependencyFailedError,
     SnapshotConflictError,
+    SnapshotMissingError,
 )
 
 from .builders import refresh
@@ -125,6 +126,29 @@ class SnapshotArchiveContract:
         assert world.kept_md5(old.refreshed_on) == old.md5
         assert world.kept_md5(new.refreshed_on) == new.md5
 
+    async def test_a_snapshot_comes_back_byte_for_byte(
+        self, world: ArchiveWorld, tmp_path: Path
+    ) -> None:
+        """Once FEMA moves on, the snapshot is the only place to get the file."""
+        old = _file(tmp_path, b"abc")
+        await world.archive.store(old)
+        await world.archive.store(_file(tmp_path, b"newer", date(2026, 12, 14)))
+
+        await world.archive.restore(old.refreshed_on, tmp_path / "restored")
+
+        assert (tmp_path / "restored").read_bytes() == b"abc"
+
+    async def test_a_refresh_that_was_never_archived_is_missing(
+        self, world: ArchiveWorld, tmp_path: Path
+    ) -> None:
+        """The archive answers "no such snapshot"; that isn't an outage."""
+        await world.archive.store(_file(tmp_path, b"abc"))
+
+        with pytest.raises(SnapshotMissingError, match="2026-12-14"):
+            await world.archive.restore(date(2026, 12, 14), tmp_path / "restored")
+
+        assert not (tmp_path / "restored").exists()
+
 
 class TestInMemorySnapshots(SnapshotArchiveContract):
     """The fake honours the contract."""
@@ -154,3 +178,16 @@ async def test_a_missing_bucket_is_a_failed_dependency(tmp_path: Path) -> None:
 
     with pytest.raises(DependencyFailedError, match=r"s3 PutObject.*NoSuchBucket"):
         await archive.store(_file(tmp_path, b"abc"))
+
+
+@pytest.mark.usefixtures("moto")
+async def test_there_are_no_snapshots_before_the_stack_is_applied(
+    tmp_path: Path,
+) -> None:
+    """Without the bucket, the answer to "is it archived?" is still a plain no."""
+    archive = S3SnapshotArchive(
+        client=boto3.session.Session().client("s3"), bucket="not-applied-yet"
+    )
+
+    with pytest.raises(SnapshotMissingError):
+        await archive.restore(date(2026, 11, 16), tmp_path / "restored")

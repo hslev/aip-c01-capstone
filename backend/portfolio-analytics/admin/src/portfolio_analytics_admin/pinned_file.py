@@ -1,157 +1,226 @@
 """Keep the local NFIP file and its pin together: fetch, verify and bump.
 
-FEMA serves only the latest refresh, always at the same URL, so a download that
-doesn't match the pin normally means FEMA has published a new one.
+FEMA serves only the latest refresh, always at the same URL. Once it moves on,
+the snapshot that `load` archived in S3 is the only source of the pinned one.
+The file reaches its final path only after its checksum was verified.
 """
 
 import hashlib
 import shutil
 import urllib.error
 import urllib.request
+from contextlib import contextmanager
 from dataclasses import dataclass
 from http.client import HTTPException
-from typing import TYPE_CHECKING, override
+from typing import TYPE_CHECKING, Literal, override
 
-from portfolio_analytics.application import Conflict, NotFound, Unavailable
+from portfolio_analytics.application import (
+    Conflict,
+    DependencyFailedError,
+    DependencyUnavailableError,
+    NotFound,
+    SnapshotConflictError,
+    SnapshotMissingError,
+    Unavailable,
+)
 from portfolio_analytics_admin.parquet import read_totals
 from portfolio_analytics_admin.pin import NfipPin, PinnedTotals
 
 if TYPE_CHECKING:
+    from collections.abc import Callable, Generator
+    from datetime import date
     from pathlib import Path
+
+    # Writes the archived file of a refresh to a path, or raises a port error.
+    type Restore = Callable[[date, Path], None]
 
 _CHUNK_BYTES = 1024 * 1024
 _TIMEOUT_S = 60
-_LFS_POINTER = b"version https://git-lfs.github.com/spec/"
 # FEMA's CDN answers 403 to a request without an Accept header.
 _HEADERS = {"User-Agent": "nfip-fetch/1.0", "Accept": "*/*"}
 
 
 @dataclass(kw_only=True)
 class NewRefreshError(Conflict):
-    """The download is complete but isn't the pinned refresh."""
+    """FEMA served a complete file that isn't the pinned refresh."""
 
-    md5: str
-    pinned_md5: str
+    sha256: str
 
     @override
     def __str__(self) -> str:
-        """Say what happened and what to run."""
+        """Say what happened."""
         return (
-            f"checksum mismatch: downloaded {self.md5}, pinned {self.pinned_md5}. "
-            "FEMA has published a new refresh; run `mise run nfip:bump` to move to it"
+            "FEMA no longer serves the pinned refresh "
+            f"(its file now has SHA-256 {self.sha256})"
         )
 
 
 @dataclass(kw_only=True)
 class DownloadFailedError(Unavailable):
-    """The download failed or stopped early."""
+    """The download from FEMA failed or stopped early."""
 
     reason: str
 
     @override
     def __str__(self) -> str:
         """Say how it failed."""
-        return f"downloading the NFIP file failed ({self.reason}); try again"
+        return f"downloading the NFIP file from FEMA failed ({self.reason})"
 
 
 @dataclass(kw_only=True)
-class NothingFetchedError(NotFound):
-    """There is no download to bump to."""
+class NoSourceError(Unavailable):
+    """Neither FEMA nor the S3 snapshot could give us the pinned file."""
 
     file: Path
+    fema: NewRefreshError | DownloadFailedError
+    snapshot: (
+        SnapshotMissingError
+        | SnapshotConflictError
+        | DependencyFailedError
+        | DependencyUnavailableError
+    )
 
     @override
     def __str__(self) -> str:
-        """Say what to run first."""
-        return f"{self.file} doesn't exist; run `mise run nfip:fetch` first"
+        """Say why each source failed, and what to do about it."""
+        copy = f"copy the pinned file to {self.file} from someone who has it"
+        if isinstance(
+            self.snapshot, (DependencyFailedError, DependencyUnavailableError)
+        ):
+            advice = (
+                "The snapshot needs AWS access: run `aws sso login`, export "
+                "AWS_PROFILE and run `mise run nfip:fetch` again"
+            )
+        elif isinstance(self.fema, NewRefreshError):
+            advice = (
+                f"Either {copy}, or run `mise run nfip:bump` to move the pin to "
+                "FEMA's current refresh"
+            )
+        else:
+            advice = f"Run `mise run nfip:fetch` again later, or {copy}"
+        return f"{self.fema}, and the fallback failed: {self.snapshot}. {advice}"
 
 
 @dataclass(kw_only=True)
-class NotPulledError(NotFound):
-    """This clone holds the LFS pointer, or nothing, instead of the file."""
+class NotFetchedError(NotFound):
+    """This clone doesn't have the file yet."""
 
     file: Path
 
     @override
     def __str__(self) -> str:
         """Say what to run."""
-        return f"{self.file} isn't the real file; run `git lfs pull`"
+        return f"{self.file} doesn't exist; run `mise run nfip:fetch` first"
 
 
 @dataclass(kw_only=True)
 class NotThePinnedFileError(Conflict):
-    """The tracked file and the committed pin don't belong together."""
+    """The local file isn't the one the committed pin names."""
 
     file: Path
 
     @override
     def __str__(self) -> str:
-        """Name the file."""
-        return f"{self.file} doesn't have the pinned checksum; restore it or its pin"
+        """Say what to run."""
+        return (
+            f"{self.file} doesn't have the pinned checksum; "
+            "run `mise run nfip:fetch` to replace it"
+        )
 
 
-def fetch(pin: NfipPin, download: Path) -> bool:
-    """Download FEMA's current file; False if the pinned one is already there.
+def fetch(pin: NfipPin, file: Path, restore: Restore) -> str:
+    """Put the pinned refresh at ``file``, and say how it got there.
 
-    A new refresh is kept at ``download``, for ``bump`` to pin.
+    ``restore`` is called only if FEMA can't give us the pinned bytes.
 
     Raises:
-        NewRefreshError: FEMA's file is no longer the pinned refresh.
-        DownloadFailedError: FEMA can't be reached, or the file is incomplete.
+        NoSourceError: neither source could; what was at ``file`` is still there.
     """
-    if download.is_file() and _md5(download) == pin.md5:
-        return False
-    download.parent.mkdir(parents=True, exist_ok=True)
-    partial = download.with_name(download.name + ".part")
-    try:
-        _download(str(pin.url), partial)
-        partial.replace(download)
-    finally:
-        partial.unlink(missing_ok=True)
-    md5 = _md5(download)
-    if md5 != pin.md5:
-        raise NewRefreshError(md5=md5, pinned_md5=pin.md5)
-    return True
+    if file.is_file() and _digest(file, "sha256") == pin.sha256:
+        return "already there"
+    with _scratch(file) as partial:
+        try:
+            _download(str(pin.url), partial)
+            if (found := _digest(partial, "sha256")) != pin.sha256:
+                raise NewRefreshError(sha256=found)  # noqa: TRY301 -- both FEMA failures take the same fallback (expires 2027-12-31)
+            how = "downloaded from FEMA"
+        except (NewRefreshError, DownloadFailedError) as fema:
+            _restore(pin, partial, restore, file=file, fema=fema)
+            how = f"restored from the S3 snapshot, because {fema}"
+        partial.replace(file)
+    return how
 
 
-def verify(pin: NfipPin, tracked: Path) -> None:
-    """Make sure the tracked file is the real, pinned one.
+def verify(pin: NfipPin, file: Path) -> None:
+    """Make sure the local file is the pinned one.
 
     Raises:
-        NotPulledError: it's missing or still an LFS pointer.
+        NotFetchedError: it's missing.
         NotThePinnedFileError: it's another file.
     """
-    if not tracked.is_file():
-        raise NotPulledError(file=tracked)
-    with tracked.open("rb") as file:
-        if file.read(len(_LFS_POINTER)) == _LFS_POINTER:
-            raise NotPulledError(file=tracked)
-    if _md5(tracked) != pin.md5:
-        raise NotThePinnedFileError(file=tracked)
+    if not file.is_file():
+        raise NotFetchedError(file=file)
+    if _digest(file, "sha256") != pin.sha256:
+        raise NotThePinnedFileError(file=file)
 
 
-def bump(pin_file: Path, download: Path, tracked: Path) -> NfipPin:
-    """Pin the downloaded refresh and make it the tracked file.
+def bump(pin_file: Path, file: Path) -> NfipPin:
+    """Download FEMA's current refresh, pin it and make it the local file.
+
+    A failure changes nothing.
 
     Raises:
-        NothingFetchedError: there is no download.
-        NotAnNfipFileError: the download can't be read; nothing is changed.
+        DownloadFailedError: FEMA can't be reached, or the file is incomplete.
+        NotAnNfipFileError: what FEMA served can't be read.
     """
-    if not download.is_file():
-        raise NothingFetchedError(file=download)
-    totals = PinnedTotals.model_validate(read_totals(download), from_attributes=True)
-    pin = NfipPin(
-        url=NfipPin.read(pin_file).url,
-        # FEMA stamps every row with the date of the refresh.
-        refreshed_on=totals.as_of_max.date(),
-        md5=_md5(download),
-        size_bytes=download.stat().st_size,
-        totals=totals,
-    )
-    tracked.parent.mkdir(parents=True, exist_ok=True)
-    shutil.copyfile(download, tracked)
-    pin.write(pin_file)
+    url = NfipPin.read(pin_file).url
+    with _scratch(file) as partial:
+        _download(str(url), partial)
+        totals = PinnedTotals.model_validate(read_totals(partial), from_attributes=True)
+        pin = NfipPin(
+            url=url,
+            # FEMA stamps every row with the date of the refresh.
+            refreshed_on=totals.as_of_max.date(),
+            sha256=_digest(partial, "sha256"),
+            md5=_digest(partial, "md5"),
+            size_bytes=partial.stat().st_size,
+            totals=totals,
+        )
+        pin.write(pin_file)
+        partial.replace(file)
     return pin
+
+
+def _restore(
+    pin: NfipPin,
+    partial: Path,
+    restore: Restore,
+    *,
+    file: Path,
+    fema: NewRefreshError | DownloadFailedError,
+) -> None:
+    try:
+        restore(pin.refreshed_on, partial)
+        if _digest(partial, "sha256") != pin.sha256:
+            raise SnapshotConflictError(refreshed_on=pin.refreshed_on)  # noqa: TRY301 -- reported like the archive's own failures (expires 2027-12-31)
+    except (
+        SnapshotMissingError,
+        SnapshotConflictError,
+        DependencyFailedError,
+        DependencyUnavailableError,
+    ) as snapshot:
+        raise NoSourceError(file=file, fema=fema, snapshot=snapshot) from snapshot
+
+
+@contextmanager
+def _scratch(file: Path) -> Generator[Path]:
+    """Yield a path beside ``file`` that is gone afterwards, unless it was moved."""
+    file.parent.mkdir(parents=True, exist_ok=True)
+    partial = file.with_name(file.name + ".part")
+    try:
+        yield partial
+    finally:
+        partial.unlink(missing_ok=True)
 
 
 def _download(url: str, target: Path) -> None:
@@ -173,21 +242,19 @@ def _download(url: str, target: Path) -> None:
         raise DownloadFailedError(reason="incomplete file")
 
 
-def _md5(file: Path) -> str:
-    # FEMA's CDN publishes an MD5, so that is what we pin; it guards against
-    # mix-ups, not attackers.
+def _digest(file: Path, algorithm: Literal["sha256", "md5"]) -> str:
     with file.open("rb") as content:
         return hashlib.file_digest(
-            content, lambda: hashlib.md5(usedforsecurity=False)
+            content, lambda: hashlib.new(algorithm, usedforsecurity=False)
         ).hexdigest()
 
 
 __all__ = [
     "DownloadFailedError",
     "NewRefreshError",
-    "NotPulledError",
+    "NoSourceError",
+    "NotFetchedError",
     "NotThePinnedFileError",
-    "NothingFetchedError",
     "bump",
     "fetch",
     "verify",

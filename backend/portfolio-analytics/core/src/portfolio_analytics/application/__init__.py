@@ -21,6 +21,7 @@ from portfolio_analytics.application.ports import (
     PinnedRefresh,
     SnapshotArchive,
     SnapshotConflictError,
+    SnapshotMissingError,
 )
 
 # The domain types and categories callers need: they may not import the domain.
@@ -79,6 +80,7 @@ __all__ = [
     "RegionRead",
     "SnapshotArchive",
     "SnapshotConflictError",
+    "SnapshotMissingError",
     "TotalsDifferError",
     "Unavailable",
 ]

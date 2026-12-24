@@ -29,7 +29,10 @@ def main() -> int:
     with arguments.nfip_file.open("rb") as file:
         found = hashlib.file_digest(file, lambda: hashlib.md5(usedforsecurity=False))
     if found.hexdigest() != json.loads(arguments.pin.read_text())["md5"]:
-        sys.stderr.write(f"{arguments.nfip_file} isn't the pinned NFIP file\n")
+        sys.stderr.write(
+            f"{arguments.nfip_file} isn't the pinned NFIP file; "
+            "run `mise run nfip:fetch`\n"
+        )
         return 1
     sample_anchors(arguments.nfip_file, arguments.seed).save(arguments.golden)
     return 0

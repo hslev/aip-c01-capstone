@@ -8,7 +8,6 @@ from pydantic_settings import BaseSettings, SettingsConfigDict
 
 _PACKAGE = Path(__file__).resolve().parents[2]
 _REPO = _PACKAGE.parents[2]
-_FILE_NAME = "NfipClaimsV3.parquet"
 
 type Name = Annotated[str, Field(pattern=r"^[a-z0-9-]+$")]
 
@@ -26,10 +25,8 @@ class Settings(BaseSettings):
     environment: Name = "dev"
     region: Name = "us-east-1"
     workgroup: Name = "portfolio"
-    # git-ignored: whatever FEMA serves now.
-    download: Path = _REPO / ".data" / _FILE_NAME
-    # In Git LFS: the pinned refresh, which `load` uploads.
-    tracked: Path = _PACKAGE / "data" / _FILE_NAME
+    # The pinned refresh. git-ignored: FEMA's terms rule out a copy in the repo.
+    file: Path = _REPO / ".data" / "NfipClaimsV3.parquet"
     pin_file: Path = Path(__file__).with_name("nfip_pin.json")
     sample: Path = _PACKAGE / "tests" / "data" / "nfip_sample.parquet"
 

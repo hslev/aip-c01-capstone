@@ -31,6 +31,9 @@ class NfipPin(BaseModel):
 
     url: HttpUrl
     refreshed_on: date
+    # What every copy is verified against.
+    sha256: Annotated[str, Field(pattern=r"^[0-9a-f]{64}$")]
+    # S3's ETag of the snapshot, which `load` compares.
     md5: Annotated[str, Field(pattern=r"^[0-9a-f]{32}$")]
     size_bytes: PositiveInt
     totals: PinnedTotals
