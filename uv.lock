@@ -696,14 +696,18 @@ name = "evals"
 version = "0.1.0"
 source = { editable = "backend/tooling/evals" }
 dependencies = [
-    { name = "capstone-platform" },
+    { name = "boto3" },
     { name = "contracts" },
+    { name = "pydantic" },
+    { name = "urllib3" },
 ]
 
 [package.metadata]
 requires-dist = [
-    { name = "capstone-platform", editable = "backend/shared/platform" },
+    { name = "boto3" },
     { name = "contracts", editable = "backend/shared/contracts" },
+    { name = "pydantic", specifier = "==2.14.4" },
+    { name = "urllib3" },
 ]
 
 [[package]]

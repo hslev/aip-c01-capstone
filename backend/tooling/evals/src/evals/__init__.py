@@ -1,6 +1,4 @@
-"""Black-box evals: reach contexts only through deployed public surfaces.
+"""Eval Runs: collect from the deployed system as an Adjuster, then score offline.
 
-Placeholder (#39): reserves the package so its import-linter contracts run.
+Black-box: everything but the Redacted Copies is reached through the public API.
 """
-
-__all__: list[str] = []

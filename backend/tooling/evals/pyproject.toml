@@ -1,12 +1,20 @@
 [project]
 name = "evals"
 version = "0.1.0"
-description = "Black-box evals against the deployed dev stack (placeholder, #39)."
+description = "Eval Runs: score the deployed document pipeline against the Golden Set (#118)."
 requires-python = "==3.14.*"
-dependencies = ["capstone-platform", "contracts"]
+dependencies = [
+    "boto3",
+    "contracts",
+    "pydantic==2.14.4",
+    "urllib3",
+]
+
+# Run it through `mise run //backend/tooling/evals:run` and `:score`.
+[project.scripts]
+evals = "evals.cli:main"
 
 [tool.uv.sources]
-capstone-platform = { workspace = true }
 contracts = { workspace = true }
 
 [build-system]
