@@ -1,8 +1,7 @@
 """Bedrock Data Automation for Floci, which has none: a Lambda behind a function URL.
 
 It answers the two calls the pipeline makes and writes the files in
-``bda_documented_shape`` where the job was told to. They are built from the
-documentation, not recorded; see the README there. A Lambda rather than a server in the
+``bda_recorded``, which come from a real job, where this one was told to. A Lambda rather than a server in the
 test, because Floci's containers can't reach the test's process on every machine.
 
 Runs in the plain Lambda runtime, so it may import only that: no package of ours.
@@ -18,7 +17,7 @@ import boto3
 from botocore.config import Config
 
 _ARN = "arn:aws:bedrock:us-east-1:000000000000:data-automation-invocation/"
-_SHAPE = Path(__file__).parent
+_RECORDED = Path(__file__).parent
 
 
 def handler(event: dict[str, Any], _context: object) -> dict[str, object]:
@@ -43,13 +42,13 @@ def _start(request: dict[str, Any]) -> dict[str, object]:
     output = request["outputConfiguration"]["s3Uri"]
     bucket, _, prefix = output.removeprefix("s3://").partition("/")
     s3 = boto3.client("s3", config=Config(s3={"addressing_style": "path"}))
-    metadata = (_SHAPE / "job_metadata.json").read_text()
+    metadata = (_RECORDED / "job_metadata.json").read_text()
     metadata = metadata.replace("s3://BUCKET/OUTPUT_PREFIX", output)
     for key, content in (
         ("job_metadata.json", metadata),
         (
             "0/custom_output/0/result.json",
-            (_SHAPE / "result.json").read_text(),
+            (_RECORDED / "result.json").read_text(),
         ),
     ):
         s3.put_object(
