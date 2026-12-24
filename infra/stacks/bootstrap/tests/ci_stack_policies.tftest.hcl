@@ -71,6 +71,39 @@ run "ci_never_reads_business_data_or_a_password" {
   }
 }
 
+run "ci_finds_the_intake_bucket_whatever_its_name_ends_in" {
+  command = plan
+
+  assert {
+    condition = alltrue([
+      for action in ["s3:GetBucketPolicy", "s3:CreateBucket", "s3:PutBucketCORS"] : contains(flatten([
+        for doc in values(data.aws_iam_policy_document.ci_stack) : [
+          for s in doc.statement : s.resources if contains(s.actions, action)
+        ]
+      ]), "arn:aws:s3:::aip-c01-capstone-dev-claims-handling-intake*")
+    ])
+    error_message = "The bucket's name is public on the site, so CI's rights must not depend on the account id in it."
+  }
+}
+
+# The same names are in claims-handling's tests (names.tftest.hcl): change both.
+run "ci_manages_the_claims_database_under_its_real_name" {
+  command = plan
+
+  assert {
+    condition = alltrue(flatten([
+      for action in ["rds:DescribeDBClusters", "rds:CreateDBCluster"] : [
+        for name in ["cluster:aip-c01-capstone-dev-claims-handling", "db:aip-c01-capstone-dev-claims-handling-*"] : contains(flatten([
+          for doc in values(data.aws_iam_policy_document.ci_stack) : [
+            for s in doc.statement : s.resources if contains(s.actions, action)
+          ]
+        ]), "arn:aws:rds:us-east-1:123456789012:${name}")
+      ]
+    ]))
+    error_message = "CI's rights must name the cluster and instance claims-handling creates."
+  }
+}
+
 run "the_plan_role_gets_read_policies_only" {
   command = plan
 
@@ -124,8 +157,8 @@ run "ci_starts_the_migrator_and_no_other_function" {
         for s in doc.statement : s.resources if contains(s.actions, "lambda:InvokeFunction")
       ]
       ])) == toset([
-      "arn:aws:lambda:us-east-1:123456789012:function:aip-c01-capstone-dev-migrator",
-      "arn:aws:lambda:us-east-1:123456789012:function:aip-c01-capstone-dev-migrator:*",
+      "arn:aws:lambda:us-east-1:123456789012:function:aip-c01-capstone-dev-claims-handling-migrator",
+      "arn:aws:lambda:us-east-1:123456789012:function:aip-c01-capstone-dev-claims-handling-migrator:*",
     ])
     error_message = "Apply must be able to run the migrator, and only that."
   }

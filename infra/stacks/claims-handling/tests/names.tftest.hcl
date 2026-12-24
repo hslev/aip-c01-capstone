@@ -1,0 +1,95 @@
+# Offline: every run plans against a mocked AWS provider, so no credentials
+# and no AWS calls are needed.
+
+mock_provider "aws" {
+  mock_data "aws_iam_policy_document" {
+    defaults = { json = "{}" }
+  }
+  mock_resource "aws_iam_role" {
+    defaults = { arn = "arn:aws:iam::123456789012:role/mock" }
+  }
+  # A real plan doesn't know these yet; the mock would leave the secret out.
+  mock_resource "aws_rds_cluster" {
+    defaults = {
+      arn                = "arn:aws:rds:us-east-1:123456789012:cluster:claims"
+      master_user_secret = [{ secret_arn = "arn:aws:secretsmanager:us-east-1:123456789012:secret:claims", kms_key_id = "mock", secret_status = "active" }]
+    }
+  }
+  mock_resource "aws_dynamodb_table" {
+    defaults = { arn = "arn:aws:dynamodb:us-east-1:123456789012:table/idempotency" }
+  }
+  mock_resource "aws_cloudwatch_log_group" {
+    defaults = { arn = "arn:aws:logs:us-east-1:123456789012:log-group:mock" }
+  }
+  mock_resource "aws_s3_bucket" {
+    defaults = { arn = "arn:aws:s3:::intake" }
+  }
+  mock_resource "aws_bedrockdataautomation_blueprint" {
+    defaults = { arn = "arn:aws:bedrock:us-east-1:123456789012:blueprint/mock" }
+  }
+  mock_resource "aws_bedrockdataautomation_project" {
+    defaults = { arn = "arn:aws:bedrock:us-east-1:123456789012:data-automation-project/mock" }
+  }
+  mock_resource "aws_lambda_function" {
+    defaults = { arn = "arn:aws:lambda:us-east-1:123456789012:function:mock" }
+  }
+  mock_resource "aws_sfn_state_machine" {
+    defaults = { arn = "arn:aws:states:us-east-1:123456789012:stateMachine:mock" }
+  }
+  mock_resource "aws_cloudwatch_event_rule" {
+    defaults = { arn = "arn:aws:events:us-east-1:123456789012:rule/mock" }
+  }
+  mock_resource "aws_sqs_queue" {
+    defaults = {
+      arn = "arn:aws:sqs:us-east-1:123456789012:mock"
+      url = "https://sqs.us-east-1.amazonaws.com/123456789012/mock"
+    }
+  }
+  mock_resource "aws_api_gateway_rest_api" {
+    defaults = {
+      id            = "mockapi"
+      execution_arn = "arn:aws:execute-api:us-east-1:123456789012:mockapi"
+    }
+  }
+}
+
+# What the foundation stack would publish.
+override_module {
+  target = module.foundation
+  outputs = {
+    user_pool_id      = "us-east-1_mockpool"
+    web_client_id     = "mock-web-client"
+    machine_client_id = "mock-machine-client"
+    auth_domain       = "auth.example.com"
+    issuer            = "https://cognito-idp.us-east-1.amazonaws.com/us-east-1_mockpool"
+  }
+}
+
+# Inputs: tests/terraform.tfvars (shared by every test file).
+
+# Aurora is the dearest thing in the account when it never pauses.
+# CI's rights (stacks/bootstrap/ci_stack_policies.tf) name these resources, and
+# bootstrap's tests hold the same literals. A new name needs bootstrap applied first.
+run "ci_has_rights_for_these_names" {
+  command = plan
+
+  assert {
+    condition     = aws_rds_cluster.claims.cluster_identifier == "aip-c01-capstone-dev-claims-handling"
+    error_message = "CI may manage only the cluster of this name."
+  }
+
+  assert {
+    condition     = startswith(aws_rds_cluster_instance.claims.identifier, "aip-c01-capstone-dev-claims-handling-")
+    error_message = "CI may manage only instances whose name starts so."
+  }
+
+  assert {
+    condition     = module.migrator.function_name == "aip-c01-capstone-dev-claims-handling-migrator"
+    error_message = "CI may invoke only the migrator of this name."
+  }
+
+  assert {
+    condition     = startswith(aws_s3_bucket.intake.bucket, "aip-c01-capstone-dev-claims-handling-intake")
+    error_message = "CI may manage only an intake bucket whose name starts so."
+  }
+}

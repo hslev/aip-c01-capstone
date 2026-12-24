@@ -16,8 +16,13 @@ locals {
   # Not all of the environment's: evals/ holds a password.
   contract_parameter_arns = [for stack in ["foundation", "claims-handling", "web"] : "${local.parameter_arn_prefix}/${stack}/*"]
 
-  user_pool_arns  = ["arn:aws:cognito-idp:${local.account_arn_part}:userpool/*"]
-  intake_bucket   = "arn:aws:s3:::${local.name_prefix}-intake-${var.aws_account_id}"
+  user_pool_arns = ["arn:aws:cognito-idp:${local.account_arn_part}:userpool/*"]
+  # Each stack picks its own prefix in its locals.tf; this one adds its name.
+  claims_handling_prefix = "${local.name_prefix}-claims-handling"
+  # claims-handling picks what follows `intake`: the site's CSP shows the name, so it
+  # needn't be the account id. The pattern also matches the bucket's objects, so no
+  # object action may go with it (`bootstrap` `tofu test`).
+  intake_bucket   = "arn:aws:s3:::${local.claims_handling_prefix}-intake*"
   lake_buckets    = [for kind in ["lake", "athena"] : "arn:aws:s3:::${local.name_prefix}-portfolio-${kind}-${var.aws_account_id}"]
   site_bucket     = "arn:aws:s3:::${local.name_prefix}-web-site-${var.aws_account_id}"
   rest_api_arns   = ["arn:aws:apigateway:${var.region}::/restapis", "arn:aws:apigateway:${var.region}::/restapis/*", "arn:aws:apigateway:${var.region}::/tags/*"]
@@ -25,8 +30,8 @@ locals {
 
   rds_arn_prefix = "arn:aws:rds:${local.account_arn_part}"
   claims_database_arns = [
-    "${local.rds_arn_prefix}:cluster:${local.name_prefix}",
-    "${local.rds_arn_prefix}:db:${local.name_prefix}-*",
+    "${local.rds_arn_prefix}:cluster:${local.claims_handling_prefix}",
+    "${local.rds_arn_prefix}:db:${local.claims_handling_prefix}-*",
   ]
   state_machine_arns  = ["arn:aws:states:${local.account_arn_part}:stateMachine:${local.name_prefix}-*"]
   event_rule_arns     = ["arn:aws:events:${local.account_arn_part}:rule/${local.name_prefix}-*"]
@@ -322,7 +327,7 @@ locals {
       }
       # The instance holds no data, so replacing it is allowed.
       ClaimsDatabaseInstanceDelete = {
-        resources = ["${local.rds_arn_prefix}:db:${local.name_prefix}-*"]
+        resources = ["${local.rds_arn_prefix}:db:${local.claims_handling_prefix}-*"]
         actions   = ["rds:DeleteDBInstance"]
       }
       # RDS makes the master password with the rights of whoever creates the
@@ -343,7 +348,7 @@ locals {
       }
       # The migrator runs during apply, before the code that needs its schema.
       MigratorInvoke = {
-        resources = [for suffix in ["", ":*"] : "arn:aws:lambda:${local.account_arn_part}:function:${local.name_prefix}-migrator${suffix}"]
+        resources = [for suffix in ["", ":*"] : "arn:aws:lambda:${local.account_arn_part}:function:${local.claims_handling_prefix}-migrator${suffix}"]
         actions   = ["lambda:InvokeFunction"]
       }
       IntakeBucketManage = {
