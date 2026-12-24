@@ -3,7 +3,7 @@ import { type Query, useQuery } from "@tanstack/react-query";
 import { failureOf } from "@/shared/api";
 
 import { type ClaimDetail, type ClaimId, useClaimsApi } from "../api/claims-api";
-import { CLAIMS_QUERY_KEY } from "./use-claims";
+import { CLAIMS_QUERY_KEY, updateClaimInList } from "./use-claims";
 
 export type {
   ClaimDetail,
@@ -36,6 +36,8 @@ export function useClaim(id: ClaimId, { pollMs }: { pollMs?: number | undefined 
     queryKey: [...CLAIMS_QUERY_KEY, "detail", id],
     queryFn: async ({ client, queryKey }): Promise<Look> => {
       const claim = await api.getClaim(id);
+      // Once its fields have arrived, the Claim belongs among those awaiting a Review.
+      updateClaimInList(client, claim);
       return { claim, count: (client.getQueryData<Look>(queryKey)?.count ?? 0) + 1 };
     },
     refetchInterval: ({ state: { data, status } }: Query<Look>) => {

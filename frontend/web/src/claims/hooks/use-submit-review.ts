@@ -1,10 +1,9 @@
-import { type InfiniteData, useMutation, useQueryClient } from "@tanstack/react-query";
+import { useMutation, useQueryClient } from "@tanstack/react-query";
 
 import { ApiError, failureOf } from "@/shared/api";
 
 import {
   type ClaimId,
-  type ClaimPage,
   type ClaimsApi,
   type ClaimSummary,
   FIELD_KEYS,
@@ -12,7 +11,8 @@ import {
   type ReviewDecisions,
   useClaimsApi,
 } from "../api/claims-api";
-import { CLAIMS_QUERY_KEY } from "./use-claims";
+import { useReviewDraft } from "../state/review-drafts";
+import { CLAIMS_QUERY_KEY, updateClaimInList } from "./use-claims";
 
 // Sent twice, a Review is refused the second time. If the first answer got lost, the
 // Claim says so itself: it is Reviewed, and only an Adjuster it belongs to can do that.
@@ -34,21 +34,6 @@ async function submitOnce(
   }
 }
 
-function withClaim(
-  list: InfiniteData<ClaimPage> | undefined,
-  { id, state }: ClaimSummary,
-): InfiniteData<ClaimPage> | undefined {
-  return (
-    list && {
-      ...list,
-      pages: list.pages.map((page) => ({
-        ...page,
-        claims: page.claims.map((claim) => (claim.id === id ? { ...claim, state } : claim)),
-      })),
-    }
-  );
-}
-
 export type FieldRefusal = { readonly field: FieldKey; readonly code: string };
 
 function refusalsOf(error: unknown): readonly FieldRefusal[] {
@@ -62,29 +47,29 @@ function refusalsOf(error: unknown): readonly FieldRefusal[] {
   });
 }
 
-// Submits the Review of one Claim.
+// Submits the Review of one Claim. `onReviewed` is only for whoever still looks at that
+// Claim: it isn't called after they left it.
 export function useSubmitReview(
   id: ClaimId,
   { onReviewed }: { onReviewed: (claim: ClaimSummary) => void },
 ) {
   const api = useClaimsApi();
   const queryClient = useQueryClient();
+  const { discard } = useReviewDraft(id);
   const mutation = useMutation({
     mutationFn: (decisions: ReviewDecisions) => submitOnce(api, id, decisions),
     onSuccess: (claim) => {
       // The list shows it at once and is then asked for again, like the Claim itself.
-      queryClient.setQueryData<InfiniteData<ClaimPage>>(CLAIMS_QUERY_KEY, (list) =>
-        withClaim(list, claim),
-      );
+      updateClaimInList(queryClient, claim);
       void queryClient.invalidateQueries({ queryKey: CLAIMS_QUERY_KEY });
-      onReviewed(claim);
+      discard();
     },
   });
   const sent = mutation.variables;
   const refusals = refusalsOf(mutation.error);
   return {
     submit: (decisions: ReviewDecisions) => {
-      mutation.mutate(decisions);
+      mutation.mutate(decisions, { onSuccess: onReviewed });
     },
     // What is wrong with each field as it was sent, in the order of the form. Once its
     // decision is another one, the refusal no longer says anything about it.

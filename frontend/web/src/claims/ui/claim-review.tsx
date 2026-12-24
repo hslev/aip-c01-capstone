@@ -234,10 +234,7 @@ export function ClaimReview({
   const draft = useReviewDraft(claim.id);
   const [filter, setFilter] = useState<Filter>("attention");
   const submission = useSubmitReview(claim.id, {
-    onReviewed: (reviewed) => {
-      draft.discard();
-      onReviewed(reviewed);
-    },
+    onReviewed,
   });
   // A refused field is in view, whatever the filter says, and stays while it is changed.
   const visible = rows.filter(

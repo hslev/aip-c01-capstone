@@ -36,6 +36,9 @@ export function renderClaims(
           onOpenClaim={(id) => {
             void navigate({ search: { open: id } });
           }}
+          onShowList={() => {
+            void navigate({ search: {} });
+          }}
           pollMs={5}
         />
       );

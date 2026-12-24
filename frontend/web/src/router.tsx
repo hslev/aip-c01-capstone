@@ -54,6 +54,9 @@ const claimsRoute = createRoute({
         onOpenClaim={(id) => {
           void navigate({ search: { open: id } });
         }}
+        onShowList={() => {
+          void navigate({ search: {} });
+        }}
       />
     );
   },

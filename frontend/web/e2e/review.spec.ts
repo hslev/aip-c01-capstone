@@ -53,3 +53,86 @@ test("a deployed site shows a field in the PDF, and sends the Review", async ({
     value: "Pat Q. Holder",
   });
 });
+
+// Decides what is left of the fake's made-up document with the keyboard alone, and
+// submits it. The focus is on the Claim's heading, as whoever opens one finds it.
+async function reviewByKeyboard(page: Page): Promise<void> {
+  await page.getByRole("button", { name: /^Accept \d+ unflagged$/u }).press("Enter");
+  await page.getByRole("button", { name: "Accept Phone" }).press("Enter");
+  await page.getByRole("button", { name: "Accept Email" }).press("Enter");
+  await page.getByRole("textbox", { name: "Contents: amount claimed" }).fill("$12,480.00");
+  await page.getByRole("button", { name: "Submit review" }).press("Enter");
+}
+
+// Two Claims await a Review: the first leads to the second, the second to the list.
+test("an adjuster reviews one Claim after the other with the keyboard", async ({
+  page,
+  expectNoSeriousA11yViolations,
+}) => {
+  await page.clock.install();
+  await page.goto("/");
+  await openUploadTab(page);
+  await page.getByLabel("Choose a Proof of Loss").setInputFiles(PROOF_OF_LOSS);
+  const uploaded = page.getByRole("heading", { name: /^CLM-\d{4}-000002$/u });
+  await expect(uploaded).toBeFocused();
+  await expect(page.getByText("1 of 2 awaiting review")).toBeVisible();
+
+  await page.getByRole("button", { name: "Submit review" }).press("Enter");
+  await expect(page.getByText("21 fields need another look.")).toBeVisible();
+  await expect(page.getByRole("textbox", { name: "Policy number" })).toBeFocused();
+  await expectNoSeriousA11yViolations();
+  await reviewByKeyboard(page);
+
+  await expect(page.getByRole("heading", { name: "CLM-2026-000001" })).toBeFocused();
+  const message = page.getByText(/000002 is now Reviewed\. This is the next Claim\./u);
+  await expect(message).toBeVisible();
+  await expectNoSeriousA11yViolations();
+  await page.clock.fastForward(7000);
+  await expect(message).toBeVisible();
+  await page.clock.fastForward(1500);
+  await expect(message).toBeHidden();
+  await reviewByKeyboard(page);
+
+  await expect(page.getByRole("heading", { name: "My Claims" })).toBeVisible();
+  const row = page.getByRole("row", { name: /CLM-2026-000001/u });
+  await expect(row).toContainText("Just now, by you");
+  await expect(row.getByRole("link")).toBeFocused();
+  await expectNoSeriousA11yViolations();
+});
+
+// The open Claim is part of the address, and the unsubmitted Review part of neither.
+test("Back, Forward and a saved link lead to the Claim, and closing the tab asks first", async ({
+  page,
+}) => {
+  await page.goto("/");
+  // Anywhere on the row, not only on the number: the link lies over all of it, which is
+  // why Playwright wouldn't click the cell itself.
+  await page.getByRole("cell", { name: "Demo Policyholder" }).click({ force: true });
+  const claim = page.getByRole("heading", { name: "CLM-2026-000001" });
+  await expect(claim).toBeFocused();
+  await page.getByRole("button", { name: "Accept Phone" }).click();
+
+  await page.goBack();
+  await expect(page.getByRole("row", { name: /CLM-2026-000001/u })).toContainText(
+    "In progress 1/21",
+  );
+  await page.goForward();
+  await expect(claim).toBeVisible();
+  await page.keyboard.press("Escape");
+  await page.keyboard.press("j");
+  await expect(claim).toBeVisible();
+  // Another page of the app, then back again.
+  await page.getByRole("link", { name: "Portfolio" }).click();
+  await page.goBack();
+  await expect(page.getByText(/^1 of 21 reviewed/u)).toBeVisible();
+
+  const asked = page.waitForEvent("dialog");
+  await page.close({ runBeforeUnload: true });
+  const dialog = await asked;
+  expect(dialog.type()).toBe("beforeunload");
+  await dialog.dismiss();
+
+  await page.getByRole("button", { name: "Undo Phone" }).click();
+  await page.goto("/?open=demo-1");
+  await expect(claim).toBeVisible();
+});

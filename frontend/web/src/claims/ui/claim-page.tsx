@@ -1,4 +1,5 @@
 import { Link } from "@tanstack/react-router";
+import { type ReactNode, useEffect, useRef } from "react";
 
 import { Badge } from "@/shared/ui/badge";
 
@@ -16,7 +17,16 @@ function openingFailureText(failure: ApiFailure): string {
 }
 
 // The Claim Number is the page's heading, but no bigger than the way back beside it.
-function Breadcrumb({ current }: { current: string }) {
+// It takes the focus once the Claim has arrived: the page changed without a page load,
+// and that is how a screen reader learns of it, and the keyboard starts from here.
+function Breadcrumb({ claimNumber }: { claimNumber: string | undefined }) {
+  const ref = useRef<HTMLHeadingElement>(null);
+  const isKnown = claimNumber !== undefined;
+  useEffect(() => {
+    if (isKnown) {
+      ref.current?.focus();
+    }
+  }, [isKnown]);
   return (
     <nav aria-label="Breadcrumb">
       <ol className="flex items-center gap-2 text-sm">
@@ -27,8 +37,8 @@ function Breadcrumb({ current }: { current: string }) {
         </li>
         <li aria-hidden>›</li>
         <li>
-          <h1 aria-current="page" className="font-semibold">
-            {current}
+          <h1 ref={ref} tabIndex={-1} aria-current="page" className="font-semibold outline-none">
+            {claimNumber ?? "Claim"}
           </h1>
         </li>
       </ol>
@@ -62,10 +72,12 @@ function ClaimContent({ claim, onReviewed }: { claim: ClaimDetail; onReviewed: O
 // One Claim: its state, and its fields to read or to review.
 export function ClaimPage({
   id,
+  pager,
   onReviewed,
   pollMs,
 }: {
   id: ClaimId;
+  pager: ReactNode;
   onReviewed: OnReviewed;
   pollMs?: number | undefined;
 }) {
@@ -73,8 +85,9 @@ export function ClaimPage({
 
   return (
     <section className="flex flex-col gap-4">
-      <div className="flex items-center justify-between gap-4">
-        <Breadcrumb current={claim?.claimNumber ?? "Claim"} />
+      <div className="flex flex-wrap items-center gap-4">
+        <Breadcrumb claimNumber={claim?.claimNumber} />
+        <div className="ml-auto">{pager}</div>
         {claim !== undefined && <Badge variant="secondary">{STATE_NAMES[claim.state]}</Badge>}
       </div>
       {/* Always there, so a screen reader announces each change of its text. */}
