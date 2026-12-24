@@ -21,6 +21,7 @@ Every tool is pinned to an exact version, so your laptop, CI and your editor all
 | [OpenTofu](https://opentofu.org/docs/) | The open-source Terraform fork. Every AWS resource is defined in `infra/`. |
 | [prek](https://github.com/j178/prek) | Runs Git pre-commit hooks: the fast subset of the gates, on staged files only. |
 | [fnox](https://fnox.jdx.dev/) | Local secrets. It hands a secret to the one mise task that asks for it, and never puts it in a file or a shell export. |
+| [Git LFS](https://git-lfs.com/) | Keeps big files out of Git history: a commit holds a small pointer, and the file itself sits in GitHub's LFS storage. Today that's one file, the [NFIP data](#the-nfip-data). |
 | [Floci](https://floci.io/) | A local AWS emulator (like LocalStack), used by the `integration` test tier. |
 | [Ruff](https://docs.astral.sh/ruff/), [ty](https://docs.astral.sh/ty/) | Python lint/format and type checking. |
 | [Betterleaks](https://github.com/betterleaks/betterleaks), [zizmor](https://docs.zizmor.sh/), [Trivy](https://trivy.dev/), [tflint](https://github.com/terraform-linters/tflint), [osv-scanner](https://google.github.io/osv-scanner/) | Security and IaC gates: secrets, workflow injection, misconfigurations, Terraform lint, vulnerable dependencies. |
@@ -44,11 +45,22 @@ cd aip-c01-capstone
 mise trust                          # allow this repo's mise.toml files to run
 mise install                        # every pinned tool
 prek install                        # the pre-commit hooks
+mise run lfs:setup                  # Git LFS, beside any hooks already there
 mise run //frontend/web:e2e:browsers  # Playwright's Chromium, for the e2e journeys `check` runs
 mise run check                      # every offline gate; a first run takes a while
 ```
 
 Activating mise matters. When mise is activated, its pinned tools come before anything installed system-wide, and it creates and activates the Python venv for you. If a command complains that `uv` is the wrong version, your shell isn't using mise's environment. Run `mise x -- <command>` or activate mise.
+
+Don't run a plain `git lfs install` here. Git allows one file per hook, dotagents may already own `post-merge`, and LFS then refuses to add its own. `mise run lfs:setup` sets the LFS filter for this clone and appends LFS's line to each of its four hooks (`pre-push`, `post-checkout`, `post-commit`, `post-merge`), so both tools run. It's safe to run again, for example if another tool rewrites a hook.
+
+You need the setup before you change an LFS file or push one. No gate needs the file's content, so a clone that holds only the pointer passes `check`. To get the real 108 MB file:
+
+```sh
+git lfs pull
+```
+
+If you had Git LFS installed before you cloned, the clone already downloaded it.
 
 For day-to-day work, run only what your change affects:
 
@@ -120,6 +132,34 @@ mise run test:cloud                         # cloud tests against the deployed d
 `MISE_ENV=dev` layers [infra/mise.dev.toml](infra/mise.dev.toml) on top: the dev state key, plus fnox's `aws-ps` profile, which reads secrets from the account's SSM Parameter Store. Applying by hand is for the runbook and for emergencies. Normally, changes reach AWS only through the `apply` workflow.
 
 The account runs under a $30/month budget. When actual spend reaches 100 %, the cost-guard Lambda attaches a deny-all policy to every project role. The only way back is the manual `MISE_ENV=dev mise run //infra:cost-guard:reset`.
+
+### The NFIP data
+
+The historical NFIP records come from one FEMA file, pinned by checksum. [DATA_SOURCES.md](DATA_SOURCES.md) has the citation, the terms and every copy. CI never downloads the file and never loads it: loading is a person's job, from a level 3 setup.
+
+First load, or after a change to the stack:
+
+```sh
+export AWS_PROFILE=<your dev account profile>   # nfip:* and the cloud test don't read infra/.env.dev.local
+aws sso login
+git lfs pull                                           # the real file, not the pointer
+MISE_ENV=dev mise run //infra:plan portfolio-analytics   # then read the plan
+MISE_ENV=dev mise run //infra:apply portfolio-analytics
+mise run nfip:load                                     # upload, rebuild the table, check its totals
+mise run //backend/portfolio-analytics/admin:test:cloud
+```
+
+`nfip:load` can be run again at any time. It drops and rebuilds the table, so queries fail for the minute it takes. If it reports that totals differ, don't use the table until a load passes.
+
+FEMA replaces its file about once a month, at the same URL. `mise run nfip:fetch` downloads it to `.data/` and fails if it isn't the pinned refresh. To move to the new one:
+
+```sh
+mise run nfip:fetch     # fails on the checksum, but keeps the new file in .data/
+mise run nfip:bump      # recomputes the pin and replaces the tracked file
+mise run nfip:sample    # rewrites the test sample from the tracked file
+```
+
+Then update [DATA_SOURCES.md](DATA_SOURCES.md), commit it all in one PR, and run `nfip:load`. `nfip:bump` needs `mise run lfs:setup` first, or Git would commit the raw file.
 
 ## Pipelines
 

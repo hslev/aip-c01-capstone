@@ -187,6 +187,24 @@ for name in $names; do
 done
 '''
 
+# The NFIP history (#116), run by hand from a developer's machine and never by
+# `check` or CI. When to run which: DEVS.md, "The NFIP data".
+[tasks."nfip:fetch"]
+description = "Download FEMA's current NFIP file to .data/; fails if it isn't the pinned refresh"
+run = "uv run --frozen --package portfolio-analytics-admin nfip fetch"
+
+[tasks."nfip:bump"]
+description = "Pin the downloaded NFIP refresh: recompute nfip_pin.json and replace the tracked file"
+run = "uv run --frozen --package portfolio-analytics-admin nfip bump"
+
+[tasks."nfip:sample"]
+description = "Rewrite the committed 1,000-row test sample from the tracked NFIP file"
+run = "uv run --frozen --package portfolio-analytics-admin nfip sample"
+
+[tasks."nfip:load"]
+description = "Upload the pinned NFIP file, rebuild its Athena table, check its totals (real AWS, SSO)"
+run = "uv run --frozen --package portfolio-analytics-admin nfip load"
+
 # CI-only gates (#26, #32): they need full history or the network, so they sit
 # outside `check` and prek. Runnable locally with the same command CI uses.
 [tasks."scan-secrets:history"]

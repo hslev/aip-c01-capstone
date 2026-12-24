@@ -1,20 +1,23 @@
 """Portfolio Analytics domain: pure value objects and rules, no I/O.
 
-Skeleton placeholder (#43): later epics replace it with real domain code.
+``Region`` is a skeleton placeholder (#43): later epics replace it.
 """
 
 from dataclasses import dataclass
 from typing import override
 
+from portfolio_analytics.domain.errors import (
+    Conflict,
+    InvalidInput,
+    NotFound,
+    PortfolioAnalyticsError,
+    Unavailable,
+    UpstreamError,
+    UpstreamFailed,
+)
+from portfolio_analytics.domain.loss_records import LossRecordTotals
+
 _STATE_CODE_LENGTH = 2
-
-
-class PortfolioAnalyticsError(Exception):
-    """Category root of Portfolio Analytics errors (ADR 0003); never raised bare."""
-
-
-class InvalidInput(PortfolioAnalyticsError, ValueError):
-    """Category: the caller sent something the context can't accept (API 422)."""
 
 
 @dataclass(kw_only=True)
@@ -41,4 +44,15 @@ class Region:
             raise NotAStateCodeError
 
 
-__all__ = ["InvalidInput", "NotAStateCodeError", "PortfolioAnalyticsError", "Region"]
+__all__ = [
+    "Conflict",
+    "InvalidInput",
+    "LossRecordTotals",
+    "NotAStateCodeError",
+    "NotFound",
+    "PortfolioAnalyticsError",
+    "Region",
+    "Unavailable",
+    "UpstreamError",
+    "UpstreamFailed",
+]

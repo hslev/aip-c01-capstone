@@ -1,3 +1,7 @@
-"""Portfolio Analytics adapters: implementations of application ports."""
+"""Portfolio Analytics adapters: the ports over real AWS services."""
 
-__all__: list[str] = []
+from portfolio_analytics.adapters.athena import AthenaQueries
+from portfolio_analytics.adapters.nfip_table import AthenaNfipLossRecords
+from portfolio_analytics.adapters.s3_snapshots import S3SnapshotArchive
+
+__all__ = ["AthenaNfipLossRecords", "AthenaQueries", "S3SnapshotArchive"]
