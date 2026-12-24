@@ -1,6 +1,8 @@
 """What a document says becomes a value the system can compare, or stays blank."""
 
+import math
 from decimal import Decimal
+from typing import Any
 
 import pytest
 from hypothesis import given
@@ -13,6 +15,8 @@ from claims_handling.domain import (
     FieldDefinition,
     FieldKey,
     FieldKind,
+    InvalidBoxError,
+    InvalidConfidenceError,
     Reading,
     normalise,
     read_fields,
@@ -144,3 +148,28 @@ def test_canonical_text_reads_as_itself(definition: FieldDefinition) -> None:
 def test_an_iso_date_that_does_not_exist_stays_unread() -> None:
     """The same rule as for a date as the form writes it."""
     assert _read("date_of_loss", "2026-02-30").normalised is None
+
+
+@pytest.mark.parametrize(
+    "off",
+    [{"page": 0}, {"left": -0.1}, {"top": 1.1}, {"width": 87.0}, {"height": math.nan}],
+)
+def test_a_box_lies_on_a_page(off: dict[str, Any]) -> None:
+    """The page's highlight is drawn from it, in fractions and never in pixels."""
+    place: dict[str, Any] = {
+        "page": 1,
+        "left": 0.1,
+        "top": 0.2,
+        "width": 0.3,
+        "height": 0.01,
+    }
+
+    with pytest.raises(InvalidBoxError, match="not on a page"):
+        Box(**(place | off))
+
+
+@pytest.mark.parametrize("confidence", ["-0.1", "1.01", "93", "NaN"])
+def test_a_confidence_is_between_none_and_all(confidence: str) -> None:
+    """A percentage would pass for a very sure field, and nobody would look at it."""
+    with pytest.raises(InvalidConfidenceError, match="between 0 and 1"):
+        Reading(raw="x", confidence=Decimal(confidence))

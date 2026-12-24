@@ -4,7 +4,7 @@ import re
 from dataclasses import dataclass
 from datetime import date
 from decimal import Decimal
-from typing import TYPE_CHECKING, Self
+from typing import TYPE_CHECKING, Self, override
 
 from claims_handling.domain.errors import InvalidInput
 from claims_handling.domain.field_definition import (
@@ -32,6 +32,24 @@ _NOT_WORD = re.compile(r"[^a-z0-9]+")
 _THREE_PLACES = Decimal("0.001")
 
 
+@dataclass(kw_only=True)
+class InvalidBoxError(InvalidInput):
+    """A place that no page has."""
+
+    @override
+    def __str__(self) -> str:
+        return "the box is not on a page"
+
+
+@dataclass(kw_only=True)
+class InvalidConfidenceError(InvalidInput):
+    """A confidence on another scale."""
+
+    @override
+    def __str__(self) -> str:
+        return "a confidence is between 0 and 1"
+
+
 @dataclass(frozen=True, slots=True, kw_only=True)
 class Box:
     """Where on the document a value was found, in fractions of the page (0 to 1)."""
@@ -43,6 +61,12 @@ class Box:
     width: float
     height: float
 
+    def __post_init__(self) -> None:
+        """Reject pixels, percentages and page 0."""
+        sides = (self.left, self.top, self.width, self.height)
+        if self.page < 1 or not all(0 <= side <= 1 for side in sides):
+            raise InvalidBoxError
+
 
 @dataclass(frozen=True, slots=True, kw_only=True)
 class Reading:
@@ -51,6 +75,13 @@ class Reading:
     raw: str
     confidence: Decimal | None
     boxes: tuple[Box, ...] = ()
+
+    def __post_init__(self) -> None:
+        """Reject a confidence that isn't a fraction."""
+        if self.confidence is None:
+            return
+        if not self.confidence.is_finite() or not 0 <= self.confidence <= 1:
+            raise InvalidConfidenceError
 
 
 @dataclass(frozen=True, slots=True, kw_only=True)

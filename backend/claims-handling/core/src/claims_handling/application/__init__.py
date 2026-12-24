@@ -12,6 +12,7 @@ from claims_handling.application.extract_fields import (
     FinishedExtraction,
     ReceivedUpload,
     ReceiveUpload,
+    RecordedExtraction,
     RecordExtraction,
     RecordFailedExtraction,
     StartedExtraction,
@@ -28,7 +29,6 @@ from claims_handling.application.list_claims import (
     ClaimPage,
     ClaimPageRequest,
     ListClaims,
-    MalformedCursorError,
 )
 from claims_handling.application.live_updates import (
     AnnounceState,
@@ -107,12 +107,15 @@ from claims_handling.application.submit_review import (
 )
 from claims_handling.application.sweep_test_claims import (
     NotATestUserError,
+    SweepRequest,
     SweepTestClaims,
+    SweptTestClaims,
 )
 
 # Re-exported: an entrypoint names these to call a use case or map its errors,
 # and it never imports the domain.
 from claims_handling.domain import (
+    ADJUSTER_ROLE,
     REQUIRED_FIELDS,
     AdjusterId,
     Claim,
@@ -138,9 +141,11 @@ from claims_handling.domain import (
     Upload,
     UploadId,
     UpstreamFailed,
+    failure_named,
 )
 
 __all__ = [
+    "ADJUSTER_ROLE",
     "REQUIRED_FIELDS",
     "AbandonedExtraction",
     "AdjusterId",
@@ -207,7 +212,6 @@ __all__ = [
     "InvalidInput",
     "LikelyDuplicate",
     "ListClaims",
-    "MalformedCursorError",
     "NewConnection",
     "NotATestUserError",
     "NotAcceptingUploadsError",
@@ -227,6 +231,7 @@ __all__ = [
     "ReceivedUpload",
     "RecordExtraction",
     "RecordFailedExtraction",
+    "RecordedExtraction",
     "RedactDocument",
     "RedactedCopies",
     "Redaction",
@@ -247,7 +252,9 @@ __all__ = [
     "StartedExtraction",
     "SubmitReview",
     "SubmittedReview",
+    "SweepRequest",
     "SweepTestClaims",
+    "SweptTestClaims",
     "Unavailable",
     "UnreadableResultsError",
     "Upload",
@@ -255,4 +262,5 @@ __all__ = [
     "UploadGrants",
     "UploadId",
     "UpstreamFailed",
+    "failure_named",
 ]

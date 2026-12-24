@@ -254,7 +254,8 @@ def _forget_changes(rule: str) -> None:
 def _announce(assignee: str) -> None:
     """Put the event on the bus as the pipeline's steps do."""
     events = EventBridgeClaimEvents(
-        client=connect_to_event_bus(region="us-east-1"), trace_header=lambda: None
+        client=connect_to_event_bus(boto3.session.Session(region_name="us-east-1")),
+        trace_header=lambda: None,
     )
     asyncio.run(
         events.publish(

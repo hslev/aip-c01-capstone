@@ -2,10 +2,12 @@
 
 import boto3
 import pytest
-from botocore.exceptions import ClientError, EndpointConnectionError
+from botocore.exceptions import EndpointConnectionError
 
 from claims_handling.adapters.cognito import CognitoStaffUsers
 from claims_handling.application import Unavailable, UpstreamFailed
+
+from .refusals import refusal
 
 
 @pytest.mark.usefixtures("moto")
@@ -40,22 +42,12 @@ class _FailingCognito:
         raise self._error
 
 
-def _refusal(code: str) -> ClientError:
-    return ClientError(
-        {
-            "Error": {"Code": code, "Message": "planted detail"},
-            "ResponseMetadata": {"HTTPStatusCode": 400},
-        },  # ty: ignore[invalid-argument-type] -- a real response has more metadata nobody reads (expires 2027-12-31)
-        "AdminGetUser",
-    )
-
-
 @pytest.mark.parametrize(
     ("error", "category"),
     [
-        (_refusal("TooManyRequestsException"), Unavailable),
+        (refusal("TooManyRequestsException"), Unavailable),
         (EndpointConnectionError(endpoint_url="cognito"), Unavailable),
-        (_refusal("ResourceNotFoundException"), UpstreamFailed),
+        (refusal("ResourceNotFoundException"), UpstreamFailed),
     ],
 )
 async def test_a_failure_is_not_an_unknown_user(

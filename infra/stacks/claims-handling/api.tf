@@ -45,15 +45,15 @@ data "aws_iam_policy_document" "api" {
     sid       = "GrantUploads"
     effect    = "Allow"
     actions   = ["s3:PutObject"]
-    resources = ["${aws_s3_bucket.intake.arn}/claims/*"]
+    resources = [local.intake_objects.uploads]
   }
 
-  # The same goes for the link to a Claim's document.
+  # The same goes for the link to a Claim's document, which always names a version.
   statement {
     sid       = "LinkToDocuments"
     effect    = "Allow"
-    actions   = ["s3:GetObject"]
-    resources = ["${aws_s3_bucket.intake.arn}/claims/*"]
+    actions   = ["s3:GetObjectVersion"]
+    resources = [local.intake_objects.uploads]
   }
 
   # A submitted Review ends the run that waited for it, and so does another document,

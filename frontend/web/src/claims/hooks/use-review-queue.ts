@@ -30,19 +30,29 @@ export function reviewQueue(
   };
 }
 
-// j and k go to the next and the previous Claim, Escape back to the list. `onLeave` is
-// null on the list itself.
+// j and k go to the next and the previous Claim, Escape back to the list. `areOn` is
+// about the two letters only. `onLeave` is null on the list itself.
 export function useReviewKeys(
   { next, previous }: ReviewQueue,
-  { onOpen, onLeave }: { onOpen: (id: ClaimId | undefined) => void; onLeave: (() => void) | null },
+  {
+    areOn,
+    onOpen,
+    onLeave,
+  }: {
+    areOn: boolean;
+    onOpen: (id: ClaimId | undefined) => void;
+    onLeave: (() => void) | null;
+  },
 ): void {
   useKeys({
-    j: () => {
-      onOpen(next);
-    },
-    k: () => {
-      onOpen(previous);
-    },
+    ...(areOn && {
+      j: () => {
+        onOpen(next);
+      },
+      k: () => {
+        onOpen(previous);
+      },
+    }),
     ...(onLeave !== null && { Escape: onLeave }),
   });
 }

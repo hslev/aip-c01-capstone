@@ -50,12 +50,21 @@ const SECOND_UPLOAD_ID = "0197a3b0-0000-7000-8000-000000000003";
 
 type LikelyDuplicate = { readonly claim_number: string; readonly opener: string };
 
-const EXTRACTED_CLAIM = {
+// What the list and every answer about the Claim say of it.
+const OPENED_CLAIM = {
   claim_id: CLAIM_ID,
   claim_number: "CLM-2026-000001",
+  state: "opened",
+  opened_by: "form",
+  opened_at: "2026-05-01T09:00:00Z",
+  policyholder_name: null,
+  likely_duplicate: null,
+};
+
+const EXTRACTED_CLAIM = {
+  ...OPENED_CLAIM,
   state: "awaiting_review",
   opened_by: "upload",
-  opened_at: "2026-05-01T09:00:00Z",
   policyholder_name: "Pat Holder",
   fields: [
     {
@@ -82,7 +91,6 @@ const EXTRACTED_CLAIM = {
   redaction_failed: false,
   document: { url: DOCUMENT_URL, expires_at: "2026-05-01T09:15:00Z" },
   upload_id: UPLOAD_GRANT.upload_id,
-  likely_duplicate: null,
 };
 
 // The bucket, and the permission to send another document. Sending one fills the Claim.
@@ -131,15 +139,12 @@ async function serveClaim(
     seen.requests.push(route.request());
     seen.reviews.push(route.request().postDataJSON());
     currentClaim.json = { ...EXTRACTED_CLAIM, state: "reviewed" };
-    const { claim_id, claim_number, opened_by, opened_at, policyholder_name } = EXTRACTED_CLAIM;
     return route.fulfill({
       headers: ALLOW_PAGE,
       json: {
-        claim_id,
-        claim_number,
-        opened_by,
-        opened_at,
-        policyholder_name,
+        ...OPENED_CLAIM,
+        opened_by: "upload",
+        policyholder_name: "Pat Holder",
         state: "reviewed",
       },
     });
@@ -203,14 +208,7 @@ export async function serveFakeClaims(
       return route.fulfill({ headers: ALLOW_PAGE, json: { claims, next_cursor: null } });
     }
     const isUpload = request.postData()?.includes('"upload"') ?? false;
-    const opened = {
-      claim_id: CLAIM_ID,
-      claim_number: "CLM-2026-000001",
-      state: "opened",
-      opened_by: isUpload ? "upload" : "form",
-      opened_at: "2026-05-01T09:00:00Z",
-      policyholder_name: null,
-    };
+    const opened = { ...OPENED_CLAIM, opened_by: isUpload ? "upload" : "form" };
     claims.unshift(opened);
     return route.fulfill({
       status: 201,

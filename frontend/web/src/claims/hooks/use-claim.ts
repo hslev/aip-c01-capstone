@@ -11,7 +11,6 @@ export type {
   ClaimWarning,
   ExtractionFailure,
   FieldKey,
-  LikelyDuplicate,
   ReviewedField,
 } from "../api/claims-api";
 

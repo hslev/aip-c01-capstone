@@ -54,7 +54,9 @@ def comprehend(
 @pytest.fixture
 def detector(comprehend: FakeService) -> ComprehendPiiDetector:  # noqa: ARG001 -- the client reads its address when it is built (expires 2027-12-31)
     """The adapter under test."""
-    return ComprehendPiiDetector(client=connect_to_comprehend(region="us-east-1"))
+    return ComprehendPiiDetector(
+        client=connect_to_comprehend(boto3.session.Session(region_name="us-east-1"))
+    )
 
 
 def _entity(kind: str, start: int, end: int) -> dict[str, Any]:
@@ -160,7 +162,10 @@ async def test_a_redacted_copy_is_stored_under_its_uploads_own_key(moto: str) ->
     s3 = boto3.session.Session().client("s3")
     s3.create_bucket(Bucket="intake")
     upload = Upload(claim_id=ClaimId(uuid.uuid7()), id=UploadId(uuid.uuid7()))
-    copies = S3RedactedCopies(client=connect_to_s3(region="us-east-1"), bucket="intake")
+    copies = S3RedactedCopies(
+        client=connect_to_s3(boto3.session.Session(region_name="us-east-1")),
+        bucket="intake",
+    )
 
     key = await copies.store(upload, "Señora [NAME]")
 
@@ -173,7 +178,10 @@ async def test_a_redacted_copy_is_stored_under_its_uploads_own_key(moto: str) ->
 async def test_a_copy_that_cannot_be_stored_is_a_failure(moto: str) -> None:  # noqa: ARG001 -- points boto3 at moto (expires 2027-12-31)
     """A missing bucket or right won't come back by itself."""
     upload = Upload(claim_id=ClaimId(uuid.uuid7()), id=UploadId(uuid.uuid7()))
-    copies = S3RedactedCopies(client=connect_to_s3(region="us-east-1"), bucket="gone")
+    copies = S3RedactedCopies(
+        client=connect_to_s3(boto3.session.Session(region_name="us-east-1")),
+        bucket="gone",
+    )
 
     with pytest.raises(DocumentsFailedError):
         await copies.store(upload, "[NAME]")

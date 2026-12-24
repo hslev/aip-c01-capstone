@@ -22,6 +22,7 @@ if TYPE_CHECKING:
     from collections.abc import Mapping
 
     from claims_handling.application import Claims
+    from claims_handling.domain import ExtractionFailure
 
 # A credential: whoever has it can end the run.
 TASK_TOKEN = "planted-task-token"  # noqa: S105 -- of no run at all (expires 2027-12-31)
@@ -50,13 +51,13 @@ def let_extraction_finish(
 
 
 def let_extraction_fail(
-    claims: Claims, opened: Mapping[str, Any], *, error: str
+    claims: Claims, opened: Mapping[str, Any], *, failure: ExtractionFailure
 ) -> None:
     """Record that nobody could read it."""
     _record(
         claims,
         FailedExtraction(
-            upload=_upload_of(opened), error=error, failed_at=datetime.now(UTC)
+            upload=_upload_of(opened), failure=failure, failed_at=datetime.now(UTC)
         ),
     )
 

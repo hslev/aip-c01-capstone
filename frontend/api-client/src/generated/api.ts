@@ -148,6 +148,7 @@ export const ClaimSummary = zod
   .object({
     claim_id: zod.uuid(),
     claim_number: zod.string(),
+    likely_duplicate: zod.union([LikelyDuplicate, zod.null()]),
     opened_at: zod.iso.datetime({ offset: true }),
     opened_by: zod.enum(["form", "upload"]),
     policyholder_name: zod.union([zod.string(), zod.null()]),
@@ -300,6 +301,7 @@ export const OpenedClaim = zod
   .object({
     claim_id: zod.uuid(),
     claim_number: zod.string(),
+    likely_duplicate: zod.union([LikelyDuplicate, zod.null()]),
     opened_at: zod.iso.datetime({ offset: true }),
     opened_by: zod.enum(["form", "upload"]),
     policyholder_name: zod.union([zod.string(), zod.null()]),

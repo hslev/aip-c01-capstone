@@ -1,18 +1,30 @@
 """How every Claims Handling Lambda reaches the database."""
 
 import asyncio
+from dataclasses import dataclass
+from typing import TYPE_CHECKING
 
-import boto3
 from botocore.config import Config
 
 from capstone_platform.data_api import DataApi
 
+if TYPE_CHECKING:
+    from boto3.session import Session
+
+
+@dataclass(frozen=True, slots=True, kw_only=True)
+class DatabaseAddress:
+    """Which database, and the secret with its user's password."""
+
+    cluster_arn: str
+    secret_arn: str
+    name: str
+
 
 def connect(
+    session: Session,
+    address: DatabaseAddress,
     *,
-    cluster_arn: str,
-    secret_arn: str,
-    database: str,
     concurrency: int,
     read_timeout_s: int = 10,
 ) -> DataApi:
@@ -31,9 +43,9 @@ def connect(
         retries={"mode": "standard", "total_max_attempts": 1},
     )
     return DataApi(
-        client=boto3.session.Session().client("rds-data", config=config),
-        cluster_arn=cluster_arn,
-        secret_arn=secret_arn,
-        database=database,
+        client=session.client("rds-data", config=config),
+        cluster_arn=address.cluster_arn,
+        secret_arn=address.secret_arn,
+        database=address.name,
         limit=asyncio.Semaphore(concurrency),
     )

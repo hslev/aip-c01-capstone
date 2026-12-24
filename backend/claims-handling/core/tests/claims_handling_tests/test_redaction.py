@@ -4,7 +4,7 @@ import pytest
 from hypothesis import given
 from hypothesis import strategies as st
 
-from claims_handling.domain import PiiSpan, RedactedText, mask_pii
+from claims_handling.domain import InvalidPiiSpanError, PiiSpan, RedactedText, mask_pii
 
 
 def _span(text: str, value: str, kind: str) -> PiiSpan:
@@ -161,3 +161,10 @@ def test_nothing_of_any_value_is_left(data: st.DataObject, text: str) -> None:
 
     assert redacted.text.replace("[X]", "") == kept
     assert redacted.text.count("[X]") == sum(redacted.counts.values())
+
+
+@pytest.mark.parametrize(("start", "end"), [(-1, 2), (3, 3), (5, 4)])
+def test_a_span_covers_at_least_one_character(start: int, end: int) -> None:
+    """Masking with any other one would repeat text, or hide nothing."""
+    with pytest.raises(InvalidPiiSpanError, match=f"{start} to {end}"):
+        PiiSpan(kind="NAME", start=start, end=end)

@@ -1,6 +1,6 @@
 import type { PageArea, Pdf } from "@/shared/pdf";
 
-import type { ClaimField, FieldKey, PageBox } from "./claims-api";
+import type { ClaimField, FieldKey } from "./claims-api";
 
 const FIRST_LINE = 0.06;
 const LINE_HEIGHT = 0.04;
@@ -10,7 +10,7 @@ const PAGE = { width: 1224, height: 1584 } as const;
 const BASELINE = 0.8;
 
 // Where the made-up document says the field in this place of the form.
-export function boxOnLine(line: number): PageBox {
+export function boxOnLine(line: number): PageArea {
   return { ...VALUE_BOX, top: FIRST_LINE + line * LINE_HEIGHT };
 }
 

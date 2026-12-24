@@ -107,6 +107,21 @@ class NotAwaitingReviewError(Conflict):
         return f"Claim {self.claim_id} isn't {ClaimState.AWAITING_REVIEW}"
 
 
+@dataclass(kw_only=True)
+class UnacknowledgedDuplicateError(InvalidInput):
+    """A Review that doesn't say its Likely Duplicate was checked."""
+
+    claim_id: ClaimId
+
+    @override
+    def __str__(self) -> str:
+        return f"the Likely Duplicate of Claim {self.claim_id} isn't checked yet"
+
+    @override
+    def field_problems(self) -> tuple[FieldProblem, ...]:
+        return (FieldProblem(field="duplicate_acknowledged", code="required"),)
+
+
 def review_fields(
     values: Iterable[FieldValue], decisions: Iterable[FieldDecision]
 ) -> tuple[ReviewedField, ...]:

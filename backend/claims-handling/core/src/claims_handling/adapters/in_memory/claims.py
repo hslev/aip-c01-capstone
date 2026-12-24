@@ -1,11 +1,7 @@
-"""The ports in memory, for tests of use cases and of entrypoints.
-
-They live here, not among the tests, because every deployable's tests need them. One
-contract suite holds each to the same behaviour as the real adapter.
-"""
+"""The store of Claims in memory."""
 
 from dataclasses import replace
-from datetime import date, timedelta
+from datetime import date
 from typing import TYPE_CHECKING
 
 from claims_handling.application import (
@@ -13,8 +9,6 @@ from claims_handling.application import (
     ClaimAlreadyOpenedError,
     ClaimNotFoundError,
     ClaimsUnavailableError,
-    DocumentLink,
-    ReviewSignalFailedError,
 )
 from claims_handling.domain import (
     FORM_ORDER,
@@ -30,10 +24,9 @@ from claims_handling.domain import (
 )
 
 if TYPE_CHECKING:
-    from collections.abc import Collection, Iterable, Mapping
+    from collections.abc import Iterable
     from datetime import datetime
 
-    from claims_handling.application import ClaimStateChanged, ConnectionId
     from claims_handling.domain import (
         AdjusterId,
         Claim,
@@ -45,13 +38,12 @@ if TYPE_CHECKING:
         Replacement,
         Review,
         ReviewedField,
-        Upload,
         UploadId,
     )
 
-
 # Policy number and date of loss: what a Likely Duplicate is found by.
 type _Loss = tuple[str | None, date | None]
+
 
 _REPLACEABLE = frozenset({ClaimState.OPENED, ClaimState.AWAITING_REVIEW})
 
@@ -66,16 +58,18 @@ def _loss_in(values: Iterable[FieldValue]) -> _Loss:
 
 
 class InMemoryClaims:
-    """Implements ``Claims``, with the two ways a database fails its caller.
+    """Implements ``Claims``, with the ways a database fails its caller.
 
     ``unavailable`` makes every call fail with it. ``lose_next_answer`` stores the
     next Claim but fails all the same, as when a commit's answer never arrives.
+    ``keeps_task_tokens`` fails only when one has to be forgotten.
     """
 
     def __init__(self, *, unavailable: Exception | None = None) -> None:
         """Start without Claims."""
         self.unavailable = unavailable
         self.lose_next_answer = False
+        self.keeps_task_tokens = False
         self._claims: dict[ClaimId, Claim] = {}
         self._opened_by: dict[OpeningKey, ClaimId] = {}
         self._last_number: dict[int, int] = {}
@@ -96,7 +90,7 @@ class InMemoryClaims:
         self._check_available()
         key = new_claim.opening.key
         if key in self._opened_by:
-            return self._claims[self._opened_by[key]]
+            return self._with_duplicate(self._claims[self._opened_by[key]])
         if new_claim.id in self._claims:
             raise ClaimAlreadyOpenedError(claim_id=new_claim.id)
         year = new_claim.opening.opened_at.year
@@ -123,13 +117,13 @@ class InMemoryClaims:
         if self.lose_next_answer:
             self.lose_next_answer = False
             raise ClaimsUnavailableError(dependency="memory")
-        return claim
+        return self._with_duplicate(claim)
 
     async def get(self, claim_id: ClaimId) -> Claim:
         """The Claim, whoever it is assigned to."""
         self._check_available()
         try:
-            return self._claims[claim_id]
+            return self._with_duplicate(self._claims[claim_id])
         except KeyError:
             raise ClaimNotFoundError(claim_id=claim_id) from None
 
@@ -139,7 +133,7 @@ class InMemoryClaims:
         """An Adjuster's Claims by descending id."""
         self._check_available()
         theirs = [
-            claim
+            self._with_duplicate(claim)
             for claim in self._claims.values()
             if claim.assignee == adjuster and (before is None or claim.id < before)
         ]
@@ -167,7 +161,9 @@ class InMemoryClaims:
             return False
         if upload.id not in self._received_by and claim.state is ClaimState.OPENED:
             self._received_by[upload.id] = receipt.execution_arn
-            self._claims[claim.id] = replace(claim, state=ClaimState.EXTRACTING)
+            self._claims[claim.id] = replace(
+                claim, state=ClaimState.EXTRACTING, document_version=receipt.version_id
+            )
         return self._received_by.get(upload.id) == receipt.execution_arn
 
     async def record(
@@ -199,8 +195,9 @@ class InMemoryClaims:
             claim,
             state=ClaimState.OPENED,
             current_upload_id=upload.id,
+            document_version=None,
             policyholder_name=None,
-            extraction_error=None,
+            extraction_failure=None,
             has_redaction_failed=False,
         )
         self._losses[claim.id] = _loss_in(self._entered[claim.id])
@@ -209,16 +206,17 @@ class InMemoryClaims:
             self._awaited_run(old) for old in superseded if old in self._task_tokens
         )
 
-    async def likely_duplicate(self, claim_id: ClaimId) -> LikelyDuplicate | None:
-        """Follow the Claim's pointer."""
-        self._check_available()
-        if (other_id := self._duplicate_of.get(claim_id)) is None:
-            return None
+    def _with_duplicate(self, claim: Claim) -> Claim:
+        if (other_id := self._duplicate_of.get(claim.id)) is None:
+            return claim
         other = self._claims[other_id]
-        return LikelyDuplicate(
-            number=other.number,
-            opened_by=self._names[other.assignee],
-            acknowledged_at=self._acknowledged_at.get(claim_id),
+        return replace(
+            claim,
+            likely_duplicate=LikelyDuplicate(
+                number=other.number,
+                opened_by=self._names[other.assignee],
+                acknowledged_at=self._acknowledged_at.get(claim.id),
+            ),
         )
 
     def _look_for_duplicate(self, claim_id: ClaimId, *losses: _Loss) -> None:
@@ -226,7 +224,9 @@ class InMemoryClaims:
         matches = [
             other
             for other in self._claims.values()
-            if other.id != claim_id and self._losses[other.id] in known
+            if other.id != claim_id
+            and self._losses[other.id] in known
+            and self._duplicate_of.get(other.id) != claim_id
         ]
         self._duplicate_of.pop(claim_id, None)
         if matches:
@@ -245,7 +245,7 @@ class InMemoryClaims:
         claim = replace(claim, state=ClaimState.AWAITING_REVIEW)
         if isinstance(outcome, FailedExtraction):
             self._waiting_since[outcome.upload.id] = outcome.failed_at
-            return replace(claim, extraction_error=outcome.error)
+            return replace(claim, extraction_failure=outcome.failure)
         values = tuple(
             FieldValue(
                 key=field.key,
@@ -299,6 +299,8 @@ class InMemoryClaims:
     async def forget_task_token(self, claim_id: ClaimId, *, task_token: str) -> None:
         """Drop it, unless another one took its place."""
         self._check_available()
+        if self.keeps_task_tokens:
+            raise ClaimsUnavailableError(dependency="memory")
         for upload_id in self._uploads.get(claim_id, ()):
             if self._task_tokens.get(upload_id) == task_token:
                 del self._task_tokens[upload_id]
@@ -325,13 +327,19 @@ class InMemoryClaims:
             )
         )
 
-    async def waiting_runs(self, claim_id: ClaimId) -> tuple[str, ...]:
-        """Who received each upload whose token is still here."""
+    async def unfinished_runs(self, claim_id: ClaimId) -> tuple[str, ...]:
+        """Who reads the current upload, or received one whose token is still here."""
         self._check_available()
+        claim = self._claims.get(claim_id)
+        reading = (
+            claim.current_upload_id
+            if claim is not None and claim.state is ClaimState.EXTRACTING
+            else None
+        )
         return tuple(
             self._received_by[upload_id]
             for upload_id in self._uploads.get(claim_id, ())
-            if upload_id in self._task_tokens
+            if upload_id in self._task_tokens or upload_id == reading
         )
 
     async def remove(
@@ -361,164 +369,3 @@ class InMemoryClaims:
     def _check_available(self) -> None:
         if self.unavailable is not None:
             raise self.unavailable
-
-
-class InMemoryReviewSignals:
-    """Implements ``ReviewSignals`` for runs that wait with the tokens it is given."""
-
-    def __init__(self, *, failure: Exception | None = None) -> None:
-        """Fail every signal with ``failure``, if there is one."""
-        self.failure = failure
-        self.sent: list[tuple[ClaimId, str]] = []
-        self.superseded_runs: list[tuple[ClaimId, str]] = []
-
-    async def reviewed(self, claim_id: ClaimId, *, task_token: str) -> None:
-        """Remember who was told; a token works once."""
-        self._use(task_token)
-        self.sent.append((claim_id, task_token))
-
-    async def superseded(self, claim_id: ClaimId, *, task_token: str) -> None:
-        """Remember whose run ended; a token works once."""
-        self._use(task_token)
-        self.superseded_runs.append((claim_id, task_token))
-
-    def _use(self, task_token: str) -> None:
-        if self.failure is not None:
-            raise self.failure
-        if any(used == task_token for _, used in self.sent + self.superseded_runs):
-            raise ReviewSignalFailedError(dependency="memory")
-
-
-class InMemoryPipelineRuns:
-    """Implements ``PipelineRuns`` and shows which were stopped."""
-
-    def __init__(self) -> None:
-        """Stop whatever is asked, until a test sets ``failure``."""
-        self.failure: Exception | None = None
-        self.stopped: list[str] = []
-
-    async def stop(self, execution_arn: str) -> None:
-        """Remember it."""
-        if self.failure is not None:
-            raise self.failure
-        self.stopped.append(execution_arn)
-
-
-class InMemoryMetrics:
-    """Implements ``IngestMetrics`` and ``SocketMetrics``; shows what was counted."""
-
-    def __init__(self) -> None:
-        """Start at nothing."""
-        self.failed_extractions = 0
-        self.failed_redactions = 0
-        self.failed_signals = 0
-        self.failed_sends = 0
-        self.superseded_runs = 0
-        self.review_waits: list[timedelta] = []
-
-    def extraction_failed(self) -> None:
-        """Count it."""
-        self.failed_extractions += 1
-
-    def review_waited(self, wait: timedelta) -> None:
-        """Keep it."""
-        self.review_waits.append(wait)
-
-    def review_signal_failed(self) -> None:
-        """Count it."""
-        self.failed_signals += 1
-
-    def send_failed(self) -> None:
-        """Count it."""
-        self.failed_sends += 1
-
-    def run_superseded(self) -> None:
-        """Count it."""
-        self.superseded_runs += 1
-
-    def redaction_failed(self) -> None:
-        """Count it."""
-        self.failed_redactions += 1
-
-
-class InMemoryDocumentLinks:
-    """Implements ``DocumentLinks`` with addresses nobody can open."""
-
-    async def link(self, upload: Upload, *, now: datetime) -> DocumentLink:
-        """Name the upload in the address."""
-        return DocumentLink(
-            url=f"https://intake.invalid/{upload.key}",
-            expires_at=now + timedelta(minutes=5),
-        )
-
-
-class InMemoryClaimEvents:
-    """Implements ``ClaimEvents`` for nobody but the test."""
-
-    def __init__(self, *, failure: Exception | None = None) -> None:
-        """Fail every event with ``failure``, if there is one."""
-        self.failure = failure
-        self.published: list[ClaimStateChanged] = []
-
-    async def publish(self, event: ClaimStateChanged) -> None:
-        """Remember it."""
-        if self.failure is not None:
-            raise self.failure
-        self.published.append(event)
-
-
-class InMemoryConnections:
-    """Implements ``Connections``; ``expiries`` shows when each is forgotten."""
-
-    def __init__(self, *, failure: Exception | None = None) -> None:
-        """Start without any; fail every call with ``failure``, if there is one."""
-        self.failure = failure
-        self.expiries: dict[ConnectionId, datetime] = {}
-        self._adjusters: dict[ConnectionId, AdjusterId] = {}
-
-    async def add(
-        self, connection: ConnectionId, *, adjuster: AdjusterId, expires_at: datetime
-    ) -> None:
-        """Remember it."""
-        self._check_available()
-        self._adjusters[connection] = adjuster
-        self.expiries[connection] = expires_at
-
-    async def remove(self, connection: ConnectionId) -> None:
-        """Forget it."""
-        self._check_available()
-        self._adjusters.pop(connection, None)
-        self.expiries.pop(connection, None)
-
-    async def of(self, adjuster: AdjusterId) -> tuple[ConnectionId, ...]:
-        """In the order they were added."""
-        self._check_available()
-        return tuple(c for c, whose in self._adjusters.items() if whose == adjuster)
-
-    def _check_available(self) -> None:
-        if self.failure is not None:
-            raise self.failure
-
-
-class InMemorySockets:
-    """Implements ``Sockets``: those in ``gone`` were closed, ``failures`` break."""
-
-    def __init__(
-        self,
-        *,
-        gone: Collection[ConnectionId] = (),
-        failures: Mapping[ConnectionId, Exception] | None = None,
-    ) -> None:
-        """Everyone else gets their message."""
-        self._gone = gone
-        self._failures = failures or {}
-        self.sent: list[tuple[ConnectionId, ClaimStateChanged]] = []
-
-    async def send(self, connection: ConnectionId, event: ClaimStateChanged) -> bool:
-        """Remember who was told what."""
-        if connection in self._failures:
-            raise self._failures[connection]
-        if connection in self._gone:
-            return False
-        self.sent.append((connection, event))
-        return True

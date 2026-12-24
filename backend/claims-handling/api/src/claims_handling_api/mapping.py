@@ -122,12 +122,6 @@ def to_detail(known: KnownClaim) -> ClaimDetail:
         if known.document is None
         else DocumentLink(url=known.document.url, expires_at=known.document.expires_at),
         upload_id=known.claim.current_upload_id,
-        likely_duplicate=None
-        if known.likely_duplicate is None
-        else LikelyDuplicate(
-            claim_number=str(known.likely_duplicate.number),
-            opener=known.likely_duplicate.opened_by,
-        ),
     )
 
 
@@ -160,4 +154,10 @@ def summary_of(claim: Claim) -> ClaimSummary:
         opened_by=claim.opened_via.value,
         opened_at=claim.opened_at,
         policyholder_name=claim.policyholder_name,
+        likely_duplicate=None
+        if claim.likely_duplicate is None
+        else LikelyDuplicate(
+            claim_number=str(claim.likely_duplicate.number),
+            opener=claim.likely_duplicate.opened_by,
+        ),
     )

@@ -13,10 +13,8 @@ from claims_handling.adapters import (
     InMemoryReviewSignals,
 )
 from claims_handling.application import (
-    ClaimId,
     ClaimNotFoundError,
     ClaimRequest,
-    ClaimsUnavailableError,
     GetClaimDetail,
     ReviewSignalFailedError,
     ReviewSubmission,
@@ -66,7 +64,9 @@ class _System:
         self.metrics = InMemoryMetrics()
         self.clock = FixedClock(LATER)
 
-    async def awaiting_review(self, outcome: str | None = None, **raw: str) -> Claim:
+    async def awaiting_review(
+        self, outcome: ExtractionFailure | None = None, **raw: str
+    ) -> Claim:
         """A Claim whose document says ``raw``, or failed with ``outcome``."""
         claim = await self.claims.open(new_claim_by_upload())
         upload = upload_of(claim)
@@ -74,7 +74,7 @@ class _System:
         recorded: Extraction | FailedExtraction = (
             extraction(upload, **raw)
             if outcome is None
-            else failed_extraction(upload, error=outcome)
+            else failed_extraction(upload, failure=outcome)
         )
         await self.claims.record(recorded, task_token=token("t"))
         return claim
@@ -148,16 +148,10 @@ async def test_a_review_stands_when_its_run_cannot_be_told(system: _System) -> N
     assert system.claims.waits_for_signal(claim.id)
 
 
-async def test_a_used_token_that_stays_is_no_failure(
-    system: _System, monkeypatch: pytest.MonkeyPatch
-) -> None:
+async def test_a_used_token_that_stays_is_no_failure(system: _System) -> None:
     """Everything the Adjuster asked for has happened by then."""
     claim = await system.awaiting_review()
-
-    async def fail(_claim_id: ClaimId, *, task_token: str) -> None:  # noqa: ARG001 -- the port's signature (expires 2027-12-31)
-        raise ClaimsUnavailableError(dependency="memory")
-
-    monkeypatch.setattr(system.claims, "forget_task_token", fail)
+    system.claims.keeps_task_tokens = True
 
     submitted = await system.submit(_submission(claim))
 
@@ -183,7 +177,7 @@ async def test_a_likely_duplicate_has_to_be_checked_first(system: _System) -> No
     claim = await system.awaiting_review(
         policy_number="FL12345678", date_of_loss="04/30/2026"
     )
-    found = (await system.detail(claim)).likely_duplicate
+    found = (await system.claims.get(claim.id)).likely_duplicate
     assert found is not None
     assert (found.number, found.opened_by) == (other.number, "Dana Reyes")
 
@@ -196,7 +190,7 @@ async def test_a_likely_duplicate_has_to_be_checked_first(system: _System) -> No
     assert str(claim.id) in str(caught.value)
     assert (await system.claims.get(claim.id)).state is ClaimState.AWAITING_REVIEW
     await system.submit(replace(_submission(claim), is_duplicate_acknowledged=True))
-    checked = (await system.detail(claim)).likely_duplicate
+    checked = (await system.claims.get(claim.id)).likely_duplicate
     assert checked is not None
     assert checked.acknowledged_at == LATER
 
@@ -280,7 +274,9 @@ async def test_the_detail_shows_what_a_review_needs(system: _System) -> None:
 
     assert [w.check for w in detail.warnings] == [CrossCheck.NET_AMOUNT_MISMATCH]
     assert detail.document is not None
-    assert detail.document.url.endswith(upload_of(claim).key)
+    assert detail.document.url.endswith(
+        f"{upload_of(claim).key}?versionId={receipt(upload_of(claim)).version_id}"
+    )
     assert detail.document.expires_at == LATER + timedelta(minutes=5)
     assert (detail.reviewed, detail.failure) == ((), None)
     await system.submit(_submission(claim))
@@ -294,19 +290,8 @@ async def test_a_document_that_has_not_arrived_has_no_link(system: _System) -> N
     assert (await system.detail(claim)).document is None
 
 
-@pytest.mark.parametrize(
-    ("error", "reason"),
-    [
-        ("NotAPdfError", ExtractionFailure.NOT_A_PDF),
-        ("TooManyPagesError", ExtractionFailure.TOO_MANY_PAGES),
-        ("NotAProofOfLossError", ExtractionFailure.NOT_A_PROOF_OF_LOSS),
-        ("States.Timeout", ExtractionFailure.FAILED),
-    ],
-)
-async def test_a_failed_extraction_says_why_in_the_adjusters_terms(
-    system: _System, error: str, reason: ExtractionFailure
-) -> None:
-    """Three of them can be put right with another file."""
-    claim = await system.awaiting_review(error)
+async def test_a_failed_extraction_says_why(system: _System) -> None:
+    """The Adjuster can put most of them right with another file."""
+    claim = await system.awaiting_review(ExtractionFailure.TOO_MANY_PAGES)
 
-    assert (await system.detail(claim)).failure is reason
+    assert (await system.detail(claim)).failure is ExtractionFailure.TOO_MANY_PAGES

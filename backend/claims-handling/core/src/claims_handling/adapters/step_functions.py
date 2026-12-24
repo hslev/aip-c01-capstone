@@ -2,13 +2,13 @@
 
 import asyncio
 import json
+from functools import partial
 from typing import TYPE_CHECKING
 
-import boto3
 from botocore.config import Config
-from botocore.exceptions import BotoCoreError, ClientError
+from botocore.exceptions import ClientError
 
-from claims_handling.adapters.aws_errors import is_transient
+from claims_handling.adapters.aws_errors import code_of, translated
 from claims_handling.application import (
     PipelineRunsFailedError,
     PipelineRunsUnavailableError,
@@ -19,21 +19,33 @@ from claims_handling.application import (
 if TYPE_CHECKING:
     from collections.abc import Callable
 
+    from boto3.session import Session
     from types_boto3_stepfunctions import SFNClient
 
     from claims_handling.domain import ClaimId
 
 _DEPENDENCY = "step-functions"
+_signal_translated = partial(
+    translated,
+    _DEPENDENCY,
+    unavailable=ReviewSignalUnavailableError,
+    failed=ReviewSignalFailedError,
+)
+_run_translated = partial(
+    translated,
+    _DEPENDENCY,
+    unavailable=PipelineRunsUnavailableError,
+    failed=PipelineRunsFailedError,
+)
 
 # The state machine ends a run that fails with it as a success.
 SUPERSEDED_ERROR = "Conflict"
 
 
-def connect_to_step_functions(*, region: str) -> SFNClient:
+def connect_to_step_functions(session: Session) -> SFNClient:
     """Build the one Step Functions client of a cold start."""
-    return boto3.session.Session().client(
+    return session.client(
         "stepfunctions",
-        region_name=region,
         config=Config(
             connect_timeout=1,
             read_timeout=3,
@@ -76,28 +88,18 @@ class StepFunctionsPipelineRuns:
 
     async def stop(self, execution_arn: str) -> None:
         """Abort it, which counts as neither failed nor timed out in the alarms."""
-        try:
-            await asyncio.to_thread(
-                self._client.stop_execution,
-                executionArn=execution_arn,
-                error="ClaimRemoved",
-            )
-        except ClientError as error:
-            if error.response["Error"].get("Code") == "ExecutionDoesNotExist":
-                return
-            if is_transient(error):
-                raise PipelineRunsUnavailableError(dependency=_DEPENDENCY) from error
-            raise PipelineRunsFailedError(dependency=_DEPENDENCY) from error
-        except BotoCoreError as error:
-            raise PipelineRunsUnavailableError(dependency=_DEPENDENCY) from error
+        with _run_translated():
+            try:
+                await asyncio.to_thread(
+                    self._client.stop_execution,
+                    executionArn=execution_arn,
+                    error="ClaimRemoved",
+                )
+            except ClientError as error:
+                if code_of(error) != "ExecutionDoesNotExist":
+                    raise
 
 
 async def _send(call: Callable[..., object], **request: str) -> None:
-    try:
+    with _signal_translated():
         await asyncio.to_thread(call, **request)
-    except ClientError as error:
-        if is_transient(error):
-            raise ReviewSignalUnavailableError(dependency=_DEPENDENCY) from error
-        raise ReviewSignalFailedError(dependency=_DEPENDENCY) from error
-    except BotoCoreError as error:
-        raise ReviewSignalUnavailableError(dependency=_DEPENDENCY) from error

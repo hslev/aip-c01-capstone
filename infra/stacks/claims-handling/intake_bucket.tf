@@ -40,7 +40,9 @@ resource "aws_s3_bucket_server_side_encryption_configuration" "intake" {
   }
 }
 
-# A pipeline run reads the version its event named, also after a second upload.
+# A pipeline run checks the version its event named, and the review shows that one, also
+# after a second upload to the key. Bedrock Data Automation can only be given the key, so
+# a run whose version isn't the newest any more never starts it.
 resource "aws_s3_bucket_versioning" "intake" {
   bucket = aws_s3_bucket.intake.id
 
@@ -52,18 +54,8 @@ resource "aws_s3_bucket_versioning" "intake" {
 resource "aws_s3_bucket_lifecycle_configuration" "intake" {
   bucket = aws_s3_bucket.intake.id
 
-  # The fields are in the database by then, and BDA can write them again.
-  rule {
-    id     = "expire-extraction-output"
-    status = "Enabled"
-    filter {
-      prefix = "extraction/"
-    }
-    expiration {
-      days = 30
-    }
-  }
-
+  # Nothing current expires, the extraction output included: BDA is paid by the page,
+  # so a document is read once. A deleted Claim takes all its files with it.
   rule {
     id     = "clean-up"
     status = "Enabled"

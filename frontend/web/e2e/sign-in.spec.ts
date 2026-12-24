@@ -91,3 +91,17 @@ test("a deep link opens its page within the session", async ({ page }) => {
 
   await expect(page.getByRole("heading", { name: "Portfolio" })).toBeVisible();
 });
+
+// Somebody sends a link to a Claim, and the colleague's session ended overnight.
+test("a deep link opens its page after signing in", async ({ page }) => {
+  await useFakeCognito(page);
+  await serveFakeClaims(page);
+  await page.goto("/portfolio?from=mail");
+  await page.getByRole("button", { name: "Sign in" }).click();
+  await page.getByRole("link", { name: "Continue" }).click();
+
+  await expect(page.getByRole("heading", { name: "Portfolio" })).toBeVisible();
+  const { pathname, search } = new URL(page.url());
+  expect(pathname + search).toBe("/portfolio?from=mail");
+  expect(await page.evaluate(() => sessionStorage.length)).toBe(0);
+});

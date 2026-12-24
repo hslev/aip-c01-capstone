@@ -15,6 +15,7 @@ from .recorded_run import (
 )
 
 if TYPE_CHECKING:
+    from collections.abc import Collection
     from uuid import UUID
 
     from contracts.claims_handling.api import ClaimDetail, SubmitReviewRequest
@@ -43,11 +44,13 @@ class FakeTimer:
 class FakeSite:
     """Remembers what happened in which order."""
 
-    def __init__(self, *, stuck: str | None = None, at_once: int | None = None) -> None:
+    def __init__(
+        self, *, stuck: Collection[str] = (), at_once: int | None = None
+    ) -> None:
         """Set what goes wrong.
 
         Args:
-            stuck: the case that never leaves Extracting.
+            stuck: the cases that never leave Extracting.
             at_once: how many uploads wait for each other before any goes on.
         """
         self.events: list[str] = []
@@ -99,7 +102,7 @@ class FakeSite:
     def claim(self, claim_id: UUID) -> ClaimDetail:
         """Awaiting Review, or Reviewed once a Review was taken."""
         case_id = self._cases[claim_id]
-        state = "extracting" if case_id == self._stuck else "awaiting_review"
+        state = "extracting" if case_id in self._stuck else "awaiting_review"
         if case_id in self.reviews:
             state = "reviewed"
         with self._lock:

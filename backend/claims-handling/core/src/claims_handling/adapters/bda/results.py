@@ -7,18 +7,20 @@ The standard one holds the text. A malformed file raises whatever Python does;
 ``BdaExtractor`` translates it.
 """
 
+from contextlib import suppress
 from decimal import Decimal
 from typing import TYPE_CHECKING, Any
 
 from claims_handling.domain import (
     FIELD_DEFINITIONS,
     Box,
+    InvalidBoxError,
     NotAProofOfLossError,
     Reading,
 )
 
 if TYPE_CHECKING:
-    from collections.abc import Mapping, Sequence
+    from collections.abc import Iterable, Iterator, Mapping, Sequence
 
     from claims_handling.domain import FieldKey
 
@@ -51,7 +53,7 @@ def read_custom_output(output: Mapping[str, Any]) -> dict[FieldKey, Reading]:
         readings[definition.key] = Reading(
             raw=raw,
             confidence=None if confidence is None else Decimal(str(confidence)),
-            boxes=tuple(_box(place) for place in info.get("geometry") or ()),
+            boxes=tuple(_boxes(info.get("geometry") or ())),
         )
     return readings
 
@@ -75,6 +77,13 @@ def _as_text(value: object) -> str | None:
     if value is None or value == "":
         return None
     return str(value).lower() if isinstance(value, bool) else str(value)
+
+
+def _boxes(geometry: Iterable[Mapping[str, Any]]) -> Iterator[Box]:
+    """Leave out a place off the page: only a highlight is lost, not the field."""
+    for place in geometry:
+        with suppress(InvalidBoxError):
+            yield _box(place)
 
 
 def _box(place: Mapping[str, Any]) -> Box:

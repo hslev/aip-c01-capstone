@@ -12,7 +12,8 @@ export type AuthApi = {
   // Proves to the APIs who is calling; null means signed out. Ask for it on each
   // call, because it is refreshed as it expires.
   readonly idToken: () => Promise<string | null>;
-  // On the deployed site both leave the page for Cognito and come back to "/".
+  // On the deployed site both leave the page for Cognito. Signing in comes back to the
+  // page it began on, signing out to "/".
   readonly signIn: () => Promise<void>;
   readonly signOut: () => Promise<void>;
 };

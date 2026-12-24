@@ -15,6 +15,7 @@ from claims_handling.adapters import (
 from claims_handling.application import (
     AbandonedExtraction,
     ArrivedDocument,
+    ExtractionFailure,
     ExtractionRequest,
     FinishedExtraction,
     FinishedJob,
@@ -29,6 +30,7 @@ from claims_handling.domain import (
     ClaimState,
     FieldKey,
     NotAPdfError,
+    OverwrittenDocumentError,
     Reading,
     TooManyPagesError,
     UnknownDocumentKeyError,
@@ -49,15 +51,20 @@ PDF = b"%PDF-1.7 and so on"
 class StoredDocument:
     """Implements ``Documents`` with one document."""
 
-    def __init__(self, content: bytes) -> None:
-        """Keep the bytes and which version was asked for."""
+    def __init__(self, content: bytes, *, newest: str = "v1") -> None:
+        """Keep the bytes, their newest version, and which one was asked for."""
         self.content = content
+        self.newest = newest
         self.asked_for = ""
 
     async def read(self, upload: Upload, *, version_id: str) -> bytes:  # noqa: ARG002 -- the port's signature (expires 2027-12-31)
         """The document, whatever version."""
         self.asked_for = version_id
         return self.content
+
+    async def newest_version(self, upload: Upload) -> str:  # noqa: ARG002 -- the port's signature (expires 2027-12-31)
+        """What it was made with."""
+        return self.newest
 
 
 class Pages:
@@ -144,7 +151,7 @@ async def test_a_short_pdf_is_read_in_the_version_that_arrived(
     claim: Claim, pages: int
 ) -> None:
     """A later upload to the same key is another version."""
-    documents, jobs = StoredDocument(PDF), Jobs()
+    documents, jobs = StoredDocument(PDF, newest="v7"), Jobs()
     start = StartExtraction(
         documents=documents, pages=Pages(pages), extractor=jobs, page_limit=5
     )
@@ -181,6 +188,25 @@ async def test_nothing_is_paid_for_a_document_we_would_not_read(
         await start(
             ExtractionRequest(upload=upload_of(claim), version_id="v1", attempt=0)
         )
+
+    assert jobs.started == []
+
+
+async def test_a_document_that_was_overwritten_after_its_check_is_not_read(
+    claim: Claim,
+) -> None:
+    """BDA takes a key, not a version, so it would read what nobody checked."""
+    jobs = Jobs()
+    start = StartExtraction(
+        documents=StoredDocument(PDF, newest="v8"),
+        pages=Pages(1),
+        extractor=jobs,
+        page_limit=5,
+    )
+    upload = upload_of(claim)
+
+    with pytest.raises(OverwrittenDocumentError, match=str(upload.id)):
+        await start(ExtractionRequest(upload=upload, version_id="v7", attempt=0))
 
     assert jobs.started == []
 
@@ -243,7 +269,11 @@ async def test_an_extraction_nobody_waits_for_ends_its_own_run(
     )
     await RecordFailedExtraction(
         claims=claims, signals=signals, metrics=metrics, clock=clock
-    )(AbandonedExtraction(upload=upload, error="NotAPdfError", task_token=token("t2")))
+    )(
+        AbandonedExtraction(
+            upload=upload, failure=ExtractionFailure.NOT_A_PDF, task_token=token("t2")
+        )
+    )
 
     assert signals.sent == [(claim.id, token("t1")), (claim.id, token("t2"))]
     assert (metrics.failed_extractions, metrics.failed_redactions) == (0, 0)
@@ -265,14 +295,16 @@ async def test_a_failed_extraction_leads_to_review_and_is_counted(
 
     await record(
         AbandonedExtraction(
-            upload=upload, error="TooManyPagesError", task_token=token("t")
+            upload=upload,
+            failure=ExtractionFailure.TOO_MANY_PAGES,
+            task_token=token("t"),
         )
     )
 
     after = await claims.get(claim.id)
-    assert (after.state, after.extraction_error) == (
+    assert (after.state, after.extraction_failure) == (
         ClaimState.AWAITING_REVIEW,
-        "TooManyPagesError",
+        ExtractionFailure.TOO_MANY_PAGES,
     )
     assert metrics.failed_extractions == 1
 

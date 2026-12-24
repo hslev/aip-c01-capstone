@@ -69,7 +69,10 @@ def api(moto: str) -> Generator[Api]:
             open_claim=OpenClaim(claims=claims, clock=SystemClock(), ids=Uuid7Ids()),
             grant_upload=GrantUpload(
                 grants=S3UploadGrants(
-                    client=connect_to_s3(region="us-east-1"), bucket="intake"
+                    client=connect_to_s3(
+                        boto3.session.Session(region_name="us-east-1")
+                    ),
+                    bucket="intake",
                 ),
                 clock=SystemClock(),
             ),

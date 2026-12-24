@@ -3,13 +3,13 @@
 import asyncio
 from contextlib import contextmanager
 from datetime import timedelta
+from functools import partial
 from typing import TYPE_CHECKING
 
-import boto3
 from botocore.config import Config
-from botocore.exceptions import BotoCoreError, ClientError
+from botocore.exceptions import ClientError
 
-from claims_handling.adapters.aws_errors import is_transient
+from claims_handling.adapters.aws_errors import code_of, translated
 from claims_handling.application import (
     DocumentLink,
     DocumentNotFoundError,
@@ -17,35 +17,41 @@ from claims_handling.application import (
     DocumentsUnavailableError,
     UploadGrant,
 )
+from claims_handling.domain import IntakePrefix
 
 if TYPE_CHECKING:
     from collections.abc import Generator
     from datetime import datetime
 
+    from boto3.session import Session
     from types_boto3_s3 import S3Client
     from types_boto3_s3.type_defs import ObjectIdentifierTypeDef
 
     from claims_handling.domain import ClaimId, Upload
 
 _DEPENDENCY = "s3"
+_translated = partial(
+    translated,
+    _DEPENDENCY,
+    unavailable=DocumentsUnavailableError,
+    failed=DocumentsFailedError,
+)
 _PDF = "application/pdf"
 _LARGEST_BYTES = 10 * 1024 * 1024
 _GOOD_FOR = timedelta(minutes=15)
 _READABLE_FOR = timedelta(minutes=5)
-_GONE = frozenset({"NoSuchKey", "NoSuchVersion"})
-# The first part of every key; the second is always the Claim's id.
-_KINDS = ("claims", "extraction", "redacted")
+# A HEAD has no body to name the error in, so its code is only the status.
+_GONE = frozenset({"NoSuchKey", "NoSuchVersion", "404"})
 
 
-def connect_to_s3(*, region: str) -> S3Client:
+def connect_to_s3(session: Session) -> S3Client:
     """Build the one S3 client of a cold start.
 
     With regional addresses: the web page's security policy lists exactly one for
     the bucket, and botocore would otherwise sign grants for the global one.
     """
-    return boto3.session.Session().client(
+    return session.client(
         "s3",
-        region_name=region,
         config=Config(
             signature_version="s3v4",
             s3={"us_east_1_regional_endpoint": "regional"},
@@ -70,17 +76,18 @@ class S3UploadGrants:
     async def grant(self, upload: Upload, *, now: datetime) -> UploadGrant:
         """Sign a policy that fixes the key, the content type and the size."""
         # Signing asks for the role's credentials, which may be a network call.
-        signed = await asyncio.to_thread(
-            self._client.generate_presigned_post,
-            Bucket=self._bucket,
-            Key=upload.key,
-            Fields={"Content-Type": _PDF},
-            Conditions=[
-                {"Content-Type": _PDF},
-                ["content-length-range", 1, _LARGEST_BYTES],
-            ],
-            ExpiresIn=int(_GOOD_FOR.total_seconds()),
-        )
+        with _translated():
+            signed = await asyncio.to_thread(
+                self._client.generate_presigned_post,
+                Bucket=self._bucket,
+                Key=upload.key,
+                Fields={"Content-Type": _PDF},
+                Conditions=[
+                    {"Content-Type": _PDF},
+                    ["content-length-range", 1, _LARGEST_BYTES],
+                ],
+                ExpiresIn=int(_GOOD_FOR.total_seconds()),
+            )
         return UploadGrant(
             upload_id=upload.id,
             url=signed["url"],
@@ -97,20 +104,24 @@ class S3DocumentLinks:
         self._client = client
         self._bucket = bucket
 
-    async def link(self, upload: Upload, *, now: datetime) -> DocumentLink:
-        """Sign a link for the upload's own key and nothing else."""
+    async def link(
+        self, upload: Upload, *, version_id: str, now: datetime
+    ) -> DocumentLink:
+        """Sign a link for that version of the upload's own key and nothing else."""
         # Signing asks for the role's credentials, which may be a network call.
-        url = await asyncio.to_thread(
-            self._client.generate_presigned_url,
-            "get_object",
-            Params={
-                "Bucket": self._bucket,
-                "Key": upload.key,
-                # Whatever the uploader called it, no browser may run it as a page.
-                "ResponseContentType": _PDF,
-            },
-            ExpiresIn=int(_READABLE_FOR.total_seconds()),
-        )
+        with _translated():
+            url = await asyncio.to_thread(
+                self._client.generate_presigned_url,
+                "get_object",
+                Params={
+                    "Bucket": self._bucket,
+                    "Key": upload.key,
+                    "VersionId": version_id,
+                    # Whatever the uploader called it, no browser may run it as a page.
+                    "ResponseContentType": _PDF,
+                },
+                ExpiresIn=int(_READABLE_FOR.total_seconds()),
+            )
         return DocumentLink(url=url, expires_at=now + _READABLE_FOR)
 
 
@@ -124,13 +135,16 @@ class S3Documents:
 
     async def read(self, upload: Upload, *, version_id: str) -> bytes:
         """Read it whole: no grant allows more than 10 MB."""
-        with _translated():
-            try:
-                return await asyncio.to_thread(self._read, upload.key, version_id)
-            except ClientError as error:
-                if error.response["Error"].get("Code") in _GONE:
-                    raise DocumentNotFoundError(upload_id=upload.id) from error
-                raise
+        with _translated(), _found(upload):
+            return await asyncio.to_thread(self._read, upload.key, version_id)
+
+    async def newest_version(self, upload: Upload) -> str:
+        """Ask for the head of the key, without naming a version."""
+        with _translated(), _found(upload):
+            head = await asyncio.to_thread(
+                self._client.head_object, Bucket=self._bucket, Key=upload.key
+            )
+        return head["VersionId"]
 
     def _read(self, key: str, version_id: str) -> bytes:
         response = self._client.get_object(
@@ -171,9 +185,9 @@ class S3ClaimFiles:
     async def delete(self, claim_id: ClaimId) -> None:
         """Delete by version id: a plain delete would only hide the file."""
         with _translated():
-            for kind in _KINDS:
+            for prefix in IntakePrefix:
                 # With the slash, or it would match every id that starts the same.
-                await asyncio.to_thread(self._delete_under, f"{kind}/{claim_id}/")
+                await asyncio.to_thread(self._delete_under, f"{prefix}{claim_id}/")
 
     def _delete_under(self, prefix: str) -> None:
         pages = self._client.get_paginator("list_object_versions").paginate(
@@ -194,13 +208,10 @@ class S3ClaimFiles:
 
 
 @contextmanager
-def _translated() -> Generator[None]:
-    """Turn boto's errors into this port's, by what they mean to a caller."""
+def _found(upload: Upload) -> Generator[None]:
     try:
         yield
     except ClientError as error:
-        if is_transient(error):
-            raise DocumentsUnavailableError(dependency=_DEPENDENCY) from error
-        raise DocumentsFailedError(dependency=_DEPENDENCY) from error
-    except BotoCoreError as error:
-        raise DocumentsUnavailableError(dependency=_DEPENDENCY) from error
+        if code_of(error) in _GONE:
+            raise DocumentNotFoundError(upload_id=upload.id) from error
+        raise

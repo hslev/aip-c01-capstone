@@ -48,6 +48,7 @@ def _arguments(argv: list[str] | None) -> argparse.Namespace:
 
 
 def _say(text: str, *, error: bool = False) -> None:
+    # CLI output, as where T201 is suppressed; Ruff doesn't report it with this `file`.
     print(text, file=sys.stderr if error else sys.stdout)
 
 

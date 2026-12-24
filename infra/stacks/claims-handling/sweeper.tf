@@ -35,7 +35,7 @@ data "aws_iam_policy_document" "sweeper" {
     sid       = "DeleteClaimFiles"
     effect    = "Allow"
     actions   = ["s3:DeleteObject", "s3:DeleteObjectVersion"]
-    resources = [for prefix in ["claims", "extraction", "redacted"] : "${aws_s3_bucket.intake.arn}/${prefix}/*"]
+    resources = values(local.intake_objects)
   }
 
   # A run that waits for the Review of a deleted Claim would wait for a year.

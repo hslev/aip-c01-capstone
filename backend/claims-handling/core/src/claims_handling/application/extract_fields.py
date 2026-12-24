@@ -11,6 +11,7 @@ from claims_handling.domain import (
     Extraction,
     FailedExtraction,
     NotAPdfError,
+    OverwrittenDocumentError,
     Receipt,
     TooManyPagesError,
     Upload,
@@ -29,7 +30,7 @@ if TYPE_CHECKING:
         PageCounter,
         ReviewSignals,
     )
-    from claims_handling.domain import Redaction
+    from claims_handling.domain import ExtractionFailure, Redaction
 
 
 @dataclass(frozen=True, slots=True, kw_only=True)
@@ -108,6 +109,8 @@ class StartExtraction:
         Raises:
             NotAPdfError: the bytes aren't a PDF anyone can open.
             TooManyPagesError: it is longer than a Proof of Loss.
+            OverwrittenDocumentError: its grant was used again meanwhile, for a file
+                nobody has checked.
         """
         upload = cmd.upload
         content = await self.documents.read(upload, version_id=cmd.version_id)
@@ -118,6 +121,10 @@ class StartExtraction:
             raise TooManyPagesError(
                 upload_id=upload.id, pages=pages, limit=self.page_limit
             )
+        # The extractor gets a key and no version, so this comes last. A file that
+        # overtakes it in the seconds until the job reads it is still possible.
+        if await self.documents.newest_version(upload) != cmd.version_id:
+            raise OverwrittenDocumentError(upload_id=upload.id)
         job_id = await self.extractor.start(upload, attempt=cmd.attempt)
         return StartedExtraction(job_id=job_id, pages=pages)
 
@@ -145,6 +152,16 @@ class FinishedExtraction:
 
 
 @dataclass(frozen=True, slots=True, kw_only=True)
+class RecordedExtraction:
+    """Whether the Claim waits for its Review now.
+
+    It doesn't when the upload was replaced meanwhile.
+    """
+
+    awaits_review: bool
+
+
+@dataclass(frozen=True, slots=True, kw_only=True)
 class RecordExtraction:
     """Give the Claim its fields, all at once."""
 
@@ -154,11 +171,11 @@ class RecordExtraction:
     metrics: IngestMetrics
     clock: Clock
 
-    async def __call__(self, cmd: FinishedExtraction) -> bool:
+    async def __call__(self, cmd: FinishedExtraction) -> RecordedExtraction:
         """Store every field and move the Claim to Awaiting Review.
 
         Again is harmless. An upload that was replaced meanwhile stores nothing, and
-        its run is ended here, since no Review will. True when a Review is due.
+        its run is ended here, since no Review will.
         """
         readings = await self.extractor.read(cmd.results_key)
         waits = await self.claims.record(
@@ -174,15 +191,15 @@ class RecordExtraction:
             await self.signals.reviewed(cmd.upload.claim_id, task_token=cmd.task_token)
         elif cmd.redaction is None:
             self.metrics.redaction_failed()
-        return waits
+        return RecordedExtraction(awaits_review=waits)
 
 
 @dataclass(frozen=True, slots=True, kw_only=True)
 class AbandonedExtraction:
-    """An upload that nobody could read, and the name of the error that said so."""
+    """An upload that nobody could read, and why."""
 
     upload: Upload
-    error: str
+    failure: ExtractionFailure
     task_token: str = field(repr=False)
 
 
@@ -195,14 +212,14 @@ class RecordFailedExtraction:
     metrics: IngestMetrics
     clock: Clock
 
-    async def __call__(self, cmd: AbandonedExtraction) -> bool:
+    async def __call__(self, cmd: AbandonedExtraction) -> RecordedExtraction:
         """Store why there are no fields and move the Claim to Awaiting Review.
 
         Again is harmless, as in ``RecordExtraction``.
         """
         waits = await self.claims.record(
             FailedExtraction(
-                upload=cmd.upload, error=cmd.error, failed_at=self.clock.now()
+                upload=cmd.upload, failure=cmd.failure, failed_at=self.clock.now()
             ),
             task_token=cmd.task_token,
         )
@@ -210,4 +227,4 @@ class RecordFailedExtraction:
             self.metrics.extraction_failed()
         else:
             await self.signals.reviewed(cmd.upload.claim_id, task_token=cmd.task_token)
-        return waits
+        return RecordedExtraction(awaits_review=waits)

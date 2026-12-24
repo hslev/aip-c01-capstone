@@ -178,8 +178,8 @@ Rules no tool can check. `/code-review` holds every change to them.
 - **`frozen-dataclasses`** · `domain` and `application` types are `@dataclass(frozen=True, slots=True, kw_only=True)`; exceptions are the one exception (see `errors-are-kw-only-dataclasses`).
   - *Why:* immutable, cheap and unambiguous at the call site.
   - *Enforced:* review
-- **`command-in-result-out`** · Use cases take a command dataclass and return a result dataclass; conversion happens only in entrypoints (model → command) and adapters (wire ↔ domain).
-  - *Why:* the core never sees wire shapes.
+- **`command-in-result-out`** · Use cases take a command dataclass and return a result dataclass, never a bare flag or tuple; a command that would hold only one id or one domain object may be that value itself. Conversion happens only in entrypoints (model → command) and adapters (wire ↔ domain).
+  - *Why:* the core never sees wire shapes, and a bare `True` doesn't say what is true.
   - *Enforced:* review
 - **`pydantic-extra-policy`** · Inbound Pydantic models we own use `ConfigDict(frozen=True, extra="forbid")`; API responses, events and the AWS payloads we consume use `extra="ignore"`.
   - *Why:* reject junk in what we control, and tolerate AWS adding fields.
@@ -199,8 +199,8 @@ Rules no tool can check. `/code-review` holds every change to them.
 - **`translate-errors-once`** · No error wrapping module → module inside a context; `capstone_platform` raises only its own technical errors, which adapters translate; errors never cross contexts.
   - *Why:* each boundary translates once, and contexts talk only through events (`docs/adr/0003-per-context-error-categories-and-category-named-step-functions-errors.md`).
   - *Enforced:* review
-- **`except-exception-in-entrypoints`** · `except Exception` appears only in entrypoints, which map categories to HTTP codes (422/404/409/403/503/502, else 500) with a stable `code` and never echo exception text in a 5xx.
-  - *Why:* one mapping point, and internals never leak to clients (`docs/adr/0003-per-context-error-categories-and-category-named-step-functions-errors.md`).
+- **`except-exception-in-entrypoints`** · `except Exception` appears only in entrypoints and around a parser of untrusted files, which logs the error's class name and answers as for a bad file. Entrypoints map categories to HTTP codes (422/404/409/403/503/502, else 500) with a stable `code` and never echo exception text in a 5xx.
+  - *Why:* one mapping point, and internals never leak to clients; a stranger's bytes break a parser in ways it doesn't list (`docs/adr/0003-per-context-error-categories-and-category-named-step-functions-errors.md`).
   - *Enforced:* review
 - **`step-functions-category-errors`** · Step Functions task Lambdas re-raise through `capstone_platform.step_functions.task_error` as category-named errors, with the leaf name in `Cause`; an error no category fits is a bug and becomes `UpstreamFailed`, which nothing retries.
   - *Why:* state machines `Retry`/`Catch` on stable names (`docs/adr/0003-per-context-error-categories-and-category-named-step-functions-errors.md`).

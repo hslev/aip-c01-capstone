@@ -6,7 +6,7 @@ from enum import StrEnum
 from typing import TYPE_CHECKING, override
 from uuid import UUID
 
-from claims_handling.domain.claim import ClaimId, UploadId
+from claims_handling.domain.claim import ClaimId, ExtractionFailure, UploadId
 from claims_handling.domain.errors import Conflict, InvalidInput
 
 if TYPE_CHECKING:
@@ -15,8 +15,22 @@ if TYPE_CHECKING:
     from claims_handling.domain.extracted_field import ExtractedField
     from claims_handling.domain.redaction import Redaction
 
+
+class IntakePrefix(StrEnum):
+    """What the intake bucket holds, by the start of the key.
+
+    A Claim's id always follows. infra/stacks/claims-handling/locals.tf has the same
+    list, and gives each function rights on some of it.
+    """
+
+    # An upload here starts a pipeline run.
+    UPLOADS = "claims/"
+    EXTRACTION = "extraction/"
+    REDACTED = "redacted/"
+
+
 _UUID = r"[0-9a-f]{8}(?:-[0-9a-f]{4}){3}-[0-9a-f]{12}"
-_KEY = re.compile(rf"claims/({_UUID})/proof-of-loss/({_UUID})\.pdf")
+_KEY = re.compile(rf"{IntakePrefix.UPLOADS}({_UUID})/proof-of-loss/({_UUID})\.pdf")
 _PDF_MAGIC = b"%PDF-"
 
 
@@ -54,6 +68,17 @@ class TooManyPagesError(InvalidInput):
 
 
 @dataclass(kw_only=True)
+class OverwrittenDocumentError(Conflict):
+    """Another file took the place of the one that arrived, under the same key."""
+
+    upload_id: UploadId
+
+    @override
+    def __str__(self) -> str:
+        return f"upload {self.upload_id} was overwritten"
+
+
+@dataclass(kw_only=True)
 class NotAProofOfLossError(InvalidInput):
     """A readable document, but of some other kind."""
 
@@ -83,12 +108,17 @@ class Upload:
     @property
     def key(self) -> str:
         """The one object key its grant accepts."""
-        return f"claims/{self.claim_id}/proof-of-loss/{self.id}.pdf"
+        return f"{IntakePrefix.UPLOADS}{self.claim_id}/proof-of-loss/{self.id}.pdf"
+
+    @property
+    def extraction_prefix(self) -> str:
+        """Where the extractor writes what it read, under names of its own."""
+        return f"{IntakePrefix.EXTRACTION}{self.claim_id}/{self.id}"
 
     @property
     def redacted_key(self) -> str:
         """The object key of its Redacted Copy."""
-        return f"redacted/{self.claim_id}/{self.id}.txt"
+        return f"{IntakePrefix.REDACTED}{self.claim_id}/{self.id}.txt"
 
     @classmethod
     def from_key(cls, key: str) -> Upload:
@@ -139,24 +169,8 @@ class FailedExtraction:
     """An upload that nothing could be read from."""
 
     upload: Upload
-    # The name of the error, for the log and ``ExtractionFailure``.
-    error: str
+    failure: ExtractionFailure
     failed_at: datetime
-
-
-class ExtractionFailure(StrEnum):
-    """Why a Claim has no fields, as far as its Adjuster can do something about it."""
-
-    NOT_A_PDF = "not_a_pdf"
-    TOO_MANY_PAGES = "too_many_pages"
-    NOT_A_PROOF_OF_LOSS = "not_a_proof_of_loss"
-    # Ours to look into; the document may be fine.
-    FAILED = "failed"
-
-    @classmethod
-    def of(cls, error: str) -> ExtractionFailure:
-        """What the error of that name means to an Adjuster."""
-        return _FAILURES.get(error, cls.FAILED)
 
 
 _FAILURES = {
@@ -164,6 +178,11 @@ _FAILURES = {
     TooManyPagesError.__name__: ExtractionFailure.TOO_MANY_PAGES,
     NotAProofOfLossError.__name__: ExtractionFailure.NOT_A_PROOF_OF_LOSS,
 }
+
+
+def failure_named(error: str) -> ExtractionFailure:
+    """What the error of that name means to an Adjuster."""
+    return _FAILURES.get(error, ExtractionFailure.FAILED)
 
 
 def is_pdf(content: bytes) -> bool:

@@ -2,15 +2,14 @@
 
 import asyncio
 import json
-from typing import TYPE_CHECKING, Any
+from functools import partial
+from typing import TYPE_CHECKING, Any, Literal
 from uuid import UUID
 
-import boto3
 from botocore.config import Config
-from botocore.exceptions import BotoCoreError, ClientError
 from pydantic import BaseModel, ConfigDict
 
-from claims_handling.adapters.aws_errors import is_transient
+from claims_handling.adapters.aws_errors import translated
 from claims_handling.application import (
     AdjusterId,
     ClaimEventsFailedError,
@@ -23,6 +22,7 @@ from claims_handling.application import (
 if TYPE_CHECKING:
     from collections.abc import Callable, Mapping
 
+    from boto3.session import Session
     from types_boto3_events import EventBridgeClient
     from types_boto3_events.type_defs import PutEventsRequestEntryTypeDef
 
@@ -30,6 +30,12 @@ if TYPE_CHECKING:
 SOURCE = "claims-handling"
 DETAIL_TYPE = "ClaimStateChanged"
 _DEPENDENCY = "eventbridge"
+_translated = partial(
+    translated,
+    _DEPENDENCY,
+    unavailable=ClaimEventsUnavailableError,
+    failed=ClaimEventsFailedError,
+)
 
 
 class _Detail(BaseModel):
@@ -37,19 +43,21 @@ class _Detail(BaseModel):
 
     model_config = ConfigDict(frozen=True, extra="ignore", hide_input_in_errors=True)
 
+    # One more for each change that a reader of the last one would get wrong. An event
+    # from before there were versions is a 1.
+    schema_version: Literal[1] = 1
     claim_id: UUID
     state: ClaimState
     assignee: str
 
 
-def connect_to_event_bus(*, region: str) -> EventBridgeClient:
+def connect_to_event_bus(session: Session) -> EventBridgeClient:
     """Build the one EventBridge client of a cold start.
 
     It gives up soon: the pipeline step that publishes has its real work done.
     """
-    return boto3.session.Session().client(
+    return session.client(
         "events",
-        region_name=region,
         config=Config(
             connect_timeout=1,
             read_timeout=2,
@@ -80,14 +88,8 @@ class EventBridgeClaimEvents:
         }
         if (header := self._trace_header()) is not None:
             entry["TraceHeader"] = header
-        try:
+        with _translated():
             answer = await asyncio.to_thread(self._client.put_events, Entries=[entry])
-        except ClientError as error:
-            if is_transient(error):
-                raise ClaimEventsUnavailableError(dependency=_DEPENDENCY) from error
-            raise ClaimEventsFailedError(dependency=_DEPENDENCY) from error
-        except BotoCoreError as error:
-            raise ClaimEventsUnavailableError(dependency=_DEPENDENCY) from error
         # The call succeeds even when the bus takes none of its entries.
         if answer["FailedEntryCount"]:
             raise ClaimEventsFailedError(dependency=_DEPENDENCY)

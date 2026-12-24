@@ -4,6 +4,8 @@ from dataclasses import dataclass
 from functools import partial
 from typing import TYPE_CHECKING
 
+import boto3
+
 from claims_handling.adapters import IngestCounters, SystemClock
 from claims_handling.adapters.connections import (
     DynamoDbConnections,
@@ -38,8 +40,9 @@ def compose_tokens(settings: Settings) -> IdTokens:
 
 def compose(settings: Settings) -> UseCases:
     """Build every client and use case once per cold start."""
+    session = boto3.session.Session(region_name=settings.region)
     connections = DynamoDbConnections(
-        client=connect_to_dynamodb(region=settings.region),
+        client=connect_to_dynamodb(session),
         table=settings.connections_table,
     )
     return UseCases(
@@ -48,9 +51,7 @@ def compose(settings: Settings) -> UseCases:
         notify_adjuster=NotifyAdjuster(
             connections=connections,
             sockets=ApiGatewaySockets(
-                client=connect_to_sockets(
-                    region=settings.region, endpoint=settings.socket_endpoint
-                )
+                client=connect_to_sockets(session, endpoint=settings.socket_endpoint)
             ),
             metrics=IngestCounters(metrics),
         ),

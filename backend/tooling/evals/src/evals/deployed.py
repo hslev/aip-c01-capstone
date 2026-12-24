@@ -35,6 +35,9 @@ if TYPE_CHECKING:
 
     from contracts.claims_handling.api import SubmitReviewRequest, UploadGrant
 
+# Where claims-handling's redaction step writes. Tooling can't import a context, so a
+# test compares this with the stack's own list.
+REDACTED_PREFIX = "redacted/"
 _PROJECT = "aip-c01-capstone"
 _USER = "evals-adjuster"
 # The token is good for an hour.
@@ -141,7 +144,7 @@ class DeployedSite:
 
     def redacted_copy(self, claim_id: UUID, upload_id: UUID) -> str | None:
         """The Redacted Copy's text, or None when there is none."""
-        key = f"redacted/{claim_id}/{upload_id}.txt"
+        key = f"{REDACTED_PREFIX}{claim_id}/{upload_id}.txt"
         try:
             copy = self._s3.get_object(Bucket=self._bucket, Key=key)
             return copy["Body"].read().decode()

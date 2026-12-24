@@ -3,7 +3,7 @@
 from dataclasses import dataclass, replace
 from typing import TYPE_CHECKING
 
-from claims_handling.application.end_run import end_run
+from claims_handling.application.end_run import RunEnder
 from claims_handling.application.get_claim import ClaimRequest, GetClaim
 from claims_handling.domain import (
     ClaimState,
@@ -83,37 +83,30 @@ class SubmitReview:
         if claim.state is not ClaimState.AWAITING_REVIEW or is_replaced:
             raise NotAwaitingReviewError(claim_id=claim.id)
         fields = review_fields(await self.claims.field_values(claim.id), cmd.decisions)
-        duplicate = await self.claims.likely_duplicate(claim.id)
-        if duplicate is not None and not cmd.is_duplicate_acknowledged:
+        has_duplicate = claim.likely_duplicate is not None
+        if has_duplicate and not cmd.is_duplicate_acknowledged:
             raise UnacknowledgedDuplicateError(claim_id=claim.id)
         review = Review(
             claim_id=claim.id,
             upload_id=claim.current_upload_id,
             fields=fields,
             reviewed_at=self.clock.now(),
-            is_duplicate_acknowledged=duplicate is not None,
+            is_duplicate_acknowledged=has_duplicate,
         )
         run = await self.claims.finish_review(review)
         if run.waiting_since is not None:
             self.metrics.review_waited(review.reviewed_at - run.waiting_since)
+        failure = None
+        if run.task_token is not None:
+            ender = RunEnder(
+                claims=self.claims, signals=self.signals, metrics=self.metrics
+            )
+            failure = await ender.reviewed(claim.id, task_token=run.task_token)
         return SubmittedReview(
             claim=replace(
                 claim,
                 state=ClaimState.REVIEWED,
                 policyholder_name=review.value_of(FieldKey.POLICYHOLDER_NAME),
             ),
-            signal_failure=await self._signal(claim.id, run.task_token),
-        )
-
-    async def _signal(
-        self, claim_id: ClaimId, task_token: str | None
-    ) -> ClaimsHandlingError | None:
-        if task_token is None:
-            return None
-        return await end_run(
-            self.signals.reviewed(claim_id, task_token=task_token),
-            claims=self.claims,
-            metrics=self.metrics,
-            claim_id=claim_id,
-            task_token=task_token,
+            signal_failure=failure,
         )

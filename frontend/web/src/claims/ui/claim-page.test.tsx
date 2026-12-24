@@ -42,6 +42,22 @@ test("a Claim opened by form shows its typed details", async () => {
   expect(screen.getByRole("row", { name: "Date of loss 2026-04-30" })).toBeDefined();
 });
 
+// Better known before the document is sent than after its fields have been checked. The
+// other Claim may be a colleague's, so there is a name to ask and no link.
+test("an Opened Claim names its Likely Duplicate and who opened it", async () => {
+  const claim: FakeClaim = {
+    ...CLAIM,
+    state: "opened",
+    likelyDuplicate: { claimNumber: "CLM-2026-000003", opener: "Sam Ortiz" },
+  };
+  renderClaims(createFakeClaimsApi({ claims: [claim] }), { url: "/?open=claim-1" });
+
+  const hint = await screen.findByText(/CLM-2026-000003, opened by Sam Ortiz/u);
+
+  expect(hint.textContent).toStartWith("Likely Duplicate:");
+  expect(screen.queryByRole("link", { name: /CLM-2026-000003/u })).toBeNull();
+});
+
 // Nobody should have to reload to find out that the fields have arrived.
 test("the page of a Claim being extracted fills in by itself", async () => {
   const api = createFakeClaimsApi({ readMs: 50 });

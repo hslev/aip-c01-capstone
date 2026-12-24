@@ -74,7 +74,9 @@ def extractor(
     """The adapter, reaching the stand-in as botocore itself allows."""
     monkeypatch.setenv("AWS_ENDPOINT_URL_BEDROCK_DATA_AUTOMATION_RUNTIME", bda.url)
     return BdaExtractor(
-        client=connect_to_data_automation(region="us-east-1"),
+        client=connect_to_data_automation(
+            boto3.session.Session(region_name="us-east-1")
+        ),
         s3=s3,
         bucket=BUCKET,
         project_arn="arn:project",
@@ -206,7 +208,9 @@ async def test_an_unreachable_service_may_be_back_soon(
         "AWS_ENDPOINT_URL_BEDROCK_DATA_AUTOMATION_RUNTIME", "http://127.0.0.1:9"
     )
     extractor = BdaExtractor(
-        client=connect_to_data_automation(region="us-east-1"),
+        client=connect_to_data_automation(
+            boto3.session.Session(region_name="us-east-1")
+        ),
         s3=s3,
         bucket=BUCKET,
         project_arn="arn:project",
@@ -256,6 +260,42 @@ async def test_a_field_bda_could_not_find_has_no_reading(
     )
 
     assert await extractor.read(RESULTS) == {}
+
+
+async def test_a_place_off_the_page_is_left_out_and_the_field_stays(
+    extractor: BdaExtractor, s3: S3Client
+) -> None:
+    """The highlight helps a reader; it isn't worth the 21 fields of a document."""
+    place = {"left": 0.1, "top": 0.2, "width": 0.3, "height": 0.1}
+    geometry = [
+        {"page": 1, "boundingBox": place | {"top": -0.01}},
+        {"page": 1, "boundingBox": place},
+    ]
+    _store_results(
+        s3,
+        inference_result={"email": "a@b.example"},
+        explainability_info=[{"email": {"confidence": 0.9, "geometry": geometry}}],
+    )
+
+    readings = await extractor.read(RESULTS)
+
+    assert readings[FieldKey.EMAIL].boxes == (
+        Box(page=1, left=0.1, top=0.2, width=0.3, height=0.1),
+    )
+
+
+async def test_a_confidence_on_another_scale_is_an_upstream_failure(
+    extractor: BdaExtractor, s3: S3Client
+) -> None:
+    """The service has changed: the caller sent nothing wrong."""
+    _store_results(
+        s3,
+        inference_result={"email": "a@b.example"},
+        explainability_info=[{"email": {"confidence": 93.5}}],
+    )
+
+    with pytest.raises(UnreadableResultsError):
+        await extractor.read(RESULTS)
 
 
 async def test_a_document_the_blueprint_does_not_fit_is_no_proof_of_loss(
@@ -333,7 +373,10 @@ async def test_a_document_is_read_in_one_version(s3: S3Client, upload: Upload) -
     """The run checks the bytes its own event was about."""
     old = s3.put_object(Bucket=BUCKET, Key=upload.key, Body=b"old")["VersionId"]
     s3.put_object(Bucket=BUCKET, Key=upload.key, Body=b"new")
-    documents = S3Documents(client=connect_to_s3(region="us-east-1"), bucket=BUCKET)
+    documents = S3Documents(
+        client=connect_to_s3(boto3.session.Session(region_name="us-east-1")),
+        bucket=BUCKET,
+    )
 
     assert await documents.read(upload, version_id=old) == b"old"
 
@@ -343,7 +386,10 @@ async def test_a_document_that_is_gone_is_not_an_outage(
     upload: Upload,
 ) -> None:
     """Waiting won't bring it back."""
-    documents = S3Documents(client=connect_to_s3(region="us-east-1"), bucket=BUCKET)
+    documents = S3Documents(
+        client=connect_to_s3(boto3.session.Session(region_name="us-east-1")),
+        bucket=BUCKET,
+    )
 
     with pytest.raises(DocumentNotFoundError):
         await documents.read(upload, version_id="null")

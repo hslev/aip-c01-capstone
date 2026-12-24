@@ -1,4 +1,7 @@
-"""The ``Claims`` port behaves the same in memory and on Postgres."""
+"""The ``Claims`` port behaves the same in memory and on Postgres.
+
+One long module, because a port has one contract suite, and this is the largest port.
+"""
 
 import asyncio
 import uuid
@@ -23,6 +26,7 @@ from claims_handling.application import (
 from claims_handling.domain import (
     Box,
     ClaimState,
+    ExtractionFailure,
     FieldKey,
     FieldOrigin,
     FieldValue,
@@ -185,7 +189,10 @@ class ClaimsContract(ABC):
         retried = await claims.receive(receipt(upload, execution="run-1"))
 
         assert (first, other, retried) == (True, False, True)
-        assert (await claims.get(claim.id)).state is ClaimState.EXTRACTING
+        received = await claims.get(claim.id)
+        assert received.state is ClaimState.EXTRACTING
+        assert claim.document_version is None
+        assert received.document_version == receipt(upload).version_id
 
     async def test_of_runs_that_race_for_an_upload_one_goes_on(
         self, claims: Claims
@@ -274,7 +281,7 @@ class ClaimsContract(ABC):
             if value.key is FieldKey.PHONE
         ]
         assert phones == ["2395550142"]
-        assert (await claims.get(upload.claim_id)).extraction_error is None
+        assert (await claims.get(upload.claim_id)).extraction_failure is None
         run = await claims.finish_review(review(upload.claim_id, upload_id=upload.id))
         assert run.task_token == token("t3")
 
@@ -290,7 +297,7 @@ class ClaimsContract(ABC):
 
         after = await claims.get(claim.id)
         assert after.state is ClaimState.AWAITING_REVIEW
-        assert after.extraction_error == "NotAPdfError"
+        assert after.extraction_failure is ExtractionFailure.NOT_A_PDF
         assert await claims.field_values(claim.id) == ()
 
     async def test_a_failed_redaction_shows_until_the_document_is_replaced(
@@ -451,7 +458,7 @@ class ClaimsContract(ABC):
 
         await claims.replace_upload(replacement(claim))
 
-        assert (await claims.get(claim.id)).extraction_error is None
+        assert (await claims.get(claim.id)).extraction_failure is None
 
     async def test_a_run_nobody_told_comes_back_with_the_next_replacement(
         self, claims: Claims
@@ -507,14 +514,18 @@ class ClaimsContract(ABC):
         later = NOON + timedelta(minutes=1)
         second = await claims.open(new_claim(opened_at=later))
         third = await claims.open(new_claim(opened_at=later + timedelta(minutes=1)))
-        await claims.open(new_claim(policy_number="FL99999999"))
+        other_loss = await claims.open(new_claim(policy_number="FL99999999"))
 
         expected = LikelyDuplicate(
             number=first.number, opened_by="Sam Ortiz", acknowledged_at=None
         )
-        assert await claims.likely_duplicate(second.id) == expected
-        assert await claims.likely_duplicate(third.id) == expected
-        assert await claims.likely_duplicate(first.id) is None
+        assert (second.likely_duplicate, third.likely_duplicate) == (expected,) * 2
+        assert first.likely_duplicate is None
+        assert await claims.get(second.id) == second
+        assert await claims.assigned_to(ADJUSTER, before=None, limit=2) == (
+            other_loss,
+            third,
+        )
 
     async def test_a_document_that_names_a_known_loss_points_at_its_claim(
         self, claims: Claims
@@ -522,7 +533,7 @@ class ClaimsContract(ABC):
         """Also when the other Claim came later: nobody has been told yet."""
         claim = await claims.open(new_claim_by_upload())
         other = await claims.open(new_claim(opened_at=NOON + timedelta(hours=1)))
-        assert await claims.likely_duplicate(claim.id) is None
+        assert (await claims.get(claim.id)).likely_duplicate is None
 
         await _await_review(
             claims,
@@ -531,7 +542,7 @@ class ClaimsContract(ABC):
             date_of_loss="04/30/2026",
         )
 
-        found = await claims.likely_duplicate(claim.id)
+        found = (await claims.get(claim.id)).likely_duplicate
         assert found is not None
         assert found.number == other.number
 
@@ -558,12 +569,53 @@ class ClaimsContract(ABC):
                 date_of_loss="04/30/2026",
             )
 
-        found = [await claims.likely_duplicate(c.id) for c in (read_only, both)]
+        found = [(await claims.get(c.id)).likely_duplicate for c in (read_only, both)]
 
         assert [d.number for d in found if d is not None] == [
             of_document.number,
             by_form.number,
         ]
+
+    async def test_two_claims_never_point_at_each_other(self, claims: Claims) -> None:
+        """The first Claim's Adjuster would have to confirm it is no duplicate."""
+        first = await claims.open(new_claim())
+        second = await claims.open(new_claim(opened_at=NOON + timedelta(minutes=1)))
+        attached = replacement(first)
+
+        await claims.replace_upload(attached)
+
+        assert (await claims.get(first.id)).likely_duplicate is None
+        await _await_review(
+            claims,
+            attached.upload,
+            policy_number="FL12345678",
+            date_of_loss="04/30/2026",
+        )
+        assert (await claims.get(first.id)).likely_duplicate is None
+        found = (await claims.get(second.id)).likely_duplicate
+        assert found is not None
+        assert found.number == first.number
+
+    async def test_of_two_documents_of_one_loss_at_once_one_points_at_the_other(
+        self, claims: Claims
+    ) -> None:
+        """Neither would see the other's values, and nothing looks again later."""
+        opened = [await claims.open(new_claim_by_upload()) for _ in range(2)]
+
+        await asyncio.gather(
+            *(
+                _await_review(
+                    claims,
+                    upload_of(claim),
+                    policy_number="FL12345678",
+                    date_of_loss="04/30/2026",
+                )
+                for claim in opened
+            )
+        )
+
+        found = [(await claims.get(claim.id)).likely_duplicate for claim in opened]
+        assert len([d for d in found if d is not None]) == 1
 
     async def test_a_replaced_document_takes_its_duplicate_along(
         self, claims: Claims
@@ -573,14 +625,14 @@ class ClaimsContract(ABC):
         claim = await claims.open(new_claim_by_upload())
         known = {"policy_number": "FL12345678", "date_of_loss": "04/30/2026"}
         await _await_review(claims, upload_of(claim), **known)
-        assert await claims.likely_duplicate(claim.id) is not None
+        assert (await claims.get(claim.id)).likely_duplicate is not None
         later = replacement(claim)
 
         await claims.replace_upload(later)
 
-        assert await claims.likely_duplicate(claim.id) is None
+        assert (await claims.get(claim.id)).likely_duplicate is None
         await _await_review(claims, later.upload, policy_number="TX87654321")
-        assert await claims.likely_duplicate(claim.id) is None
+        assert (await claims.get(claim.id)).likely_duplicate is None
 
     async def test_a_checked_duplicate_says_when(self, claims: Claims) -> None:
         """What the Adjuster confirmed is part of the Review."""
@@ -596,7 +648,7 @@ class ClaimsContract(ABC):
             )
         )
 
-        found = await claims.likely_duplicate(claim.id)
+        found = (await claims.get(claim.id)).likely_duplicate
         assert found is not None
         assert found.acknowledged_at == NOON
 
@@ -609,7 +661,7 @@ class ClaimsContract(ABC):
             first.id, adjuster=ADJUSTER, opened_before=NOON + timedelta(seconds=1)
         )
 
-        assert await claims.likely_duplicate(second.id) is None
+        assert (await claims.get(second.id)).likely_duplicate is None
 
     async def test_typed_values_are_fields_too(self, claims: Claims) -> None:
         """Review will show them beside the document's."""
@@ -635,28 +687,31 @@ class ClaimsContract(ABC):
 
         assert await claims.opened_before(NOON, adjuster=ADJUSTER) == (old.id,)
 
-    async def test_the_waiting_runs_of_a_claim_are_those_whose_token_was_not_used(
+    async def test_a_claims_unfinished_runs_read_its_document_or_wait_for_its_review(
         self, claims: Claims
     ) -> None:
-        """Of a replaced document too, until its run was told."""
+        """One that waits counts until it was told, for a replaced document too."""
         claim = await claims.open(new_claim_by_upload())
         other = await claims.open(new_claim_by_upload())
         first, others = receipt(upload_of(claim)), receipt(upload_of(other))
+        assert await claims.unfinished_runs(claim.id) == ()
         await claims.receive(first)
-        assert await claims.waiting_runs(claim.id) == ()
+        assert await claims.unfinished_runs(claim.id) == (first.execution_arn,)
         await claims.record(extraction(first.upload), task_token=token("first"))
         await claims.receive(others)
         await claims.record(extraction(others.upload), task_token=token("others"))
         await claims.replace_upload(replacement(claim))
         second = receipt(upload_of(await claims.get(claim.id)), execution="run-2")
         await claims.receive(second)
-        await claims.record(extraction(second.upload), task_token=token("second"))
 
-        both = await claims.waiting_runs(claim.id)
+        both = await claims.unfinished_runs(claim.id)
+        await claims.record(extraction(second.upload), task_token=token("second"))
+        still_both = await claims.unfinished_runs(claim.id)
         await claims.forget_task_token(claim.id, task_token=token("first"))
-        left = await claims.waiting_runs(claim.id)
+        left = await claims.unfinished_runs(claim.id)
 
         assert set(both) == {first.execution_arn, second.execution_arn}
+        assert set(still_both) == set(both)
         assert left == (second.execution_arn,)
 
     async def test_a_removed_claim_takes_everything_known_of_it_along(
@@ -782,3 +837,20 @@ class TestPostgresClaims(ClaimsContract):
                 "pii_entity_counts": {"NAME": 2, "ADDRESS": 1},
             }
         ]
+
+    async def test_a_failure_stored_by_its_errors_name_still_reads(
+        self, claims: Claims, claims_database: DataApi
+    ) -> None:
+        """The first version stored that name, and its rows are still there."""
+        upload = upload_of(await claims.open(new_claim_by_upload()))
+        await claims.receive(receipt(upload))
+        await claims.record(failed_extraction(upload), task_token=token("t"))
+        await claims_database.execute(
+            "UPDATE proof_of_loss_documents"
+            " SET extraction_failure = 'NotAProofOfLossError'",
+            {},
+        )
+
+        after = await claims.get(upload.claim_id)
+
+        assert after.extraction_failure is ExtractionFailure.NOT_A_PROOF_OF_LOSS

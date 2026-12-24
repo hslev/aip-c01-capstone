@@ -53,7 +53,7 @@ def report(score: Score, verdict: Verdict) -> str:
             ("Fields", "Flagged", "Share"),
             (
                 ("read wrongly", *_cells(score.flag_recall)),
-                ("read rightly", *_cells(score.false_flags)),
+                ("values read rightly", *_cells(score.false_flags)),
             ),
         ),
     ]

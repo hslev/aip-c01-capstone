@@ -18,6 +18,7 @@ from claims_handling.application import (
     UploadId,
 )
 from claims_handling_api.create_once import CreationRequest
+from claims_handling_api.cursor import read_cursor, write_cursor
 from claims_handling_api.mapping import (
     Caller,
     summary_of,
@@ -160,12 +161,18 @@ def create_app(
     ) -> ClaimPage:
         page = runner.run(
             use_cases.list_claims(
-                ClaimPageRequest(caller=caller().id, cursor=cursor, limit=limit)
+                ClaimPageRequest(
+                    caller=caller().id,
+                    before=None if cursor is None else read_cursor(cursor),
+                    limit=limit,
+                )
             )
         )
         return ClaimPage(
             claims=[summary_of(claim) for claim in page.claims],
-            next_cursor=page.next_cursor,
+            next_cursor=None
+            if page.next_before is None
+            else write_cursor(page.next_before),
         )
 
     @app.get(

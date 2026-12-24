@@ -9,12 +9,11 @@ from joserfc import jwt
 from joserfc.errors import InvalidKeyIdError, JoseError
 from joserfc.jwk import KeySet
 
-from claims_handling.application import AdjusterId
+from claims_handling.application import ADJUSTER_ROLE, AdjusterId
 
 if TYPE_CHECKING:
     from collections.abc import Callable, Collection
 
-_ROLE = "adjuster"
 # Cognito's and Lambda's clocks may differ a little.
 _LEEWAY_S = 30
 # Anyone can name a key that doesn't exist, and each new name asks Cognito.
@@ -66,7 +65,7 @@ class IdTokens:
             raise TokenRefusedError(type(error).__name__) from None
         groups = claims.get("cognito:groups")
         # In text, "adjuster" would also be found inside another group's name.
-        if not isinstance(groups, list) or _ROLE not in groups:
+        if not isinstance(groups, list) or ADJUSTER_ROLE not in groups:
             msg = "not an Adjuster"
             raise TokenRefusedError(msg)
         return AdjusterId(claims["sub"])

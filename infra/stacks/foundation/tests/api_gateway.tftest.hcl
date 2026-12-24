@@ -27,4 +27,19 @@ run "every_api_of_the_account_can_write_access_logs" {
     condition     = one(one(data.aws_iam_policy_document.api_gateway_assume.statement).principals).identifiers == toset(["apigateway.amazonaws.com"])
     error_message = "Only API Gateway may assume the logging role."
   }
+
+  # Those of AWS's own AmazonAPIGatewayPushToCloudWatchLogs. Its documentation names no
+  # smaller set, and it checks the role for them when the account gets it.
+  assert {
+    condition = one(data.aws_iam_policy_document.api_gateway_logs.statement).actions == toset([
+      "logs:CreateLogGroup",
+      "logs:CreateLogStream",
+      "logs:DescribeLogGroups",
+      "logs:DescribeLogStreams",
+      "logs:FilterLogEvents",
+      "logs:GetLogEvents",
+      "logs:PutLogEvents",
+    ])
+    error_message = "API Gateway refuses a logging role that lacks one of these rights."
+  }
 }

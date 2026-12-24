@@ -23,9 +23,11 @@ from capstone_platform.named_queries import load_queries
 from claims_handling.adapters.postgres import (
     MIGRATIONS,
     QUERIES,
+    DatabaseAddress,
     PostgresClaims,
     connect,
 )
+from claims_handling.application import ExtractionFailure
 
 from .extraction import let_extraction_fail
 from .http_journey import (
@@ -102,9 +104,12 @@ def pool(floci: str, resource_name: str) -> _Pool:  # noqa: ARG001 -- points bot
 def claims(aurora_database: AuroraDatabase) -> PostgresClaims:
     """The Claims of a migrated, empty database, as the pipeline reaches them."""
     database = connect(
-        cluster_arn=aurora_database.cluster_arn,
-        secret_arn=aurora_database.secret_arn,
-        database=aurora_database.name,
+        boto3.session.Session(),
+        DatabaseAddress(
+            cluster_arn=aurora_database.cluster_arn,
+            secret_arn=aurora_database.secret_arn,
+            name=aurora_database.name,
+        ),
         concurrency=1,
     )
     asyncio.run(
@@ -206,7 +211,7 @@ def test_an_adjuster_reviews_a_claim_by_hand(
     """
     dana = HttpClient(base_url=base_url, token=pool.sign_in_as("dana", role="adjuster"))
     opened = dana.open_claim(key=str(uuid.uuid4()), body={"opened_by": "upload"})
-    let_extraction_fail(claims, opened.json, error="NotAPdfError")
+    let_extraction_fail(claims, opened.json, failure=ExtractionFailure.NOT_A_PDF)
 
     review_by_hand(dana, opened.json["claim_id"], failure="not_a_pdf")
 
@@ -219,14 +224,18 @@ def test_an_adjuster_replaces_a_document_until_the_review(
     claim_id = dana.open_claim(key=str(uuid.uuid4())).json["claim_id"]
     first = attach_document(dana, claim_id)
     let_extraction_fail(
-        claims, {"claim_id": claim_id, "upload": first}, error="NotAPdfError"
+        claims,
+        {"claim_id": claim_id, "upload": first},
+        failure=ExtractionFailure.NOT_A_PDF,
     )
 
     second = attach_document(dana, claim_id)
 
     assert second["upload_id"] != first["upload_id"]
     let_extraction_fail(
-        claims, {"claim_id": claim_id, "upload": second}, error="NotAPdfError"
+        claims,
+        {"claim_id": claim_id, "upload": second},
+        failure=ExtractionFailure.NOT_A_PDF,
     )
     submitted = submit_review(
         dana,

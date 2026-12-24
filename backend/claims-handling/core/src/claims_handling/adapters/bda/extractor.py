@@ -6,20 +6,18 @@ BDA reads the document from the intake bucket and writes its results there, unde
 
 import asyncio
 import json
+from functools import partial
 from typing import TYPE_CHECKING, Any
 
-import boto3
 from botocore.config import Config
-from botocore.exceptions import BotoCoreError, ClientError
 
-from claims_handling.adapters.aws_errors import is_transient
+from claims_handling.adapters.aws_errors import translated
 from claims_handling.adapters.bda.results import (
     find_outputs,
     read_custom_output,
     read_standard_output,
 )
 from claims_handling.application import (
-    ClaimsHandlingError,
     ExtractionInterruptedError,
     ExtractionRefusedError,
     ExtractorFailedError,
@@ -27,10 +25,12 @@ from claims_handling.application import (
     FinishedJob,
     UnreadableResultsError,
 )
+from claims_handling.domain import NotAProofOfLossError
 
 if TYPE_CHECKING:
     from collections.abc import Callable, Mapping
 
+    from boto3.session import Session
     from types_boto3_bedrock_data_automation_runtime import (
         RuntimeforBedrockDataAutomationClient,
     )
@@ -39,15 +39,22 @@ if TYPE_CHECKING:
     from claims_handling.domain import FieldKey, Reading, Upload
 
 _BDA = "bedrock-data-automation"
+_translated = partial(
+    translated,
+    _BDA,
+    unavailable=ExtractorUnavailableError,
+    failed=ExtractorFailedError,
+)
 # What reading JSON of another shape raises.
 _MALFORMED = (ArithmeticError, AttributeError, LookupError, TypeError, ValueError)
 
 
-def connect_to_data_automation(*, region: str) -> RuntimeforBedrockDataAutomationClient:
+def connect_to_data_automation(
+    session: Session,
+) -> RuntimeforBedrockDataAutomationClient:
     """Build the one BDA client of a cold start."""
-    return boto3.session.Session().client(
+    return session.client(
         "bedrock-data-automation-runtime",
-        region_name=region,
         config=Config(
             connect_timeout=2,
             read_timeout=15,
@@ -82,8 +89,7 @@ class BdaExtractor:
                 clientToken=f"{upload.id}-{attempt}",
                 inputConfiguration={"s3Uri": f"s3://{self._bucket}/{upload.key}"},
                 outputConfiguration={
-                    "s3Uri": f"s3://{self._bucket}/extraction/"
-                    f"{upload.claim_id}/{upload.id}"
+                    "s3Uri": f"s3://{self._bucket}/{upload.extraction_prefix}"
                 },
                 dataAutomationConfiguration={
                     "dataAutomationProjectArn": self._project_arn,
@@ -134,8 +140,8 @@ class BdaExtractor:
         try:
             uri = find_outputs(metadata)[name]
             return read(await self._read_json(self._key_of(uri)))
-        except ClaimsHandlingError:
-            raise  # NotAProofOfLossError is a ValueError too
+        except NotAProofOfLossError:
+            raise  # it is a ValueError too
         except _MALFORMED as error:
             raise UnreadableResultsError(dependency=_BDA) from error
 
@@ -156,11 +162,5 @@ class BdaExtractor:
         return uri.removeprefix(prefix)
 
     async def _call[T](self, request: Callable[[], T]) -> T:
-        try:
+        with _translated():
             return await asyncio.to_thread(request)
-        except ClientError as error:
-            if is_transient(error):
-                raise ExtractorUnavailableError(dependency=_BDA) from error
-            raise ExtractorFailedError(dependency=_BDA) from error
-        except BotoCoreError as error:
-            raise ExtractorUnavailableError(dependency=_BDA) from error

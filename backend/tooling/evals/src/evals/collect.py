@@ -26,6 +26,8 @@ if TYPE_CHECKING:
 _AT_ONCE = 4
 _POLL_S = 5
 _CASE_S = 600
+# The workflow stops its job after an hour, and a run without a score says nothing.
+_RUN_S = 2700
 
 
 class SiteError(Exception):
@@ -37,7 +39,7 @@ class SiteBusyError(SiteError):
 
 
 class CaseTimeoutError(Exception):
-    """A case took longer than it may."""
+    """A case took longer than it may; the message is what it waited for."""
 
 
 class Site(Protocol):
@@ -117,9 +119,13 @@ class Collector:
         earlier runs go first, and a duplicate is opened only once its first document
         has been read.
 
+        After 45 minutes whatever isn't finished counts as timed out, so that a run
+        in which nothing works still ends with a score.
+
         Raises:
             SiteError: the sweep failed. A case that fails is recorded instead.
         """
+        run_deadline = self.timer.monotonic() + _RUN_S
         self.tell(f"removed {self.site.sweep()} Claims of earlier runs")
         start_recording(folder, info)
         cases = tuple(cases)
@@ -129,7 +135,8 @@ class Collector:
         )
 
         def record(case: GoldenCase) -> None:
-            recording = self._case(f"{info.run_id}:{case.id}", case, documents[case.id])
+            key = f"{info.run_id}:{case.id}"
+            recording = self._case(key, case, documents[case.id], run_deadline)
             record_case(folder, recording)
             self.tell(f"{case.id}: {recording.unfinished or 'recorded'}")
 
@@ -138,11 +145,28 @@ class Collector:
                 # The list waits for the whole wave, and raises what went wrong.
                 list(pool.map(record, wave))
 
-    def _case(self, key: str, case: GoldenCase, document: bytes) -> CaseRecording:
-        deadline = self.timer.monotonic() + _CASE_S
+    def _case(
+        self, key: str, case: GoldenCase, document: bytes, run_deadline: float
+    ) -> CaseRecording:
+        now = self.timer.monotonic()
+        if now + _POLL_S > run_deadline:
+            message = (
+                f"timed out with the run after {_RUN_S // 60} minutes; not started"
+            )
+            return CaseRecording(case_id=case.id, unfinished=message)
+        deadline = min(now + _CASE_S, run_deadline)
         try:
             return self._go_through(key, case, document, deadline)
-        except (SiteError, CaseTimeoutError) as error:
+        except CaseTimeoutError as error:
+            limit = (
+                f"after {_CASE_S // 60} minutes"
+                if deadline < run_deadline
+                else f"with the run after {_RUN_S // 60} minutes"
+            )
+            return CaseRecording(
+                case_id=case.id, unfinished=f"timed out {limit}; last: {error}"
+            )
+        except SiteError as error:
             return CaseRecording(case_id=case.id, unfinished=str(error))
 
     def _go_through(
@@ -198,6 +222,5 @@ class Collector:
 
     def _pause(self, deadline: float, *, waiting_for: str) -> None:
         if self.timer.monotonic() + _POLL_S > deadline:
-            message = f"timed out after {_CASE_S // 60} minutes; last: {waiting_for}"
-            raise CaseTimeoutError(message)
+            raise CaseTimeoutError(waiting_for)
         self.timer.sleep(_POLL_S)

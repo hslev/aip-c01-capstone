@@ -14,6 +14,7 @@ if TYPE_CHECKING:
     from claims_handling.domain.adjuster import AdjusterId
     from claims_handling.domain.claim_number import ClaimNumber
     from claims_handling.domain.extracted_field import Box
+    from claims_handling.domain.likely_duplicate import LikelyDuplicate
     from claims_handling.domain.opening import Opening
     from claims_handling.domain.policy_number import PolicyNumber
     from claims_handling.domain.region import Region
@@ -36,6 +37,16 @@ class OpenedVia(StrEnum):
 
     FORM = "form"
     UPLOAD = "upload"
+
+
+class ExtractionFailure(StrEnum):
+    """Why a Claim has no fields, as far as its Adjuster can do something about it."""
+
+    NOT_A_PDF = "not_a_pdf"
+    TOO_MANY_PAGES = "too_many_pages"
+    NOT_A_PROOF_OF_LOSS = "not_a_proof_of_loss"
+    # Ours to look into; the document may be fine.
+    FAILED = "failed"
 
 
 class FieldOrigin(StrEnum):
@@ -139,7 +150,10 @@ class NewClaim:
         )
 
     def numbered(self, number: ClaimNumber) -> Claim:
-        """The Claim this becomes once it holds ``number``."""
+        """The Claim this becomes once it holds ``number``.
+
+        Only whoever stores it can tell whether it has a Likely Duplicate.
+        """
         return Claim(
             id=self.id,
             number=number,
@@ -149,8 +163,10 @@ class NewClaim:
             opened_at=self.opening.opened_at,
             policyholder_name=None,
             current_upload_id=self.upload_id,
-            extraction_error=None,
+            document_version=None,
+            extraction_failure=None,
             has_redaction_failed=False,
+            likely_duplicate=None,
         )
 
 
@@ -168,7 +184,11 @@ class Claim:
     policyholder_name: str | None
     # The upload that counts now, whether its document arrived yet or not.
     current_upload_id: UploadId | None
-    # The name of the error that kept the current upload from being read.
-    extraction_error: str | None
+    # The stored version of its document that arrived first; None before that.
+    document_version: str | None
+    # What kept the current upload from being read.
+    extraction_failure: ExtractionFailure | None
     # Whether the current upload was read, but has no Redacted Copy.
     has_redaction_failed: bool
+    # The other Claim this one points at, to be checked before the Review ends.
+    likely_duplicate: LikelyDuplicate | None

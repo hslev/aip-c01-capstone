@@ -1,11 +1,12 @@
 """Claims Handling domain: pure value objects and rules, no I/O."""
 
-from claims_handling.domain.adjuster import Adjuster, AdjusterId
+from claims_handling.domain.adjuster import ADJUSTER_ROLE, Adjuster, AdjusterId
 from claims_handling.domain.claim import (
     Claim,
     ClaimId,
     ClaimState,
     EnteredValue,
+    ExtractionFailure,
     FieldOrigin,
     FieldValue,
     LossDetails,
@@ -28,6 +29,8 @@ from claims_handling.domain.errors import (
 from claims_handling.domain.extracted_field import (
     Box,
     ExtractedField,
+    InvalidBoxError,
+    InvalidConfidenceError,
     Reading,
     normalise,
     read_fields,
@@ -40,10 +43,7 @@ from claims_handling.domain.field_definition import (
     FieldKey,
     FieldKind,
 )
-from claims_handling.domain.likely_duplicate import (
-    LikelyDuplicate,
-    UnacknowledgedDuplicateError,
-)
+from claims_handling.domain.likely_duplicate import LikelyDuplicate
 from claims_handling.domain.opening import Opening, OpeningKey
 from claims_handling.domain.policy_number import (
     MalformedPolicyNumberError,
@@ -51,19 +51,22 @@ from claims_handling.domain.policy_number import (
 )
 from claims_handling.domain.proof_of_loss import (
     Extraction,
-    ExtractionFailure,
     FailedExtraction,
+    IntakePrefix,
     NotAcceptingUploadsError,
     NotAPdfError,
     NotAProofOfLossError,
+    OverwrittenDocumentError,
     Receipt,
     Replacement,
     TooManyPagesError,
     UnknownDocumentKeyError,
     Upload,
+    failure_named,
     is_pdf,
 )
 from claims_handling.domain.redaction import (
+    InvalidPiiSpanError,
     PiiSpan,
     RedactedText,
     Redaction,
@@ -80,6 +83,7 @@ from claims_handling.domain.review import (
     NotAwaitingReviewError,
     Review,
     ReviewedField,
+    UnacknowledgedDuplicateError,
     ValueOrigin,
     cross_check,
     review_fields,
@@ -87,6 +91,7 @@ from claims_handling.domain.review import (
 )
 
 __all__ = [
+    "ADJUSTER_ROLE",
     "FIELD_DEFINITIONS",
     "FORM_ORDER",
     "REGION_CODES",
@@ -118,7 +123,11 @@ __all__ = [
     "FieldValue",
     "Forbidden",
     "IncompleteReviewError",
+    "IntakePrefix",
+    "InvalidBoxError",
+    "InvalidConfidenceError",
     "InvalidInput",
+    "InvalidPiiSpanError",
     "LikelyDuplicate",
     "LossDetails",
     "MalformedClaimNumberError",
@@ -132,6 +141,7 @@ __all__ = [
     "OpenedVia",
     "Opening",
     "OpeningKey",
+    "OverwrittenDocumentError",
     "PiiSpan",
     "PolicyNumber",
     "Reading",
@@ -153,6 +163,7 @@ __all__ = [
     "UpstreamFailed",
     "ValueOrigin",
     "cross_check",
+    "failure_named",
     "is_pdf",
     "mask_pii",
     "normalise",

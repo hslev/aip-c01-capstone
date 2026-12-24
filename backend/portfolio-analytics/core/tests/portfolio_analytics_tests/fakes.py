@@ -4,7 +4,11 @@ import asyncio
 from dataclasses import dataclass, field
 from typing import TYPE_CHECKING
 
-from portfolio_analytics.application import SnapshotConflictError, SnapshotMissingError
+from portfolio_analytics.application import (
+    LossRecordTableMissingError,
+    SnapshotConflictError,
+    SnapshotMissingError,
+)
 
 if TYPE_CHECKING:
     from datetime import date
@@ -38,20 +42,31 @@ class InMemorySnapshots:
 
 @dataclass(kw_only=True)
 class InMemoryLossRecords:
-    """A table whose totals after a rebuild are decided by the test."""
+    """A table whose totals after a rebuild are decided by the test.
+
+    ``failure`` makes every call fail with it.
+    """
 
     after_rebuild: LossRecordTotals
     snapshots: InMemorySnapshots
     current: LossRecordTotals | None = None
+    failure: Exception | None = None
     rebuilt_from: list[date] = field(default_factory=list)
 
     async def rebuild(self, refreshed_on: date) -> None:
         """Rebuild from a snapshot, which must have been stored first."""
+        self._check_available()
         assert refreshed_on in self.snapshots.stored
         self.rebuilt_from.append(refreshed_on)
         self.current = self.after_rebuild
 
     async def totals(self) -> LossRecordTotals:
         """Totals of whatever the table holds now."""
-        assert self.current is not None
+        self._check_available()
+        if self.current is None:
+            raise LossRecordTableMissingError(table="in memory")
         return self.current
+
+    def _check_available(self) -> None:
+        if self.failure is not None:
+            raise self.failure

@@ -15,7 +15,7 @@ locals {
   macie_findings = {
     redacted-copy = {
       category = "CLASSIFICATION"
-      object   = { s3Object = { key = [{ prefix = "redacted/" }] } }
+      object   = { s3Object = { key = [{ prefix = local.intake_prefixes.redacted }] } }
       paths    = { key = "$.detail.resourcesAffected.s3Object.key" }
       text     = "Personal data may still be in a redacted copy. Macie finding: <type>. Severity: <severity>. Object: <key>. What to do: DEVS.md, When an alarm arrives."
     }

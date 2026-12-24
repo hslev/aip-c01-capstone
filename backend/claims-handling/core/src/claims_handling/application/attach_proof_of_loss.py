@@ -1,17 +1,14 @@
 """An Adjuster attaches a Proof of Loss to a Claim, or replaces the one it has."""
 
-import contextlib
 from dataclasses import dataclass
 from typing import TYPE_CHECKING
 
-from claims_handling.application.end_run import end_run
+from claims_handling.application.end_run import RunEnder
 from claims_handling.application.get_claim import ClaimRequest, GetClaim
 from claims_handling.domain import (
     Replacement,
-    Unavailable,
     Upload,
     UploadId,
-    UpstreamFailed,
 )
 
 if TYPE_CHECKING:
@@ -22,7 +19,7 @@ if TYPE_CHECKING:
         IngestMetrics,
         ReviewSignals,
     )
-    from claims_handling.domain import ClaimId, ClaimsHandlingError
+    from claims_handling.domain import ClaimsHandlingError
 
 
 @dataclass(frozen=True, slots=True, kw_only=True)
@@ -59,8 +56,9 @@ class AttachProofOfLoss:
         runs = await self.claims.replace_upload(
             Replacement(upload=upload, at=self.clock.now())
         )
+        ender = RunEnder(claims=self.claims, signals=self.signals, metrics=self.metrics)
         failures = [
-            await self._supersede(claim.id, run.task_token)
+            await ender.superseded(claim.id, task_token=run.task_token)
             for run in runs
             if run.task_token is not None
         ]
@@ -68,21 +66,3 @@ class AttachProofOfLoss:
             upload=upload,
             signal_failures=tuple(error for error in failures if error is not None),
         )
-
-    async def _supersede(
-        self, claim_id: ClaimId, task_token: str
-    ) -> ClaimsHandlingError | None:
-        error = await end_run(
-            self.signals.superseded(claim_id, task_token=task_token),
-            claims=self.claims,
-            metrics=self.metrics,
-            claim_id=claim_id,
-            task_token=task_token,
-        )
-        if error is None:
-            self.metrics.run_superseded()
-        elif isinstance(error, UpstreamFailed):
-            # Refused for good. Kept, it would be sent again at every replacement.
-            with contextlib.suppress(Unavailable, UpstreamFailed):
-                await self.claims.forget_task_token(claim_id, task_token=task_token)
-        return error

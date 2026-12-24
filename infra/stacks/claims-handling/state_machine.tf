@@ -114,7 +114,7 @@ resource "aws_cloudwatch_event_rule" "document_uploaded" {
     "detail-type" = ["Object Created"]
     detail = {
       bucket = { name = [aws_s3_bucket.intake.bucket] }
-      object = { key = [{ prefix = "claims/" }] }
+      object = { key = [{ prefix = local.intake_prefixes.uploads }] }
     }
   })
 }

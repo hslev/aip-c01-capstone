@@ -1,29 +1,37 @@
 """Messages to open pages, through API Gateway's connection endpoint."""
 
 import asyncio
+from functools import partial
 from typing import TYPE_CHECKING
 
-import boto3
 from botocore.config import Config
-from botocore.exceptions import BotoCoreError, ClientError
+from botocore.exceptions import ClientError
 
-from claims_handling.adapters.aws_errors import is_transient
+from claims_handling.adapters.aws_errors import code_of, translated
 from claims_handling.application import SocketsFailedError, SocketsUnavailableError
 from contracts import ClaimChangedV1
 
 if TYPE_CHECKING:
+    from boto3.session import Session
     from types_boto3_apigatewaymanagementapi import ApiGatewayManagementApiClient
 
     from claims_handling.application import ClaimStateChanged, ConnectionId
 
 _DEPENDENCY = "api-gateway"
+_translated = partial(
+    translated,
+    _DEPENDENCY,
+    unavailable=SocketsUnavailableError,
+    failed=SocketsFailedError,
+)
 
 
-def connect_to_sockets(*, region: str, endpoint: str) -> ApiGatewayManagementApiClient:
+def connect_to_sockets(
+    session: Session, *, endpoint: str
+) -> ApiGatewayManagementApiClient:
     """Build the one client of a cold start, for the stage at ``endpoint``."""
-    return boto3.session.Session().client(
+    return session.client(
         "apigatewaymanagementapi",
-        region_name=region,
         endpoint_url=endpoint,
         config=Config(
             connect_timeout=1,
@@ -45,18 +53,15 @@ class ApiGatewaySockets:
         message = ClaimChangedV1(
             type="claim.changed", claim_id=event.claim_id, state=event.state.value
         )
-        try:
-            await asyncio.to_thread(
-                self._client.post_to_connection,
-                ConnectionId=connection,
-                Data=message.model_dump_json().encode(),
-            )
-        except ClientError as error:
-            if error.response["Error"].get("Code") == "GoneException":
-                return False
-            if is_transient(error):
-                raise SocketsUnavailableError(dependency=_DEPENDENCY) from error
-            raise SocketsFailedError(dependency=_DEPENDENCY) from error
-        except BotoCoreError as error:
-            raise SocketsUnavailableError(dependency=_DEPENDENCY) from error
+        with _translated():
+            try:
+                await asyncio.to_thread(
+                    self._client.post_to_connection,
+                    ConnectionId=connection,
+                    Data=message.model_dump_json().encode(),
+                )
+            except ClientError as error:
+                if code_of(error) == "GoneException":
+                    return False
+                raise
         return True

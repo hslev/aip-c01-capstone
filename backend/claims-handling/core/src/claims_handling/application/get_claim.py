@@ -6,7 +6,6 @@ from typing import TYPE_CHECKING
 from claims_handling.application.ports import ClaimNotFoundError
 from claims_handling.domain import (
     ClaimState,
-    ExtractionFailure,
     Upload,
     cross_check,
 )
@@ -23,8 +22,8 @@ if TYPE_CHECKING:
         Claim,
         ClaimId,
         CrossCheckWarning,
+        ExtractionFailure,
         FieldValue,
-        LikelyDuplicate,
         ReviewedField,
     )
 
@@ -71,8 +70,6 @@ class ClaimDetail:
     failure: ExtractionFailure | None
     # None until a document has been read, or given up on.
     document: DocumentLink | None
-    # Another Claim about the same loss, to be checked before the Review ends.
-    likely_duplicate: LikelyDuplicate | None
 
 
 @dataclass(frozen=True, slots=True, kw_only=True)
@@ -98,16 +95,19 @@ class GetClaimDetail:
             reviewed=await self.claims.reviewed_fields(claim.id) if is_reviewed else (),
             # They guide a Review; one that is over took them into account.
             warnings=() if is_reviewed else cross_check(fields),
-            failure=None
-            if claim.extraction_error is None
-            else ExtractionFailure.of(claim.extraction_error),
+            failure=claim.extraction_failure,
             document=await self._document_of(claim),
-            likely_duplicate=await self.claims.likely_duplicate(claim.id),
         )
 
     async def _document_of(self, claim: Claim) -> DocumentLink | None:
-        if claim.current_upload_id is None or claim.state not in _READ:
+        if (
+            claim.current_upload_id is None
+            or claim.document_version is None
+            or claim.state not in _READ
+        ):
             return None
         return await self.links.link(
-            Upload(claim_id=claim.id, id=claim.current_upload_id), now=self.clock.now()
+            Upload(claim_id=claim.id, id=claim.current_upload_id),
+            version_id=claim.document_version,
+            now=self.clock.now(),
         )

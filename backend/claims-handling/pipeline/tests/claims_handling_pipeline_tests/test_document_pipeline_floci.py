@@ -2,7 +2,8 @@
 
 The real zip, the real state machine definition and S3's own event. Only Bedrock Data
 Automation and Comprehend are a stand-in, reached through the SDK's standard endpoint
-setting.
+setting. One long module, because every test here needs the whole pipeline that it
+sets up.
 """
 
 import asyncio
@@ -32,6 +33,7 @@ from claims_handling.adapters import (
 from claims_handling.adapters.postgres import (
     MIGRATIONS,
     QUERIES,
+    DatabaseAddress,
     PostgresClaims,
     connect,
 )
@@ -193,9 +195,12 @@ class _Pipeline:
 def claims(aurora_database: AuroraDatabase) -> PostgresClaims:
     """The Claims of a migrated, empty database."""
     database = connect(
-        cluster_arn=aurora_database.cluster_arn,
-        secret_arn=aurora_database.secret_arn,
-        database=aurora_database.name,
+        boto3.session.Session(),
+        DatabaseAddress(
+            cluster_arn=aurora_database.cluster_arn,
+            secret_arn=aurora_database.secret_arn,
+            name=aurora_database.name,
+        ),
         concurrency=1,
     )
     asyncio.run(
@@ -335,7 +340,10 @@ def _open_and_upload(
 
 
 def _send(upload: Upload, *, bucket: str, document: bytes) -> None:
-    grants = S3UploadGrants(client=connect_to_s3(region="us-east-1"), bucket=bucket)
+    grants = S3UploadGrants(
+        client=connect_to_s3(boto3.session.Session(region_name="us-east-1")),
+        bucket=bucket,
+    )
     grant = asyncio.run(GrantUpload(grants=grants, clock=SystemClock())(upload))
     answer = urllib3.request(
         "POST",
@@ -379,7 +387,7 @@ def _attach(claims: PostgresClaims, claim_id: ClaimId) -> Upload:
 
 def _signals() -> StepFunctionsReviewSignals:
     return StepFunctionsReviewSignals(
-        client=connect_to_step_functions(region="us-east-1")
+        client=connect_to_step_functions(boto3.session.Session(region_name="us-east-1"))
     )
 
 
@@ -548,7 +556,7 @@ def test_a_replaced_document_ends_its_run_and_counts_for_nothing(
     claim = _open_by_form(
         claims, opener="Dana", policy_number="FL12345678", date_of_loss="2026-04-30"
     )
-    assert _detail(claims, claim.id).likely_duplicate is None
+    assert _detail(claims, claim.id).claim.likely_duplicate is None
 
     unreadable = _attach(claims, claim.id)
     _send(unreadable, bucket=resource_name, document=b"not a pdf")
@@ -571,7 +579,7 @@ def test_a_replaced_document_ends_its_run_and_counts_for_nothing(
     _send(second, bucket=resource_name, document=_one_page_pdf())
     extracted = _once_awaiting_review(claims, claim.id)
     # Found by what the document says; the form names another loss.
-    assert extracted.likely_duplicate is not None
-    assert extracted.likely_duplicate.number == colleagues.number
+    assert extracted.claim.likely_duplicate is not None
+    assert extracted.claim.likely_duplicate.number == colleagues.number
     _submit(claims, claim.id, {})
     assert pipeline.finished_runs(expected=4)[-1] == "Reviewed"
