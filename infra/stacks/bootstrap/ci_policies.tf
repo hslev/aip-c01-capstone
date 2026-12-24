@@ -1,10 +1,11 @@
 # Rights of the CI roles in ci_roles.tf. Rules (#32): aws_iam_policy_document
-# only, no managed policies, no `*` in actions, `*` resources only where the
+# only, no AWS-managed policies, no `*` in actions, `*` resources only where the
 # service has nothing narrower (with a comment), iam:PassRole limited by
 # iam:PassedToService.
 #
-# Scope today is what the bootstrap stack manages. Each stack or resource kind
-# added later extends ci_infra_read (plan + apply) and ci_apply.
+# This file holds what the bootstrap stack itself needs, and what every stack does:
+# state, roles, functions and their log groups. The other stacks' rights are in
+# ci_stack_policies.tf.
 
 locals {
   account_arn_part = "${var.region}:${var.aws_account_id}"
@@ -428,6 +429,27 @@ data "aws_iam_policy_document" "ci_test_runner" {
       "ssm:GetParametersByPath",
     ]
     resources = ["arn:aws:ssm:${local.account_arn_part}:parameter/${var.project}/${var.environment}/*"]
+  }
+
+  # Cloud tests sign in as evals-adjuster, whose password is one of the parameters
+  # above. The pool's id is random; its tags aren't.
+  statement {
+    sid       = "SignInTestUsers"
+    effect    = "Allow"
+    actions   = ["cognito-idp:AdminInitiateAuth"]
+    resources = ["arn:aws:cognito-idp:${local.account_arn_part}:userpool/*"]
+
+    condition {
+      test     = "StringEquals"
+      variable = "aws:ResourceTag/Project"
+      values   = [var.project]
+    }
+
+    condition {
+      test     = "StringEquals"
+      variable = "aws:ResourceTag/Environment"
+      values   = [var.environment]
+    }
   }
 
   statement {

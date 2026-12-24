@@ -1,0 +1,216 @@
+# Offline: what CI may do with the stacks after bootstrap, planned against a mocked
+# AWS provider. Expected values come from the spec (#107) and ticket #111, not from the
+# stack's locals.
+
+mock_provider "aws" {
+  # aws_iam_policy validates its JSON at plan; a mocked random string fails that.
+  # Assertions read the documents' statements, not this JSON.
+  mock_data "aws_iam_policy_document" {
+    defaults = { json = "{}" }
+  }
+  # Attributes the provider validates as ARNs need ARN-shaped mock values.
+  mock_resource "aws_sns_topic" {
+    defaults = { arn = "arn:aws:sns:us-east-1:123456789012:mock" }
+  }
+  mock_resource "aws_iam_role" {
+    defaults = { arn = "arn:aws:iam::123456789012:role/mock" }
+  }
+  mock_resource "aws_iam_policy" {
+    defaults = { arn = "arn:aws:iam::123456789012:policy/mock" }
+  }
+}
+
+# Inputs: tests/terraform.tfvars (shared by every test file).
+
+run "ci_never_reads_business_data_or_a_password" {
+  command = plan
+
+  assert {
+    condition = alltrue(flatten([
+      for doc in concat(
+        [data.aws_iam_policy_document.ci_plan, data.aws_iam_policy_document.ci_apply],
+        values(data.aws_iam_policy_document.ci_stack),
+        ) : [
+        for s in doc.statement : [
+          for a in s.actions :
+          !startswith(a, "rds-data:")
+          && !contains(["secretsmanager:GetSecretValue", "athena:StartQueryExecution", "dynamodb:GetItem", "dynamodb:Scan", "dynamodb:Query", "sqs:ReceiveMessage"], a)
+        ]
+      ]
+    ]))
+    error_message = "The plan and apply roles must not read a database, a queue, a table or a secret (#107)."
+  }
+
+  # Objects: OpenTofu's state and the public site's files, and nothing else.
+  assert {
+    condition = alltrue(flatten([
+      for doc in concat(
+        [data.aws_iam_policy_document.ci_plan, data.aws_iam_policy_document.ci_apply],
+        values(data.aws_iam_policy_document.ci_stack),
+        ) : [
+        for s in doc.statement : [
+          for r in s.resources :
+          startswith(r, "arn:aws:s3:::aip-c01-capstone-dev-tfstate-123456789012/")
+          || r == "arn:aws:s3:::aip-c01-capstone-dev-web-site-123456789012/*"
+        ] if anytrue([for a in s.actions : can(regex("^s3:(Get|Put|Delete)Object", a))])
+      ]
+    ]))
+    error_message = "CI must not touch an object of the intake bucket, the lake or Athena's results."
+  }
+
+  assert {
+    condition = alltrue(flatten([
+      for doc in values(data.aws_iam_policy_document.ci_stack) : [
+        for s in doc.statement : [
+          for r in s.resources :
+          contains(["foundation", "claims-handling", "web"], split("/", trimprefix(r, "arn:aws:ssm:us-east-1:123456789012:parameter/aip-c01-capstone/dev/"))[0])
+        ] if contains(s.actions, "ssm:GetParameter") || contains(s.actions, "ssm:PutParameter")
+      ]
+    ]))
+    error_message = "CI may use the stacks' contracts only: evals/ holds the evals user's password."
+  }
+}
+
+run "the_plan_role_gets_read_policies_only" {
+  command = plan
+
+  assert {
+    condition = toset([
+      for a in values(aws_iam_role_policy_attachment.ci_stack) : a.role
+    ]) == toset(["aip-c01-capstone-dev-ci-plan", "aip-c01-capstone-dev-ci-apply"])
+    error_message = "Only the plan and apply roles get these policies, never the test-runner."
+  }
+
+  assert {
+    condition = alltrue(flatten([
+      for key, a in aws_iam_role_policy_attachment.ci_stack : [
+        for s in data.aws_iam_policy_document.ci_stack[split("/", key)[1]].statement : [
+          for action in s.actions :
+          can(regex("^[a-z0-9-]+:(Get|List|Describe)", action))
+          || contains(["apigateway:GET", "states:ValidateStateMachineDefinition"], action)
+        ]
+      ] if a.role == "aip-c01-capstone-dev-ci-plan"
+    ]))
+    error_message = "A pull request's plan must not be able to change anything."
+  }
+}
+
+run "ci_cannot_delete_what_must_survive" {
+  command = plan
+
+  assert {
+    condition = length(setintersection(
+      toset([
+        "cognito-idp:DeleteUserPool",
+        "rds:DeleteDBCluster",
+        "s3:DeleteBucket",
+        "s3:DeleteObjectVersion",
+        "glue:DeleteDatabase",
+        "glue:DeleteTable",
+        "athena:DeleteWorkGroup",
+      ]),
+      toset(flatten([for doc in values(data.aws_iam_policy_document.ci_stack) : [for s in doc.statement : s.actions]])),
+    )) == 0
+    error_message = "The users, the Claims, the documents and the lake must survive a bad apply."
+  }
+}
+
+run "ci_starts_the_migrator_and_no_other_function" {
+  command = plan
+
+  assert {
+    condition = toset(flatten([
+      for doc in concat([data.aws_iam_policy_document.ci_plan, data.aws_iam_policy_document.ci_apply], values(data.aws_iam_policy_document.ci_stack)) : [
+        for s in doc.statement : s.resources if contains(s.actions, "lambda:InvokeFunction")
+      ]
+      ])) == toset([
+      "arn:aws:lambda:us-east-1:123456789012:function:aip-c01-capstone-dev-migrator",
+      "arn:aws:lambda:us-east-1:123456789012:function:aip-c01-capstone-dev-migrator:*",
+    ])
+    error_message = "Apply must be able to run the migrator, and only that."
+  }
+}
+
+run "ci_rights_are_narrow_where_the_service_allows_it" {
+  command = plan
+
+  assert {
+    condition = alltrue(flatten([
+      for doc in values(data.aws_iam_policy_document.ci_stack) : [
+        for s in doc.statement : [for a in s.actions : !strcontains(a, "*")]
+      ]
+    ]))
+    error_message = "CI policies must not use * in actions (#32)."
+  }
+
+  # The Service Authorization Reference lists no resource type for these.
+  assert {
+    condition = length(setsubtract(
+      toset(flatten([
+        for doc in values(data.aws_iam_policy_document.ci_stack) : [
+          for s in doc.statement : s.actions if contains(s.resources, "*")
+        ]
+      ])),
+      toset([
+        "bedrock:CreateBlueprint",
+        "cloudfront:CreateDistribution",
+        "cloudfront:CreateFunction",
+        "cloudfront:CreateOriginAccessControl",
+        "cloudfront:CreateOriginRequestPolicy",
+        "cloudfront:CreateResponseHeadersPolicy",
+        "cloudfront:ListCachePolicies",
+        "cognito-idp:CreateUserPool",
+        "cognito-idp:DescribeUserPoolDomain",
+        "ssm:DescribeParameters",
+        "states:ValidateStateMachineDefinition",
+      ]),
+    )) == 0
+    error_message = "A `*` resource is only for actions that support nothing narrower."
+  }
+
+  assert {
+    condition = alltrue(flatten([
+      for doc in values(data.aws_iam_policy_document.ci_stack) : [
+        for s in doc.statement : anytrue([
+          for c in s.condition :
+          c.variable == "iam:PassedToService"
+          && toset(c.values) == toset(["apigateway.amazonaws.com", "events.amazonaws.com", "states.amazonaws.com"])
+        ]) if contains(s.actions, "iam:PassRole")
+      ]
+    ]))
+    error_message = "Every iam:PassRole must name the services the stacks hand a role to (#32)."
+  }
+
+  # AdministratorAccess on one project role would undo everything above.
+  assert {
+    condition = alltrue(flatten([
+      for doc in values(data.aws_iam_policy_document.ci_stack) : [
+        for s in doc.statement : anytrue([
+          for c in s.condition :
+          c.variable == "iam:PolicyARN" && toset(c.values) == toset([
+            "arn:aws:iam::123456789012:policy/aip-c01-capstone-dev-ci-*",
+            "arn:aws:iam::aws:policy/service-role/AmazonAPIGatewayPushToCloudWatchLogs",
+          ])
+        ]) if contains(s.actions, "iam:AttachRolePolicy")
+      ]
+    ]))
+    error_message = "CI may attach its own policies and API Gateway's logging policy only."
+  }
+}
+
+# Cloud tests sign in as evals-adjuster with its password.
+run "the_test_runner_can_sign_in_to_this_projects_pool" {
+  command = plan
+
+  assert {
+    condition = anytrue([
+      for s in data.aws_iam_policy_document.ci_test_runner.statement :
+      s.actions == toset(["cognito-idp:AdminInitiateAuth"])
+      && s.resources == toset(["arn:aws:cognito-idp:us-east-1:123456789012:userpool/*"])
+      && toset([for c in s.condition : "${c.variable}=${join(",", c.values)}"]) == toset([
+        "aws:ResourceTag/Project=aip-c01-capstone", "aws:ResourceTag/Environment=dev",
+      ])
+    ])
+    error_message = "The test-runner must be able to sign a test user in, in this environment's pool only."
+  }
+}
