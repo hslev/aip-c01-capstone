@@ -6,21 +6,16 @@ import { CookieStorage } from "aws-amplify/utils";
 import type { AppConfig } from "@/shared/config";
 
 import type { AuthApi } from "./auth-api";
+import { createReturnPath, isSignInAnswer } from "./return-path";
 
 // The web client's refresh token lasts a day (infra/stacks/foundation), so older
 // cookies would hold only dead tokens.
 const SESSION_DAYS = 1;
 
-// Staff sign-in through Cognito managed login: authorization code with PKCE.
-// `Amplify.configure` also finishes a sign-in in progress (`?code=` in the URL),
-// so create this once, at startup.
-export function createCognitoAuthApi(
+function configureAmplify(
   { userPoolId, userPoolClientId, domain }: AppConfig["cognito"],
-  origin: string,
-): AuthApi {
-  // Always the site root: Cognito compares callback URLs exactly, without
-  // wildcards. After signing in, everyone lands on the start page.
-  const siteRoot = `${origin}/`;
+  siteRoot: string,
+): void {
   Amplify.configure({
     Auth: {
       Cognito: {
@@ -43,6 +38,20 @@ export function createCognitoAuthApi(
   cognitoUserPoolsTokenProvider.setKeyValueStorage(
     new CookieStorage({ secure: true, sameSite: "strict", expires: SESSION_DAYS }),
   );
+}
+
+// Staff sign-in through Cognito managed login: authorization code with PKCE.
+// `Amplify.configure` also finishes a sign-in in progress (`?code=` in the URL),
+// so create this once, at startup.
+export function createCognitoAuthApi(cognito: AppConfig["cognito"], origin: string): AuthApi {
+  // Always the site root: Cognito compares callback URLs exactly, without
+  // wildcards. The page a sign-in began on is restored from `returnPath`.
+  const siteRoot = `${origin}/`;
+  const returnPath = createReturnPath({ origin, storage: sessionStorage });
+  // Asked before Amplify takes the code out of the address. Only a sign-in moves
+  // anybody: a path left by one that was given up doesn't.
+  let isSigningIn = isSignInAnswer(new URL(location.href));
+  configureAmplify(cognito, siteRoot);
 
   return {
     currentUser: async () => {
@@ -52,6 +61,11 @@ export function createCognitoAuthApi(
       if (claims === undefined) {
         return null;
       }
+      if (isSigningIn) {
+        isSigningIn = false;
+        // The router notices, and it isn't on the screen before there is a user.
+        history.replaceState(null, "", returnPath.take() ?? "/");
+      }
       const name = claims["name"] ?? claims["cognito:username"];
       return { displayName: typeof name === "string" ? name : "Signed in" };
     },
@@ -60,7 +74,10 @@ export function createCognitoAuthApi(
       const { tokens } = await fetchAuthSession();
       return tokens?.idToken?.toString() ?? null;
     },
-    signIn: () => signInWithRedirect(),
+    signIn: () => {
+      returnPath.remember(new URL(location.href));
+      return signInWithRedirect();
+    },
     signOut: () => signOut(),
   };
 }
