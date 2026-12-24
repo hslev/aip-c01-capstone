@@ -342,7 +342,7 @@ description = "Fail if a committed generated file differs from what `gen` produc
 # also catches an uncommitted hand edit (which `gen` would silently overwrite)
 # and doesn't fail on freshly regenerated files that aren't committed yet.
 # A new `gen` task adds its output paths to GEN_PATHS.
-env = { GEN_PATHS = "backend/shared/contracts/schemas frontend/api-client/src/generated" }
+env = { GEN_PATHS = "backend/shared/contracts/schemas backend/shared/contracts/openapi frontend/api-client/src/generated" }
 run = '''
 snapshot() { find $GEN_PATHS -type f 2>/dev/null | LC_ALL=C sort | xargs shasum; }
 before="$(snapshot)"
@@ -367,7 +367,7 @@ base="$(git merge-base HEAD "${COMPAT_BASE:-origin/main}")"
 tmp="$(mktemp -d)"
 trap 'rm -rf "$tmp"' EXIT
 status=0
-for head in backend/shared/contracts/schemas/*.json; do
+for head in backend/shared/contracts/schemas/*.json backend/shared/contracts/openapi/*.json; do
   [ -e "$head" ] || continue
   if ! git cat-file -e "$base:$head" 2>/dev/null; then
     echo "compat-check: $head is new since $base; skipped"
@@ -375,6 +375,10 @@ for head in backend/shared/contracts/schemas/*.json; do
   fi
   echo "compat-check: $head"
   git show "$base:$head" > "$tmp/base.schema.json"
+  case "$head" in */openapi/*)
+    oasdiff breaking "$tmp/base.schema.json" "$head" --fail-on WARN || status=1
+    continue ;;
+  esac
   # Event schemas become request bodies so oasdiff checks them at all.
   python -I backend/shared/contracts/scripts/wrap_as_openapi.py "$tmp/base.schema.json" "$tmp/base.json"
   python -I backend/shared/contracts/scripts/wrap_as_openapi.py "$head" "$tmp/head.json"

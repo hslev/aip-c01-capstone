@@ -51,7 +51,7 @@ The design decisions behind this picture are recorded as [ADRs](docs/adr/). For 
 ├── backend/                    Python, one uv workspace; every package at backend/<group>/<package>
 │   ├── claims-handling/        context: core (domain, application, adapters) + deployables
 │   ├── portfolio-analytics/    context, same shape
-│   ├── shared/                 platform (capstone_platform) and cross-context contracts
+│   ├── shared/                 platform (capstone_platform) and published contracts
 │   └── tooling/                repo-checks, cost-guard, staff-users, evals, claimgen
 ├── docs/
 │   ├── adr/                    repo-wide architecture decisions

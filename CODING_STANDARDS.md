@@ -47,7 +47,7 @@ Every rule is one bullet:
   - *Enforced:* review
 - **`generated-artefacts-committed`** · Every generated artefact is committed and has a mise `gen` task; never hand-edit one.
   - *Why:* reviewers and consumers read the committed file, so it must match its source.
-  - *Enforced:* `//:gen-check`, run from the `contracts` and `api-client` `check`s: it hashes every file under `GEN_PATHS`, runs `mise run gen` (Pydantic event schemas, then Orval's Zod clients once the OpenAPI document exists) and fails if any hash changed, which also catches an uncommitted hand edit · fixture `planted/gen-check-hand-edited-schema`
+  - *Enforced:* `//:gen-check`, run from the `contracts`, `claims-handling/api` and `api-client` `check`s: it hashes every file under `GEN_PATHS`, runs `mise run gen` (Pydantic event schemas and the OpenAPI document, then Orval's Zod client) and fails if any hash changed, which also catches an uncommitted hand edit · fixture `planted/gen-check-hand-edited-schema`
 - **`versions-in-sync`** · One version for the whole repo: the root `VERSION` file (plain `MAJOR.MINOR.PATCH`) is the source of truth, every `backend/*/*/pyproject.toml` and `frontend/*/package.json` copies it, and only `mise run release` changes it. A new package starts at the current version, not `0.0.0`.
   - *Why:* nothing is published and the deployables ship together, so per-package versions would only add bookkeeping, and a drifted one reports the wrong release in telemetry (#75).
   - *Enforced:* `//:check-versions` in `check` and prek · fixture `planted/versions-manifest-drift` · fixture `planted/versions-invalid-semver`

@@ -1,0 +1,26 @@
+[project]
+name = "claims-handling-api"
+version = "0.1.0"
+description = "The Claims Handling REST API: one Lambda behind API Gateway (#100)."
+requires-python = "==3.14.*"
+dependencies = [
+    "aws-lambda-powertools>=3.40",
+    "capstone-platform",
+    "claims-handling",
+    "contracts",
+    "pydantic-settings>=2.16.4",
+]
+
+# The generic `build` task smoke-imports each handler from the zip; IaC uses
+# `<module>.<attr>` as the function's handler.
+[project.entry-points."capstone.lambda"]
+api = "claims_handling_api.handler:handler"
+
+[tool.uv.sources]
+capstone-platform = { workspace = true }
+claims-handling = { workspace = true }
+contracts = { workspace = true }
+
+[build-system]
+requires = ["uv_build>=0.13,<0.15"]
+build-backend = "uv_build"
