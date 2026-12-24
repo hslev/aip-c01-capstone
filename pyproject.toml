@@ -106,6 +106,8 @@ root_packages = [
   "claims_handling_tests",
   "claims_handling_api",
   "claims_handling_api_tests",
+  "claims_handling_live",
+  "claims_handling_live_tests",
   "claims_handling_pipeline",
   "claims_handling_pipeline_tests",
   "portfolio_analytics",
@@ -152,6 +154,7 @@ ancestors = [
   "contracts",
   "claims_handling",
   "claims_handling_api",
+  "claims_handling_live",
   "claims_handling_pipeline",
   "portfolio_analytics",
   "portfolio_analytics_admin",
@@ -212,6 +215,7 @@ source_modules = ["capstone_platform", "contracts"]
 forbidden_modules = [
   "claims_handling",
   "claims_handling_api",
+  "claims_handling_live",
   "claims_handling_pipeline",
   "portfolio_analytics",
   "portfolio_analytics_admin",
@@ -253,7 +257,7 @@ unmatched_ignore_imports_alerting = "error"
 [[tool.importlinter.contracts]]
 name = "Claims Handling deployables sit above core"
 type = "layers"
-layers = ["claims_handling_api | claims_handling_pipeline", "claims_handling"]
+layers = ["claims_handling_api | claims_handling_live | claims_handling_pipeline", "claims_handling"]
 unmatched_ignore_imports_alerting = "error"
 
 [[tool.importlinter.contracts]]
@@ -262,6 +266,7 @@ type = "forbidden"
 source_modules = [
   "cost_guard.entrypoints",
   "claims_handling_api",
+  "claims_handling_live",
   "claims_handling_pipeline",
   "portfolio_analytics_admin",
 ]
@@ -282,6 +287,7 @@ source_modules = ["evals", "claimgen", "cost_guard", "staff_users"]
 forbidden_modules = [
   "claims_handling",
   "claims_handling_api",
+  "claims_handling_live",
   "claims_handling_pipeline",
   "portfolio_analytics",
   "portfolio_analytics_admin",
@@ -294,6 +300,7 @@ type = "forbidden"
 source_modules = [
   "claims_handling",
   "claims_handling_api",
+  "claims_handling_live",
   "claims_handling_pipeline",
   "portfolio_analytics",
   "portfolio_analytics_admin",

@@ -12,6 +12,7 @@ members = [
     "claimgen",
     "claims-handling",
     "claims-handling-api",
+    "claims-handling-live",
     "claims-handling-pipeline",
     "contracts",
     "cost-guard",
@@ -394,6 +395,29 @@ requires-dist = [
     { name = "claims-handling", editable = "backend/claims-handling/core" },
     { name = "contracts", editable = "backend/shared/contracts" },
     { name = "pydantic-settings", specifier = ">=2.16.4" },
+]
+
+[[package]]
+name = "claims-handling-live"
+version = "0.1.0"
+source = { editable = "backend/claims-handling/live" }
+dependencies = [
+    { name = "capstone-platform", extra = ["telemetry"] },
+    { name = "claims-handling" },
+    { name = "contracts" },
+    { name = "joserfc" },
+    { name = "pydantic-settings" },
+    { name = "urllib3" },
+]
+
+[package.metadata]
+requires-dist = [
+    { name = "capstone-platform", extras = ["telemetry"], editable = "backend/shared/platform" },
+    { name = "claims-handling", editable = "backend/claims-handling/core" },
+    { name = "contracts", editable = "backend/shared/contracts" },
+    { name = "joserfc", specifier = "==1.8.0" },
+    { name = "pydantic-settings", specifier = ">=2.16.4" },
+    { name = "urllib3", specifier = ">=2" },
 ]
 
 [[package]]
