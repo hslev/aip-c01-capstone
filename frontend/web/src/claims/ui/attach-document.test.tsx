@@ -61,9 +61,10 @@ test("the new document is shown after a replacement, not the old one", async () 
   renderClaims(
     {
       ...fake,
-      getDocument: (id) => {
+      // Nothing is drawn: the test DOM has no canvas worth the time.
+      getDocument: () => {
         reads += 1;
-        return fake.getDocument(id);
+        return Promise.resolve({ pageCount: 1, draw: () => Promise.resolve() });
       },
     },
     { url: "/?open=claim-1" },
@@ -73,7 +74,8 @@ test("the new document is shown after a replacement, not the old one", async () 
 
   await choose(await openDialog("Replace the Proof of Loss"));
   await waitFor(() => {
-    expect(screen.queryByRole("figure")).toBeNull();
+    // Not `toBeNull`: its failure message would print the whole page, for seconds.
+    expect(screen.queryAllByRole("figure")).toHaveLength(0);
   });
   fireEvent.click(await screen.findByRole("button", { name: "Email" }));
   await screen.findByRole("figure");
@@ -166,7 +168,7 @@ test("a document that has already arrived isn't sent twice", async () => {
 
   expect(await screen.findByText(/^Extracting the fields/u)).toBeDefined();
   await waitFor(() => {
-    expect(screen.queryByRole("dialog")).toBeNull();
+    expect(screen.queryAllByRole("dialog")).toHaveLength(0);
   });
   expect(uploads).toBe(1);
 });

@@ -3,7 +3,7 @@
 import logging
 from dataclasses import dataclass
 from http import HTTPStatus
-from typing import TYPE_CHECKING, Annotated, Any
+from typing import TYPE_CHECKING, Annotated
 from uuid import UUID  # noqa: TC003 -- the resolver reads it at runtime (expires 2027-12-31)
 
 from aws_lambda_powertools.event_handler import APIGatewayRestResolver, Response
@@ -11,7 +11,6 @@ from aws_lambda_powertools.event_handler.openapi.params import Body, Header, Pat
 
 from capstone_platform.tracing import annotate
 from claims_handling.application import (
-    AdjusterId,
     ClaimId,
     ClaimPageRequest,
     ClaimRequest,
@@ -19,7 +18,13 @@ from claims_handling.application import (
     UploadId,
 )
 from claims_handling_api.create_once import CreationRequest
-from claims_handling_api.mapping import summary_of, to_command, to_detail, to_submission
+from claims_handling_api.mapping import (
+    Caller,
+    summary_of,
+    to_command,
+    to_detail,
+    to_submission,
+)
 from claims_handling_api.problems import PROBLEM_JSON, category_of, problem_for
 from contracts.claims_handling.api import (
     ClaimDetail,
@@ -33,8 +38,6 @@ from contracts.claims_handling.api import (
 )
 
 if TYPE_CHECKING:
-    from collections.abc import Mapping
-
     from aws_lambda_powertools.event_handler.openapi.types import OpenAPIResponse
 
     from capstone_platform import HandlerRunner
@@ -80,22 +83,6 @@ class UseCases:
     list_claims: ListClaims
     submit_review: SubmitReview
     attach_proof_of_loss: AttachProofOfLoss
-
-
-@dataclass(frozen=True, slots=True, kw_only=True)
-class Caller:
-    """The Adjuster the ID token names."""
-
-    id: AdjusterId
-    display_name: str
-
-    @classmethod
-    def from_claims(cls, claims: Mapping[str, Any]) -> Caller:
-        """Read the token's claims, which the gateway has already verified."""
-        return cls(
-            id=AdjusterId(claims["sub"]),
-            display_name=claims.get("name") or claims["email"],
-        )
 
 
 def create_app(

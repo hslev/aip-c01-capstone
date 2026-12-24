@@ -1,9 +1,11 @@
 """Between the contract's models and the use cases' types."""
 
-from typing import TYPE_CHECKING
+from dataclasses import dataclass
+from typing import TYPE_CHECKING, Any
 
 from claims_handling.application import (
     REQUIRED_FIELDS,
+    AdjusterId,
     ClaimId,
     FieldDecision,
     FieldKey,
@@ -27,12 +29,28 @@ from contracts.claims_handling.api import (
 )
 
 if TYPE_CHECKING:
+    from collections.abc import Mapping
     from uuid import UUID
 
-    from claims_handling.application import AdjusterId, Claim, FieldValue
+    from claims_handling.application import Claim, FieldValue
     from claims_handling.application import ClaimDetail as KnownClaim
-    from claims_handling_api.app import Caller
     from contracts.claims_handling.api import SubmitReviewRequest
+
+
+@dataclass(frozen=True, slots=True, kw_only=True)
+class Caller:
+    """The Adjuster the ID token names."""
+
+    id: AdjusterId
+    display_name: str
+
+    @classmethod
+    def from_claims(cls, claims: Mapping[str, Any]) -> Caller:
+        """Read the token's claims, which the gateway has already verified."""
+        return cls(
+            id=AdjusterId(claims["sub"]),
+            display_name=claims.get("name") or claims["email"],
+        )
 
 
 def to_command(
