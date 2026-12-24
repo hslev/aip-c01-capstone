@@ -40,10 +40,7 @@ from claims_handling.domain.field_definition import (
     FieldKey,
     FieldKind,
 )
-from claims_handling.domain.likely_duplicate import (
-    LikelyDuplicate,
-    UnacknowledgedDuplicateError,
-)
+from claims_handling.domain.likely_duplicate import LikelyDuplicate
 from claims_handling.domain.opening import Opening, OpeningKey
 from claims_handling.domain.policy_number import (
     MalformedPolicyNumberError,
@@ -80,6 +77,7 @@ from claims_handling.domain.review import (
     NotAwaitingReviewError,
     Review,
     ReviewedField,
+    UnacknowledgedDuplicateError,
     ValueOrigin,
     cross_check,
     review_fields,
