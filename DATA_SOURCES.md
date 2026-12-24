@@ -27,10 +27,10 @@ Historical flood insurance claims, already redacted by FEMA. Portfolio Analytics
 | --- | --- | --- |
 | The pinned export | `backend/portfolio-analytics/admin/data/NfipClaimsV3.parquet`, in Git LFS | No, byte for byte |
 | Sample for tests | `backend/portfolio-analytics/admin/tests/data/nfip_sample.parquet`: 1,000 rows, chosen by `ORDER BY md5(id)` | Fewer rows; every column and value as published |
+| Golden Set anchors | `backend/tooling/evals/golden/proof-of-loss/anchors.json`: 34 losses since April 2021, drawn by state with a fixed seed | Derived from OpenFEMA: fewer rows, and only 14 columns |
+| Golden Set documents | `backend/tooling/evals/golden/proof-of-loss/pol-*/`: 36 synthetic Proofs of Loss and their Source Records | Derived from OpenFEMA: the date, state, ZIP, coverage and deductible of an anchor, amounts worked out from its damage, and invented people, streets and cities |
 | Raw snapshots | The lake bucket in S3, under `raw/nfip_claims_v3/snapshot=<refresh date>/`; one per refresh, never deleted | No, byte for byte |
 | Athena table | `portfolio.nfip_loss_records`, an Iceberg table in the same bucket | Derived from OpenFEMA: 14 small-integer columns are stored as `integer`, and `asOfDate` as a UTC `timestamp` without a time zone |
-
-The synthetic claims generator will add its anchors file (`anchors.json`) to this table when it arrives.
 
 ### Rules
 
