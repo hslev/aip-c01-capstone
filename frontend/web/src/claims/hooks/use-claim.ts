@@ -11,6 +11,7 @@ export type {
   ClaimWarning,
   ExtractionFailure,
   FieldKey,
+  LikelyDuplicate,
   ReviewedField,
 } from "../api/claims-api";
 
@@ -24,8 +25,8 @@ const MOST_LOOKS = FAST.looks + SLOW.looks;
 // The Claim as last seen, and how often it has been looked at.
 type Look = { readonly claim: ClaimDetail; readonly count: number };
 
-function isBeingRead({ state, openedBy }: ClaimDetail): boolean {
-  return state === "extracting" || (state === "opened" && openedBy === "upload");
+function isBeingRead({ state, uploadId }: ClaimDetail): boolean {
+  return state === "extracting" || (state === "opened" && uploadId !== null);
 }
 
 // One Claim with its fields, looked at again by itself while its Proof of Loss is
@@ -38,7 +39,10 @@ export function useClaim(id: ClaimId, { pollMs }: { pollMs?: number | undefined 
       const claim = await api.getClaim(id);
       // Once its fields have arrived, the Claim belongs among those awaiting a Review.
       updateClaimInList(client, claim);
-      return { claim, count: (client.getQueryData<Look>(queryKey)?.count ?? 0) + 1 };
+      const last = client.getQueryData<Look>(queryKey);
+      // Another document is another wait.
+      const isSameWait = last !== undefined && last.claim.uploadId === claim.uploadId;
+      return { claim, count: isSameWait ? last.count + 1 : 1 };
     },
     refetchInterval: ({ state: { data, status } }: Query<Look>) => {
       // After a failure that retries didn't cure, more of the same won't help.

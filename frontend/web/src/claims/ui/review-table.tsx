@@ -23,7 +23,11 @@ type RowProps = {
 };
 
 // What the document says, as it says it, and what was typed when the Claim was opened.
-function Source({ row: { field, written, typed } }: { row: ReviewRow }) {
+function Source({
+  row: { field, written, typed, typedInstead },
+  isLocked,
+  onDecide,
+}: Pick<RowProps, "row" | "isLocked" | "onDecide">) {
   return (
     <td className="max-w-56 py-1.5 pr-4 break-words">
       {written === null ? (
@@ -34,6 +38,20 @@ function Source({ row: { field, written, typed } }: { row: ReviewRow }) {
       )}
       {typed !== null && (
         <div className="text-xs text-muted-foreground">Typed: {displayValue(field, typed)}</div>
+      )}
+      {typedInstead !== null && (
+        // Accepting takes the document's value, so the typed one is a correction.
+        <Button
+          size="xs"
+          variant="outline"
+          aria-label={`Keep the typed ${FIELD_NAMES[field]}`}
+          disabled={isLocked}
+          onClick={() => {
+            onDecide(field, { decision: "correct", value: typedInstead });
+          }}
+        >
+          Keep typed
+        </Button>
       )}
     </td>
   );
@@ -118,13 +136,13 @@ function Value({ row, decision, refusal, isLocked, onDecide }: RowProps) {
 const DECISION_NAMES = { accept: "✓ Accepted", correct: "✓ Corrected" } as const;
 
 function Row(props: RowProps) {
-  const { row, decision, isShown, onShow } = props;
+  const { row, decision, isShown, isLocked, onDecide, onShow } = props;
   const { confidence } = row;
   return (
     // An outline, not a background: the small grey text would lose its contrast on one.
     <tr className={cn("border-b align-top", isShown && "outline-2 outline-offset-1 outline-ring")}>
       <FieldName row={row} isShown={isShown} onShow={onShow} />
-      <Source row={row} />
+      <Source row={row} isLocked={isLocked} onDecide={onDecide} />
       <td className="py-1.5 pr-4 whitespace-nowrap tabular-nums">
         {confidence === null ? <Missing>Unknown</Missing> : percent(confidence)}
       </td>

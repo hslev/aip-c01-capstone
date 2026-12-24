@@ -4,7 +4,12 @@ import { Button } from "@/shared/ui/button";
 
 import { useClaim } from "../hooks/use-claim";
 import type { ApiFailure, ClaimId, ClaimSummary } from "../hooks/use-claims";
-import { type DocumentProblem, problemOf, useUploadClaim } from "../hooks/use-upload-claim";
+import {
+  type DocumentProblem,
+  type DocumentSending,
+  problemOf,
+  useUploadClaim,
+} from "../hooks/use-send-document";
 import { failureText, OVERDUE_TEXT, WAKING_TEXT } from "./failure-text";
 
 const PROBLEM_TEXT: Record<DocumentProblem, string> = {
@@ -110,6 +115,32 @@ function UploadProgress({
   );
 }
 
+// Choose a document and send it. Whoever holds `sending` decides what it is for.
+export function SendDocument({
+  sending: { send, sent, failure, isSending, isWaiting },
+  onSent,
+}: {
+  sending: Pick<DocumentSending, "send" | "sent" | "failure" | "isSending" | "isWaiting">;
+  onSent?: () => void;
+}) {
+  const [document, setDocument] = useState<File | null>(null);
+  if (isSending) {
+    return <UploadProgress name={document?.name} sent={sent} isWaiting={isWaiting} />;
+  }
+  return (
+    <ChooseDocument
+      document={document}
+      failure={failure}
+      onDocument={(chosen) => {
+        setDocument(chosen);
+        if (problemOf(chosen) === null) {
+          send(chosen, onSent);
+        }
+      }}
+    />
+  );
+}
+
 // Waits until the fields are there, then says so once.
 function ExtractionProgress({
   opened: { id, claimNumber },
@@ -154,25 +185,10 @@ export type UploadDocumentProps = {
 
 // Opens a Claim by its Proof of Loss: choose, send, wait for the fields.
 export function UploadDocument({ onExtracted, pollMs }: UploadDocumentProps) {
-  const { upload, uploaded, failure, sent, isUploading, isWaiting } = useUploadClaim();
-  const [document, setDocument] = useState<File | null>(null);
-
-  if (uploaded !== null) {
-    return <ExtractionProgress opened={uploaded} onExtracted={onExtracted} pollMs={pollMs} />;
-  }
-  if (isUploading) {
-    return <UploadProgress name={document?.name} sent={sent} isWaiting={isWaiting} />;
-  }
-  return (
-    <ChooseDocument
-      document={document}
-      failure={failure}
-      onDocument={(chosen) => {
-        setDocument(chosen);
-        if (problemOf(chosen) === null) {
-          upload(chosen);
-        }
-      }}
-    />
+  const { target: opened, ...sending } = useUploadClaim();
+  return opened === null ? (
+    <SendDocument sending={sending} />
+  ) : (
+    <ExtractionProgress opened={opened} onExtracted={onExtracted} pollMs={pollMs} />
   );
 }

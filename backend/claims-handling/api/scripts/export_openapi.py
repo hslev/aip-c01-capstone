@@ -24,6 +24,7 @@ from claims_handling.adapters import (
 )
 from claims_handling.adapters.s3 import S3UploadGrants
 from claims_handling.application import (
+    AttachProofOfLoss,
     GetClaim,
     GetClaimDetail,
     GrantUpload,
@@ -32,7 +33,7 @@ from claims_handling.application import (
     SubmitReview,
 )
 from claims_handling_api.app import UseCases, create_app
-from claims_handling_api.open_once import OpenOnce
+from claims_handling_api.create_once import CreateOnce
 
 _TARGET = (
     Path(__file__).resolve().parents[3] / "shared" / "contracts" / "openapi/api.json"
@@ -68,8 +69,15 @@ def main() -> None:
                 metrics=InMemoryMetrics(),
                 clock=SystemClock(),
             ),
+            attach_proof_of_loss=AttachProofOfLoss(
+                claims=claims,
+                signals=InMemoryReviewSignals(),
+                metrics=InMemoryMetrics(),
+                clock=SystemClock(),
+                ids=Uuid7Ids(),
+            ),
         ),
-        open_once=OpenOnce(
+        create_once=CreateOnce(
             store=DynamoDBPersistenceLayer(
                 table_name="never-called",
                 boto3_client=session.client("dynamodb"),

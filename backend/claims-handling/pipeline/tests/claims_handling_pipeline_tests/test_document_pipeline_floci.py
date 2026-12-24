@@ -9,7 +9,7 @@ import io
 import json
 import time
 import zipfile
-from datetime import UTC, datetime
+from datetime import UTC, date, datetime
 from http import HTTPStatus
 from pathlib import Path
 from typing import TYPE_CHECKING
@@ -41,6 +41,7 @@ from claims_handling.adapters.step_functions import (
 )
 from claims_handling.application import (
     AdjusterId,
+    AttachProofOfLoss,
     ClaimDetail,
     ClaimId,
     ClaimRequest,
@@ -49,6 +50,7 @@ from claims_handling.application import (
     GetClaimDetail,
     GrantUpload,
     OpenClaim,
+    OpenClaimByForm,
     OpenClaimByUpload,
     ReviewSubmission,
     SubmitReview,
@@ -60,6 +62,8 @@ if TYPE_CHECKING:
     from collections.abc import Generator, Mapping
 
     from conftest import AuroraDatabase
+
+    from claims_handling.application import Claim
 
 # Four cold starts, a new Aurora cluster and one 10-second wait.
 pytestmark = [pytest.mark.integration, pytest.mark.timeout(180)]
@@ -315,15 +319,57 @@ def _open_and_upload(
     )
     assert claim.current_upload_id is not None
     upload = Upload(claim_id=claim.id, id=claim.current_upload_id)
+    _send(upload, bucket=bucket, document=document)
+    return upload
+
+
+def _send(upload: Upload, *, bucket: str, document: bytes) -> None:
     grants = S3UploadGrants(client=connect_to_s3(region="us-east-1"), bucket=bucket)
-    grant = asyncio.run(GrantUpload(grants=grants, clock=clock)(upload))
+    grant = asyncio.run(GrantUpload(grants=grants, clock=SystemClock())(upload))
     answer = urllib3.request(
         "POST",
         grant.url,
         fields={**grant.fields, "file": ("claim.pdf", document, "application/pdf")},
     )
     assert answer.status == HTTPStatus.NO_CONTENT, answer.data
-    return upload
+
+
+def _open_by_form(
+    claims: PostgresClaims, *, opener: str, policy_number: str, date_of_loss: str
+) -> Claim:
+    return asyncio.run(
+        OpenClaim(claims=claims, clock=SystemClock(), ids=Uuid7Ids())(
+            OpenClaimByForm(
+                caller=AdjusterId(opener.lower()),
+                caller_name=opener,
+                idempotency_key=f"{opener}-form",
+                policy_number=policy_number,
+                date_of_loss=date.fromisoformat(date_of_loss),
+                region="FL",
+            )
+        )
+    )
+
+
+def _attach(claims: PostgresClaims, claim_id: ClaimId) -> Upload:
+    """Take the next document for a Claim, as the API does; ``_send`` uploads it."""
+    attached = asyncio.run(
+        AttachProofOfLoss(
+            claims=claims,
+            signals=_signals(),
+            metrics=InMemoryMetrics(),
+            clock=SystemClock(),
+            ids=Uuid7Ids(),
+        )(ClaimRequest(caller=_DANA, claim_id=claim_id))
+    )
+    assert attached.signal_failures == ()
+    return attached.upload
+
+
+def _signals() -> StepFunctionsReviewSignals:
+    return StepFunctionsReviewSignals(
+        client=connect_to_step_functions(region="us-east-1")
+    )
 
 
 def _one_page_pdf(*, title: str = "") -> bytes:
@@ -356,9 +402,7 @@ def _submit(
 ) -> SubmittedReview:
     submit = SubmitReview(
         claims=claims,
-        signals=StepFunctionsReviewSignals(
-            client=connect_to_step_functions(region="us-east-1")
-        ),
+        signals=_signals(),
         metrics=InMemoryMetrics(),
         clock=SystemClock(),
     )
@@ -367,7 +411,14 @@ def _submit(
         for key in FieldKey
     )
     return asyncio.run(
-        submit(ReviewSubmission(caller=_DANA, claim_id=claim_id, decisions=decisions))
+        submit(
+            ReviewSubmission(
+                caller=_DANA,
+                claim_id=claim_id,
+                decisions=decisions,
+                is_duplicate_acknowledged=True,
+            )
+        )
     )
 
 
@@ -431,3 +482,42 @@ def test_a_proof_of_loss_nobody_can_read_is_reviewed_by_hand(
 
     # The second one's job was given another chance, once.
     assert outcomes == [("not_a_pdf", 1), ("failed", 2)]
+
+
+def test_a_replaced_document_ends_its_run_and_counts_for_nothing(
+    pipeline: _Pipeline, claims: PostgresClaims, resource_name: str
+) -> None:
+    """Whether it could be read or not, and also when its event comes again."""
+    colleagues = _open_by_form(
+        claims, opener="Sam", policy_number="PN38311873", date_of_loss="2024-09-26"
+    )
+    claim = _open_by_form(
+        claims, opener="Dana", policy_number="FL12345678", date_of_loss="2026-04-30"
+    )
+    assert _detail(claims, claim.id).likely_duplicate is None
+
+    unreadable = _attach(claims, claim.id)
+    _send(unreadable, bucket=resource_name, document=b"not a pdf")
+    _once_awaiting_review(claims, claim.id)
+    first = _attach(claims, claim.id)
+    assert pipeline.ended_runs(expected=1)[-1][-2:] == ["RecordFailure", "Superseded"]
+    pipeline.deliver_again(unreadable)
+    assert pipeline.finished_runs(expected=2) == ["Superseded", "Stale"]
+
+    _send(first, bucket=resource_name, document=_one_page_pdf())
+    _once_awaiting_review(claims, claim.id)
+    second = _attach(claims, claim.id)
+    assert pipeline.ended_runs(expected=3)[-1][-2:] == [
+        "RecordExtraction",
+        "Superseded",
+    ]
+    reopened = _detail(claims, claim.id)
+    assert (reopened.claim.state, len(reopened.fields)) == ("opened", 3)
+
+    _send(second, bucket=resource_name, document=_one_page_pdf())
+    extracted = _once_awaiting_review(claims, claim.id)
+    # Found by what the document says; the form names another loss.
+    assert extracted.likely_duplicate is not None
+    assert extracted.likely_duplicate.number == colleagues.number
+    _submit(claims, claim.id, {})
+    assert pipeline.finished_runs(expected=4)[-1] == "Reviewed"

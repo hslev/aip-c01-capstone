@@ -31,7 +31,6 @@ test("a Claim opened by form shows its typed details", async () => {
   const claim: FakeClaim = {
     ...CLAIM,
     state: "opened",
-    openedBy: "form",
     fields: [
       { ...typed, field: "property_state", raw: "FL", normalised: "FL" },
       { ...typed, field: "date_of_loss", raw: "2026-04-30", normalised: "2026-04-30" },

@@ -13,7 +13,7 @@ from .builders import token
 
 
 class _StepFunctions:
-    """The one call the adapter makes; a real token needs a real waiting run."""
+    """The calls the adapter makes; a real token needs a real waiting run."""
 
     def __init__(self, error: Exception | None = None) -> None:
         self._error = error
@@ -23,6 +23,8 @@ class _StepFunctions:
         if self._error is not None:
             raise self._error
         self.sent.append(request)
+
+    send_task_failure = send_task_success
 
 
 def _refusal(code: str) -> ClientError:
@@ -45,6 +47,22 @@ async def test_the_run_goes_on_with_nothing_but_the_claims_id() -> None:
     (sent,) = client.sent
     assert sent["taskToken"] == token("t")
     assert json.loads(sent["output"]) == {"claim_id": str(claim_id)}
+
+
+async def test_a_superseded_run_fails_with_the_error_its_machine_catches() -> None:
+    """A Conflict is no failure to whoever replaced the document."""
+    client = _StepFunctions()
+    signals = StepFunctionsReviewSignals(client=client)  # ty: ignore[invalid-argument-type] -- only the call it makes (expires 2027-12-31)
+
+    await signals.superseded(ClaimId(uuid.uuid7()), task_token=token("t"))
+
+    assert client.sent == [
+        {
+            "taskToken": token("t"),
+            "error": "Conflict",
+            "cause": "ProofOfLossSuperseded",
+        }
+    ]
 
 
 @pytest.mark.parametrize(

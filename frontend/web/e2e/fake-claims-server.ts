@@ -36,6 +36,10 @@ const UPLOAD_GRANT = {
   expires_at: "2026-05-01T09:15:00Z",
 };
 
+const SECOND_UPLOAD_ID = "0197a3b0-0000-7000-8000-000000000003";
+
+type LikelyDuplicate = { readonly claim_number: string; readonly opener: string };
+
 const EXTRACTED_CLAIM = {
   claim_id: CLAIM_ID,
   claim_number: "CLM-2026-000001",
@@ -66,19 +70,38 @@ const EXTRACTED_CLAIM = {
   warnings: [],
   extraction_failure: null,
   document: { url: DOCUMENT_URL, expires_at: "2026-05-01T09:15:00Z" },
+  upload_id: UPLOAD_GRANT.upload_id,
+  likely_duplicate: null,
 };
 
 // The bucket, and the Claim as it is once its document has been read.
-async function serveUploads(page: Page, seen: FakeClaimsServer): Promise<void> {
+async function serveUploads(
+  page: Page,
+  seen: FakeClaimsServer,
+  { likelyDuplicate }: { likelyDuplicate: LikelyDuplicate | null },
+): Promise<void> {
+  const read = { ...EXTRACTED_CLAIM, likely_duplicate: likelyDuplicate };
+  let claim: object = read;
+  let uploadId = read.upload_id;
   await page.route(BUCKET_URL, (route) => {
     seen.uploads.push(route.request().postData() ?? "");
+    claim = { ...read, upload_id: uploadId };
     return route.fulfill({ status: 204, headers: ALLOW_PAGE });
   });
   await page.route(DOCUMENT_URL, (route) => {
     seen.downloads.push(route.request());
     return route.fulfill({ headers: ALLOW_PAGE, contentType: "application/pdf", body: DOCUMENT });
   });
-  let claim: object = EXTRACTED_CLAIM;
+  await page.route(`**/api/claims/${CLAIM_ID}/proof-of-loss`, (route) => {
+    seen.requests.push(route.request());
+    uploadId = SECOND_UPLOAD_ID;
+    claim = { ...read, state: "opened", fields: [], document: null, upload_id: uploadId };
+    return route.fulfill({
+      status: 201,
+      headers: ALLOW_PAGE,
+      json: { ...UPLOAD_GRANT, upload_id: uploadId },
+    });
+  });
   await page.route(`**/api/claims/${CLAIM_ID}`, (route) => {
     seen.requests.push(route.request());
     return route.fulfill({ headers: ALLOW_PAGE, json: claim });
@@ -105,7 +128,10 @@ async function serveUploads(page: Page, seen: FakeClaimsServer): Promise<void> {
 // Call it before the page asks for My Claims.
 export async function serveFakeClaims(
   page: Page,
-  { isForbidden = false }: { isForbidden?: boolean } = {},
+  {
+    isForbidden = false,
+    likelyDuplicate = null,
+  }: { isForbidden?: boolean; likelyDuplicate?: LikelyDuplicate | null } = {},
 ): Promise<FakeClaimsServer> {
   const seen: FakeClaimsServer = { requests: [], uploads: [], downloads: [], reviews: [] };
   const claims: object[] = [];
@@ -146,6 +172,6 @@ export async function serveFakeClaims(
       json: { ...opened, upload: isUpload ? UPLOAD_GRANT : null },
     });
   });
-  await serveUploads(page, seen);
+  await serveUploads(page, seen, { likelyDuplicate });
   return seen;
 }

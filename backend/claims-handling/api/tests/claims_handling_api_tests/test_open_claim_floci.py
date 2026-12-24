@@ -30,9 +30,11 @@ from claims_handling.adapters.postgres import (
 from .extraction import let_extraction_fail
 from .http_journey import (
     HttpClient,
+    attach_document,
     open_a_claim_and_find_it,
     refuses_a_request_without_a_token,
     review_by_hand,
+    submit_review,
 )
 
 if TYPE_CHECKING:
@@ -207,6 +209,35 @@ def test_an_adjuster_reviews_a_claim_by_hand(
     let_extraction_fail(claims, opened.json, error="NotAPdfError")
 
     review_by_hand(dana, opened.json["claim_id"], failure="not_a_pdf")
+
+
+def test_an_adjuster_replaces_a_document_until_the_review(
+    base_url: str, pool: _Pool, claims: PostgresClaims
+) -> None:
+    """The route is in the gateway, and Postgres keeps count of what is current."""
+    dana = HttpClient(base_url=base_url, token=pool.sign_in_as("dana", role="adjuster"))
+    claim_id = dana.open_claim(key=str(uuid.uuid4())).json["claim_id"]
+    first = attach_document(dana, claim_id)
+    let_extraction_fail(
+        claims, {"claim_id": claim_id, "upload": first}, error="NotAPdfError"
+    )
+
+    second = attach_document(dana, claim_id)
+
+    assert second["upload_id"] != first["upload_id"]
+    let_extraction_fail(
+        claims, {"claim_id": claim_id, "upload": second}, error="NotAPdfError"
+    )
+    submitted = submit_review(
+        dana,
+        claim_id,
+        {"policyholder_name": "Marisol Vance", "net_amount_claimed": "1"},
+    )
+    assert submitted.status == HTTPStatus.OK, submitted.json
+    refused = dana.send(
+        HTTPMethod.POST, f"/claims/{claim_id}/proof-of-loss", key=str(uuid.uuid4())
+    )
+    assert (refused.status, refused.json["type"]) == (409, "Conflict")
 
 
 def test_the_gateway_and_the_function_refuse_in_the_same_shape(

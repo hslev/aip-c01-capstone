@@ -56,16 +56,17 @@ data "aws_iam_policy_document" "api" {
     resources = ["${aws_s3_bucket.intake.arn}/claims/*"]
   }
 
-  # A submitted Review ends the run that waited for it.
+  # A submitted Review ends the run that waited for it, and so does another document,
+  # which fails it with a Conflict.
   statement {
     sid       = "SignalReviews"
     effect    = "Allow"
-    actions   = ["states:SendTaskSuccess"]
+    actions   = ["states:SendTaskSuccess", "states:SendTaskFailure"]
     resources = [local.state_machine_arn]
   }
 }
 
-# Which Claim an Idempotency-Key opened, for 24 hours. Hashes and Claim ids only,
+# What an Idempotency-Key created, for 24 hours. Hashes and ids only,
 # and losing it loses no Claim, so it has no backups and no prevent_destroy.
 resource "aws_dynamodb_table" "idempotency" {
   name         = "${local.name_prefix}-idempotency"

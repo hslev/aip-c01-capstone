@@ -3,12 +3,14 @@ import { useMutation, useQueryClient } from "@tanstack/react-query";
 import { ApiError, failureOf } from "@/shared/api";
 
 import {
+  type ClaimDetail,
   type ClaimId,
   type ClaimsApi,
   type ClaimSummary,
   FIELD_KEYS,
   type FieldKey,
   type ReviewDecisions,
+  type ReviewSubmission,
   useClaimsApi,
 } from "../api/claims-api";
 import { useReviewDraft } from "../state/review-drafts";
@@ -19,10 +21,10 @@ import { CLAIMS_QUERY_KEY, updateClaimInList } from "./use-claims";
 async function submitOnce(
   api: ClaimsApi,
   id: ClaimId,
-  decisions: ReviewDecisions,
+  review: ReviewSubmission,
 ): Promise<ClaimSummary> {
   try {
-    return await api.submitReview(id, decisions);
+    return await api.submitReview(id, review);
   } catch (error) {
     if (failureOf(error).kind === "Conflict") {
       const claim = await api.getClaim(id);
@@ -50,26 +52,27 @@ function refusalsOf(error: unknown): readonly FieldRefusal[] {
 // Submits the Review of one Claim. `onReviewed` is only for whoever still looks at that
 // Claim: it isn't called after they left it.
 export function useSubmitReview(
-  id: ClaimId,
+  claim: Pick<ClaimDetail, "id" | "uploadId">,
   { onReviewed }: { onReviewed: (claim: ClaimSummary) => void },
 ) {
   const api = useClaimsApi();
   const queryClient = useQueryClient();
-  const { discard } = useReviewDraft(id);
+  const { discard, isDuplicateAcknowledged } = useReviewDraft(claim);
   const mutation = useMutation({
-    mutationFn: (decisions: ReviewDecisions) => submitOnce(api, id, decisions),
-    onSuccess: (claim) => {
+    mutationFn: (review: ReviewSubmission) => submitOnce(api, claim.id, review),
+    onSuccess: (reviewed) => {
       // The list shows it at once and is then asked for again, like the Claim itself.
-      updateClaimInList(queryClient, claim);
+      updateClaimInList(queryClient, reviewed);
       void queryClient.invalidateQueries({ queryKey: CLAIMS_QUERY_KEY });
       discard();
     },
   });
-  const sent = mutation.variables;
+  const sent = mutation.variables?.decisions;
   const refusals = refusalsOf(mutation.error);
   return {
     submit: (decisions: ReviewDecisions) => {
-      mutation.mutate(decisions, { onSuccess: onReviewed });
+      const { uploadId } = claim;
+      mutation.mutate({ uploadId, decisions, isDuplicateAcknowledged }, { onSuccess: onReviewed });
     },
     // What is wrong with each field as it was sent, in the order of the form. Once its
     // decision is another one, the refusal no longer says anything about it.

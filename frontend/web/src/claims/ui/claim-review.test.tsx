@@ -6,7 +6,7 @@ import {
   type ClaimsApi,
   createFakeClaimsApi,
   type FakeClaim,
-  type ReviewDecisions,
+  type ReviewSubmission,
 } from "@/claims";
 
 import { failWith } from "../../../test/api-failure";
@@ -23,12 +23,12 @@ const CLAIM: FakeClaim = {
 
 async function openReview(claim: FakeClaim = CLAIM, overrides: Partial<ClaimsApi> = {}) {
   const fake = createFakeClaimsApi({ claims: [claim] });
-  const submitted: ReviewDecisions[] = [];
+  const submitted: ReviewSubmission[] = [];
   const api: ClaimsApi = {
     ...fake,
-    submitReview: (id, decisions) => {
-      submitted.push(decisions);
-      return fake.submitReview(id, decisions);
+    submitReview: (id, review) => {
+      submitted.push(review);
+      return fake.submitReview(id, review);
     },
     ...overrides,
   };
@@ -135,9 +135,9 @@ test("a complete Review is submitted, and the Claim shows both values", async ()
   await waitFor(() => {
     expect(submitted).toHaveLength(1);
   });
-  expect(Object.keys(submitted[0] ?? {})).toHaveLength(21);
-  expect(submitted[0]?.email).toEqual({ decision: "accept" });
-  expect(submitted[0]?.["coverage_b.amount_claimed"]).toEqual({
+  expect(Object.keys(submitted[0]?.decisions ?? {})).toHaveLength(21);
+  expect(submitted[0]?.decisions.email).toEqual({ decision: "accept" });
+  expect(submitted[0]?.decisions["coverage_b.amount_claimed"]).toEqual({
     decision: "correct",
     value: "12,480.00",
   });
@@ -213,9 +213,9 @@ test("a Review that had already arrived counts as submitted", async () => {
   await openReview(CLAIM, {
     getClaim: fake.getClaim,
     listClaims: fake.listClaims,
-    submitReview: async (id, decisions) => {
-      await fake.submitReview(id, decisions);
-      return fake.submitReview(id, decisions);
+    submitReview: async (id, review) => {
+      await fake.submitReview(id, review);
+      return fake.submitReview(id, review);
     },
   });
   click("Accept 18 unflagged");
@@ -278,4 +278,65 @@ test("a document that can't be shown leaves the Review usable", async () => {
 
   expect(await screen.findByText(/document can't be shown/iu)).toBeDefined();
   expect(screen.getByRole("button", { name: "Submit review" })).toBeDefined();
+});
+
+const TYPED = { origin: "form", confidence: null, boxes: [] } as const;
+
+// Only a person can tell which of the two is right, so neither may win in silence.
+test("a field where form and document disagree shows both and needs attention", async () => {
+  const { submitted } = await openReview({
+    ...CLAIM,
+    fields: [
+      { ...TYPED, field: "policy_number", raw: "FL11111111", normalised: "FL11111111" },
+      { ...CERTAIN, field: "policy_number", raw: "FL90417263", normalised: "FL90417263" },
+      // The same day, written in two ways.
+      { ...TYPED, field: "date_of_loss", raw: "2026-09-28", normalised: "2026-09-28" },
+      { ...CERTAIN, field: "date_of_loss", raw: "09/28/2026", normalised: "2026-09-28" },
+    ],
+  });
+
+  expect(rowNames()).not.toContain("Date of loss");
+  const row = screen.getByRole("row", { name: /^Policy number/u });
+  expect(within(row).getByText("FL90417263")).toBeDefined();
+  expect(within(row).getByText("Typed: FL11111111")).toBeDefined();
+  expect(within(row).getByText(/Differs from what was typed/u)).toBeDefined();
+  // What accepting would take.
+  expect(screen.getByLabelText("Policy number")).toHaveProperty("value", "FL90417263");
+
+  click("Keep the typed Policy number");
+
+  expect(screen.getByLabelText("Policy number")).toHaveProperty("value", "FL11111111");
+  expect(within(row).getByText(/Corrected/u)).toBeDefined();
+  click("Submit review");
+  await waitFor(() => {
+    expect(submitted).toHaveLength(1);
+  });
+  expect(submitted[0]?.decisions.policy_number).toEqual({
+    decision: "correct",
+    value: "FL11111111",
+  });
+});
+
+// It may be somebody else's Claim, so its number and opener are all there is: no link.
+test("a Likely Duplicate has to be checked before the Review is submitted", async () => {
+  const { submitted } = await openReview({
+    ...CLAIM,
+    likelyDuplicate: { claimNumber: "CLM-2026-000003", opener: "Robin Reyes" },
+  });
+  const submit = screen.getByRole("button", { name: "Submit review" });
+
+  expect(screen.getByText(/CLM-2026-000003, opened by Robin Reyes/u)).toBeDefined();
+  expect(screen.queryByRole("link", { name: /000003/u })).toBeNull();
+  expect(submit).toHaveProperty("disabled", true);
+
+  fireEvent.click(screen.getByRole("checkbox", { name: /isn't a duplicate/u }));
+
+  expect(submit).toHaveProperty("disabled", false);
+  click("Accept 18 unflagged");
+  click("Accept Phone");
+  click("Accept Email");
+  click("Accept Contents: amount claimed");
+  click("Submit review");
+  expect(await screen.findByText("Reviewed")).toBeDefined();
+  expect(submitted[0]?.isDuplicateAcknowledged).toBe(true);
 });

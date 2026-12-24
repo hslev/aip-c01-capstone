@@ -73,6 +73,8 @@ class Review:
     upload_id: UploadId | None
     fields: tuple[ReviewedField, ...]
     reviewed_at: datetime
+    # True when there is a Likely Duplicate and the Adjuster says they checked it.
+    is_duplicate_acknowledged: bool
 
     def value_of(self, key: FieldKey) -> str | None:
         """The reviewed value of ``key``."""

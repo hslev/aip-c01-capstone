@@ -9,7 +9,12 @@ export { useReviewDraft, useReviewProgress } from "../state/review-drafts";
 // that says so.
 export const LOW_CONFIDENCE = 0.8;
 
-export type AttentionReason = "unparsable" | "required" | "low_confidence" | "contradiction";
+export type AttentionReason =
+  | "unparsable"
+  | "required"
+  | "low_confidence"
+  | "contradiction"
+  | "differs_from_form";
 
 // One field of a Claim as its Review shows it.
 export type ReviewRow = {
@@ -17,6 +22,9 @@ export type ReviewRow = {
   // As the document says it, and as somebody typed it when the Claim was opened.
   readonly written: string | null;
   readonly typed: string | null;
+  // What keeping the typed value means, where the document says something else; null
+  // where the two agree or only one of them says anything.
+  readonly typedInstead: string | null;
   // What accepting the field settles on; null leaves it blank.
   readonly value: string | null;
   readonly confidence: number | null;
@@ -34,6 +42,13 @@ function valueFrom(
   return fields.find((value) => value.field === field && value.origin === origin);
 }
 
+// The typed value, if the document says something else. Written differently but meaning
+// the same isn't something else.
+function typedAgainst(read: ClaimField | undefined, typed: ClaimField | undefined): string | null {
+  const [said, entered] = [read?.normalised ?? null, typed?.normalised ?? null];
+  return said === null || said === entered ? null : entered;
+}
+
 function toRow(claim: ClaimDetail, field: FieldKey): ReviewRow {
   const read = valueFrom(claim, field, "extraction");
   const typed = valueFrom(claim, field, "form");
@@ -42,16 +57,19 @@ function toRow(claim: ClaimDetail, field: FieldKey): ReviewRow {
   const value = read?.normalised ?? typed?.normalised ?? null;
   const confidence = read?.confidence ?? null;
   const isRequired = claim.requiredFields.includes(field);
+  const typedInstead = typedAgainst(read, typed);
   const reasons: readonly (readonly [AttentionReason, boolean])[] = [
     ["unparsable", typeof read?.raw === "string" && read.normalised === null],
     ["required", isRequired && value === null],
     ["low_confidence", confidence !== null && confidence < LOW_CONFIDENCE],
     ["contradiction", claim.warnings.some(({ fields }) => fields.includes(field))],
+    ["differs_from_form", typedInstead !== null],
   ];
   return {
     field,
     written: read?.raw ?? null,
     typed: typed?.raw ?? null,
+    typedInstead,
     value,
     confidence,
     boxes: read?.boxes ?? [],

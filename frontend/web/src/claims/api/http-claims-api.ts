@@ -5,6 +5,7 @@ import {
   ClaimPage as ClaimPageSchema,
   ClaimSummary as ClaimSummarySchema,
   OpenedClaim as OpenedClaimSchema,
+  UploadGrant as UploadGrantSchema,
 } from "@capstone/api-client";
 import type { z } from "zod";
 
@@ -25,6 +26,8 @@ import {
   type ClaimsApi,
   type ClaimSummary,
   toOpenClaimRequest,
+  type UploadGrant,
+  uploadId,
 } from "./claims-api";
 
 function toSummary(answer: z.output<typeof ClaimSummarySchema>): ClaimSummary {
@@ -39,14 +42,25 @@ function toSummary(answer: z.output<typeof ClaimSummarySchema>): ClaimSummary {
 function toDetail(answer: z.output<typeof ClaimDetailSchema>): ClaimDetail {
   return {
     ...toSummary(answer),
-    openedBy: answer.opened_by,
+    uploadId: answer.upload_id === null ? null : uploadId(answer.upload_id),
     fields: answer.fields,
     reviewed: answer.reviewed,
     requiredFields: answer.required_fields,
     warnings: answer.warnings,
     extractionFailure: answer.extraction_failure,
     hasDocument: answer.document !== null,
+    likelyDuplicate:
+      answer.likely_duplicate === null
+        ? null
+        : {
+            claimNumber: answer.likely_duplicate.claim_number,
+            opener: answer.likely_duplicate.opener,
+          },
   };
+}
+
+function toGrant(answer: z.output<typeof UploadGrantSchema>): UploadGrant {
+  return { uploadId: uploadId(answer.upload_id), url: answer.url, fields: answer.fields };
 }
 
 const HTTP_MULTIPLE_CHOICES = 300;
@@ -113,11 +127,18 @@ function reviewMethods(
         throw new ApiError({ kind: "InvalidInput", errors: [] }, { cause: error });
       }
     },
-    submitReview: async (id, decisions) => {
+    submitReview: async (id, review) => {
       const reviewed = await http.request(
         `/claims/${encodeURIComponent(id)}/review`,
         ClaimSummarySchema,
-        { method: "POST", body: { fields: decisions } },
+        {
+          method: "POST",
+          body: {
+            fields: review.decisions,
+            upload_id: review.uploadId,
+            duplicate_acknowledged: review.isDuplicateAcknowledged,
+          },
+        },
       );
       return toSummary(reviewed);
     },
@@ -155,11 +176,18 @@ export function createHttpClaimsApi({
       if (opened.upload === null) {
         throw new ApiError({ kind: "Unexpected" });
       }
-      const { url, fields } = opened.upload;
-      return { claim: toSummary(opened), grant: { url, fields } };
+      return { claim: toSummary(opened), grant: toGrant(opened.upload) };
     },
-    uploadDocument: async (grant, document, onProgress) => {
-      const status = await postFormFn({ ...grant, file: document, onProgress });
+    attachDocument: async (id, idempotencyKey) => {
+      const grant = await http.request(
+        `/claims/${encodeURIComponent(id)}/proof-of-loss`,
+        UploadGrantSchema,
+        { method: "POST", headers: { "Idempotency-Key": idempotencyKey } },
+      );
+      return toGrant(grant);
+    },
+    uploadDocument: async ({ url, fields }, document, onProgress) => {
+      const status = await postFormFn({ url, fields, file: document, onProgress });
       if (status >= HTTP_MULTIPLE_CHOICES) {
         throw new ApiError(uploadFailure(status));
       }

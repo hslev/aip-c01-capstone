@@ -2,12 +2,16 @@ import { ApiError } from "@/shared/api";
 
 import {
   type ClaimDetail,
+  type ClaimDetails,
   type ClaimField,
   claimId,
   type ClaimId,
   type ClaimsApi,
   type ClaimSummary,
   type FieldKey,
+  type UploadGrant,
+  type UploadId,
+  uploadId,
 } from "./claims-api";
 import { boxOnLine, createFakeDocument } from "./fake-document";
 import { reviewFields } from "./fake-review";
@@ -50,15 +54,28 @@ const EXTRACTED_FIELDS: readonly ClaimField[] = READ_FIELDS.map(
   }),
 );
 
-const EXTRACTED: Partial<ClaimDetail> = {
-  state: "awaiting_review",
-  policyholderName: "Marisol Vance",
-  fields: EXTRACTED_FIELDS,
-  hasDocument: true,
-};
+function typedFields({ policyNumber, dateOfLoss, region }: ClaimDetails): readonly ClaimField[] {
+  const typed = [
+    ["policy_number", policyNumber],
+    ["property_state", region],
+    ["date_of_loss", dateOfLoss],
+  ] as const;
+  return typed.map(([field, value]) => ({
+    field,
+    origin: "form",
+    raw: value,
+    normalised: value,
+    confidence: null,
+    boxes: [],
+  }));
+}
+
+function withoutDocument({ fields }: ClaimDetail): readonly ClaimField[] {
+  return fields.filter(({ origin }) => origin === "form");
+}
 
 const NOTHING_KNOWN = {
-  openedBy: "form",
+  uploadId: null,
   fields: [],
   reviewed: [],
   requiredFields: [
@@ -71,6 +88,7 @@ const NOTHING_KNOWN = {
   warnings: [],
   extractionFailure: null,
   hasDocument: false,
+  likelyDuplicate: null,
 } as const satisfies Partial<ClaimDetail>;
 
 // A Claim beyond extraction has the fields of the made-up document, unless given.
@@ -79,9 +97,10 @@ export type FakeClaim = Omit<ClaimSummary, "id"> &
 
 function detailOf({ id, ...claim }: FakeClaim): ClaimDetail {
   const isRead = claim.state === "awaiting_review" || claim.state === "reviewed";
+  const document = { uploadId: uploadId(`upload-of-${id}`), fields: EXTRACTED_FIELDS };
   return {
     ...NOTHING_KNOWN,
-    ...(isRead && { openedBy: "upload", fields: EXTRACTED_FIELDS, hasDocument: true }),
+    ...(isRead && { ...document, hasDocument: true }),
     ...claim,
     id: claimId(id),
   };
@@ -106,10 +125,10 @@ function createStore(claims: readonly FakeClaim[]) {
     change: (id: ClaimId, changes: Partial<ClaimDetail>): void => {
       all = all.map((c) => (c.id === id ? { ...c, ...changes } : c));
     },
-    openOnce: (idempotencyKey: string, openedBy: ClaimDetail["openedBy"]): ClaimSummary => {
+    openOnce: (idempotencyKey: string, details: Partial<ClaimDetail>): ClaimDetail => {
       const earlier = idsByKey.get(idempotencyKey);
       if (earlier !== undefined) {
-        return toSummary(find(earlier));
+        return find(earlier);
       }
       const sequence = String(all.length + 1).padStart(6, "0");
       const opened: ClaimDetail = {
@@ -118,11 +137,11 @@ function createStore(claims: readonly FakeClaim[]) {
         claimNumber: `CLM-${new Date().getUTCFullYear()}-${sequence}`,
         state: "opened",
         policyholderName: null,
-        openedBy,
+        ...details,
       };
       idsByKey.set(idempotencyKey, opened.id);
       all = [opened, ...all];
-      return toSummary(opened);
+      return opened;
     },
   };
 }
@@ -139,10 +158,55 @@ function createReader(store: ReturnType<typeof createStore>, readsUntilExtracted
       const left = readsLeft.get(id);
       if (left === 0) {
         readsLeft.delete(id);
-        store.change(id, EXTRACTED);
+        store.change(id, {
+          state: "awaiting_review",
+          policyholderName: "Marisol Vance",
+          fields: [...withoutDocument(store.find(id)), ...EXTRACTED_FIELDS],
+          hasDocument: true,
+        });
       } else if (left !== undefined) {
         readsLeft.set(id, left - 1);
       }
+    },
+  };
+}
+
+function newUploadId(): UploadId {
+  return uploadId(crypto.randomUUID());
+}
+
+// Hands out permissions to send a document, for a new Claim or one that is open already.
+function createUploadDesk(store: ReturnType<typeof createStore>) {
+  const grantsByKey = new Map<string, UploadGrant>();
+
+  function attach(id: ClaimId, idempotencyKey: string): UploadGrant {
+    const earlier = grantsByKey.get(idempotencyKey);
+    if (earlier !== undefined) {
+      return earlier;
+    }
+    const claim = store.find(id);
+    if (claim.state === "extracting" || claim.state === "reviewed") {
+      throw new ApiError({ kind: "Conflict" });
+    }
+    const grant = { uploadId: newUploadId(), url: id, fields: {} };
+    store.change(id, {
+      ...NOTHING_KNOWN,
+      state: "opened",
+      policyholderName: null,
+      uploadId: grant.uploadId,
+      fields: withoutDocument(claim),
+    });
+    grantsByKey.set(idempotencyKey, grant);
+    return grant;
+  }
+
+  return {
+    attach,
+    open: (idempotencyKey: string) => {
+      const granted = newUploadId();
+      const claim = store.openOnce(idempotencyKey, { uploadId: granted });
+      const grant = { uploadId: claim.uploadId ?? granted, url: claim.id, fields: {} };
+      return { claim: toSummary(claim), grant };
     },
   };
 }
@@ -162,6 +226,7 @@ export function createFakeClaimsApi({
 } = {}): ClaimsApi {
   const store = createStore(claims);
   const documents = createReader(store, readsUntilExtracted);
+  const uploads = createUploadDesk(store);
 
   return {
     listClaims: (cursor) => {
@@ -174,12 +239,11 @@ export function createFakeClaimsApi({
         nextCursor: hasMore ? (page.at(-1)?.id ?? null) : null,
       });
     },
-    openClaimByForm: (_details, idempotencyKey) =>
-      Promise.resolve(store.openOnce(idempotencyKey, "form")),
-    openClaimByUpload: (idempotencyKey) => {
-      const claim = store.openOnce(idempotencyKey, "upload");
-      return Promise.resolve({ claim, grant: { url: claim.id, fields: {} } });
-    },
+    openClaimByForm: (details, idempotencyKey) =>
+      Promise.resolve(toSummary(store.openOnce(idempotencyKey, { fields: typedFields(details) }))),
+    openClaimByUpload: (idempotencyKey) => Promise.resolve(uploads.open(idempotencyKey)),
+    attachDocument: async (id, idempotencyKey) =>
+      Promise.resolve(uploads.attach(id, idempotencyKey)),
     uploadDocument: (grant, _document, onProgress) => {
       const id = claimId(grant.url);
       onProgress(1);
@@ -192,8 +256,8 @@ export function createFakeClaimsApi({
       return Promise.resolve(store.find(id));
     },
     getDocument: async (id) => Promise.resolve(createFakeDocument(store.find(id).fields)),
-    submitReview: async (id, decisions) => {
-      const reviewed = reviewFields(store.find(id), decisions);
+    submitReview: async (id, review) => {
+      const reviewed = reviewFields(store.find(id), review);
       store.change(id, { state: "reviewed", reviewed });
       return Promise.resolve(toSummary(store.find(id)));
     },

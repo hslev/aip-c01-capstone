@@ -6,6 +6,7 @@ export const REASON_TEXT: Record<AttentionReason, string> = {
   required: "Required, but blank",
   low_confidence: "Low confidence",
   contradiction: "Doesn't fit another field",
+  differs_from_form: "Differs from what was typed",
 };
 
 export const EXTRACTION_FAILURE_TEXT: Record<ExtractionFailure, string> = {

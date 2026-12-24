@@ -24,6 +24,7 @@ if TYPE_CHECKING:
         ClaimId,
         CrossCheckWarning,
         FieldValue,
+        LikelyDuplicate,
         ReviewedField,
     )
 
@@ -70,6 +71,8 @@ class ClaimDetail:
     failure: ExtractionFailure | None
     # None until a document has been read, or given up on.
     document: DocumentLink | None
+    # Another Claim about the same loss, to be checked before the Review ends.
+    likely_duplicate: LikelyDuplicate | None
 
 
 @dataclass(frozen=True, slots=True, kw_only=True)
@@ -99,6 +102,7 @@ class GetClaimDetail:
             if claim.extraction_error is None
             else ExtractionFailure.of(claim.extraction_error),
             document=await self._document_of(claim),
+            likely_duplicate=await self.claims.likely_duplicate(claim.id),
         )
 
     async def _document_of(self, claim: Claim) -> DocumentLink | None:

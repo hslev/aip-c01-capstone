@@ -60,7 +60,7 @@ def test_a_key_is_kept_for_a_day_without_the_claimants_details(api: Api) -> None
         24 * 60 * 60 - 10, abs=2
     )
     assert DETAILS["policy_number"] not in json.dumps(item)
-    assert set(json.loads(item["data"]["S"])) == {"claim_id"}
+    assert set(json.loads(item["data"]["S"])) == {"created_id"}
 
 
 def test_two_adjusters_may_send_the_same_key(api: Api) -> None:

@@ -268,6 +268,13 @@
       "Catch": [
         {
           "ErrorEquals": [
+            "Conflict"
+          ],
+          "Output": {},
+          "Next": "Superseded"
+        },
+        {
+          "ErrorEquals": [
             "States.ALL"
           ],
           "Output": {
@@ -316,8 +323,21 @@
           "JitterStrategy": "FULL"
         }
       ],
+      "Catch": [
+        {
+          "ErrorEquals": [
+            "Conflict"
+          ],
+          "Output": {},
+          "Next": "Superseded"
+        }
+      ],
       "Output": {},
       "Next": "Reviewed"
+    },
+    "Superseded": {
+      "Comment": "Another document took this one's place while the run waited for the Review. The API ends the wait with a Conflict, which is no failure.",
+      "Type": "Succeed"
     },
     "Reviewed": {
       "Type": "Succeed"

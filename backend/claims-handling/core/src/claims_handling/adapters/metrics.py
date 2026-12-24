@@ -26,8 +26,10 @@ class Metric(StrEnum):
     EXTRACTIONS_FAILED = "ExtractionsFailed"
     # From Awaiting Review to a submitted Review.
     REVIEW_WAIT_SECONDS = "ReviewWaitSeconds"
-    # The Review stands, but the run that waited for it still waits.
+    # A run still waits: it couldn't be told of a Review, or of a new document.
     REVIEW_SIGNALS_FAILED = "ReviewSignalsFailed"
+    # A run stopped waiting for a Review, because its document was replaced.
+    SUPERSEDED_RUNS = "SupersededRuns"
 
 
 class IngestCounters:
@@ -48,3 +50,7 @@ class IngestCounters:
     def review_signal_failed(self) -> None:
         """Count it."""
         self._metrics.count(Metric.REVIEW_SIGNALS_FAILED)
+
+    def run_superseded(self) -> None:
+        """Count it."""
+        self._metrics.count(Metric.SUPERSEDED_RUNS)
