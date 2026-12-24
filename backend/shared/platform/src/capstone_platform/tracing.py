@@ -55,6 +55,18 @@ def trace_id() -> str | None:
     return f"1-{plain[:8]}-{plain[8:]}"
 
 
+def trace_header() -> str | None:
+    """The current span as X-Ray's trace header, for a call that takes it as data.
+
+    What the receiver of an event does then joins this trace.
+    """
+    root, context = trace_id(), trace.get_current_span().get_span_context()
+    if root is None:
+        return None
+    parent = trace.format_span_id(context.span_id)
+    return f"Root={root};Parent={parent};Sampled={int(context.trace_flags.sampled)}"
+
+
 class _SafeSpans:
     """A span processor that lets a failure say its type, never its message.
 

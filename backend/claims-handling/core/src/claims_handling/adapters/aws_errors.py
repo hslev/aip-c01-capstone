@@ -8,6 +8,7 @@ if TYPE_CHECKING:
 
 _NOT_NOW = frozenset(
     {
+        "LimitExceededException",  # how API Gateway says too many messages
         "RequestTimeout",
         "ServiceQuotaExceededException",  # too many jobs at once
         "SlowDown",

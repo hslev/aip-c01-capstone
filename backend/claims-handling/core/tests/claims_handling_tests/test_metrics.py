@@ -27,10 +27,12 @@ def test_what_the_use_cases_count_reaches_cloudwatch_by_name(
     counters.extraction_failed()
     counters.review_waited(timedelta(hours=2))
     counters.review_signal_failed()
+    counters.send_failed()
 
     lines = [json.loads(line) for line in capsys.readouterr().out.splitlines()]
     assert [
         lines[0]["ExtractionsFailed"],
         lines[1]["ReviewWaitSeconds"],
         lines[2]["ReviewSignalsFailed"],
-    ] == [[1.0], [7200.0], [1.0]]
+        lines[3]["NotifierSendsFailed"],
+    ] == [[1.0], [7200.0], [1.0], [1.0]]

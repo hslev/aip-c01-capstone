@@ -28,10 +28,12 @@ class Metric(StrEnum):
     REVIEW_WAIT_SECONDS = "ReviewWaitSeconds"
     # The Review stands, but the run that waited for it still waits.
     REVIEW_SIGNALS_FAILED = "ReviewSignalsFailed"
+    # An open page didn't hear that its Claim changed; it asks again by itself.
+    NOTIFIER_SENDS_FAILED = "NotifierSendsFailed"
 
 
 class IngestCounters:
-    """Implements ``IngestMetrics`` with the metrics of one deployable."""
+    """Implements ``IngestMetrics`` and ``SocketMetrics`` for one deployable."""
 
     def __init__(self, metrics: Metrics) -> None:
         """Write to ``metrics``."""
@@ -48,3 +50,7 @@ class IngestCounters:
     def review_signal_failed(self) -> None:
         """Count it."""
         self._metrics.count(Metric.REVIEW_SIGNALS_FAILED)
+
+    def send_failed(self) -> None:
+        """Count it."""
+        self._metrics.count(Metric.NOTIFIER_SENDS_FAILED)

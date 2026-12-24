@@ -1,10 +1,13 @@
 """Claims Handling adapters: implementations of application ports."""
 
 from claims_handling.adapters.in_memory import (
+    InMemoryClaimEvents,
     InMemoryClaims,
+    InMemoryConnections,
     InMemoryDocumentLinks,
     InMemoryMetrics,
     InMemoryReviewSignals,
+    InMemorySockets,
 )
 from claims_handling.adapters.metrics import METRIC_NAMESPACE, IngestCounters, Metric
 from claims_handling.adapters.system import SystemClock, Uuid7Ids
@@ -15,10 +18,13 @@ LOG_FIELDS = frozenset({"claim_id", "sub", "upload_id"})
 __all__ = [
     "LOG_FIELDS",
     "METRIC_NAMESPACE",
+    "InMemoryClaimEvents",
     "InMemoryClaims",
+    "InMemoryConnections",
     "InMemoryDocumentLinks",
     "InMemoryMetrics",
     "InMemoryReviewSignals",
+    "InMemorySockets",
     "IngestCounters",
     "Metric",
     "SystemClock",
