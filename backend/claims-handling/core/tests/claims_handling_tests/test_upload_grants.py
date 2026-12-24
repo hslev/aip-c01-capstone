@@ -4,18 +4,29 @@ import base64
 import json
 import uuid
 from datetime import timedelta
+from typing import TYPE_CHECKING
 from urllib.parse import parse_qs, urlsplit
 
 import pytest
+from botocore.exceptions import CredentialRetrievalError
 
 from claims_handling.adapters.s3 import (
     S3DocumentLinks,
     S3UploadGrants,
     connect_to_s3,
 )
-from claims_handling.application import ClaimId, GrantUpload, Upload, UploadId
+from claims_handling.application import (
+    ClaimId,
+    DocumentsUnavailableError,
+    GrantUpload,
+    Upload,
+    UploadId,
+)
 
 from .builders import NOON, FixedClock
+
+if TYPE_CHECKING:
+    from types_boto3_s3 import S3Client
 
 
 @pytest.fixture
@@ -87,3 +98,36 @@ async def test_a_document_link_reads_one_pdf_for_five_minutes(
     assert query["response-content-type"] == ["application/pdf"]
     assert link.expires_at == NOON + timedelta(minutes=5)
     assert link.url not in repr(link)
+
+
+@pytest.fixture
+def client_without_credentials(monkeypatch: pytest.MonkeyPatch) -> S3Client:
+    """Signing renews the role's credentials, and this time nobody hands them out."""
+    client = connect_to_s3(region="us-east-1")
+
+    def refuse(*_args: object, **_request: object) -> None:
+        raise CredentialRetrievalError(provider="container-role", error_msg="timeout")
+
+    monkeypatch.setattr(client, "generate_presigned_post", refuse)
+    monkeypatch.setattr(client, "generate_presigned_url", refuse)
+    return client
+
+
+async def test_a_grant_that_cannot_be_signed_now_can_be_asked_for_again(
+    client_without_credentials: S3Client, upload: Upload
+) -> None:
+    """The API answers 503 with it, not the 500 of a bug of its own."""
+    grants = S3UploadGrants(client=client_without_credentials, bucket="intake")
+
+    with pytest.raises(DocumentsUnavailableError):
+        await grants.grant(upload, now=NOON)
+
+
+async def test_a_link_that_cannot_be_signed_now_can_be_asked_for_again(
+    client_without_credentials: S3Client, upload: Upload
+) -> None:
+    """The API answers 503 with it, not the 500 of a bug of its own."""
+    links = S3DocumentLinks(client=client_without_credentials, bucket="intake")
+
+    with pytest.raises(DocumentsUnavailableError):
+        await links.link(upload, version_id="v7", now=NOON)

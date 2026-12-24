@@ -1,15 +1,14 @@
 """The open connections, in a DynamoDB table that forgets them by itself."""
 
 import asyncio
+from functools import partial
 from typing import TYPE_CHECKING
 
 import boto3
 from botocore.config import Config
-from botocore.exceptions import BotoCoreError, ClientError
 
-from claims_handling.adapters.aws_errors import is_transient
+from claims_handling.adapters.aws_errors import translated
 from claims_handling.application import (
-    ClaimsHandlingError,
     ConnectionId,
     ConnectionsFailedError,
     ConnectionsUnavailableError,
@@ -26,6 +25,12 @@ if TYPE_CHECKING:
 # The stack gives the table this index and these attributes.
 INDEX = "adjuster"
 _DEPENDENCY = "dynamodb"
+_translated = partial(
+    translated,
+    _DEPENDENCY,
+    unavailable=ConnectionsUnavailableError,
+    failed=ConnectionsFailedError,
+)
 
 
 def connect_to_dynamodb(*, region: str) -> DynamoDBClient:
@@ -91,13 +96,5 @@ class DynamoDbConnections:
 
 
 async def _call[Answer](request: Callable[[], Answer]) -> Answer:
-    try:
+    with _translated():
         return await asyncio.to_thread(request)
-    except (ClientError, BotoCoreError) as error:
-        raise _failure(error) from error
-
-
-def _failure(error: ClientError | BotoCoreError) -> ClaimsHandlingError:
-    if isinstance(error, ClientError) and not is_transient(error):
-        return ConnectionsFailedError(dependency=_DEPENDENCY)
-    return ConnectionsUnavailableError(dependency=_DEPENDENCY)

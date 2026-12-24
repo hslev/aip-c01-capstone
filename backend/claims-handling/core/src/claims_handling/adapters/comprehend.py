@@ -6,13 +6,13 @@ both hold the details we are here to hide.
 
 import asyncio
 import re
+from functools import partial
 from typing import TYPE_CHECKING
 
 import boto3
 from botocore.config import Config
-from botocore.exceptions import BotoCoreError, ClientError
 
-from claims_handling.adapters.aws_errors import is_transient
+from claims_handling.adapters.aws_errors import translated
 from claims_handling.application import (
     PiiDetectorFailedError,
     PiiDetectorUnavailableError,
@@ -24,6 +24,12 @@ if TYPE_CHECKING:
     from types_boto3_comprehend.type_defs import PiiEntityTypeDef
 
 _DEPENDENCY = "comprehend"
+_translated = partial(
+    translated,
+    _DEPENDENCY,
+    unavailable=PiiDetectorUnavailableError,
+    failed=PiiDetectorFailedError,
+)
 _BEYOND_BASIC_PLANE = re.compile("[\U00010000-\U0010ffff]")
 
 
@@ -52,16 +58,10 @@ class ComprehendPiiDetector:
         # AWS doesn't document whether an emoji counts as one character or two. One
         # that does count as one, in its place, keeps every offset right either way.
         sent = _BEYOND_BASIC_PLANE.sub("\N{REPLACEMENT CHARACTER}", text)
-        try:
+        with _translated():
             answer = await asyncio.to_thread(
                 self._client.detect_pii_entities, Text=sent, LanguageCode="en"
             )
-        except ClientError as error:
-            if is_transient(error):
-                raise PiiDetectorUnavailableError(dependency=_DEPENDENCY) from error
-            raise PiiDetectorFailedError(dependency=_DEPENDENCY) from error
-        except BotoCoreError as error:
-            raise PiiDetectorUnavailableError(dependency=_DEPENDENCY) from error
         try:
             return tuple(_span(entity, len(text)) for entity in answer["Entities"])
         except (KeyError, ValueError) as error:

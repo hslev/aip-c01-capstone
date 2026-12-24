@@ -3,13 +3,14 @@
 import asyncio
 from contextlib import contextmanager
 from datetime import timedelta
+from functools import partial
 from typing import TYPE_CHECKING
 
 import boto3
 from botocore.config import Config
-from botocore.exceptions import BotoCoreError, ClientError
+from botocore.exceptions import ClientError
 
-from claims_handling.adapters.aws_errors import is_transient
+from claims_handling.adapters.aws_errors import code_of, translated
 from claims_handling.application import (
     DocumentLink,
     DocumentNotFoundError,
@@ -28,6 +29,12 @@ if TYPE_CHECKING:
     from claims_handling.domain import ClaimId, Upload
 
 _DEPENDENCY = "s3"
+_translated = partial(
+    translated,
+    _DEPENDENCY,
+    unavailable=DocumentsUnavailableError,
+    failed=DocumentsFailedError,
+)
 _PDF = "application/pdf"
 _LARGEST_BYTES = 10 * 1024 * 1024
 _GOOD_FOR = timedelta(minutes=15)
@@ -71,17 +78,18 @@ class S3UploadGrants:
     async def grant(self, upload: Upload, *, now: datetime) -> UploadGrant:
         """Sign a policy that fixes the key, the content type and the size."""
         # Signing asks for the role's credentials, which may be a network call.
-        signed = await asyncio.to_thread(
-            self._client.generate_presigned_post,
-            Bucket=self._bucket,
-            Key=upload.key,
-            Fields={"Content-Type": _PDF},
-            Conditions=[
-                {"Content-Type": _PDF},
-                ["content-length-range", 1, _LARGEST_BYTES],
-            ],
-            ExpiresIn=int(_GOOD_FOR.total_seconds()),
-        )
+        with _translated():
+            signed = await asyncio.to_thread(
+                self._client.generate_presigned_post,
+                Bucket=self._bucket,
+                Key=upload.key,
+                Fields={"Content-Type": _PDF},
+                Conditions=[
+                    {"Content-Type": _PDF},
+                    ["content-length-range", 1, _LARGEST_BYTES],
+                ],
+                ExpiresIn=int(_GOOD_FOR.total_seconds()),
+            )
         return UploadGrant(
             upload_id=upload.id,
             url=signed["url"],
@@ -103,18 +111,19 @@ class S3DocumentLinks:
     ) -> DocumentLink:
         """Sign a link for that version of the upload's own key and nothing else."""
         # Signing asks for the role's credentials, which may be a network call.
-        url = await asyncio.to_thread(
-            self._client.generate_presigned_url,
-            "get_object",
-            Params={
-                "Bucket": self._bucket,
-                "Key": upload.key,
-                "VersionId": version_id,
-                # Whatever the uploader called it, no browser may run it as a page.
-                "ResponseContentType": _PDF,
-            },
-            ExpiresIn=int(_READABLE_FOR.total_seconds()),
-        )
+        with _translated():
+            url = await asyncio.to_thread(
+                self._client.generate_presigned_url,
+                "get_object",
+                Params={
+                    "Bucket": self._bucket,
+                    "Key": upload.key,
+                    "VersionId": version_id,
+                    # Whatever the uploader called it, no browser may run it as a page.
+                    "ResponseContentType": _PDF,
+                },
+                ExpiresIn=int(_READABLE_FOR.total_seconds()),
+            )
         return DocumentLink(url=url, expires_at=now + _READABLE_FOR)
 
 
@@ -205,19 +214,6 @@ def _found(upload: Upload) -> Generator[None]:
     try:
         yield
     except ClientError as error:
-        if error.response["Error"].get("Code") in _GONE:
+        if code_of(error) in _GONE:
             raise DocumentNotFoundError(upload_id=upload.id) from error
         raise
-
-
-@contextmanager
-def _translated() -> Generator[None]:
-    """Turn boto's errors into this port's, by what they mean to a caller."""
-    try:
-        yield
-    except ClientError as error:
-        if is_transient(error):
-            raise DocumentsUnavailableError(dependency=_DEPENDENCY) from error
-        raise DocumentsFailedError(dependency=_DEPENDENCY) from error
-    except BotoCoreError as error:
-        raise DocumentsUnavailableError(dependency=_DEPENDENCY) from error

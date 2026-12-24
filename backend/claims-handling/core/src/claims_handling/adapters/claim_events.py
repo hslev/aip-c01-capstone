@@ -2,15 +2,15 @@
 
 import asyncio
 import json
+from functools import partial
 from typing import TYPE_CHECKING, Any
 from uuid import UUID
 
 import boto3
 from botocore.config import Config
-from botocore.exceptions import BotoCoreError, ClientError
 from pydantic import BaseModel, ConfigDict
 
-from claims_handling.adapters.aws_errors import is_transient
+from claims_handling.adapters.aws_errors import translated
 from claims_handling.application import (
     AdjusterId,
     ClaimEventsFailedError,
@@ -30,6 +30,12 @@ if TYPE_CHECKING:
 SOURCE = "claims-handling"
 DETAIL_TYPE = "ClaimStateChanged"
 _DEPENDENCY = "eventbridge"
+_translated = partial(
+    translated,
+    _DEPENDENCY,
+    unavailable=ClaimEventsUnavailableError,
+    failed=ClaimEventsFailedError,
+)
 
 
 class _Detail(BaseModel):
@@ -80,14 +86,8 @@ class EventBridgeClaimEvents:
         }
         if (header := self._trace_header()) is not None:
             entry["TraceHeader"] = header
-        try:
+        with _translated():
             answer = await asyncio.to_thread(self._client.put_events, Entries=[entry])
-        except ClientError as error:
-            if is_transient(error):
-                raise ClaimEventsUnavailableError(dependency=_DEPENDENCY) from error
-            raise ClaimEventsFailedError(dependency=_DEPENDENCY) from error
-        except BotoCoreError as error:
-            raise ClaimEventsUnavailableError(dependency=_DEPENDENCY) from error
         # The call succeeds even when the bus takes none of its entries.
         if answer["FailedEntryCount"]:
             raise ClaimEventsFailedError(dependency=_DEPENDENCY)

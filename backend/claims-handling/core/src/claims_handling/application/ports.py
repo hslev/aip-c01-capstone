@@ -252,6 +252,10 @@ class UploadGrants(Protocol):
         """Allow one PDF of at most 10 MB under the upload's own key, for 15 minutes.
 
         Granting again is harmless: it is the same key.
+
+        Raises:
+            DocumentsUnavailableError: try again in seconds.
+            DocumentsFailedError: trying again won't help.
         """
         ...
 
@@ -528,6 +532,10 @@ class DocumentLinks(Protocol):
         """Allow reading that version of the upload for five minutes.
 
         Doesn't look whether the document is there.
+
+        Raises:
+            DocumentsUnavailableError: try again in seconds.
+            DocumentsFailedError: trying again won't help.
         """
         ...
 

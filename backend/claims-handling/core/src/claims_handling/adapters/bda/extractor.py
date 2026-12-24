@@ -6,13 +6,13 @@ BDA reads the document from the intake bucket and writes its results there, unde
 
 import asyncio
 import json
+from functools import partial
 from typing import TYPE_CHECKING, Any
 
 import boto3
 from botocore.config import Config
-from botocore.exceptions import BotoCoreError, ClientError
 
-from claims_handling.adapters.aws_errors import is_transient
+from claims_handling.adapters.aws_errors import translated
 from claims_handling.adapters.bda.results import (
     find_outputs,
     read_custom_output,
@@ -39,6 +39,12 @@ if TYPE_CHECKING:
     from claims_handling.domain import FieldKey, Reading, Upload
 
 _BDA = "bedrock-data-automation"
+_translated = partial(
+    translated,
+    _BDA,
+    unavailable=ExtractorUnavailableError,
+    failed=ExtractorFailedError,
+)
 # What reading JSON of another shape raises.
 _MALFORMED = (ArithmeticError, AttributeError, LookupError, TypeError, ValueError)
 
@@ -156,11 +162,5 @@ class BdaExtractor:
         return uri.removeprefix(prefix)
 
     async def _call[T](self, request: Callable[[], T]) -> T:
-        try:
+        with _translated():
             return await asyncio.to_thread(request)
-        except ClientError as error:
-            if is_transient(error):
-                raise ExtractorUnavailableError(dependency=_BDA) from error
-            raise ExtractorFailedError(dependency=_BDA) from error
-        except BotoCoreError as error:
-            raise ExtractorUnavailableError(dependency=_BDA) from error
