@@ -11,9 +11,9 @@
       },
       "segment_metadata": [
         {
-          "custom_output_status": "MATCH",
+          "standard_output_path": "s3://BUCKET/OUTPUT_PREFIX/JOB_ID/0/standard_output/0/result.json",
           "custom_output_path": "s3://BUCKET/OUTPUT_PREFIX/JOB_ID/0/custom_output/0/result.json",
-          "standard_output_path": "s3://BUCKET/OUTPUT_PREFIX/JOB_ID/0/standard_output/0/result.json"
+          "custom_output_status": "MATCH"
         }
       ]
     }

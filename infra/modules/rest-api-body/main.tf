@@ -96,7 +96,9 @@ locals {
           "gatewayresponse.header.Content-Type"  = "'application/problem+json'"
           "gatewayresponse.header.Cache-Control" = "'no-store'"
         }
-        responseTemplates = { "application/json" = jsonencode(merge(problem, { errors = [] })) }
+        # API Gateway sends the template's key as the Content-Type and ignores the
+        # header above it; Floci does the reverse, so both say the same.
+        responseTemplates = { "application/problem+json" = jsonencode(merge(problem, { errors = [] })) }
       }
     }
   }
