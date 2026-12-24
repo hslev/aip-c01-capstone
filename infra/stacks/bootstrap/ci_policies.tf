@@ -497,6 +497,15 @@ data "aws_iam_policy_document" "ci_test_runner" {
     resources = ["arn:aws:s3:::${local.name_prefix}-*/test-runs/*"]
   }
 
+  # The pipeline's cloud test looks for personal details in a Redacted Copy (#115).
+  # Never the uploads or the extraction output, which are full of them.
+  statement {
+    sid       = "ReadRedactedCopies"
+    effect    = "Allow"
+    actions   = ["s3:GetObject"]
+    resources = ["arn:aws:s3:::${local.name_prefix}-claims-intake-*/redacted/*"]
+  }
+
   # The leaked-data sweeper lists test-runs/ only.
   statement {
     sid       = "TestDataList"
