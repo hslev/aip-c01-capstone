@@ -6,6 +6,7 @@ from claims_handling.adapters.in_memory import (
     InMemoryConnections,
     InMemoryDocumentLinks,
     InMemoryMetrics,
+    InMemoryPipelineRuns,
     InMemoryReviewSignals,
     InMemorySockets,
 )
@@ -23,6 +24,7 @@ __all__ = [
     "InMemoryConnections",
     "InMemoryDocumentLinks",
     "InMemoryMetrics",
+    "InMemoryPipelineRuns",
     "InMemoryReviewSignals",
     "InMemorySockets",
     "IngestCounters",

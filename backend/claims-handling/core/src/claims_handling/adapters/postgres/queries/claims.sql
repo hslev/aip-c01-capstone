@@ -399,6 +399,11 @@ SELECT id FROM claims
 WHERE assignee_sub = :assignee_sub AND opened_at < :moment
 ORDER BY id;
 
+-- name: list_waiting_runs
+SELECT execution_arn FROM proof_of_loss_documents
+WHERE claim_id = :claim_id AND task_token IS NOT NULL AND execution_arn IS NOT NULL
+ORDER BY id;
+
 -- name: delete_claim_opened_before
 -- Documents, fields and decisions go with it: their foreign keys cascade.
 DELETE FROM claims

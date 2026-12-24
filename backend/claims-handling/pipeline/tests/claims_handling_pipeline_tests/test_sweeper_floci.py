@@ -1,6 +1,7 @@
 """The sweeper Lambda's own wiring, on a real Postgres, bucket and user pool."""
 
 import asyncio
+import json
 import uuid
 from datetime import UTC, datetime, timedelta
 from typing import TYPE_CHECKING
@@ -17,7 +18,13 @@ from claims_handling.adapters.postgres import (
     PostgresClaims,
     connect,
 )
-from claims_handling.application import AdjusterId, OpenClaim, OpenClaimByUpload
+from claims_handling.application import (
+    AdjusterId,
+    OpenClaim,
+    OpenClaimByUpload,
+    Upload,
+)
+from claims_handling.domain import FailedExtraction, Receipt
 from claims_handling_pipeline.sweeper import handler
 
 if TYPE_CHECKING:
@@ -57,6 +64,25 @@ def bucket(resource_name: str) -> str:
     return resource_name
 
 
+@pytest.fixture
+def waiting_run(resource_name: str) -> str:
+    """A run that ends only when somebody stops it; its ARN."""
+    runs = boto3.session.Session().client("stepfunctions")
+    machine = runs.create_state_machine(
+        name=resource_name,
+        roleArn="arn:aws:iam::000000000000:role/unused",
+        definition=json.dumps(
+            {
+                "StartAt": "Waiting",
+                "States": {"Waiting": {"Type": "Wait", "Seconds": 9999, "End": True}},
+            }
+        ),
+    )
+    return runs.start_execution(stateMachineArn=machine["stateMachineArn"])[
+        "executionArn"
+    ]
+
+
 def _sub_of_new_user(user_pool: str, username: str) -> AdjusterId:
     created = (
         boto3.session.Session()
@@ -81,10 +107,30 @@ async def _open(claims: PostgresClaims, *, by: AdjusterId, days_ago: int) -> Cla
     )
 
 
+async def _await_review(claims: PostgresClaims, claim: Claim, *, run: str) -> None:
+    assert claim.current_upload_id is not None
+    upload = Upload(claim_id=claim.id, id=claim.current_upload_id)
+    now = SystemClock().now()
+    await claims.receive(
+        Receipt(
+            upload=upload,
+            version_id="v1",
+            etag="e1",
+            execution_arn=run,
+            received_at=now,
+        )
+    )
+    await claims.record(
+        FailedExtraction(upload=upload, error="NotAPdfError", failed_at=now),
+        task_token="t",  # noqa: S106 -- no secret (expires 2027-12-31)
+    )
+
+
 def test_only_the_evals_adjusters_old_claim_and_its_file_go(
     aurora_database: AuroraDatabase,
     user_pool: str,
     bucket: str,
+    waiting_run: str,
     monkeypatch: pytest.MonkeyPatch,
 ) -> None:
     """Everything between the schedule and the three services, as deployed."""
@@ -102,8 +148,10 @@ def test_only_the_evals_adjusters_old_claim_and_its_file_go(
         await apply_migrations(
             database, load_migrations(MIGRATIONS), now=lambda: datetime.now(UTC)
         )
+        old = await _open(claims, by=evals, days_ago=2)
+        await _await_review(claims, old, run=waiting_run)
         return (
-            await _open(claims, by=evals, days_ago=2),
+            old,
             await _open(claims, by=evals, days_ago=0),
             await _open(claims, by=dana, days_ago=2),
         )
@@ -126,6 +174,9 @@ def test_only_the_evals_adjusters_old_claim_and_its_file_go(
     assert handler({"detail-type": "Scheduled Event"}, None) == {"removed": 1}
     assert handler({"detail-type": "Scheduled Event"}, None) == {"removed": 0}
 
+    runs = boto3.session.Session().client("stepfunctions")
+    assert runs.describe_execution(executionArn=waiting_run)["status"] == "ABORTED"
+
     async def left() -> set[Claim]:
         return {
             claim
@@ -138,3 +189,7 @@ def test_only_the_evals_adjusters_old_claim_and_its_file_go(
         version.get("Key")
         for version in s3.list_object_versions(Bucket=bucket).get("Versions", [])
     } == {f"claims/{claim.id}/a.pdf" for claim in (fresh, danas)}
+
+    # What an Eval Run asks for first.
+    assert handler({"owner": "evals-adjuster"}, None) == {"removed": 1}
+    assert asyncio.run(left()) == {danas}

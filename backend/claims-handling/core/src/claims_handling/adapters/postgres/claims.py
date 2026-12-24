@@ -265,6 +265,14 @@ class PostgresClaims:
             )
         return tuple(ClaimId(row["id"]) for row in rows)
 
+    async def waiting_runs(self, claim_id: ClaimId) -> tuple[str, ...]:
+        """Those of the documents that still have a token."""
+        with _translated():
+            rows = await self._run(
+                self._database, "list_waiting_runs", claim_id=claim_id
+            )
+        return tuple(str(row["execution_arn"]) for row in rows)
+
     async def remove(
         self, claim_id: ClaimId, *, adjuster: AdjusterId, opened_before: datetime
     ) -> bool:

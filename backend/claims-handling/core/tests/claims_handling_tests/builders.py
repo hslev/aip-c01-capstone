@@ -122,15 +122,20 @@ def open_by_upload(
     )
 
 
-def new_claim_by_upload(*, idempotency_key: str | None = None) -> NewClaim:
+def new_claim_by_upload(
+    *,
+    opener: AdjusterId = ADJUSTER,
+    opened_at: datetime = NOON,
+    idempotency_key: str | None = None,
+) -> NewClaim:
     """A Claim ready to be stored that waits for its document."""
     return NewClaim.by_upload(
         claim_id=ClaimId(uuid.uuid7()),
         opening=Opening(
-            opener=Adjuster(id=ADJUSTER, display_name="Dana Reyes"),
-            opened_at=NOON,
+            opener=Adjuster(id=opener, display_name="Dana Reyes"),
+            opened_at=opened_at,
             key=OpeningKey.derive(
-                opener=ADJUSTER, idempotency_key=idempotency_key or str(uuid.uuid4())
+                opener=opener, idempotency_key=idempotency_key or str(uuid.uuid4())
             ),
         ),
         upload_id=UploadId(uuid.uuid7()),

@@ -117,6 +117,7 @@ root_packages = [
   "portfolio_analytics_admin",
   "portfolio_analytics_admin_tests",
   "evals",
+  "evals_tests",
   "claimgen",
   "claimgen_tests",
   "repo_checks",

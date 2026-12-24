@@ -1,4 +1,4 @@
-"""Telling the Step Functions run that waits for a Review."""
+"""Ending the Step Functions runs that wait for a Review."""
 
 import asyncio
 import json
@@ -10,6 +10,8 @@ from botocore.exceptions import BotoCoreError, ClientError
 
 from claims_handling.adapters.aws_errors import is_transient
 from claims_handling.application import (
+    PipelineRunsFailedError,
+    PipelineRunsUnavailableError,
     ReviewSignalFailedError,
     ReviewSignalUnavailableError,
 )
@@ -63,6 +65,31 @@ class StepFunctionsReviewSignals:
             error=SUPERSEDED_ERROR,
             cause="ProofOfLossSuperseded",
         )
+
+
+class StepFunctionsPipelineRuns:
+    """Implements ``PipelineRuns``."""
+
+    def __init__(self, *, client: SFNClient) -> None:
+        """Take the client; an ARN names its state machine too."""
+        self._client = client
+
+    async def stop(self, execution_arn: str) -> None:
+        """Abort it, which counts as neither failed nor timed out in the alarms."""
+        try:
+            await asyncio.to_thread(
+                self._client.stop_execution,
+                executionArn=execution_arn,
+                error="ClaimRemoved",
+            )
+        except ClientError as error:
+            if error.response["Error"].get("Code") == "ExecutionDoesNotExist":
+                return
+            if is_transient(error):
+                raise PipelineRunsUnavailableError(dependency=_DEPENDENCY) from error
+            raise PipelineRunsFailedError(dependency=_DEPENDENCY) from error
+        except BotoCoreError as error:
+            raise PipelineRunsUnavailableError(dependency=_DEPENDENCY) from error
 
 
 async def _send(call: Callable[..., object], **request: str) -> None:

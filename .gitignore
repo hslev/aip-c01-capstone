@@ -27,6 +27,9 @@ dist/
 .coverage.*
 .hypothesis/
 
+# Recordings and scores of Eval Runs. CI keeps them as an artifact.
+backend/tooling/evals/runs/
+
 # Frontend dependencies and build output
 node_modules/
 frontend/*/dist/
