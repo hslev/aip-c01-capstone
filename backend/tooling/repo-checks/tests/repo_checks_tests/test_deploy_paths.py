@@ -1,8 +1,8 @@
-"""Which changes need the bootstrap plan: the plan and apply workflows ask this."""
+"""Which changes need a deploy: the plan and apply workflows ask this."""
 
 import pytest
 
-from repo_checks.bootstrap_paths import main, touches_bootstrap
+from repo_checks.deploy_paths import main, touches_deploy
 
 
 @pytest.mark.parametrize(
@@ -23,19 +23,27 @@ from repo_checks.bootstrap_paths import main, touches_bootstrap
         [".github/workflows/plan.yml"],
         # Pins the commits of the actions the plan runs.
         [".github/workflows/actions.lock"],
-        ["frontend/web/src/main.ts", "infra/mise.toml"],
+        # Zipped into the Lambdas, with the shared packages it imports.
+        ["backend/claims-handling/core/src/claims_handling/domain/claim.py"],
+        ["backend/shared/contracts/openapi/api.json"],
+        # Published after the last stack.
+        ["frontend/web/src/main.ts"],
+        ["frontend/api-client/src/index.ts"],
+        ["bun.lock"],
+        ["package.json"],
+        ["docs/adr/0001-deployables.md", "infra/mise.toml"],
     ],
 )
 def test_a_change_to_what_the_plan_builds_or_runs_needs_it(changed: list[str]) -> None:
     """Any one such file is enough."""
-    assert touches_bootstrap(changed)
+    assert touches_deploy(changed)
 
 
 @pytest.mark.parametrize(
     "changed",
     [
-        ["frontend/web/src/main.ts"],
-        ["backend/claims-handling/core/src/claims_handling/domain/claim.py"],
+        # Its stack has no code of ours, and CI never loads its data.
+        ["backend/portfolio-analytics/admin/mise.toml"],
         # A package's own mise.toml, not the root one.
         ["backend/tooling/evals/mise.toml"],
         ["docs/adr/0001-deployables.md"],
@@ -47,7 +55,7 @@ def test_a_change_to_what_the_plan_builds_or_runs_needs_it(changed: list[str]) -
 )
 def test_other_changes_skip_it(changed: list[str]) -> None:
     """A skipped plan job still reports, so it never blocks such a PR."""
-    assert not touches_bootstrap(changed)
+    assert not touches_deploy(changed)
 
 
 def test_an_unknown_base_commit_plans(capsys: pytest.CaptureFixture[str]) -> None:

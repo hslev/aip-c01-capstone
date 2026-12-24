@@ -1,6 +1,6 @@
 # claims-handling-contract
 
-What the `claims-handling` stack publishes for the `web` stack, the only one that may read it, from its SSM parameters under `/<project>/<env>/claims-handling/`. Data only: it creates nothing. The producer is `stacks/claims-handling/contract.tf`; add a value in both places. Every value is public.
+What the `claims-handling` stack publishes for the `web` stack, the only one that may read it, from its SSM parameters under `/<project>/<env>/claims-handling/`. Data only: it creates nothing. The producer is `stacks/claims-handling/contract.tf`; add a value there and in `keys.json`. Every value is public.
 
 <!-- BEGIN_TF_DOCS -->
 ## Modules

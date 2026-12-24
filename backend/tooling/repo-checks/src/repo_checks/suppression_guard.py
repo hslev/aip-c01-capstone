@@ -111,6 +111,9 @@ def _python_comment_problems(comment: str, today: dt.date) -> Iterator[str]:
 
 def _python_skip_reasons(text: str) -> Iterator[tuple[int, str]]:
     """``(line, reason)`` of each unconditional ``pytest.mark.skip``/``pytest.skip``."""
+    # Parsing every file of the repo is most of this guard's time.
+    if "skip" not in text:
+        return
     for node in ast.walk(ast.parse(text)):
         if isinstance(node, ast.Call) and ast.unparse(node.func) in {
             "pytest.mark.skip",

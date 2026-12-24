@@ -111,7 +111,7 @@ If Testcontainers can't find Docker under Colima, point it at Colima's socket: `
 ### Level 3: the real AWS account
 
 **What it unlocks:** planning and applying `infra/` by hand, and the `cloud` test tier.
-**What it needs:** access to the dev AWS account through IAM Identity Center (SSO), and the [AWS CLI](https://docs.aws.amazon.com/cli/). Today that means the maintainer. You don't need this level to contribute: CI plans every infra PR and applies on `main`.
+**What it needs:** access to the dev AWS account through IAM Identity Center (SSO), and the [AWS CLI](https://docs.aws.amazon.com/cli/). Today that means the maintainer. You don't need this level to contribute: CI plans every PR that changes a deploy, and deploys `main`.
 
 First time only: run the bootstrap runbook. It's an interactive wizard that resumes from wherever it stopped:
 
@@ -131,11 +131,13 @@ MISE_ENV=dev mise run //infra:apply         # applies that saved plan: runbook a
 mise run test:cloud                         # cloud tests against the deployed dev stack
 ```
 
-`MISE_ENV=dev` layers [infra/mise.dev.toml](infra/mise.dev.toml) on top: the dev state key, plus fnox's `aws-ps` profile, which reads secrets from the account's SSM Parameter Store. For `bootstrap`, applying by hand is for the runbook and for emergencies: normally its changes reach AWS only through the `apply` workflow. The other stacks aren't in the workflow yet, so you apply them by hand.
+`MISE_ENV=dev` layers [infra/mise.dev.toml](infra/mise.dev.toml) on top: the dev state key, plus fnox's `aws-ps` profile, which reads secrets from the account's SSM Parameter Store. Applying by hand is for the runbook, for a new account and for emergencies: normally every stack reaches AWS only through the [`apply` workflow](#applyyml-deploy-from-main). `mise run test:cloud` includes the kill-switch test, which denies every project role for a while, so run a single package's `test:cloud` if that's all you need.
 
-#### Deploy the site and sign in
+#### The first deploy of an account
 
-`plan` and `apply` take a stack name. The order is `foundation` (Cognito), `claims-handling` (the database and the API), then `web` (CloudFront), because each reads what the ones before it published. `foundation` also needs something back from `web`: Cognito sends users back only to an origin it knows. So the first time, `foundation` is applied twice:
+CI can do everything here except the first step and the users. `bootstrap` creates the roles CI works with, so someone with SSO applies it first (`mise run //infra:bootstrap:dev`). After that, either let the `apply` workflow run, or do the same from your machine with `MISE_ENV=dev mise run //infra:deploy`, or stack by stack as below.
+
+`plan` and `apply` take a stack name. The order is `foundation` (Cognito), `claims-handling` (the database and the API), then `web` (CloudFront), because each reads what the ones before it published. `portfolio-analytics` goes before `web` too, and has [its own section](#the-nfip-data). `foundation` also needs something back from `web`: Cognito sends users back only to an origin it knows. So the first time, `foundation` is applied twice:
 
 ```sh
 export MISE_ENV=dev
@@ -147,7 +149,7 @@ mise run //infra:web:publish                 # builds the app, uploads it, print
 mise run //infra:plan foundation && mise run //infra:apply foundation
 ```
 
-Read each plan before you apply it. Later, `web:publish` alone ships a frontend change, and a change to the security headers or the SPA rewrite (both live in `frontend/web/`) needs the `web` stack applied.
+Read each plan before you apply it. In CI the second `foundation` apply is a pull request: the first deploy ends with a warning that names the value for `web_origins`, and the sign-in test stays red until that PR is merged.
 
 `plan claims-handling` builds the Lambda zips first, and applying it runs the database migrations before the code that needs them. A migration that fails stops the apply, with the old code still serving. The database pauses when nobody uses it, so the first request after a break answers `503` for about 15 seconds; the web app retries by itself.
 
@@ -160,7 +162,9 @@ mise run //backend/tooling/staff-users:test:cloud
 mise run //backend/claims-handling/api:test:cloud   # opens a Claim by form and one by upload through the site, and leaves them there
 ```
 
-Cognito emails a new user a temporary password, which they replace the first time they sign in.
+Cognito emails a new user a temporary password, which they replace the first time they sign in. Until `evals-adjuster` exists, the `cloud` tests that follow each deploy fail; create it once per account.
+
+Test Claims don't pile up: every day at 07:00 UTC the sweeper Lambda deletes the Claims that test users such as `evals-adjuster` opened more than 24 hours ago, with their rows and files. Test users are the ones named in `TEST_USERNAMES` in [sweep_test_claims.py](backend/claims-handling/core/src/claims_handling/application/sweep_test_claims.py); a new one has to be added there. It never touches anyone else's.
 
 #### Deploy the document pipeline
 
@@ -234,13 +238,32 @@ Triggers: every pull request that's ready for review, and every push to `main`. 
 
 ### [plan.yml](.github/workflows/plan.yml): the infra plan on PRs
 
-Triggers: every ready pull request. A `changes` job first asks whether the PR touches anything the `bootstrap` stack builds or runs. If it doesn't, `plan` is skipped, and a skipped required check counts as passed. If `changes` itself fails, `plan` runs anyway, so a broken check can never skip the plan by accident. **Blocks merge:** yes, `bootstrap plan + IAM policy gate` is a required check.
+Triggers: every ready pull request. A `changes` job first asks whether the PR touches anything a deploy builds or runs: a stack, a Lambda's code, the site, or the tools that build them (the list is in [deploy_paths.py](backend/tooling/repo-checks/src/repo_checks/deploy_paths.py)). If it doesn't, `plan` is skipped, and a skipped required check counts as passed. If `changes` itself fails, `plan` runs anyway, so a broken check can never skip the plan by accident. **Blocks merge:** yes, `bootstrap plan + IAM policy gate` is a required check. It covers every stack; the name is older than the others, and the ruleset on GitHub requires it by that name.
 
-The `bootstrap plan + IAM policy gate` job runs in the `dev-plan` environment. It assumes the read-only plan role, runs `tofu plan`, and then runs the IAM Access Analyzer gate: `ERROR` and `SECURITY_WARNING` findings fail the PR. The log is public, so the job summary shows only the plan's add/change/destroy counts, and the account ID and alert email come from masked environment secrets. PRs from forks and from Dependabot don't get those secrets, so they skip this job. The same gate runs again in `apply` before anything reaches AWS.
+The job runs in the `dev-plan` environment with the read-only plan role: `mise run //infra:plan-all`. Stack by stack, it runs `tofu plan` and then the IAM Access Analyzer gate, whose `ERROR` and `SECURITY_WARNING` findings fail the PR. A stack that reads something no stack has published yet can't be planned, so it's left out with a notice in the job summary. The deploy from `main` publishes the value first, then plans and gates that stack. The log is public, so the job summary shows only each plan's add/change/destroy counts, and the account ID and alert email come from masked environment secrets. PRs from forks and from Dependabot don't get those secrets, so they skip this job. The same gate runs again in `apply` before anything reaches AWS.
 
 ### [apply.yml](.github/workflows/apply.yml): deploy from `main`
 
-Triggers: every push to `main`, which in practice means every merged PR. It asks the same `changes` question as `plan`. If the answer is yes, it assumes the apply role in the `dev-apply` environment. That environment accepts deployments from `main` only, and a repo-check stops any other workflow from using it. It then plans, runs the IAM gate on that exact plan, and applies the saved plan. Applies queue one after another and are never cancelled halfway. **Blocks merge:** no, it runs after the merge. A failed apply shows up as a red run on `main`.
+Triggers: every push to `main`, which in practice means every merged PR. It asks the same `changes` question as `plan`. If the answer is yes, `deploy every stack and the site` assumes the apply role in the `dev-apply` environment. That environment accepts deployments from `main` only, and a repo-check stops any other workflow from using it. **Blocks merge:** no, it runs after the merge. A failed deploy shows up as a red run on `main`.
+
+The job runs `mise run //infra:deploy`:
+
+1. Build the site, so a build that fails changes nothing in AWS.
+2. For `bootstrap`, `foundation`, `claims-handling`, `portfolio-analytics` and `web`, in that order: plan, run the IAM gate on that exact plan, apply the saved plan. The next stack is planned only then, because it reads what this one published. Database migrations run inside the `claims-handling` apply, before the code that needs them.
+3. Publish the site.
+
+The first failure stops everything after it. So a failed migration leaves the old API code and the old site running. Deploys queue one after another and are never cancelled halfway.
+
+Then `cloud tests against dev` runs in the `dev-test` environment, signed in as `evals-adjuster`: sign-in, a Claim by form and one by upload, and a check that the site serves the commit that was merged. The job fetches the one golden document it uploads from Git LFS. CI never runs the other `cloud` tests: the cost-guard's denies every project role for a while, and the portfolio's needs the NFIP data, which CI doesn't load.
+
+#### When a deploy fails
+
+Fix the cause, then use **Re-run failed jobs** on the run. Stacks that were already applied show no changes the second time.
+
+- **"The role lacks a right."** The CI roles are defined in `bootstrap`, and a role can't use a right it doesn't have yet. Apply `bootstrap` by hand with SSO, then rerun: `MISE_ENV=dev mise run //infra:plan`, `//infra:validate-iam`, `//infra:apply`. A PR that needs new rights for its own plan has the same problem: apply `bootstrap` from its branch first.
+- **"…reads the parameters above, but no stack before it published them."** The producing stack doesn't write that key. Add it to its `contract.tf`.
+- **Applying `claims-handling` failed on the migration.** The error is in the migrator Lambda's log. Nothing newer than the schema is running, so fix the migration in a new PR.
+- **The `cloud` tests failed.** The new version is already live. Fix forward, or revert the PR.
 
 ### [weekly-scan.yml](.github/workflows/weekly-scan.yml): the weekly backstop
 
@@ -256,7 +279,7 @@ Triggers: a push to `main` that changes `VERSION`, which in practice means a mer
 2. **Commit.** prek runs the fast subset of the gates on your staged files. Before you push, run `mise run --affected //...:check` for the full offline picture.
 3. **Open a PR.** Open it as a draft while it's in progress; drafts run nothing. Mark it ready, and `ci` plus `plan` run.
 4. **Merge.** The ruleset in [.github/rulesets/main.json](.github/rulesets/main.json) requires every `ci` job in the table above, plus `bootstrap plan + IAM policy gate`, to pass. Force-pushes to `main` and deleting `main` are blocked.
-5. **On `main`.** `ci` runs again over the whole repo, and `apply` deploys the bootstrap stack if your change touched it.
+5. **On `main`.** `ci` runs again over the whole repo. If your change touched anything that's deployed, `apply` deploys every stack and the site, then runs the `cloud` tests against them.
 
 ### Releases
 
@@ -278,7 +301,7 @@ mise run release minor    # or force the bump: major, minor or patch
 These things can't be seen in the workflow YAML, but the workflows depend on them. `mise run //infra:bootstrap:dev` sets up all of them. To rebuild the setup in a fresh account, run it again.
 
 - **The [bootstrap stack](infra/stacks/bootstrap/)**: the S3 state bucket, the three OIDC CI roles (plan, apply, test runner) that each trust exactly one GitHub environment, the $30 budget, and the cost-guard kill switch.
-- **GitHub environments**: `dev-plan`, `dev-apply` (deployments from `main` only) and `dev-test`. Each holds its role ARN in the variable `AWS_ROLE_ARN`. `dev-plan` and `dev-apply` also hold the plan inputs: the secrets `AWS_ACCOUNT_ID` and `BUDGET_ALERT_EMAIL`, and the variables `SSO_PERMISSION_SET_NAME` and `ANOMALY_MONITOR_ARN`.
+- **GitHub environments**: `dev-plan`, `dev-apply` (deployments from `main` only) and `dev-test`. Each holds its role ARN in the variable `AWS_ROLE_ARN`. `dev-plan` and `dev-apply` also hold the plan inputs: the secrets `AWS_ACCOUNT_ID` and `BUDGET_ALERT_EMAIL`, and the variables `SSO_PERMISSION_SET_NAME` and `ANOMALY_MONITOR_ARN`. `dev-test` accepts any branch; the `apply` workflow uses it after a deploy.
 - **The `main` ruleset**, uploaded from [.github/rulesets/main.json](.github/rulesets/main.json).
 - **The release-tag ruleset**, uploaded from [.github/rulesets/tags.json](.github/rulesets/tags.json): anyone with write access can create a `v*` tag, but nobody can move or delete one.
 

@@ -1,6 +1,7 @@
 """The intake bucket: who may upload to it, and what was uploaded."""
 
 import asyncio
+from contextlib import contextmanager
 from datetime import timedelta
 from typing import TYPE_CHECKING
 
@@ -17,16 +18,21 @@ from claims_handling.application import (
 )
 
 if TYPE_CHECKING:
+    from collections.abc import Generator
     from datetime import datetime
 
     from types_boto3_s3 import S3Client
+    from types_boto3_s3.type_defs import ObjectIdentifierTypeDef
 
-    from claims_handling.domain import Upload
+    from claims_handling.domain import ClaimId, Upload
 
+_DEPENDENCY = "s3"
 _PDF = "application/pdf"
 _LARGEST_BYTES = 10 * 1024 * 1024
 _GOOD_FOR = timedelta(minutes=15)
 _GONE = frozenset({"NoSuchKey", "NoSuchVersion"})
+# The first part of every key; the second is always the Claim's id.
+_KINDS = ("claims", "extraction", "redacted")
 
 
 def connect_to_s3(*, region: str) -> S3Client:
@@ -91,19 +97,62 @@ class S3Documents:
 
     async def read(self, upload: Upload, *, version_id: str) -> bytes:
         """Read it whole: no grant allows more than 10 MB."""
-        try:
-            return await asyncio.to_thread(self._read, upload.key, version_id)
-        except ClientError as error:
-            if error.response["Error"].get("Code") in _GONE:
-                raise DocumentNotFoundError(upload_id=upload.id) from error
-            if is_transient(error):
-                raise DocumentsUnavailableError(dependency="s3") from error
-            raise DocumentsFailedError(dependency="s3") from error
-        except BotoCoreError as error:
-            raise DocumentsUnavailableError(dependency="s3") from error
+        with _translated():
+            try:
+                return await asyncio.to_thread(self._read, upload.key, version_id)
+            except ClientError as error:
+                if error.response["Error"].get("Code") in _GONE:
+                    raise DocumentNotFoundError(upload_id=upload.id) from error
+                raise
 
     def _read(self, key: str, version_id: str) -> bytes:
         response = self._client.get_object(
             Bucket=self._bucket, Key=key, VersionId=version_id
         )
         return response["Body"].read()
+
+
+class S3ClaimFiles:
+    """Implements ``ClaimFiles`` on a bucket that keeps versions."""
+
+    def __init__(self, *, client: S3Client, bucket: str) -> None:
+        """Take the client and the intake bucket."""
+        self._client = client
+        self._bucket = bucket
+
+    async def delete(self, claim_id: ClaimId) -> None:
+        """Delete by version id: a plain delete would only hide the file."""
+        with _translated():
+            for kind in _KINDS:
+                # With the slash, or it would match every id that starts the same.
+                await asyncio.to_thread(self._delete_under, f"{kind}/{claim_id}/")
+
+    def _delete_under(self, prefix: str) -> None:
+        pages = self._client.get_paginator("list_object_versions").paginate(
+            Bucket=self._bucket, Prefix=prefix
+        )
+        for page in pages:
+            found: list[ObjectIdentifierTypeDef] = [
+                {"Key": entry.get("Key", ""), "VersionId": entry.get("VersionId", "")}
+                for entry in [*page.get("Versions", []), *page.get("DeleteMarkers", [])]
+            ]
+            if not found:
+                continue
+            answer = self._client.delete_objects(
+                Bucket=self._bucket, Delete={"Objects": found, "Quiet": True}
+            )
+            if answer.get("Errors"):
+                raise DocumentsFailedError(dependency=_DEPENDENCY)
+
+
+@contextmanager
+def _translated() -> Generator[None]:
+    """Turn boto's errors into this port's, by what they mean to a caller."""
+    try:
+        yield
+    except ClientError as error:
+        if is_transient(error):
+            raise DocumentsUnavailableError(dependency=_DEPENDENCY) from error
+        raise DocumentsFailedError(dependency=_DEPENDENCY) from error
+    except BotoCoreError as error:
+        raise DocumentsUnavailableError(dependency=_DEPENDENCY) from error

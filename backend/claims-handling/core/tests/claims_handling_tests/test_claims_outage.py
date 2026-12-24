@@ -13,6 +13,7 @@ from claims_handling.domain import ClaimNumber
 
 from .builders import (
     ADJUSTER,
+    NOON,
     extraction,
     new_claim,
     new_claim_by_upload,
@@ -73,6 +74,8 @@ async def test_a_database_failure_says_whether_to_ask_again(
         claims.field_values(claim.id),
         claims.receive(receipt(upload)),
         claims.record(extraction(upload)),
+        claims.opened_before(NOON, adjuster=ADJUSTER),
+        claims.remove(claim.id, adjuster=ADJUSTER, opened_before=NOON),
     ):
         with pytest.raises(category) as caught:
             await call

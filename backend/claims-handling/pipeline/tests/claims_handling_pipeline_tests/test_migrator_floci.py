@@ -30,6 +30,7 @@ def lambda_env(
         "INTAKE_BUCKET",
         "DATA_AUTOMATION_PROJECT_ARN",
         "DATA_AUTOMATION_PROFILE_ARN",
+        "USER_POOL_ID",
     ):
         monkeypatch.setenv(f"CLAIMS_HANDLING_{unused}", "unused")
     return aurora_database

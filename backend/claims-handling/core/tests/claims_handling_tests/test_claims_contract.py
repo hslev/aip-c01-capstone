@@ -4,7 +4,7 @@ import asyncio
 import uuid
 from abc import ABC, abstractmethod
 from dataclasses import replace
-from datetime import UTC, datetime
+from datetime import UTC, datetime, timedelta
 from typing import TYPE_CHECKING, override
 
 import pytest
@@ -271,6 +271,52 @@ class ClaimsContract(ABC):
             ("property_state", "form", "FL", "FL"),
             ("date_of_loss", "form", "2026-04-30", "2026-04-30"),
         ]
+
+    async def test_an_adjusters_claims_opened_before_a_moment(
+        self, claims: Claims
+    ) -> None:
+        """Strictly before, and never another Adjuster's: these may be removed."""
+        old = await claims.open(new_claim(opened_at=NOON - timedelta(seconds=1)))
+        await claims.open(new_claim(opened_at=NOON))
+        await claims.open(
+            new_claim(opener=OTHER_ADJUSTER, opened_at=NOON - timedelta(days=9))
+        )
+
+        assert await claims.opened_before(NOON, adjuster=ADJUSTER) == (old.id,)
+
+    async def test_a_removed_claim_takes_everything_known_of_it_along(
+        self, claims: Claims
+    ) -> None:
+        """Its document and its fields hold the same personal data as the Claim."""
+        claim = await claims.open(new_claim_by_upload())
+        upload = upload_of(claim)
+        await claims.receive(receipt(upload))
+        await claims.record(extraction(upload, policyholder_name="Marisol Vance"))
+        kept = await claims.open(new_claim())
+        after = NOON + timedelta(seconds=1)
+
+        removed = await claims.remove(claim.id, adjuster=ADJUSTER, opened_before=after)
+        again = await claims.remove(claim.id, adjuster=ADJUSTER, opened_before=after)
+
+        assert (removed, again) == (True, False)
+        with pytest.raises(ClaimNotFoundError):
+            await claims.get(claim.id)
+        assert await claims.field_values(claim.id) == ()
+        assert not await claims.receive(receipt(upload))
+        assert await claims.assigned_to(ADJUSTER, before=None, limit=9) == (kept,)
+
+    async def test_a_claim_that_is_not_that_adjusters_or_not_that_old_stays(
+        self, claims: Claims
+    ) -> None:
+        """Removing checks again by itself, whatever its caller believed."""
+        claim = await claims.open(new_claim())
+        after = NOON + timedelta(seconds=1)
+
+        assert not await claims.remove(
+            claim.id, adjuster=OTHER_ADJUSTER, opened_before=after
+        )
+        assert not await claims.remove(claim.id, adjuster=ADJUSTER, opened_before=NOON)
+        assert await claims.get(claim.id) == claim
 
 
 async def _next_numbers(claims: Claims) -> list[str]:

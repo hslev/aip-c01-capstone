@@ -36,6 +36,7 @@ from claims_handling.domain import (
 
 if TYPE_CHECKING:
     from collections.abc import Generator, Mapping
+    from datetime import datetime
 
     from capstone_platform.data_api import DataApi, Row, SqlExecutor, SqlValue
     from claims_handling.domain import Extraction, NewClaim, Receipt
@@ -158,6 +159,33 @@ class PostgresClaims:
                 at=extraction.extracted_at,
             )
         return bool(recorded)
+
+    async def opened_before(
+        self, moment: datetime, *, adjuster: AdjusterId
+    ) -> tuple[ClaimId, ...]:
+        """Their ids, oldest first."""
+        with _translated():
+            rows = await self._run(
+                self._database,
+                "list_claims_opened_before",
+                assignee_sub=adjuster,
+                moment=moment,
+            )
+        return tuple(ClaimId(row["id"]) for row in rows)
+
+    async def remove(
+        self, claim_id: ClaimId, *, adjuster: AdjusterId, opened_before: datetime
+    ) -> bool:
+        """One statement: the schema deletes what belongs to the Claim."""
+        with _translated():
+            removed = await self._run(
+                self._database,
+                "delete_claim_opened_before",
+                id=claim_id,
+                assignee_sub=adjuster,
+                moment=opened_before,
+            )
+        return bool(removed)
 
     async def _store(self, transaction: SqlExecutor, new_claim: NewClaim) -> Claim:
         opener, at = new_claim.opening.opener, new_claim.opening.opened_at

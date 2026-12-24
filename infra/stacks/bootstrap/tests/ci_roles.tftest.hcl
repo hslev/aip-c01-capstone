@@ -15,6 +15,9 @@ mock_provider "aws" {
   mock_resource "aws_iam_role" {
     defaults = { arn = "arn:aws:iam::123456789012:role/mock" }
   }
+  mock_resource "aws_iam_policy" {
+    defaults = { arn = "arn:aws:iam::123456789012:policy/mock" }
+  }
 }
 
 # Inputs: tests/terraform.tfvars (shared by every test file).
@@ -245,6 +248,8 @@ run "test_runner_can_invoke_and_touch_test_data_but_not_deploy" {
           "states:StartExecution",
           "states:StartSyncExecution",
           "states:StopExecution",
+          # A cloud test signs in as evals-adjuster (#111).
+          "cognito-idp:AdminInitiateAuth",
         ], a)
         || (
           contains(["s3:PutObject", "s3:PutObjectTagging", "s3:DeleteObject"], a)
