@@ -1,45 +1,64 @@
-"""Claims Handling use cases.
+"""Claims Handling use cases, their ports and the error categories they raise."""
 
-Skeleton placeholder (#43): #12 replaces it with real use cases.
-"""
+from claims_handling.application.get_claim import ClaimRequest, GetClaim
+from claims_handling.application.list_claims import (
+    ClaimPage,
+    ClaimPageRequest,
+    ListClaims,
+    MalformedCursorError,
+)
+from claims_handling.application.open_claim import OpenClaim, OpenClaimByForm
+from claims_handling.application.ports import (
+    ClaimAlreadyOpenedError,
+    ClaimNotFoundError,
+    Claims,
+    ClaimsStoreFailedError,
+    ClaimsUnavailableError,
+    Clock,
+    IdGenerator,
+)
 
-from dataclasses import dataclass
-from typing import TYPE_CHECKING
-
-if TYPE_CHECKING:
-    from claims_handling.domain import Money
-
-
-@dataclass(frozen=True, slots=True, kw_only=True)
-class SettlementAuthorityCheck:
-    """Command: a proposed settlement and the Adjuster's Settlement Authority."""
-
-    amount: Money
-    settlement_authority: Money
-
-
-@dataclass(frozen=True, slots=True, kw_only=True)
-class SettlementAuthorityResult:
-    """Whether a supervisor must approve the settlement."""
-
-    needs_supervisor_approval: bool
-
-
-@dataclass(frozen=True, slots=True, kw_only=True)
-class CheckSettlementAuthority:
-    """Tell whether a settlement exceeds the Adjuster's Settlement Authority."""
-
-    async def __call__(
-        self, cmd: SettlementAuthorityCheck
-    ) -> SettlementAuthorityResult:
-        """Decide on the command's amounts."""
-        return SettlementAuthorityResult(
-            needs_supervisor_approval=cmd.amount > cmd.settlement_authority
-        )
-
+# Re-exported: an entrypoint names these to call a use case or map its errors,
+# and it never imports the domain.
+from claims_handling.domain import (
+    AdjusterId,
+    Claim,
+    ClaimId,
+    ClaimsHandlingError,
+    Conflict,
+    FieldProblem,
+    Forbidden,
+    InvalidInput,
+    NotFound,
+    Unavailable,
+    UpstreamFailed,
+)
 
 __all__ = [
-    "CheckSettlementAuthority",
-    "SettlementAuthorityCheck",
-    "SettlementAuthorityResult",
+    "AdjusterId",
+    "Claim",
+    "ClaimAlreadyOpenedError",
+    "ClaimId",
+    "ClaimNotFoundError",
+    "ClaimPage",
+    "ClaimPageRequest",
+    "ClaimRequest",
+    "Claims",
+    "ClaimsHandlingError",
+    "ClaimsStoreFailedError",
+    "ClaimsUnavailableError",
+    "Clock",
+    "Conflict",
+    "FieldProblem",
+    "Forbidden",
+    "GetClaim",
+    "IdGenerator",
+    "InvalidInput",
+    "ListClaims",
+    "MalformedCursorError",
+    "NotFound",
+    "OpenClaim",
+    "OpenClaimByForm",
+    "Unavailable",
+    "UpstreamFailed",
 ]
