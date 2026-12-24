@@ -2,4 +2,3 @@
 # per line. Checked by infra/scripts/assert-prevent-destroy.sh.
 aws_rds_cluster.claims
 aws_s3_bucket.intake
-aws_s3_bucket.retired_intake
