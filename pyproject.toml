@@ -55,6 +55,9 @@ addopts = [
   "--numprocesses=auto",
   # Loopback only at `unit`; non-unit tiers get the network back in conftest.py.
   "--allow-hosts=127.0.0.0/8,::1",
+  # Faker's plugin builds a Faker inside each worker's first test, whether or not a
+  # test uses it: up to half a second of the `unit` budget on a busy machine.
+  "-p no:faker",
 ]
 markers = [
   "integration: real adapters against Floci (needs Docker)",

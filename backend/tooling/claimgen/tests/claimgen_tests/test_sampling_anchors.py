@@ -41,22 +41,35 @@ def _nfip_file(path: Path, *selects: str) -> Path:
     return path
 
 
-def test_the_sample_is_the_same_for_a_seed_and_differs_between_seeds(
-    tmp_path: Path,
-) -> None:
-    """A second developer has to get the same anchors from the same refresh."""
-    file = _nfip_file(
+def _small_file(tmp_path: Path) -> Path:
+    """Write just enough losses for a draw, so that a draw stays cheap."""
+    return _nfip_file(
         tmp_path / "n.parquet",
-        _rows(500, 0),
+        _rows(100, 0),
         _rows(9, 500, state="'DC'"),
         _rows(9, 600, state="'PR'"),
     )
 
-    first, again, other = (sample_anchors(file, seed=s) for s in (7, 7, 8))
+
+# Two tests, as each draw opens DuckDB anew: three in one ran out of the 1 s that a
+# unit test has on a busy machine.
+def test_the_sample_is_the_same_for_a_seed(tmp_path: Path) -> None:
+    """A second developer has to get the same anchors from the same refresh."""
+    file = _small_file(tmp_path)
+
+    first, again = (sample_anchors(file, seed=7) for _ in range(2))
 
     assert first == again
-    assert first.anchors != other.anchors
     assert first.refreshed_on == date(2026, 11, 16)
+
+
+def test_the_sample_differs_between_seeds(tmp_path: Path) -> None:
+    """A new seed is how one asks for other losses from the same refresh."""
+    file = _small_file(tmp_path)
+
+    first, other = (sample_anchors(file, seed=s) for s in (7, 8))
+
+    assert first.anchors != other.anchors
     assert (first.seed, other.seed) == (7, 8)
 
 

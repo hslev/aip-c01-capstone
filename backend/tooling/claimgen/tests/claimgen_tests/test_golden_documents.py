@@ -19,6 +19,11 @@ from claimgen import SMOKE_IDS, SourceRecord, load_manifest, load_record, render
 _GOLDEN = Path(__file__).resolve().parents[3] / "evals/golden/proof-of-loss"
 _CASES = sorted(_GOLDEN.glob("pol-*"))
 _cases = pytest.mark.parametrize("case", _CASES, ids=lambda path: path.name)
+_MISSING_FIELD = [
+    case
+    for case in _CASES
+    if getattr(load_record(case).defect, "kind", None) == "missing"
+]
 _POINTER = re.compile(rb"version https://git-lfs[^\n]*\noid sha256:([0-9a-f]{64})\n")
 
 
@@ -51,28 +56,23 @@ def test_a_document_shows_its_record_on_one_stamped_page(case: Path) -> None:
     assert missing == []
 
 
-def test_a_field_left_out_is_nowhere_on_the_page() -> None:
+@pytest.mark.parametrize("case", _MISSING_FIELD, ids=lambda path: path.name)
+def test_a_field_left_out_is_nowhere_on_the_page(case: Path) -> None:
     """A value printed twice would let a reader find what should be missing."""
-    records = [load_record(case) for case in _CASES]
-    missing = [
-        record
-        for record in records
-        if record.defect and record.defect.kind == "missing"
-    ]
-
-    for record in missing:
-        assert record.defect
-        (path,) = record.defect.fields
-        original = next(r for r in records if not r.defect).fields[path].printed
-        assert original is not None
-        with_value = record.model_copy(
-            update={
-                "fields": record.fields
-                | {path: record.fields[path].model_copy(update={"printed": original})}
-            }
-        )
-        assert original in _page_text(render(with_value))
-        assert original not in _page_text(render(record))
+    record = load_record(case)
+    assert record.defect
+    (path,) = record.defect.fields
+    sound = next(r for r in map(load_record, _CASES) if not r.defect)
+    original = sound.fields[path].printed
+    assert original is not None
+    with_value = record.model_copy(
+        update={
+            "fields": record.fields
+            | {path: record.fields[path].model_copy(update={"printed": original})}
+        }
+    )
+    assert original in _page_text(render(with_value))
+    assert original not in _page_text(render(record))
 
 
 def test_the_manifest_lists_the_committed_documents_and_records() -> None:

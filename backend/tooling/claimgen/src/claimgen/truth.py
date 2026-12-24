@@ -49,6 +49,10 @@ _BUILDINGS = {
     ),
 }
 
+# Built once: each new Faker looks through all its providers on disk. Every
+# Policyholder seeds it again, so no record depends on the one before.
+_FAKER = Faker("en_US")
+
 
 def true_fields(anchor: Anchor, random: Random) -> Fields:
     """Every field of a form without errors, all of it drawn from ``random``."""
@@ -130,9 +134,8 @@ def _occupancy(anchor: Anchor) -> SourceField:
 
 
 def _policyholder(anchor: Anchor, random: Random) -> Fields:
-    faker = Faker("en_US")
-    faker.seed_instance(random.getrandbits(64))
-    first, last = faker.first_name(), faker.last_name()
+    _FAKER.seed_instance(random.getrandbits(64))
+    first, last = _FAKER.first_name(), _FAKER.last_name()
     # Numbers and domains reserved for fiction: they can't reach anybody.
     area, line = random.randint(201, 989), random.randint(100, 199)
     mailbox = f"{first}.{last}".lower().replace("'", "").replace(" ", "")
@@ -151,9 +154,9 @@ def _policyholder(anchor: Anchor, random: Random) -> Fields:
             pii=PiiType.NFIP_POLICY_NUMBER,
         ),
         "policyholder_name": SourceField(value=name, printed=name, pii=PiiType.NAME),
-        "property_street": address(faker.street_address()),
+        "property_street": address(_FAKER.street_address()),
         # FEMA withholds every city ("Currently Unavailable").
-        "property_city": address(faker.city()),
+        "property_city": address(_FAKER.city()),
         "property_state": address(anchor.state),
         "property_zip": address(anchor.reported_zip_code),
         "phone": SourceField(
