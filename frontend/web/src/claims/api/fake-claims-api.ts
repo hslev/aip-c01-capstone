@@ -1,44 +1,161 @@
-import { claimId, type ClaimsApi, type ClaimSummary } from "./claims-api";
+import { ApiError } from "@/shared/api";
+
+import {
+  type ClaimDetail,
+  type ClaimField,
+  claimId,
+  type ClaimId,
+  type ClaimsApi,
+  type ClaimSummary,
+  type FieldKey,
+} from "./claims-api";
 
 const DEFAULT_PAGE_SIZE = 50;
 
+// The synthetic document of backend/tooling/evals/golden/proof-of-loss/pol-001, with
+// one amount nobody can read: [field, as written, read as, confidence].
+const READ_FIELDS: readonly (readonly [FieldKey, string | null, string | null, number])[] = [
+  ["policy_number", "FL90417263", "FL90417263", 0.98],
+  ["policyholder_name", "Marisol Vance", "Marisol Vance", 0.97],
+  ["property_street", "1184 Mangrove Quay Lane", "1184 Mangrove Quay Lane", 0.96],
+  ["property_city", "Fort Myers", "Fort Myers", 0.97],
+  ["property_state", "FL", "FL", 0.99],
+  ["property_zip", "33901", "33901", 0.98],
+  ["phone", null, null, 0.31],
+  ["email", "marisol.vance@example.com", "marisol.vance@example.com", 0.74],
+  ["date_of_loss", "09/28/2026", "2026-09-28", 0.95],
+  ["cause_of_loss", "Overflow of inland or tidal waters", "overflow_of_waters", 0.91],
+  ["building_type", "Residential single-family dwelling", "single_family", 0.93],
+  ["occupancy", "Owner-occupied (principal residence)", "principal_residence", 0.92],
+  ["coverage_a.amount_of_coverage", "$250,000.00", "250000.00", 0.97],
+  ["coverage_a.deductible", "$1,250.00", "1250.00", 0.96],
+  ["coverage_a.amount_claimed", "$48,310.55", "48310.55", 0.94],
+  ["coverage_b.amount_of_coverage", "$100,000.00", "100000.00", 0.97],
+  ["coverage_b.deductible", "$1,250.00", "1250.00", 0.96],
+  ["coverage_b.amount_claimed", "$12,4?0.00", null, 0.42],
+  ["net_amount_claimed", "$60,790.55", "60790.55", 0.93],
+  ["signature_present", "true", "true", 0.99],
+  ["date_signed", "10/19/2026", "2026-10-19", 0.95],
+];
+
+const EXTRACTED_FIELDS: readonly ClaimField[] = READ_FIELDS.map(
+  ([field, raw, normalised, confidence]) => ({
+    field,
+    origin: "extraction",
+    raw,
+    normalised,
+    confidence,
+  }),
+);
+
+const EXTRACTED: Partial<ClaimDetail> = {
+  state: "awaiting_review",
+  policyholderName: "Marisol Vance",
+  fields: EXTRACTED_FIELDS,
+};
+
+export type FakeClaim = Omit<ClaimSummary, "id"> &
+  Partial<Pick<ClaimDetail, "openedBy" | "fields">> & { id: string };
+
+// The Claims themselves, newest first.
+function createStore(claims: readonly FakeClaim[]) {
+  let all: readonly ClaimDetail[] = claims.map((claim) => ({
+    openedBy: "form",
+    fields: [],
+    ...claim,
+    id: claimId(claim.id),
+  }));
+  const idsByKey = new Map<string, ClaimId>();
+
+  function find(id: ClaimId): ClaimDetail {
+    const claim = all.find((c) => c.id === id);
+    if (claim === undefined) {
+      throw new ApiError({ kind: "NotFound" });
+    }
+    return claim;
+  }
+
+  return {
+    list: () => all,
+    find,
+    change: (id: ClaimId, changes: Partial<ClaimDetail>): void => {
+      all = all.map((c) => (c.id === id ? { ...c, ...changes } : c));
+    },
+    openOnce: (idempotencyKey: string, openedBy: ClaimDetail["openedBy"]): ClaimSummary => {
+      const earlier = idsByKey.get(idempotencyKey);
+      if (earlier !== undefined) {
+        return toSummary(find(earlier));
+      }
+      const sequence = String(all.length + 1).padStart(6, "0");
+      const opened: ClaimDetail = {
+        id: claimId(crypto.randomUUID()),
+        claimNumber: `CLM-${new Date().getUTCFullYear()}-${sequence}`,
+        state: "opened",
+        policyholderName: null,
+        openedBy,
+        fields: [],
+      };
+      idsByKey.set(idempotencyKey, opened.id);
+      all = [opened, ...all];
+      return toSummary(opened);
+    },
+  };
+}
+
 // In-memory claims api for component tests, the faked Playwright journeys and
 // demo mode (#33): fakes instead of request interception, so no MSW. `claims`
-// are the Claims already there, newest first.
+// are the Claims already there, newest first. An uploaded document has been read
+// when its Claim was asked for `readsUntilExtracted` times without its fields.
 export function createFakeClaimsApi({
   claims = [],
   pageSize = DEFAULT_PAGE_SIZE,
+  readsUntilExtracted = 1,
 }: {
-  claims?: readonly (Omit<ClaimSummary, "id"> & { id: string })[];
+  claims?: readonly FakeClaim[];
   pageSize?: number;
+  readsUntilExtracted?: number;
 } = {}): ClaimsApi {
-  let all: readonly ClaimSummary[] = claims.map((c) => ({ ...c, id: claimId(c.id) }));
-  const openedByKey = new Map<string, ClaimSummary>();
+  const store = createStore(claims);
+  const readsLeft = new Map<ClaimId, number>();
+
   return {
     listClaims: (cursor) => {
+      const all = store.list();
       const start = cursor === null ? 0 : all.findIndex((c) => c.id === cursor) + 1;
-      const page = all.slice(start, start + pageSize);
+      const page = all.slice(start, start + pageSize).map(toSummary);
       const hasMore = start + pageSize < all.length;
       return Promise.resolve({
         claims: page,
         nextCursor: hasMore ? (page.at(-1)?.id ?? null) : null,
       });
     },
-    openClaimByForm: (_details, idempotencyKey) => {
-      const earlier = openedByKey.get(idempotencyKey);
-      if (earlier !== undefined) {
-        return Promise.resolve(earlier);
+    openClaimByForm: (_details, idempotencyKey) =>
+      Promise.resolve(store.openOnce(idempotencyKey, "form")),
+    openClaimByUpload: (idempotencyKey) => {
+      const claim = store.openOnce(idempotencyKey, "upload");
+      return Promise.resolve({ claim, grant: { url: claim.id, fields: {} } });
+    },
+    uploadDocument: (grant, _document, onProgress) => {
+      const id = claimId(grant.url);
+      onProgress(1);
+      store.change(id, { state: "extracting" });
+      readsLeft.set(id, readsUntilExtracted);
+      return Promise.resolve();
+    },
+    // Async, so an unknown id rejects instead of throwing.
+    getClaim: async (id) => {
+      const left = readsLeft.get(id);
+      if (left === 0) {
+        readsLeft.delete(id);
+        store.change(id, EXTRACTED);
+      } else if (left !== undefined) {
+        readsLeft.set(id, left - 1);
       }
-      const sequence = String(all.length + 1).padStart(6, "0");
-      const opened: ClaimSummary = {
-        id: claimId(crypto.randomUUID()),
-        claimNumber: `CLM-${new Date().getUTCFullYear()}-${sequence}`,
-        state: "opened",
-        policyholderName: null,
-      };
-      openedByKey.set(idempotencyKey, opened);
-      all = [opened, ...all];
-      return Promise.resolve(opened);
+      return Promise.resolve(store.find(id));
     },
   };
+}
+
+function toSummary({ id, claimNumber, state, policyholderName }: ClaimDetail): ClaimSummary {
+  return { id, claimNumber, state, policyholderName };
 }

@@ -13,6 +13,17 @@ async function openByForm(page: Page): Promise<void> {
   await dialog.getByRole("button", { name: "Open Claim" }).click();
 }
 
+const PROOF_OF_LOSS = {
+  name: "proof-of-loss.pdf",
+  mimeType: "application/pdf",
+  buffer: Buffer.from("%PDF-1.7"),
+};
+
+async function openUploadTab(page: Page): Promise<void> {
+  await page.getByRole("button", { name: "New Claim" }).click();
+  await page.getByRole("tab", { name: "Upload a Proof of Loss" }).click();
+}
+
 async function signIn(page: Page): Promise<void> {
   await page.goto("/");
   await page.getByRole("button", { name: "Sign in" }).click();
@@ -80,6 +91,45 @@ test("a deployed site opens the Claim through the API as the signed-in user", as
     // A JWT: three dot-separated parts.
     expect(request.headers()["authorization"]?.split(".")).toHaveLength(3);
   }
+});
+
+// The slice's main path, from the file to the Claim's own page. Back has to lead
+// to the list, because the open Claim is part of the address.
+test("an adjuster uploads a Proof of Loss and reads its fields", async ({
+  page,
+  expectNoSeriousA11yViolations,
+}) => {
+  await page.goto("/");
+  await openUploadTab(page);
+  await expectNoSeriousA11yViolations();
+
+  await page.getByLabel("Choose a Proof of Loss").setInputFiles(PROOF_OF_LOSS);
+
+  await expect(page.getByText("Extracting…")).toBeVisible();
+  await expect(page.getByRole("heading", { name: /^CLM-\d{4}-000002$/u })).toBeVisible();
+  await expect(page).toHaveURL(/\?open=/u);
+  await expect(page.getByRole("row", { name: /^Policyholder/u })).toContainText("Marisol Vance");
+  await expectNoSeriousA11yViolations();
+  await page.reload();
+  // Demo mode forgets its Claims, which makes this a link to an unknown one.
+  await expect(page.getByRole("alert")).toContainText("isn't yours");
+  await page.goBack();
+  await expect(page.getByRole("heading", { name: "My Claims" })).toBeVisible();
+});
+
+// The browser sends the file straight to the bucket: past the API, under the CSP
+// of the production build, and without the user's token.
+test("a deployed site sends the document to storage under its grant", async ({ page }) => {
+  await useFakeCognito(page);
+  const server = await serveFakeClaims(page);
+  await signIn(page);
+  await openUploadTab(page);
+
+  await page.getByLabel("Choose a Proof of Loss").setInputFiles(PROOF_OF_LOSS);
+
+  await expect(page.getByRole("row", { name: /^Policyholder/u })).toContainText("Pat Holder");
+  expect(server.uploads).toHaveLength(1);
+  expect(server.uploads[0]).toMatch(/name="policy"[\s\S]+name="file"[\s\S]+%PDF-1\.7/u);
 });
 
 // An admin or analyst can sign in, but My Claims isn't theirs.

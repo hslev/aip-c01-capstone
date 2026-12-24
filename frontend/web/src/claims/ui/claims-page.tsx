@@ -2,7 +2,8 @@ import { useState } from "react";
 
 import { Button } from "@/shared/ui/button";
 
-import { useClaims } from "../hooks/use-claims";
+import { type ClaimId, useClaims } from "../hooks/use-claims";
+import { ClaimPage } from "./claim-page";
 import { ClaimsTable } from "./claims-table";
 import { failureText, WAKING_TEXT } from "./failure-text";
 import { NewClaimDialog } from "./new-claim-dialog";
@@ -33,8 +34,25 @@ function ClaimsListView({ list }: { list: ClaimsList }) {
   );
 }
 
-// The page an Adjuster lands on after signing in.
-export function ClaimsPage() {
+export type ClaimsPageProps = {
+  // The Claim the address names (`?open=`), or none for the list.
+  openClaim: ClaimId | undefined;
+  onOpenClaim: (id: ClaimId) => void;
+  // How often to look for a document's fields; tests don't wait as long.
+  pollMs?: number;
+};
+
+// Where an Adjuster lands after signing in: their Claims, or the open one.
+export function ClaimsPage({ openClaim, ...list }: ClaimsPageProps) {
+  return openClaim === undefined ? (
+    <MyClaims {...list} />
+  ) : (
+    // The key drops everything of the Claim that was open before.
+    <ClaimPage key={openClaim} id={openClaim} pollMs={list.pollMs} />
+  );
+}
+
+function MyClaims({ onOpenClaim, pollMs }: Omit<ClaimsPageProps, "openClaim">) {
   const list = useClaims();
   const [isDialogOpen, setIsDialogOpen] = useState(false);
   const [openedNumber, setOpenedNumber] = useState<string | null>(null);
@@ -68,6 +86,8 @@ export function ClaimsPage() {
             setIsDialogOpen(false);
             setOpenedNumber(claim.claimNumber);
           }}
+          onExtracted={onOpenClaim}
+          pollMs={pollMs}
         />
       )}
     </section>

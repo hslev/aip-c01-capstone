@@ -1,19 +1,16 @@
 import { expect, test } from "bun:test";
 import { fireEvent, screen, waitFor, within } from "@testing-library/react";
 
-import { type ClaimsApi, ClaimsApiProvider, ClaimsPage, createFakeClaimsApi } from "@/claims";
+import { type ClaimsApi, createFakeClaimsApi } from "@/claims";
 
 import { failWith } from "../../../test/api-failure";
-import { renderWithQueryClient, renderWithRetries } from "../../../test/render";
+import { renderWithRetries } from "../../../test/render";
+import { renderClaims } from "../../../test/render-claims";
 
 // Through the feature's interface: the page works against the injected fake api,
 // so the same fake can back the Playwright journeys and demo mode.
-function renderPage(api: ClaimsApi) {
-  return renderWithQueryClient(
-    <ClaimsApiProvider api={api}>
-      <ClaimsPage />
-    </ClaimsApiProvider>,
-  );
+function renderPage(api: ClaimsApi): void {
+  renderClaims(api);
 }
 
 const REVIEWED = {
@@ -180,11 +177,7 @@ test("a list that isn't available yet is asked for again by itself", async () =>
     },
   };
 
-  renderWithRetries(
-    <ClaimsApiProvider api={waking}>
-      <ClaimsPage />
-    </ClaimsApiProvider>,
-  );
+  renderClaims(waking, { renderUi: renderWithRetries });
 
   expect(await screen.findByText(/waking up/u)).toBeDefined();
   expect(await screen.findByText("CLM-2026-000007")).toBeDefined();

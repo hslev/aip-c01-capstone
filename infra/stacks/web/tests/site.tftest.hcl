@@ -32,8 +32,9 @@ override_module {
 override_module {
   target = module.claims_handling
   outputs = {
-    api_domain = "mock.execute-api.us-east-1.amazonaws.com"
-    api_stage  = "api"
+    api_domain    = "mock.execute-api.us-east-1.amazonaws.com"
+    api_stage     = "api"
+    upload_origin = "https://mock-intake.s3.us-east-1.amazonaws.com"
   }
 }
 
@@ -149,14 +150,14 @@ run "the_site_is_served_under_the_production_csp" {
       "style-src 'self'",
       "img-src 'self'",
       "font-src 'self'",
-      "connect-src 'self' https://auth.example.com https://cognito-idp.us-east-1.amazonaws.com",
+      "connect-src 'self' https://auth.example.com https://cognito-idp.us-east-1.amazonaws.com https://mock-intake.s3.us-east-1.amazonaws.com",
       "manifest-src 'self'",
       "base-uri 'none'",
       "form-action 'self'",
       "frame-ancestors 'none'",
       "object-src 'none'",
     ])
-    error_message = "The CSP must be security-headers.json with only the two Cognito origins added."
+    error_message = "The CSP must be security-headers.json with only the two Cognito origins and the intake bucket added."
   }
 }
 
