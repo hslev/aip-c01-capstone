@@ -75,6 +75,8 @@ SELECT id FROM claims
 WHERE opening_key = :opening_key;
 
 -- name: find_claim
+-- Its Likely Duplicate's assignee is whoever opened that one: nothing reassigns
+-- Claims yet.
 SELECT
     claims.id,
     claims.claim_number,
@@ -85,6 +87,9 @@ SELECT
     claims.current_proof_of_loss_id,
     documents.extraction_failure,
     documents.redaction_failed,
+    claims.duplicate_acknowledged_at,
+    duplicates.claim_number AS duplicate_number,
+    openers.display_name AS duplicate_opened_by,
     coalesce(reviewed.value, policyholder.normalised) AS policyholder_name
 FROM claims
 LEFT JOIN proof_of_loss_documents AS documents
@@ -97,6 +102,10 @@ LEFT JOIN review_decisions AS reviewed
     ON
         claims.id = reviewed.claim_id
         AND reviewed.field_key = 'policyholder_name'
+LEFT JOIN claims AS duplicates
+    ON claims.likely_duplicate_of = duplicates.id
+LEFT JOIN adjusters AS openers
+    ON duplicates.assignee_sub = openers.sub
 WHERE claims.id = :id;
 
 -- name: list_assigned_claims
@@ -110,6 +119,9 @@ SELECT
     claims.current_proof_of_loss_id,
     documents.extraction_failure,
     documents.redaction_failed,
+    claims.duplicate_acknowledged_at,
+    duplicates.claim_number AS duplicate_number,
+    openers.display_name AS duplicate_opened_by,
     coalesce(reviewed.value, policyholder.normalised) AS policyholder_name
 FROM claims
 LEFT JOIN proof_of_loss_documents AS documents
@@ -122,6 +134,10 @@ LEFT JOIN review_decisions AS reviewed
     ON
         claims.id = reviewed.claim_id
         AND reviewed.field_key = 'policyholder_name'
+LEFT JOIN claims AS duplicates
+    ON claims.likely_duplicate_of = duplicates.id
+LEFT JOIN adjusters AS openers
+    ON duplicates.assignee_sub = openers.sub
 WHERE
     claims.assignee_sub = :assignee_sub
     AND (:before::uuid IS NULL OR claims.id < :before::uuid)
@@ -329,17 +345,6 @@ SET
     likely_duplicate_of = (SELECT first_match.id FROM first_match),
     updated_at = :at
 FROM typed
-WHERE claims.id = :claim_id;
-
--- name: find_likely_duplicate
--- A Claim's assignee is whoever opened it, as nothing reassigns Claims yet.
-SELECT
-    others.claim_number,
-    adjusters.display_name,
-    claims.duplicate_acknowledged_at
-FROM claims
-INNER JOIN claims AS others ON claims.likely_duplicate_of = others.id
-INNER JOIN adjusters ON others.assignee_sub = adjusters.sub
 WHERE claims.id = :claim_id;
 
 -- name: finish_review

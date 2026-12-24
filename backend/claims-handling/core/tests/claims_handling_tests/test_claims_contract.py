@@ -507,14 +507,18 @@ class ClaimsContract(ABC):
         later = NOON + timedelta(minutes=1)
         second = await claims.open(new_claim(opened_at=later))
         third = await claims.open(new_claim(opened_at=later + timedelta(minutes=1)))
-        await claims.open(new_claim(policy_number="FL99999999"))
+        other_loss = await claims.open(new_claim(policy_number="FL99999999"))
 
         expected = LikelyDuplicate(
             number=first.number, opened_by="Sam Ortiz", acknowledged_at=None
         )
-        assert await claims.likely_duplicate(second.id) == expected
-        assert await claims.likely_duplicate(third.id) == expected
-        assert await claims.likely_duplicate(first.id) is None
+        assert (second.likely_duplicate, third.likely_duplicate) == (expected,) * 2
+        assert first.likely_duplicate is None
+        assert await claims.get(second.id) == second
+        assert await claims.assigned_to(ADJUSTER, before=None, limit=2) == (
+            other_loss,
+            third,
+        )
 
     async def test_a_document_that_names_a_known_loss_points_at_its_claim(
         self, claims: Claims
@@ -522,7 +526,7 @@ class ClaimsContract(ABC):
         """Also when the other Claim came later: nobody has been told yet."""
         claim = await claims.open(new_claim_by_upload())
         other = await claims.open(new_claim(opened_at=NOON + timedelta(hours=1)))
-        assert await claims.likely_duplicate(claim.id) is None
+        assert (await claims.get(claim.id)).likely_duplicate is None
 
         await _await_review(
             claims,
@@ -531,7 +535,7 @@ class ClaimsContract(ABC):
             date_of_loss="04/30/2026",
         )
 
-        found = await claims.likely_duplicate(claim.id)
+        found = (await claims.get(claim.id)).likely_duplicate
         assert found is not None
         assert found.number == other.number
 
@@ -558,7 +562,7 @@ class ClaimsContract(ABC):
                 date_of_loss="04/30/2026",
             )
 
-        found = [await claims.likely_duplicate(c.id) for c in (read_only, both)]
+        found = [(await claims.get(c.id)).likely_duplicate for c in (read_only, both)]
 
         assert [d.number for d in found if d is not None] == [
             of_document.number,
@@ -573,15 +577,15 @@ class ClaimsContract(ABC):
 
         await claims.replace_upload(attached)
 
-        assert await claims.likely_duplicate(first.id) is None
+        assert (await claims.get(first.id)).likely_duplicate is None
         await _await_review(
             claims,
             attached.upload,
             policy_number="FL12345678",
             date_of_loss="04/30/2026",
         )
-        assert await claims.likely_duplicate(first.id) is None
-        found = await claims.likely_duplicate(second.id)
+        assert (await claims.get(first.id)).likely_duplicate is None
+        found = (await claims.get(second.id)).likely_duplicate
         assert found is not None
         assert found.number == first.number
 
@@ -603,7 +607,7 @@ class ClaimsContract(ABC):
             )
         )
 
-        found = [await claims.likely_duplicate(claim.id) for claim in opened]
+        found = [(await claims.get(claim.id)).likely_duplicate for claim in opened]
         assert len([d for d in found if d is not None]) == 1
 
     async def test_a_replaced_document_takes_its_duplicate_along(
@@ -614,14 +618,14 @@ class ClaimsContract(ABC):
         claim = await claims.open(new_claim_by_upload())
         known = {"policy_number": "FL12345678", "date_of_loss": "04/30/2026"}
         await _await_review(claims, upload_of(claim), **known)
-        assert await claims.likely_duplicate(claim.id) is not None
+        assert (await claims.get(claim.id)).likely_duplicate is not None
         later = replacement(claim)
 
         await claims.replace_upload(later)
 
-        assert await claims.likely_duplicate(claim.id) is None
+        assert (await claims.get(claim.id)).likely_duplicate is None
         await _await_review(claims, later.upload, policy_number="TX87654321")
-        assert await claims.likely_duplicate(claim.id) is None
+        assert (await claims.get(claim.id)).likely_duplicate is None
 
     async def test_a_checked_duplicate_says_when(self, claims: Claims) -> None:
         """What the Adjuster confirmed is part of the Review."""
@@ -637,7 +641,7 @@ class ClaimsContract(ABC):
             )
         )
 
-        found = await claims.likely_duplicate(claim.id)
+        found = (await claims.get(claim.id)).likely_duplicate
         assert found is not None
         assert found.acknowledged_at == NOON
 
@@ -650,7 +654,7 @@ class ClaimsContract(ABC):
             first.id, adjuster=ADJUSTER, opened_before=NOON + timedelta(seconds=1)
         )
 
-        assert await claims.likely_duplicate(second.id) is None
+        assert (await claims.get(second.id)).likely_duplicate is None
 
     async def test_typed_values_are_fields_too(self, claims: Claims) -> None:
         """Review will show them beside the document's."""

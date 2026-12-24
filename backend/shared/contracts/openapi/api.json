@@ -145,6 +145,7 @@
           "opened_by",
           "opened_at",
           "policyholder_name",
+          "likely_duplicate",
           "fields",
           "reviewed",
           "required_fields",
@@ -152,8 +153,7 @@
           "extraction_failure",
           "redaction_failed",
           "document",
-          "upload_id",
-          "likely_duplicate"
+          "upload_id"
         ],
         "title": "ClaimDetail",
         "type": "object"
@@ -274,6 +274,16 @@
             "title": "Claim Number",
             "type": "string"
           },
+          "likely_duplicate": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/LikelyDuplicate"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
           "opened_at": {
             "format": "date-time",
             "title": "Opened At",
@@ -308,7 +318,8 @@
           "state",
           "opened_by",
           "opened_at",
-          "policyholder_name"
+          "policyholder_name",
+          "likely_duplicate"
         ],
         "title": "ClaimSummary",
         "type": "object"
@@ -522,6 +533,16 @@
             "title": "Claim Number",
             "type": "string"
           },
+          "likely_duplicate": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/LikelyDuplicate"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
           "opened_at": {
             "format": "date-time",
             "title": "Opened At",
@@ -567,6 +588,7 @@
           "opened_by",
           "opened_at",
           "policyholder_name",
+          "likely_duplicate",
           "upload"
         ],
         "title": "OpenedClaim",

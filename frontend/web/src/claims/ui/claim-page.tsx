@@ -8,6 +8,7 @@ import type { ApiFailure, ClaimId, ClaimSummary } from "../hooks/use-claims";
 import { AttachDocument } from "./attach-document";
 import { ClaimFieldsTable } from "./claim-fields-table";
 import { ClaimReview } from "./claim-review";
+import { DuplicateHint } from "./duplicate-hint";
 import { failureText, WAKING_TEXT } from "./failure-text";
 import { ReviewedFieldsTable } from "./reviewed-fields-table";
 import { STATE_NAMES } from "./state-names";
@@ -55,6 +56,19 @@ function progressText({ state }: ClaimDetail): string {
 
 type OnReviewed = (claim: ClaimSummary) => void;
 
+function BeforeReview({ claim: { fields, likelyDuplicate } }: { claim: ClaimDetail }) {
+  return (
+    <>
+      {likelyDuplicate !== null && (
+        <div className="rounded-md border p-3 text-sm">
+          <DuplicateHint duplicate={likelyDuplicate} />
+        </div>
+      )}
+      {fields.length > 0 && <ClaimFieldsTable fields={fields} />}
+    </>
+  );
+}
+
 // What there is to see or do depends on how far the Claim has come.
 function ClaimContent({ claim, onReviewed }: { claim: ClaimDetail; onReviewed: OnReviewed }) {
   switch (claim.state) {
@@ -65,7 +79,7 @@ function ClaimContent({ claim, onReviewed }: { claim: ClaimDetail; onReviewed: O
       return <ReviewedFieldsTable claim={claim} />;
     case "opened":
     case "extracting":
-      return claim.fields.length > 0 && <ClaimFieldsTable fields={claim.fields} />;
+      return <BeforeReview claim={claim} />;
     default:
       return claim.state satisfies never;
   }

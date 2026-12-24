@@ -77,7 +77,6 @@ async def test_a_database_failure_says_whether_to_ask_again(
         claims.receive(receipt(upload)),
         claims.record(extraction(upload), task_token=token("t")),
         claims.replace_upload(Replacement(upload=upload, at=NOON)),
-        claims.likely_duplicate(claim.id),
         claims.unfinished_runs(claim.id),
         claims.finish_review(review(claim.id, upload_id=upload.id)),
         claims.forget_task_token(claim.id, task_token=token("t")),

@@ -14,6 +14,7 @@ if TYPE_CHECKING:
     from claims_handling.domain.adjuster import AdjusterId
     from claims_handling.domain.claim_number import ClaimNumber
     from claims_handling.domain.extracted_field import Box
+    from claims_handling.domain.likely_duplicate import LikelyDuplicate
     from claims_handling.domain.opening import Opening
     from claims_handling.domain.policy_number import PolicyNumber
     from claims_handling.domain.region import Region
@@ -139,7 +140,10 @@ class NewClaim:
         )
 
     def numbered(self, number: ClaimNumber) -> Claim:
-        """The Claim this becomes once it holds ``number``."""
+        """The Claim this becomes once it holds ``number``.
+
+        Only whoever stores it can tell whether it has a Likely Duplicate.
+        """
         return Claim(
             id=self.id,
             number=number,
@@ -151,6 +155,7 @@ class NewClaim:
             current_upload_id=self.upload_id,
             extraction_error=None,
             has_redaction_failed=False,
+            likely_duplicate=None,
         )
 
 
@@ -172,3 +177,5 @@ class Claim:
     extraction_error: str | None
     # Whether the current upload was read, but has no Redacted Copy.
     has_redaction_failed: bool
+    # The other Claim this one points at, to be checked before the Review ends.
+    likely_duplicate: LikelyDuplicate | None

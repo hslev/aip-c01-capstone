@@ -183,7 +183,7 @@ async def test_a_likely_duplicate_has_to_be_checked_first(system: _System) -> No
     claim = await system.awaiting_review(
         policy_number="FL12345678", date_of_loss="04/30/2026"
     )
-    found = (await system.detail(claim)).likely_duplicate
+    found = (await system.claims.get(claim.id)).likely_duplicate
     assert found is not None
     assert (found.number, found.opened_by) == (other.number, "Dana Reyes")
 
@@ -196,7 +196,7 @@ async def test_a_likely_duplicate_has_to_be_checked_first(system: _System) -> No
     assert str(claim.id) in str(caught.value)
     assert (await system.claims.get(claim.id)).state is ClaimState.AWAITING_REVIEW
     await system.submit(replace(_submission(claim), is_duplicate_acknowledged=True))
-    checked = (await system.detail(claim)).likely_duplicate
+    checked = (await system.claims.get(claim.id)).likely_duplicate
     assert checked is not None
     assert checked.acknowledged_at == LATER
 

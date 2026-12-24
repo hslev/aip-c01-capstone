@@ -19,7 +19,6 @@ if TYPE_CHECKING:
         FailedExtraction,
         FieldKey,
         FieldValue,
-        LikelyDuplicate,
         NewClaim,
         PiiSpan,
         Reading,
@@ -187,13 +186,6 @@ class Claims(Protocol):
         Raises:
             NotAcceptingUploadsError: the Claim is neither in Opened nor in Awaiting
                 Review.
-        """
-        ...
-
-    async def likely_duplicate(self, claim_id: ClaimId) -> LikelyDuplicate | None:
-        """The one other Claim this one points at, if any.
-
-        Whoever it is assigned to: this is all their colleague gets to see of it.
         """
         ...
 

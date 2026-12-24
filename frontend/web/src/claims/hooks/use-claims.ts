@@ -6,14 +6,14 @@ import { type ClaimPage, type ClaimSummary, useClaimsApi } from "../api/claims-a
 
 // What `ui/` needs of the api layer, which it never imports itself.
 export type { ApiFailure, FieldProblem } from "@/shared/api";
-export type { ClaimId, ClaimState, ClaimSummary } from "../api/claims-api";
+export type { ClaimId, ClaimState, ClaimSummary, LikelyDuplicate } from "../api/claims-api";
 
 export const CLAIMS_QUERY_KEY = ["claims"] as const;
 
 // The loaded list says about a Claim what was just learned about it elsewhere.
 export function updateClaimInList(
   queryClient: QueryClient,
-  { id, state, policyholderName }: ClaimSummary,
+  { id, state, policyholderName, likelyDuplicate }: ClaimSummary,
 ): void {
   queryClient.setQueryData<InfiniteData<ClaimPage>>(
     CLAIMS_QUERY_KEY,
@@ -23,7 +23,7 @@ export function updateClaimInList(
         pages: list.pages.map((page) => ({
           ...page,
           claims: page.claims.map((claim) =>
-            claim.id === id ? { ...claim, state, policyholderName } : claim,
+            claim.id === id ? { ...claim, state, policyholderName, likelyDuplicate } : claim,
           ),
         })),
       },

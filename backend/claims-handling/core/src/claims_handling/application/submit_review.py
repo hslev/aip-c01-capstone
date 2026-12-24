@@ -83,15 +83,15 @@ class SubmitReview:
         if claim.state is not ClaimState.AWAITING_REVIEW or is_replaced:
             raise NotAwaitingReviewError(claim_id=claim.id)
         fields = review_fields(await self.claims.field_values(claim.id), cmd.decisions)
-        duplicate = await self.claims.likely_duplicate(claim.id)
-        if duplicate is not None and not cmd.is_duplicate_acknowledged:
+        has_duplicate = claim.likely_duplicate is not None
+        if has_duplicate and not cmd.is_duplicate_acknowledged:
             raise UnacknowledgedDuplicateError(claim_id=claim.id)
         review = Review(
             claim_id=claim.id,
             upload_id=claim.current_upload_id,
             fields=fields,
             reviewed_at=self.clock.now(),
-            is_duplicate_acknowledged=duplicate is not None,
+            is_duplicate_acknowledged=has_duplicate,
         )
         run = await self.claims.finish_review(review)
         if run.waiting_since is not None:

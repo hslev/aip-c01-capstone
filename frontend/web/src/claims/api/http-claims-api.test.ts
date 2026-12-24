@@ -16,12 +16,14 @@ const SUMMARY = {
   opened_by: "form",
   opened_at: "2026-05-01T09:00:00Z",
   policyholder_name: null,
+  likely_duplicate: null,
 };
 const CLAIM = {
   id: claimId(SUMMARY.claim_id),
   claimNumber: "CLM-2026-000001",
   state: "opened",
   policyholderName: null,
+  likelyDuplicate: null,
 } as const;
 
 const UPLOAD_ID = "0197a3b0-0000-7000-8000-000000000002";

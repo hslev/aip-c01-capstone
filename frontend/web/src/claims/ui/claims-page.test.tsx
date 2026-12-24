@@ -46,6 +46,18 @@ test("My Claims shows each Claim's number, policyholder and lifecycle state", as
   expect(within(row).getByText("Awaiting Review")).toBeDefined();
 });
 
+// So a possible duplicate is seen before anybody opens the Claim.
+test("My Claims names the Likely Duplicate of a Claim that has one", async () => {
+  const likelyDuplicate = { claimNumber: "CLM-2026-000003", opener: "Sam Ortiz" };
+  const other = { ...REVIEWED, id: "claim-2", claimNumber: "CLM-2026-000008" };
+  renderPage(createFakeClaimsApi({ claims: [other, { ...REVIEWED, likelyDuplicate }] }));
+
+  const row = await screen.findByRole("row", { name: /CLM-2026-000007/u });
+
+  expect(within(row).getByText("Likely Duplicate of CLM-2026-000003")).toBeDefined();
+  expect(screen.getAllByText(/^Likely Duplicate/u)).toHaveLength(1);
+});
+
 // Where a new Adjuster lands after signing in: a bare heading would look like a
 // page that failed to load.
 test("My Claims says so when there are none", async () => {

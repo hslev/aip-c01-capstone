@@ -3,8 +3,8 @@ import { useEffect, useId, useRef, useState } from "react";
 
 import { Button } from "@/shared/ui/button";
 
-import type { ClaimDetail, FieldKey, LikelyDuplicate } from "../hooks/use-claim";
-import type { ClaimSummary } from "../hooks/use-claims";
+import type { ClaimDetail, FieldKey } from "../hooks/use-claim";
+import type { ClaimSummary, LikelyDuplicate } from "../hooks/use-claims";
 import {
   type ReviewDecisions,
   type ReviewRow,
@@ -13,6 +13,7 @@ import {
 } from "../hooks/use-review";
 import { useSubmitReview } from "../hooks/use-submit-review";
 import { DocumentView } from "./document-view";
+import { DuplicateHint } from "./duplicate-hint";
 import { failureText, WAKING_TEXT } from "./failure-text";
 import { EXTRACTION_FAILURE_TEXT, warningText } from "./review-text";
 import { ReviewTable } from "./review-table";
@@ -143,7 +144,7 @@ type Submission = ReturnType<typeof useSubmitReview>;
 
 // Nothing is merged or blocked: the Adjuster only has to say that they looked.
 function DuplicateCheck({
-  duplicate: { claimNumber, opener },
+  duplicate,
   isAcknowledged,
   isLocked,
   onAcknowledge,
@@ -156,10 +157,7 @@ function DuplicateCheck({
   const textId = useId();
   return (
     <div className="mr-auto flex flex-col gap-1">
-      <p id={textId}>
-        <strong>Likely Duplicate:</strong> {claimNumber}, opened by {opener}, has the same policy
-        number and date of loss.
-      </p>
+      <DuplicateHint id={textId} duplicate={duplicate} />
       <label className="flex items-center gap-2">
         <input
           type="checkbox"

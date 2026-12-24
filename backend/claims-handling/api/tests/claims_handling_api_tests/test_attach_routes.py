@@ -191,6 +191,18 @@ def test_a_likely_duplicate_is_named_but_stays_out_of_reach(api: Api) -> None:
     assert call(api.handler, "GET", path).status == HTTPStatus.NOT_FOUND
 
 
+def test_opening_a_claim_and_the_list_say_that_it_may_be_a_duplicate(api: Api) -> None:
+    """The Adjuster learns of it before anybody sends a document."""
+    theirs = _open(api, DETAILS, sub=SAM)
+
+    opened = _open(api, DETAILS)
+    (listed,) = call(api.handler, "GET", "/claims").json["claims"]
+
+    named = {"claim_number": theirs["claim_number"], "opener": "Dana Reyes"}
+    assert opened["likely_duplicate"] == named
+    assert listed["likely_duplicate"] == named
+
+
 @pytest.mark.parametrize("body", [{}, {"duplicate_acknowledged": False}])
 def test_a_likely_duplicate_nobody_checked_blocks_the_review(
     api: Api, body: dict[str, object]

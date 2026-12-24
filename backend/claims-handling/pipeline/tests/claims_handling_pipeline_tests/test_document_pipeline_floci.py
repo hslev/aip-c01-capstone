@@ -548,7 +548,7 @@ def test_a_replaced_document_ends_its_run_and_counts_for_nothing(
     claim = _open_by_form(
         claims, opener="Dana", policy_number="FL12345678", date_of_loss="2026-04-30"
     )
-    assert _detail(claims, claim.id).likely_duplicate is None
+    assert _detail(claims, claim.id).claim.likely_duplicate is None
 
     unreadable = _attach(claims, claim.id)
     _send(unreadable, bucket=resource_name, document=b"not a pdf")
@@ -571,7 +571,7 @@ def test_a_replaced_document_ends_its_run_and_counts_for_nothing(
     _send(second, bucket=resource_name, document=_one_page_pdf())
     extracted = _once_awaiting_review(claims, claim.id)
     # Found by what the document says; the form names another loss.
-    assert extracted.likely_duplicate is not None
-    assert extracted.likely_duplicate.number == colleagues.number
+    assert extracted.claim.likely_duplicate is not None
+    assert extracted.claim.likely_duplicate.number == colleagues.number
     _submit(claims, claim.id, {})
     assert pipeline.finished_runs(expected=4)[-1] == "Reviewed"

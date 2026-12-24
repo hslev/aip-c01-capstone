@@ -208,20 +208,6 @@ class PostgresClaims:
                 )
         return tuple(_to_awaited_run(row) for row in waiting if row["task_token"])
 
-    async def likely_duplicate(self, claim_id: ClaimId) -> LikelyDuplicate | None:
-        """Follow the Claim's pointer."""
-        with _translated():
-            rows = await self._run(
-                self._database, "find_likely_duplicate", claim_id=claim_id
-            )
-        if not rows:
-            return None
-        return LikelyDuplicate(
-            number=ClaimNumber.parse(rows[0]["claim_number"]),
-            opened_by=rows[0]["display_name"],
-            acknowledged_at=rows[0]["duplicate_acknowledged_at"],
-        )
-
     async def finish_review(self, review: Review) -> AwaitedRun:
         """One statement, so the decisions and the new state commit together."""
         rows = [
@@ -353,7 +339,9 @@ class PostgresClaims:
         if new_claim.upload_id is not None:
             upload = Upload(claim_id=claim.id, id=new_claim.upload_id)
             await self._insert_upload(transaction, upload, at=at)
-        return claim
+        # Read back, because storing it is what found its Likely Duplicate.
+        (stored,) = await self._run(transaction, "find_claim", id=claim.id)
+        return _to_claim(stored)
 
     async def _insert_upload(
         self, transaction: SqlExecutor, upload: Upload, *, at: datetime
@@ -439,6 +427,13 @@ def _to_claim(row: Row) -> Claim:
         extraction_error=row["extraction_failure"],
         # NULL while the Claim has no document at all.
         has_redaction_failed=bool(row["redaction_failed"]),
+        likely_duplicate=None
+        if row["duplicate_number"] is None
+        else LikelyDuplicate(
+            number=ClaimNumber.parse(row["duplicate_number"]),
+            opened_by=row["duplicate_opened_by"],
+            acknowledged_at=row["duplicate_acknowledged_at"],
+        ),
     )
 
 

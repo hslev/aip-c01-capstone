@@ -96,7 +96,7 @@ class InMemoryClaims:
         self._check_available()
         key = new_claim.opening.key
         if key in self._opened_by:
-            return self._claims[self._opened_by[key]]
+            return self._with_duplicate(self._claims[self._opened_by[key]])
         if new_claim.id in self._claims:
             raise ClaimAlreadyOpenedError(claim_id=new_claim.id)
         year = new_claim.opening.opened_at.year
@@ -123,13 +123,13 @@ class InMemoryClaims:
         if self.lose_next_answer:
             self.lose_next_answer = False
             raise ClaimsUnavailableError(dependency="memory")
-        return claim
+        return self._with_duplicate(claim)
 
     async def get(self, claim_id: ClaimId) -> Claim:
         """The Claim, whoever it is assigned to."""
         self._check_available()
         try:
-            return self._claims[claim_id]
+            return self._with_duplicate(self._claims[claim_id])
         except KeyError:
             raise ClaimNotFoundError(claim_id=claim_id) from None
 
@@ -139,7 +139,7 @@ class InMemoryClaims:
         """An Adjuster's Claims by descending id."""
         self._check_available()
         theirs = [
-            claim
+            self._with_duplicate(claim)
             for claim in self._claims.values()
             if claim.assignee == adjuster and (before is None or claim.id < before)
         ]
@@ -209,16 +209,17 @@ class InMemoryClaims:
             self._awaited_run(old) for old in superseded if old in self._task_tokens
         )
 
-    async def likely_duplicate(self, claim_id: ClaimId) -> LikelyDuplicate | None:
-        """Follow the Claim's pointer."""
-        self._check_available()
-        if (other_id := self._duplicate_of.get(claim_id)) is None:
-            return None
+    def _with_duplicate(self, claim: Claim) -> Claim:
+        if (other_id := self._duplicate_of.get(claim.id)) is None:
+            return claim
         other = self._claims[other_id]
-        return LikelyDuplicate(
-            number=other.number,
-            opened_by=self._names[other.assignee],
-            acknowledged_at=self._acknowledged_at.get(claim_id),
+        return replace(
+            claim,
+            likely_duplicate=LikelyDuplicate(
+                number=other.number,
+                opened_by=self._names[other.assignee],
+                acknowledged_at=self._acknowledged_at.get(claim.id),
+            ),
         )
 
     def _look_for_duplicate(self, claim_id: ClaimId, *losses: _Loss) -> None:

@@ -42,12 +42,17 @@ export const FIELD_KEYS: readonly FieldKey[] = FieldKey.options;
 // Every Region a Claim can be in, as the API lists them.
 export const REGIONS: readonly Region[] = Region.options;
 
+// Another Claim with the same policy number and date of loss. It may be somebody
+// else's, so there is no id to open it by.
+export type LikelyDuplicate = { readonly claimNumber: string; readonly opener: string };
+
 export type ClaimSummary = {
   readonly id: ClaimId;
   readonly claimNumber: string;
   readonly state: ClaimState;
   // null until the Proof of Loss has been read.
   readonly policyholderName: string | null;
+  readonly likelyDuplicate: LikelyDuplicate | null;
 };
 
 // What one source says about one field of the Proof of Loss.
@@ -93,10 +98,6 @@ export type ExtractionFailure = NonNullable<ClaimDetailAnswer["extraction_failur
 // The Adjuster's word on each field. One left out is still undecided.
 export type ReviewDecisions = { readonly [field in FieldKey]?: FieldDecision | undefined };
 
-// Another Claim with the same policy number and date of loss. It may be somebody
-// else's, so there is no id to open it by.
-export type LikelyDuplicate = { readonly claimNumber: string; readonly opener: string };
-
 export type ClaimDetail = ClaimSummary & {
   // The document that counts, from the moment somebody asked to send it; null for a
   // Claim opened by form that has none yet.
@@ -114,7 +115,6 @@ export type ClaimDetail = ClaimSummary & {
   readonly hasRedactionFailed: boolean;
   // Whether `getDocument` has something to show.
   readonly hasDocument: boolean;
-  readonly likelyDuplicate: LikelyDuplicate | null;
 };
 
 // A finished Review, as an Adjuster sends it.

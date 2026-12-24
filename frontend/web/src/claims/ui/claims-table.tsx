@@ -47,6 +47,11 @@ function Row({
           </span>
         )}
         {isFinished && <span className="ml-2 text-xs">Just now, by you</span>}
+        {claim.likelyDuplicate !== null && (
+          <span className="ml-2 text-xs">
+            {`Likely Duplicate of ${claim.likelyDuplicate.claimNumber}`}
+          </span>
+        )}
       </td>
     </tr>
   );

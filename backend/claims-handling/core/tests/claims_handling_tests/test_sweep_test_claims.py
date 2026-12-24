@@ -120,7 +120,9 @@ async def test_every_listed_test_user_is_swept(
     lookalike = AdjusterId("sub-of-a-lookalike")
     long_ago = NOON - timedelta(days=2)
     theirs = await claims.open(new_claim(opener=test_user, opened_at=long_ago))
-    kept = await claims.open(new_claim(opener=lookalike, opened_at=long_ago))
+    kept = await claims.open(
+        new_claim(opener=lookalike, opened_at=long_ago, policy_number="FL99999999")
+    )
     staff = _Staff(**{username: test_user, f"{username}-2024": lookalike})
     sweep = SweepTestClaims(
         staff=staff,
@@ -269,7 +271,9 @@ async def test_one_owners_claims_go_whatever_their_age(
         new_claim(opener=EVALS_ADJUSTER, opened_at=NOON - AN_INSTANT)
     )
     long_ago = NOON - timedelta(days=2)
-    kept = await claims.open(new_claim(opener=other_tester, opened_at=long_ago))
+    kept = await claims.open(
+        new_claim(opener=other_tester, opened_at=long_ago, policy_number="FL99999999")
+    )
     sweep = SweepTestClaims(
         staff=_Staff(evals_adjuster=EVALS_ADJUSTER, test_second_adjuster=other_tester),
         claims=claims,

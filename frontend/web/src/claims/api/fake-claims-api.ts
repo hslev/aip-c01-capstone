@@ -93,8 +93,8 @@ const NOTHING_KNOWN = {
 } as const satisfies Partial<ClaimDetail>;
 
 // A Claim beyond extraction has the fields of the made-up document, unless given.
-export type FakeClaim = Omit<ClaimSummary, "id"> &
-  Partial<Omit<ClaimDetail, keyof ClaimSummary>> & { id: string };
+export type FakeClaim = Omit<ClaimSummary, "id" | "likelyDuplicate"> &
+  Partial<Omit<ClaimDetail, "id">> & { id: string };
 
 function detailOf({ id, ...claim }: FakeClaim): ClaimDetail {
   const isRead = claim.state === "awaiting_review" || claim.state === "reviewed";
@@ -265,6 +265,12 @@ export function createFakeClaimsApi({
   };
 }
 
-function toSummary({ id, claimNumber, state, policyholderName }: ClaimDetail): ClaimSummary {
-  return { id, claimNumber, state, policyholderName };
+function toSummary({
+  id,
+  claimNumber,
+  state,
+  policyholderName,
+  likelyDuplicate,
+}: ClaimDetail): ClaimSummary {
+  return { id, claimNumber, state, policyholderName, likelyDuplicate };
 }

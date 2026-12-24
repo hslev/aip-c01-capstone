@@ -94,6 +94,19 @@ type OpenClaimRequest = Annotated[
 ]
 
 
+class LikelyDuplicate(BaseModel):
+    """Another Claim with the same policy number and date of loss.
+
+    It may be another Adjuster's, so this is all there is to see of it.
+    """
+
+    model_config = ConfigDict(frozen=True, extra="ignore")
+
+    claim_number: str
+    # The name of the Adjuster who opened it.
+    opener: str
+
+
 class ClaimSummary(BaseModel):
     """A Claim as the worklist shows it."""
 
@@ -106,6 +119,8 @@ class ClaimSummary(BaseModel):
     opened_at: datetime
     # Null until a document that names the policyholder was read.
     policyholder_name: str | None
+    # A Review has to say that it was checked.
+    likely_duplicate: LikelyDuplicate | None
 
 
 class UploadGrant(BaseModel):
@@ -192,19 +207,6 @@ class DocumentLink(BaseModel):
     expires_at: datetime
 
 
-class LikelyDuplicate(BaseModel):
-    """Another Claim with the same policy number and date of loss.
-
-    It may be another Adjuster's, so this is all there is to see of it.
-    """
-
-    model_config = ConfigDict(frozen=True, extra="ignore")
-
-    claim_number: str
-    # The name of the Adjuster who opened it.
-    opener: str
-
-
 class ClaimDetail(ClaimSummary):
     """A Claim with every field known so far, in the order of the form."""
 
@@ -226,8 +228,6 @@ class ClaimDetail(ClaimSummary):
     # The upload that counts now, whether its document has arrived or not; null for a
     # Claim opened by form that never asked for one.
     upload_id: UUID | None
-    # A Review has to say that it was checked.
-    likely_duplicate: LikelyDuplicate | None
 
 
 class AcceptFieldRequest(BaseModel):

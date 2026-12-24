@@ -37,6 +37,13 @@ function toSummary(answer: z.output<typeof ClaimSummarySchema>): ClaimSummary {
     claimNumber: answer.claim_number,
     state: answer.state,
     policyholderName: answer.policyholder_name,
+    likelyDuplicate:
+      answer.likely_duplicate === null
+        ? null
+        : {
+            claimNumber: answer.likely_duplicate.claim_number,
+            opener: answer.likely_duplicate.opener,
+          },
   };
 }
 
@@ -51,13 +58,6 @@ function toDetail(answer: z.output<typeof ClaimDetailSchema>): ClaimDetail {
     extractionFailure: answer.extraction_failure,
     hasRedactionFailed: answer.redaction_failed,
     hasDocument: answer.document !== null,
-    likelyDuplicate:
-      answer.likely_duplicate === null
-        ? null
-        : {
-            claimNumber: answer.likely_duplicate.claim_number,
-            opener: answer.likely_duplicate.opener,
-          },
   };
 }
 
