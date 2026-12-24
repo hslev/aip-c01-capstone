@@ -122,7 +122,7 @@ Rules no tool can check. `/code-review` holds every change to them.
 - **`secrets-in-ssm`** · Secrets live in SSM `SecureString` (Secrets Manager only for the RDS-managed Aurora secret) and never in a `.tf` file, variable default or output.
   - *Why:* state files and plans are readable, and SSM standard tier costs $0.
   - *Enforced:* review
-- **`aws-managed-keys`** · Encryption uses AWS-managed or AWS-owned keys unless a service or decision requires a customer-managed key. Current ones: the budget alert topic's key (AWS Budgets can't publish to a topic encrypted with `aws/sns`) and the state bucket's key.
+- **`aws-managed-keys`** · Encryption uses AWS-managed or AWS-owned keys unless a service or decision requires a customer-managed key. Current ones: the key of the two alarm topics (AWS Budgets and CloudWatch can't publish to a topic encrypted with `aws/sns`) and the state bucket's key.
   - *Why:* customer-managed keys cost money and add key-policy surface.
   - *Enforced:* review
 - **`no-vpc`** · No VPC for Lambdas or agents; Aurora has no public endpoint and is reached only through the Data API.
