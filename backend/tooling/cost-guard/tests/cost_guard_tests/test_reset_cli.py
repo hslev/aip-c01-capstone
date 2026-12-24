@@ -64,7 +64,7 @@ def test_a_reset_that_raised_in_the_guard_fails_with_its_error() -> None:
     """A partial reset must not look like success: some roles may still be denied."""
     error = {
         "errorType": "KillSwitchIncompleteError",
-        "errorMessage": "failed for roles: a",
+        "errorMessage": "cost-guard reset left undone: role a, Macie",
     }
     client, stubber = _stubbed_lambda(
         {"StatusCode": 200, "FunctionError": "Unhandled", "Payload": _payload(error)}

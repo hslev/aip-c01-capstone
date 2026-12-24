@@ -47,7 +47,7 @@ dev = [
     { name = "testcontainers-floci", specifier = "==0.4.0" },
     { name = "tf-policy-validator", git = "https://github.com/awslabs/terraform-iam-policy-validator?rev=0872b5d4a9d1ecb8bc2207e64ff4dd2409a78352" },
     { name = "ty", specifier = "==1.4.0" },
-    { name = "types-boto3", extras = ["apigatewaymanagementapi", "athena", "bedrock-data-automation-runtime", "cognito-idp", "comprehend", "dynamodb", "events", "glue", "iam", "lambda", "rds", "rds-data", "s3", "sqs", "ssm", "stepfunctions", "sts"], specifier = "==1.44.23" },
+    { name = "types-boto3", extras = ["apigatewaymanagementapi", "athena", "bedrock-data-automation-runtime", "cognito-idp", "comprehend", "dynamodb", "events", "glue", "iam", "lambda", "macie2", "rds", "rds-data", "s3", "sqs", "ssm", "stepfunctions", "sts"], specifier = "==1.44.23" },
     { name = "websockets", specifier = "==17.4" },
 ]
 
@@ -2404,6 +2404,9 @@ iam = [
 lambda = [
     { name = "types-boto3-lambda" },
 ]
+macie2 = [
+    { name = "types-boto3-macie2" },
+]
 rds = [
     { name = "types-boto3-rds" },
 ]
@@ -2514,6 +2517,15 @@ source = { registry = "https://pypi.org/simple" }
 sdist = { url = "https://files.pythonhosted.org/packages/63/5a/90471f1a1a552be1b7e86ea8236966a02d2046cb3efb2ba0b3d7e61cfa4d/types_boto3_lambda-1.44.22.tar.gz", hash = "sha256:78ada4e16275ae55950e6c5d459d94cb369cd8b7a61d6c3c6a439cf64748ef60", size = 55549, upload-time = "2026-12-10T03:50:05.428Z" }
 wheels = [
     { url = "https://files.pythonhosted.org/packages/ae/ad/4e7b3badfcaf7665069202ef2f4ee7a2a0e6655add53a56ad4ac078f1c60/types_boto3_lambda-1.44.22-py3-none-any.whl", hash = "sha256:73cc84b26c7e70a66296423d2742b993c7ede71d8c4eb738d417ac9f441d348a", size = 64387, upload-time = "2026-12-10T03:50:02.717Z" },
+]
+
+[[package]]
+name = "types-boto3-macie2"
+version = "1.44.0"
+source = { registry = "https://pypi.org/simple" }
+sdist = { url = "https://files.pythonhosted.org/packages/00/3a/34cb71799825018af88f942cf39e8547d6b158f047cb4fc32f45539663cb/types_boto3_macie2-1.44.0.tar.gz", hash = "sha256:f5a80746b7fea9629bf67eb0ef80c14d724e1698b9d4ef2a2f9a9611f88c47a6", size = 49687, upload-time = "2026-11-10T22:47:07.745Z" }
+wheels = [
+    { url = "https://files.pythonhosted.org/packages/0e/2e/c944ad9dcc0f34cbdf99b6241aecd2701a7c0568624953f3b537a105a493/types_boto3_macie2-1.44.0-py3-none-any.whl", hash = "sha256:03a3ecc07e6330d77881bac6e24298c8596fd6f9ad28290754ebf7b12f703160", size = 58408, upload-time = "2026-11-10T22:47:05.939Z" },
 ]
 
 [[package]]

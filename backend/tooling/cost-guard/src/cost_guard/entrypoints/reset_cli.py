@@ -1,4 +1,4 @@
-"""``cost-guard-reset``: the only way to lift the deny.
+"""``cost-guard-reset``: the only way to lift the deny and resume Macie.
 
 Run it as ``mise run //infra:cost-guard:reset``.
 
@@ -21,7 +21,7 @@ if TYPE_CHECKING:
 
 
 class ResetFailedError(RuntimeError):
-    """The guard raised: some roles may still carry the deny."""
+    """The guard raised: some roles may still carry the deny, or Macie is paused."""
 
 
 def request_reset(client: LambdaClient, function_name: str) -> dict[str, Any]:
