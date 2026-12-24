@@ -1,0 +1,115 @@
+{
+  "id": "pol-012",
+  "document_kind": "proof_of_loss",
+  "layout": "typed",
+  "noise": "heavy",
+  "defect": null,
+  "nfip_anchor_id": "11829476",
+  "fields": {
+    "policy_number": {
+      "value": "BZ69218138",
+      "printed": "BZ69218138",
+      "pii": "NFIP_POLICY_NUMBER"
+    },
+    "policyholder_name": {
+      "value": "Ryan Anderson",
+      "printed": "Ryan Anderson",
+      "pii": "NAME"
+    },
+    "property_street": {
+      "value": "66723 Knox Heights Apt. 773",
+      "printed": "66723 Knox Heights Apt. 773",
+      "pii": "ADDRESS"
+    },
+    "property_city": {
+      "value": "South Marilyn",
+      "printed": "South Marilyn",
+      "pii": "ADDRESS"
+    },
+    "property_state": {
+      "value": "FL",
+      "printed": "FL",
+      "pii": "ADDRESS"
+    },
+    "property_zip": {
+      "value": "33616",
+      "printed": "33616",
+      "pii": "ADDRESS"
+    },
+    "phone": {
+      "value": "7255550192",
+      "printed": "(725) 555-0192",
+      "pii": "PHONE"
+    },
+    "email": {
+      "value": "ryan.anderson@example.net",
+      "printed": "ryan.anderson@example.net",
+      "pii": "EMAIL"
+    },
+    "date_of_loss": {
+      "value": "2024-09-28",
+      "printed": "09/28/2024",
+      "pii": null
+    },
+    "cause_of_loss": {
+      "value": "overflow_of_waters",
+      "printed": "Overflow of inland or tidal waters",
+      "pii": null
+    },
+    "building_type": {
+      "value": "single_family",
+      "printed": "Residential single-family dwelling",
+      "pii": null
+    },
+    "occupancy": {
+      "value": "principal_residence",
+      "printed": "Owner-occupied (principal residence)",
+      "pii": null
+    },
+    "coverage_a.amount_of_coverage": {
+      "value": "250000.00",
+      "printed": "$250,000.00",
+      "pii": null
+    },
+    "coverage_a.deductible": {
+      "value": "5000.00",
+      "printed": "$5,000.00",
+      "pii": null
+    },
+    "coverage_a.amount_claimed": {
+      "value": "76632.36",
+      "printed": "$76,632.36",
+      "pii": null
+    },
+    "coverage_b.amount_of_coverage": {
+      "value": "100000.00",
+      "printed": "$100,000.00",
+      "pii": null
+    },
+    "coverage_b.deductible": {
+      "value": "5000.00",
+      "printed": "$5,000.00",
+      "pii": null
+    },
+    "coverage_b.amount_claimed": {
+      "value": "65976.88",
+      "printed": "$65,976.88",
+      "pii": null
+    },
+    "net_amount_claimed": {
+      "value": "142609.24",
+      "printed": "$142,609.24",
+      "pii": null
+    },
+    "signature_present": {
+      "value": "true",
+      "printed": "Signed",
+      "pii": null
+    },
+    "date_signed": {
+      "value": "2024-10-09",
+      "printed": "10/09/2024",
+      "pii": null
+    }
+  }
+}

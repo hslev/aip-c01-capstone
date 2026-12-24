@@ -1,0 +1,121 @@
+{
+  "id": "pol-009",
+  "document_kind": "proof_of_loss",
+  "layout": "typed",
+  "noise": "heavy",
+  "defect": {
+    "kind": "missing",
+    "fields": [
+      "net_amount_claimed"
+    ],
+    "duplicate_of": null
+  },
+  "nfip_anchor_id": "11836036",
+  "fields": {
+    "policy_number": {
+      "value": "GG68545666",
+      "printed": "GG68545666",
+      "pii": "NFIP_POLICY_NUMBER"
+    },
+    "policyholder_name": {
+      "value": "Amber Rojas",
+      "printed": "Amber Rojas",
+      "pii": "NAME"
+    },
+    "property_street": {
+      "value": "596 Pearson Roads",
+      "printed": "596 Pearson Roads",
+      "pii": "ADDRESS"
+    },
+    "property_city": {
+      "value": "Romerofort",
+      "printed": "Romerofort",
+      "pii": "ADDRESS"
+    },
+    "property_state": {
+      "value": "FL",
+      "printed": "FL",
+      "pii": "ADDRESS"
+    },
+    "property_zip": {
+      "value": "34498",
+      "printed": "34498",
+      "pii": "ADDRESS"
+    },
+    "phone": {
+      "value": "4585550186",
+      "printed": "(458) 555-0186",
+      "pii": "PHONE"
+    },
+    "email": {
+      "value": "amber.rojas@example.org",
+      "printed": "amber.rojas@example.org",
+      "pii": "EMAIL"
+    },
+    "date_of_loss": {
+      "value": "2024-09-27",
+      "printed": "09/27/2024",
+      "pii": null
+    },
+    "cause_of_loss": {
+      "value": "surface_water_runoff",
+      "printed": "Unusual and rapid accumulation or runoff of surface waters from any source",
+      "pii": null
+    },
+    "building_type": {
+      "value": "single_family",
+      "printed": "Residential single-family dwelling",
+      "pii": null
+    },
+    "occupancy": {
+      "value": "principal_residence",
+      "printed": "Owner-occupied (principal residence)",
+      "pii": null
+    },
+    "coverage_a.amount_of_coverage": {
+      "value": "150000.00",
+      "printed": "$150,000.00",
+      "pii": null
+    },
+    "coverage_a.deductible": {
+      "value": "2000.00",
+      "printed": "$2,000.00",
+      "pii": null
+    },
+    "coverage_a.amount_claimed": {
+      "value": "117147.52",
+      "printed": "$117,147.52",
+      "pii": null
+    },
+    "coverage_b.amount_of_coverage": {
+      "value": "5000.00",
+      "printed": "$5,000.00",
+      "pii": null
+    },
+    "coverage_b.deductible": {
+      "value": "2000.00",
+      "printed": "$2,000.00",
+      "pii": null
+    },
+    "coverage_b.amount_claimed": {
+      "value": "5000.00",
+      "printed": "$5,000.00",
+      "pii": null
+    },
+    "net_amount_claimed": {
+      "value": null,
+      "printed": null,
+      "pii": null
+    },
+    "signature_present": {
+      "value": "true",
+      "printed": "Signed",
+      "pii": null
+    },
+    "date_signed": {
+      "value": "2024-11-15",
+      "printed": "11/15/2024",
+      "pii": null
+    }
+  }
+}

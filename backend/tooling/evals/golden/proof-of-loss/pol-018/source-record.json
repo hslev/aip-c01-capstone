@@ -1,0 +1,121 @@
+{
+  "id": "pol-018",
+  "document_kind": "proof_of_loss",
+  "layout": "handwritten",
+  "noise": "light",
+  "defect": {
+    "kind": "over_coverage",
+    "fields": [
+      "coverage_a.amount_claimed"
+    ],
+    "duplicate_of": null
+  },
+  "nfip_anchor_id": "11891242",
+  "fields": {
+    "policy_number": {
+      "value": "EK92898691",
+      "printed": "EK92898691",
+      "pii": "NFIP_POLICY_NUMBER"
+    },
+    "policyholder_name": {
+      "value": "Edward Johnson",
+      "printed": "Edward Johnson",
+      "pii": "NAME"
+    },
+    "property_street": {
+      "value": "18457 Amber Lock",
+      "printed": "18457 Amber Lock",
+      "pii": "ADDRESS"
+    },
+    "property_city": {
+      "value": "Kellytown",
+      "printed": "Kellytown",
+      "pii": "ADDRESS"
+    },
+    "property_state": {
+      "value": "FL",
+      "printed": "FL",
+      "pii": "ADDRESS"
+    },
+    "property_zip": {
+      "value": "33931",
+      "printed": "33931",
+      "pii": "ADDRESS"
+    },
+    "phone": {
+      "value": "3465550163",
+      "printed": "(346) 555-0163",
+      "pii": "PHONE"
+    },
+    "email": {
+      "value": "edward.johnson@example.com",
+      "printed": "edward.johnson@example.com",
+      "pii": "EMAIL"
+    },
+    "date_of_loss": {
+      "value": "2024-10-10",
+      "printed": "10/10/2024",
+      "pii": null
+    },
+    "cause_of_loss": {
+      "value": "overflow_of_waters",
+      "printed": "Overflow of inland or tidal waters",
+      "pii": null
+    },
+    "building_type": {
+      "value": "single_family",
+      "printed": "Residential single-family dwelling",
+      "pii": null
+    },
+    "occupancy": {
+      "value": "principal_residence",
+      "printed": "Owner-occupied (principal residence)",
+      "pii": null
+    },
+    "coverage_a.amount_of_coverage": {
+      "value": "158000.00",
+      "printed": "$158,000.00",
+      "pii": null
+    },
+    "coverage_a.deductible": {
+      "value": "10000.00",
+      "printed": "$10,000.00",
+      "pii": null
+    },
+    "coverage_a.amount_claimed": {
+      "value": "187000.00",
+      "printed": "$187,000.00",
+      "pii": null
+    },
+    "coverage_b.amount_of_coverage": {
+      "value": "50000.00",
+      "printed": "$50,000.00",
+      "pii": null
+    },
+    "coverage_b.deductible": {
+      "value": "10000.00",
+      "printed": "$10,000.00",
+      "pii": null
+    },
+    "coverage_b.amount_claimed": {
+      "value": "43414.26",
+      "printed": "$43,414.26",
+      "pii": null
+    },
+    "net_amount_claimed": {
+      "value": "230414.26",
+      "printed": "$230,414.26",
+      "pii": null
+    },
+    "signature_present": {
+      "value": "true",
+      "printed": "Signed",
+      "pii": null
+    },
+    "date_signed": {
+      "value": "2024-11-02",
+      "printed": "11/02/2024",
+      "pii": null
+    }
+  }
+}

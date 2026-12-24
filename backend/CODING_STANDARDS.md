@@ -48,6 +48,9 @@ Each rule below is an import-linter contract in the root `pyproject.toml`, named
 - **`tooling-isolated`** · Tooling (`evals`, `claimgen`, `cost_guard`, `staff_users`) never imports a context or deployable, and contexts and deployables never import tooling; "Tooling packages are independent"; `claimgen` never imports `contracts`.
   - *Why:* evals measure what is deployed (black-box), and claimgen's Source Record stays its own model.
   - *Enforced:* import-linter · fixture `planted/import-linter-tooling-imports-context`
+- **`claimgen-fields`** · claimgen's list of field paths (`FIELD_PATHS`) and the generated blueprint name the same fields; add or rename a field in both, then run claimgen's `generate`.
+  - *Why:* claimgen keeps its own list so that Claims Handling isn't scored with its own answers; a field in only one list is extracted and never scored, or the reverse.
+  - *Enforced:* `//:check-claimgen-fields` in `check`, from claimgen's and infra's · fixture `planted/claimgen-field-drift`
 - **`import-linter-no-baseline`** · No baseline: `ignore_imports` starts empty, each entry carries an inline comment saying why, and `unmatched_ignore_imports_alerting = "error"` fails stale entries.
   - *Why:* exceptions stay visible and die with the code that needed them.
   - *Enforced:* import-linter (no fixture: see `gates-without-fixtures`)

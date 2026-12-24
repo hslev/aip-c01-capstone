@@ -1,0 +1,121 @@
+{
+  "id": "pol-005",
+  "document_kind": "proof_of_loss",
+  "layout": "typed",
+  "noise": "light",
+  "defect": {
+    "kind": "net_mismatch",
+    "fields": [
+      "net_amount_claimed"
+    ],
+    "duplicate_of": null
+  },
+  "nfip_anchor_id": "11752603",
+  "fields": {
+    "policy_number": {
+      "value": "PG37252129",
+      "printed": "PG37252129",
+      "pii": "NFIP_POLICY_NUMBER"
+    },
+    "policyholder_name": {
+      "value": "Darrell Gordon",
+      "printed": "Darrell Gordon",
+      "pii": "NAME"
+    },
+    "property_street": {
+      "value": "18834 Taylor Spur Suite 793",
+      "printed": "18834 Taylor Spur Suite 793",
+      "pii": "ADDRESS"
+    },
+    "property_city": {
+      "value": "South Nicholas",
+      "printed": "South Nicholas",
+      "pii": "ADDRESS"
+    },
+    "property_state": {
+      "value": "FL",
+      "printed": "FL",
+      "pii": "ADDRESS"
+    },
+    "property_zip": {
+      "value": "33908",
+      "printed": "33908",
+      "pii": "ADDRESS"
+    },
+    "phone": {
+      "value": "6365550100",
+      "printed": "(636) 555-0100",
+      "pii": "PHONE"
+    },
+    "email": {
+      "value": "darrell.gordon@example.net",
+      "printed": "darrell.gordon@example.net",
+      "pii": "EMAIL"
+    },
+    "date_of_loss": {
+      "value": "2022-09-28",
+      "printed": "09/28/2022",
+      "pii": null
+    },
+    "cause_of_loss": {
+      "value": "overflow_of_waters",
+      "printed": "Overflow of inland or tidal waters",
+      "pii": null
+    },
+    "building_type": {
+      "value": "single_family",
+      "printed": "Residential single-family dwelling",
+      "pii": null
+    },
+    "occupancy": {
+      "value": "principal_residence",
+      "printed": "Owner-occupied (principal residence)",
+      "pii": null
+    },
+    "coverage_a.amount_of_coverage": {
+      "value": "250000.00",
+      "printed": "$250,000.00",
+      "pii": null
+    },
+    "coverage_a.deductible": {
+      "value": "1250.00",
+      "printed": "$1,250.00",
+      "pii": null
+    },
+    "coverage_a.amount_claimed": {
+      "value": "11753.63",
+      "printed": "$11,753.63",
+      "pii": null
+    },
+    "coverage_b.amount_of_coverage": {
+      "value": "100000.00",
+      "printed": "$100,000.00",
+      "pii": null
+    },
+    "coverage_b.deductible": {
+      "value": "1250.00",
+      "printed": "$1,250.00",
+      "pii": null
+    },
+    "coverage_b.amount_claimed": {
+      "value": "1931.27",
+      "printed": "$1,931.27",
+      "pii": null
+    },
+    "net_amount_claimed": {
+      "value": "16684.90",
+      "printed": "$16,684.90",
+      "pii": null
+    },
+    "signature_present": {
+      "value": "true",
+      "printed": "Signed",
+      "pii": null
+    },
+    "date_signed": {
+      "value": "2022-11-09",
+      "printed": "11/09/2022",
+      "pii": null
+    }
+  }
+}

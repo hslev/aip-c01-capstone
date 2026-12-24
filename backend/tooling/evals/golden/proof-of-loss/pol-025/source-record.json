@@ -1,0 +1,121 @@
+{
+  "id": "pol-025",
+  "document_kind": "proof_of_loss",
+  "layout": "shifted",
+  "noise": "none",
+  "defect": {
+    "kind": "unsigned",
+    "fields": [
+      "signature_present"
+    ],
+    "duplicate_of": null
+  },
+  "nfip_anchor_id": "11697484",
+  "fields": {
+    "policy_number": {
+      "value": "JU41681702",
+      "printed": "JU41681702",
+      "pii": "NFIP_POLICY_NUMBER"
+    },
+    "policyholder_name": {
+      "value": "Sylvia Butler",
+      "printed": "Sylvia Butler",
+      "pii": "NAME"
+    },
+    "property_street": {
+      "value": "664 Copeland Key",
+      "printed": "664 Copeland Key",
+      "pii": "ADDRESS"
+    },
+    "property_city": {
+      "value": "East Jenniferbury",
+      "printed": "East Jenniferbury",
+      "pii": "ADDRESS"
+    },
+    "property_state": {
+      "value": "LA",
+      "printed": "LA",
+      "pii": "ADDRESS"
+    },
+    "property_zip": {
+      "value": "70433",
+      "printed": "70433",
+      "pii": "ADDRESS"
+    },
+    "phone": {
+      "value": "7215550142",
+      "printed": "(721) 555-0142",
+      "pii": "PHONE"
+    },
+    "email": {
+      "value": "sylvia.butler@example.com",
+      "printed": "sylvia.butler@example.com",
+      "pii": "EMAIL"
+    },
+    "date_of_loss": {
+      "value": "2021-08-29",
+      "printed": "08/29/2021",
+      "pii": null
+    },
+    "cause_of_loss": {
+      "value": "surface_water_runoff",
+      "printed": "Unusual and rapid accumulation or runoff of surface waters from any source",
+      "pii": null
+    },
+    "building_type": {
+      "value": "single_family",
+      "printed": "Residential single-family dwelling",
+      "pii": null
+    },
+    "occupancy": {
+      "value": "principal_residence",
+      "printed": "Owner-occupied (principal residence)",
+      "pii": null
+    },
+    "coverage_a.amount_of_coverage": {
+      "value": "250000.00",
+      "printed": "$250,000.00",
+      "pii": null
+    },
+    "coverage_a.deductible": {
+      "value": "1250.00",
+      "printed": "$1,250.00",
+      "pii": null
+    },
+    "coverage_a.amount_claimed": {
+      "value": "2430.76",
+      "printed": "$2,430.76",
+      "pii": null
+    },
+    "coverage_b.amount_of_coverage": {
+      "value": "100000.00",
+      "printed": "$100,000.00",
+      "pii": null
+    },
+    "coverage_b.deductible": {
+      "value": "1250.00",
+      "printed": "$1,250.00",
+      "pii": null
+    },
+    "coverage_b.amount_claimed": {
+      "value": "927.15",
+      "printed": "$927.15",
+      "pii": null
+    },
+    "net_amount_claimed": {
+      "value": "3357.91",
+      "printed": "$3,357.91",
+      "pii": null
+    },
+    "signature_present": {
+      "value": "false",
+      "printed": null,
+      "pii": null
+    },
+    "date_signed": {
+      "value": "2021-10-16",
+      "printed": "10/16/2021",
+      "pii": null
+    }
+  }
+}

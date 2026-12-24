@@ -142,6 +142,7 @@ run = "scripts/bootstrap-dev.sh"
 
 [tasks.check]
 description = "Every offline IaC gate"
-# The state machine guard is a root task (it is Python); a changed definition is an
-# infra-only change, so it runs from here under --affected.
-depends = [":lint", ":validate", ":scan", ":test", "//:check-state-machines", "//:root-config"]
+# The state machine guard and claimgen's field gate are root tasks (they are Python); a
+# changed definition or blueprint is an infra-only change, so they run from here under
+# --affected.
+depends = [":lint", ":validate", ":scan", ":test", "//:check-state-machines", "//:check-claimgen-fields", "//:root-config"]

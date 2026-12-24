@@ -23,7 +23,7 @@ fnox = "1.53.0"
 # Generated README sections for reusable infra modules (//infra:docs).
 terraform-docs = "0.25.1"
 trivy = "0.77.0"
-# Stores the pinned NFIP Parquet file (DATA_SOURCES.md); set up with lfs:setup.
+# Keeps the files .gitattributes lists out of Git history; set up with lfs:setup.
 git-lfs = "3.8.1"
 # Contract breaking-change check (#41); the aqua: and ubi: backends fail for it.
 "github:oasdiff/oasdiff" = "1.46.0"
@@ -135,7 +135,7 @@ description = "Every offline gate in the repo; for a change, run: mise run --aff
 # Root-only gates (whole-tree scans) are root tasks, so `depends` is safe here.
 # gen-check is a dependency of the contracts package's `check` instead, so a
 # contracts-only change runs it under --affected too.
-depends = ["scan-secrets", "zizmor", "check-agent-docs", "check-onboarding-docs", "check-versions", "check-standards", "check-adrs", "check-state-machines", "lint-root"]
+depends = ["scan-secrets", "zizmor", "check-agent-docs", "check-onboarding-docs", "check-versions", "check-standards", "check-adrs", "check-state-machines", "check-claimgen-fields", "lint-root"]
 run = '''
 if [ "${MISE_AFFECTED:-}" = 1 ]; then exit 0; fi
 exec mise run '//backend/...:check' ::: '//frontend/...:check' ::: '//infra:check'
@@ -326,6 +326,11 @@ run = "uv run --frozen --all-packages python -m repo_checks.adrs"
 description = "Every Retry, Catch and Fail in a Step Functions definition names an ADR 0003 category or an AWS error"
 # Always the whole tree. Rules: repo_checks/state_machines.py.
 run = "uv run --frozen --all-packages python -m repo_checks.state_machines"
+
+[tasks.check-claimgen-fields]
+description = "claimgen's ground truth and the generated blueprint name the same fields"
+# A root task, as either side can change alone: claimgen's `check` and infra's run it.
+run = "uv run --frozen --all-packages python -m claimgen.blueprint_drift infra/stacks/claims-handling/blueprints/proof-of-loss.json"
 
 [tasks.lint-imports]
 description = "Architecture gates: import-linter contracts from the root pyproject"

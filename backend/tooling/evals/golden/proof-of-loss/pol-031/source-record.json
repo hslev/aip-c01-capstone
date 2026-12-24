@@ -1,0 +1,115 @@
+{
+  "id": "pol-031",
+  "document_kind": "proof_of_loss",
+  "layout": "shifted",
+  "noise": "light",
+  "defect": null,
+  "nfip_anchor_id": "11920078",
+  "fields": {
+    "policy_number": {
+      "value": "GS68732897",
+      "printed": "GS68732897",
+      "pii": "NFIP_POLICY_NUMBER"
+    },
+    "policyholder_name": {
+      "value": "Nicole Spencer",
+      "printed": "Nicole Spencer",
+      "pii": "NAME"
+    },
+    "property_street": {
+      "value": "598 Lydia Cliffs Suite 197",
+      "printed": "598 Lydia Cliffs Suite 197",
+      "pii": "ADDRESS"
+    },
+    "property_city": {
+      "value": "New Lindaport",
+      "printed": "New Lindaport",
+      "pii": "ADDRESS"
+    },
+    "property_state": {
+      "value": "LA",
+      "printed": "LA",
+      "pii": "ADDRESS"
+    },
+    "property_zip": {
+      "value": "70360",
+      "printed": "70360",
+      "pii": "ADDRESS"
+    },
+    "phone": {
+      "value": "9665550162",
+      "printed": "(966) 555-0162",
+      "pii": "PHONE"
+    },
+    "email": {
+      "value": "nicole.spencer@example.com",
+      "printed": "nicole.spencer@example.com",
+      "pii": "EMAIL"
+    },
+    "date_of_loss": {
+      "value": "2026-06-18",
+      "printed": "06/18/2026",
+      "pii": null
+    },
+    "cause_of_loss": {
+      "value": "surface_water_runoff",
+      "printed": "Unusual and rapid accumulation or runoff of surface waters from any source",
+      "pii": null
+    },
+    "building_type": {
+      "value": "single_family",
+      "printed": "Residential single-family dwelling",
+      "pii": null
+    },
+    "occupancy": {
+      "value": "principal_residence",
+      "printed": "Owner-occupied (principal residence)",
+      "pii": null
+    },
+    "coverage_a.amount_of_coverage": {
+      "value": "40000.00",
+      "printed": "$40,000.00",
+      "pii": null
+    },
+    "coverage_a.deductible": {
+      "value": "1500.00",
+      "printed": "$1,500.00",
+      "pii": null
+    },
+    "coverage_a.amount_claimed": {
+      "value": "40000.00",
+      "printed": "$40,000.00",
+      "pii": null
+    },
+    "coverage_b.amount_of_coverage": {
+      "value": "5000.00",
+      "printed": "$5,000.00",
+      "pii": null
+    },
+    "coverage_b.deductible": {
+      "value": "1000.00",
+      "printed": "$1,000.00",
+      "pii": null
+    },
+    "coverage_b.amount_claimed": {
+      "value": "5000.00",
+      "printed": "$5,000.00",
+      "pii": null
+    },
+    "net_amount_claimed": {
+      "value": "45000.00",
+      "printed": "$45,000.00",
+      "pii": null
+    },
+    "signature_present": {
+      "value": "true",
+      "printed": "Signed",
+      "pii": null
+    },
+    "date_signed": {
+      "value": "2026-07-14",
+      "printed": "07/14/2026",
+      "pii": null
+    }
+  }
+}
