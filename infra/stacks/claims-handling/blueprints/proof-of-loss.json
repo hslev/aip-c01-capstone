@@ -1,0 +1,131 @@
+{
+  "$schema": "http://json-schema.org/draft-07/schema#",
+  "class": "NFIP Proof of Loss",
+  "description": "A policyholder's signed, sworn statement of a flood loss and the amount claimed under a National Flood Insurance Program policy.",
+  "type": "object",
+  "definitions": {
+    "coverage_a": {
+      "type": "object",
+      "properties": {
+        "amount_of_coverage": {
+          "type": "string",
+          "inferenceType": "explicit",
+          "instruction": "The dollar amount in the AMOUNT OF COVERAGE column of the COVERAGE A - BUILDING PROPERTY row, as written."
+        },
+        "deductible": {
+          "type": "string",
+          "inferenceType": "explicit",
+          "instruction": "The dollar amount in the DEDUCTIBLE column of the COVERAGE A - BUILDING PROPERTY row, as written."
+        },
+        "amount_claimed": {
+          "type": "string",
+          "inferenceType": "explicit",
+          "instruction": "The dollar amount in the AMOUNT CLAIMED column of the COVERAGE A - BUILDING PROPERTY row, as written."
+        }
+      }
+    },
+    "coverage_b": {
+      "type": "object",
+      "properties": {
+        "amount_of_coverage": {
+          "type": "string",
+          "inferenceType": "explicit",
+          "instruction": "The dollar amount in the AMOUNT OF COVERAGE column of the COVERAGE B - PERSONAL PROPERTY row, as written."
+        },
+        "deductible": {
+          "type": "string",
+          "inferenceType": "explicit",
+          "instruction": "The dollar amount in the DEDUCTIBLE column of the COVERAGE B - PERSONAL PROPERTY row, as written."
+        },
+        "amount_claimed": {
+          "type": "string",
+          "inferenceType": "explicit",
+          "instruction": "The dollar amount in the AMOUNT CLAIMED column of the COVERAGE B - PERSONAL PROPERTY row, as written."
+        }
+      }
+    }
+  },
+  "properties": {
+    "policy_number": {
+      "type": "string",
+      "inferenceType": "explicit",
+      "instruction": "The flood policy number after POLICY NO., as written."
+    },
+    "policyholder_name": {
+      "type": "string",
+      "inferenceType": "explicit",
+      "instruction": "The full name after POLICYHOLDER, as written."
+    },
+    "property_street": {
+      "type": "string",
+      "inferenceType": "explicit",
+      "instruction": "The street line after PROPERTY ADDRESS, without city, state or ZIP. Not the mailing address."
+    },
+    "property_city": {
+      "type": "string",
+      "inferenceType": "explicit",
+      "instruction": "The city of the property address. Not the mailing address."
+    },
+    "property_state": {
+      "type": "string",
+      "inferenceType": "explicit",
+      "instruction": "The two-letter state code of the property address. Not the mailing address."
+    },
+    "property_zip": {
+      "type": "string",
+      "inferenceType": "explicit",
+      "instruction": "The ZIP code of the property address. Not the mailing address."
+    },
+    "phone": {
+      "type": "string",
+      "inferenceType": "explicit",
+      "instruction": "The policyholder's phone number after PHONE NO. Not the agent's."
+    },
+    "email": {
+      "type": "string",
+      "inferenceType": "explicit",
+      "instruction": "The policyholder's email address after EMAIL #1."
+    },
+    "date_of_loss": {
+      "type": "string",
+      "inferenceType": "explicit",
+      "instruction": "The date after DATE OF LOSS, as written (MM/DD/YYYY)."
+    },
+    "cause_of_loss": {
+      "type": "string",
+      "inferenceType": "explicit",
+      "instruction": "The text of the marked option under How flood loss happened. One of: Unusual and rapid accumulation or runoff of surface waters from any source; Overflow of inland or tidal waters; Mudflow from loss of brush cover and excessive rain; Water containment system break, backup or release (e.g., dam, reservoir, levee, water supply or sewer system); Land collapse/subsidence along a shore from erosion/undermining caused by waves/currents > anticip. levels; No flood damage (Loss Avoidance Measures only)."
+    },
+    "building_type": {
+      "type": "string",
+      "inferenceType": "explicit",
+      "instruction": "The text of the marked option under Building type. One of: Residential single-family dwelling; Residential 2-4 family building; Residential multi-family (5-or-more) building; Residential multi-family (mixed-use) building; Residential condominium building; Non-residential building (business); Non-residential building (other than a business)."
+    },
+    "occupancy": {
+      "type": "string",
+      "inferenceType": "explicit",
+      "instruction": "The text of the marked option under Ownership/use. One of: Owner-occupied (principal residence); Owner-occupied (seasonal residence); Owner-occupied (commercial use); Owner-occupied (municipal use); Owner-unoccupied; Tenant-occupied."
+    },
+    "coverage_a": {
+      "$ref": "#/definitions/coverage_a"
+    },
+    "coverage_b": {
+      "$ref": "#/definitions/coverage_b"
+    },
+    "net_amount_claimed": {
+      "type": "string",
+      "inferenceType": "explicit",
+      "instruction": "The dollar amount after NET AMOUNT CLAIMED, as written."
+    },
+    "signature_present": {
+      "type": "boolean",
+      "inferenceType": "inferred",
+      "instruction": "Is there a signature on the POLICYHOLDER SIGNATURE line? A printed name elsewhere is not a signature."
+    },
+    "date_signed": {
+      "type": "string",
+      "inferenceType": "explicit",
+      "instruction": "The date after DATE SIGNED, as written (MM/DD/YYYY)."
+    }
+  }
+}

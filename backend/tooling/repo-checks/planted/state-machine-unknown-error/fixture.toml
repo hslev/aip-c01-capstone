@@ -1,0 +1,4 @@
+task = "//:check-state-machines"
+rule = "state-machine-error-names"
+why = "retries on a leaf's name, but a task fails under its category's: the retry would never happen"
+hook = "check-state-machines"

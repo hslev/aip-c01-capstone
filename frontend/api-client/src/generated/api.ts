@@ -7,10 +7,79 @@
  */
 import * as zod from "zod";
 
+export const PageBox = zod
+  .object({
+    height: zod.number(),
+    left: zod.number(),
+    page: zod.int(),
+    top: zod.number(),
+    width: zod.number(),
+  })
+  .describe("A place on the document, in fractions of the page (0 to 1) from the top left.");
+
+export type PageBox = zod.input<typeof PageBox>;
+export type PageBoxOutput = zod.output<typeof PageBox>;
+
+export const FieldKey = zod.enum([
+  "policy_number",
+  "policyholder_name",
+  "property_street",
+  "property_city",
+  "property_state",
+  "property_zip",
+  "phone",
+  "email",
+  "date_of_loss",
+  "cause_of_loss",
+  "building_type",
+  "occupancy",
+  "coverage_a.amount_of_coverage",
+  "coverage_a.deductible",
+  "coverage_a.amount_claimed",
+  "coverage_b.amount_of_coverage",
+  "coverage_b.deductible",
+  "coverage_b.amount_claimed",
+  "net_amount_claimed",
+  "signature_present",
+  "date_signed",
+]);
+
+export type FieldKey = zod.input<typeof FieldKey>;
+export type FieldKeyOutput = zod.output<typeof FieldKey>;
+
+export const ClaimField = zod
+  .object({
+    boxes: zod.array(PageBox),
+    confidence: zod.union([zod.number(), zod.null()]),
+    field: FieldKey,
+    normalised: zod.union([zod.string(), zod.null()]),
+    origin: zod.enum(["extraction", "form"]),
+    raw: zod.union([zod.string(), zod.null()]),
+  })
+  .describe("What one source says about one field.");
+
+export type ClaimField = zod.input<typeof ClaimField>;
+export type ClaimFieldOutput = zod.output<typeof ClaimField>;
+
 export const ClaimState = zod.enum(["opened", "extracting", "awaiting_review", "reviewed"]);
 
 export type ClaimState = zod.input<typeof ClaimState>;
 export type ClaimStateOutput = zod.output<typeof ClaimState>;
+
+export const ClaimDetail = zod
+  .object({
+    claim_id: zod.uuid(),
+    claim_number: zod.string(),
+    fields: zod.array(ClaimField),
+    opened_at: zod.iso.datetime({ offset: true }),
+    opened_by: zod.enum(["form", "upload"]),
+    policyholder_name: zod.union([zod.string(), zod.null()]),
+    state: ClaimState,
+  })
+  .describe("A Claim with every field known so far, in the order of the form.");
+
+export type ClaimDetail = zod.input<typeof ClaimDetail>;
+export type ClaimDetailOutput = zod.output<typeof ClaimDetail>;
 
 export const ClaimSummary = zod
   .object({
@@ -107,7 +176,7 @@ export const openClaimByFormRequestPolicyNumberRegExp = new RegExp(
 export const OpenClaimByFormRequest = zod
   .object({
     date_of_loss: zod.iso.date(),
-    opened_by: zod.literal("form").meta({ title: "Opened By" }),
+    opened_by: zod.enum(["form"]),
     policy_number: zod
       .string()
       .max(openClaimByFormRequestPolicyNumberMax)
@@ -118,6 +187,49 @@ export const OpenClaimByFormRequest = zod
 
 export type OpenClaimByFormRequest = zod.input<typeof OpenClaimByFormRequest>;
 export type OpenClaimByFormRequestOutput = zod.output<typeof OpenClaimByFormRequest>;
+
+export const OpenClaimByUploadRequest = zod
+  .object({
+    opened_by: zod.enum(["upload"]),
+  })
+  .describe("Open a Claim from a Proof of Loss, which the caller uploads next.");
+
+export type OpenClaimByUploadRequest = zod.input<typeof OpenClaimByUploadRequest>;
+export type OpenClaimByUploadRequestOutput = zod.output<typeof OpenClaimByUploadRequest>;
+
+export const OpenClaimRequest = zod.union([OpenClaimByFormRequest, OpenClaimByUploadRequest]);
+
+export type OpenClaimRequest = zod.input<typeof OpenClaimRequest>;
+export type OpenClaimRequestOutput = zod.output<typeof OpenClaimRequest>;
+
+export const UploadGrant = zod
+  .object({
+    expires_at: zod.iso.datetime({ offset: true }),
+    fields: zod.record(zod.string(), zod.string()),
+    upload_id: zod.uuid(),
+    url: zod.string(),
+  })
+  .describe(
+    "Permission to send one PDF of at most 10 MB straight to storage.\n\nPOST a multipart form to `url`: every entry of `fields` as it is, then the\nfile as `file`, last.",
+  );
+
+export type UploadGrant = zod.input<typeof UploadGrant>;
+export type UploadGrantOutput = zod.output<typeof UploadGrant>;
+
+export const OpenedClaim = zod
+  .object({
+    claim_id: zod.uuid(),
+    claim_number: zod.string(),
+    opened_at: zod.iso.datetime({ offset: true }),
+    opened_by: zod.enum(["form", "upload"]),
+    policyholder_name: zod.union([zod.string(), zod.null()]),
+    state: ClaimState,
+    upload: zod.union([UploadGrant, zod.null()]),
+  })
+  .describe("A Claim just opened, or opened before by the same request.");
+
+export type OpenedClaim = zod.input<typeof OpenedClaim>;
+export type OpenedClaimOutput = zod.output<typeof OpenedClaim>;
 
 export const ProblemError = zod
   .object({
@@ -193,15 +305,15 @@ export const OpenClaimHeader = zod.object({
     .describe("A random value per Claim; send the same one to retry."),
 });
 
-export const OpenClaimBody = OpenClaimByFormRequest;
+export const OpenClaimBody = OpenClaimRequest;
 
-export const OpenClaimResponse = ClaimSummary;
+export const OpenClaimResponse = OpenedClaim;
 
 /**
- * @summary One of the caller's own Claims
+ * @summary One of the caller's own Claims, with its fields
  */
 export const GetClaimParams = zod.object({
   claim_id: zod.uuid(),
 });
 
-export const GetClaimResponse = ClaimSummary;
+export const GetClaimResponse = ClaimDetail;

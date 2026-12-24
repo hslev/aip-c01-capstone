@@ -30,8 +30,19 @@ variable "region" {
   default     = "us-east-1"
 }
 
+variable "page_limit" {
+  description = "Most pages a Proof of Loss may have before the pipeline refuses to pay for reading it."
+  type        = number
+  default     = 5
+
+  validation {
+    condition     = var.page_limit >= 1 && var.page_limit <= 20
+    error_message = "page_limit must be 1-20."
+  }
+}
+
 variable "pipeline_zip" {
-  description = "Zip of the task Lambdas (the migrator). Build it first: mise run //backend/claims-handling/pipeline:build."
+  description = "Zip of the task Lambdas (the migrator and the pipeline steps). Build it first: mise run //backend/claims-handling/pipeline:build."
   type        = string
   default     = "../../../backend/claims-handling/pipeline/dist/claims-handling-pipeline.zip"
 

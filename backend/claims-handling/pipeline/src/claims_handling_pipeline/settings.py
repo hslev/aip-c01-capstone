@@ -7,7 +7,7 @@ from pydantic_settings import BaseSettings, SettingsConfigDict
 
 
 class Settings(BaseSettings):
-    """Which database the functions work on."""
+    """What the functions work on. A role decides what each can use."""
 
     model_config = SettingsConfigDict(
         env_prefix="CLAIMS_HANDLING_",
@@ -19,6 +19,12 @@ class Settings(BaseSettings):
     database_cluster_arn: str
     database_secret_arn: str
     database_name: str
+    intake_bucket: str
+    data_automation_project_arn: str
+    data_automation_profile_arn: str
+    # Of a Proof of Loss. Every page read is paid for.
+    page_limit: Annotated[int, Field(gt=0)] = 5
+    region: Annotated[str, Field(validation_alias="AWS_REGION")]
     # Sizes the executor, the semaphore and the connection pool together.
     concurrency: Annotated[int, Field(gt=0)] = 4
     # How long the migrator waits for a paused cluster; keep it well under the

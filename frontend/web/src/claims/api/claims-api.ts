@@ -1,6 +1,11 @@
 // Before any schema is built, in whichever chunk this module lands: see zod-setup.ts.
 import "@/zod-setup";
-import { type ClaimState, OpenClaimByFormRequest, Region } from "@capstone/api-client";
+import {
+  type ClaimState,
+  type FieldKey,
+  OpenClaimByFormRequest,
+  Region,
+} from "@capstone/api-client";
 import { z } from "zod";
 
 import { createApiContext, type FieldProblem } from "@/shared/api";
@@ -18,7 +23,7 @@ export function claimId(raw: string): ClaimId {
   return ClaimIdSchema.parse(raw);
 }
 
-export type { ClaimState, Region };
+export type { ClaimState, FieldKey, Region };
 
 // Every Region a Claim can be in, as the API lists them.
 export const REGIONS: readonly Region[] = Region.options;
@@ -30,6 +35,32 @@ export type ClaimSummary = {
   // null until the Proof of Loss has been read.
   readonly policyholderName: string | null;
 };
+
+// What one source says about one field of the Proof of Loss.
+export type ClaimField = {
+  readonly field: FieldKey;
+  readonly origin: "extraction" | "form";
+  // As it stands on the page or was typed; null if it isn't there.
+  readonly raw: string | null;
+  // The same in one spelling; null if `raw` makes no sense for this field.
+  readonly normalised: string | null;
+  // From 0 to 1; null if nothing had to be read.
+  readonly confidence: number | null;
+};
+
+export type ClaimDetail = ClaimSummary & {
+  readonly openedBy: "form" | "upload";
+  // Every field known so far, in the order of the form.
+  readonly fields: readonly ClaimField[];
+};
+
+// Permission to send one document straight to storage.
+export type UploadGrant = {
+  readonly url: string;
+  readonly fields: Readonly<Record<string, string>>;
+};
+
+export const LARGEST_DOCUMENT_BYTES = 10 * 1024 * 1024;
 
 export type ClaimPage = {
   readonly claims: readonly ClaimSummary[];
@@ -84,6 +115,18 @@ export type ClaimsApi = {
     details: ClaimDetails,
     idempotencyKey: string,
   ) => Promise<ClaimSummary>;
+  // Opens a Claim for a document the caller sends next. Safe to repeat with the
+  // same key: it answers with the same Claim and a new grant.
+  readonly openClaimByUpload: (
+    idempotencyKey: string,
+  ) => Promise<{ readonly claim: ClaimSummary; readonly grant: UploadGrant }>;
+  // `onProgress` hears how much has been sent, from 0 to 1.
+  readonly uploadDocument: (
+    grant: UploadGrant,
+    document: File,
+    onProgress: (sent: number) => void,
+  ) => Promise<void>;
+  readonly getClaim: (id: ClaimId) => Promise<ClaimDetail>;
 };
 
 export const { ApiProvider: ClaimsApiProvider, useApi: useClaimsApi } =

@@ -3,4 +3,9 @@
 fmt = {}
 lint = {}
 typecheck = {}
+test = {}
 check = {}
+
+[tasks.golden]
+description = "Redraw every golden Proof of Loss from its Source Record (by hand, never in check)"
+run = "uv run --frozen --all-packages python -m claimgen ../evals/golden/proof-of-loss/*"

@@ -52,7 +52,8 @@ const appMetadata = {
 
 // security-headers.json is also the source for CloudFront's headers, so what
 // differs per environment is a placeholder: AUTH_ORIGINS, the two Cognito
-// origins sign-in calls. infra/stacks/web fills it for the deployed site.
+// origins sign-in calls, and UPLOAD_ORIGIN, the bucket documents are sent to.
+// infra/stacks/web fills them for the deployed site.
 function previewHeaders(): Record<string, string> {
   const { domain, userPoolId } = devConfig.cognito;
   const region = userPoolId.split("_")[0];
@@ -60,7 +61,10 @@ function previewHeaders(): Record<string, string> {
   return Object.fromEntries(
     Object.entries(securityHeaders).map(([name, value]) => [
       name,
-      value.replace("AUTH_ORIGINS", authOrigins),
+      value
+        .replace("AUTH_ORIGINS", authOrigins)
+        // The journeys' stand-in for the bucket (e2e/fake-claims-server.ts).
+        .replace("UPLOAD_ORIGIN", "https://intake.invalid"),
     ]),
   );
 }

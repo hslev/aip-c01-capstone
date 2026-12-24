@@ -7,7 +7,7 @@ import {
   Outlet,
 } from "@tanstack/react-router";
 
-import { ClaimsPage } from "@/claims";
+import { ClaimsPage, ClaimsSearch } from "@/claims";
 import { PortfolioPage } from "@/portfolio";
 import { UserMenu } from "@/shared/auth";
 
@@ -44,7 +44,19 @@ const rootRoute = createRootRoute({
 const claimsRoute = createRoute({
   getParentRoute: () => rootRoute,
   path: "/",
-  component: ClaimsPage,
+  validateSearch: ClaimsSearch,
+  component: function ClaimsRoute() {
+    const { open } = claimsRoute.useSearch();
+    const navigate = claimsRoute.useNavigate();
+    return (
+      <ClaimsPage
+        openClaim={open}
+        onOpenClaim={(id) => {
+          void navigate({ search: { open: id } });
+        }}
+      />
+    );
+  },
 });
 
 const portfolioRoute = createRoute({

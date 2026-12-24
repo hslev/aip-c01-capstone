@@ -14,6 +14,7 @@ module "api" {
   policy_json = data.aws_iam_policy_document.api.json
   environment_variables = merge(local.database_environment, {
     CLAIMS_HANDLING_IDEMPOTENCY_TABLE = aws_dynamodb_table.idempotency.name
+    CLAIMS_HANDLING_INTAKE_BUCKET     = aws_s3_bucket.intake.bucket
     # Nothing reads it. Naming the invocation here makes this function wait for the
     # migrations; `depends_on` would hide the module's IAM policies from the plan.
     CLAIMS_HANDLING_MIGRATIONS = aws_lambda_invocation.migrate.triggers["migrations"]
@@ -37,6 +38,14 @@ data "aws_iam_policy_document" "api" {
       "dynamodb:UpdateItem",
     ]
     resources = [aws_dynamodb_table.idempotency.arn]
+  }
+
+  # An upload grant is signed with this role, so it can do no more than the role can.
+  statement {
+    sid       = "GrantUploads"
+    effect    = "Allow"
+    actions   = ["s3:PutObject"]
+    resources = ["${aws_s3_bucket.intake.arn}/claims/*"]
   }
 }
 

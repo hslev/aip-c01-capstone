@@ -1,12 +1,15 @@
 """The ``Claims`` port over the Data API."""
 
 from contextlib import contextmanager
+from dataclasses import asdict
+from datetime import date
 from typing import TYPE_CHECKING
 
 from capstone_platform.data_api import (
     DataApiError,
     DatabaseResumingError,
     DatabaseUnavailableError,
+    Json,
     UniqueViolationError,
 )
 from claims_handling.application import (
@@ -16,19 +19,26 @@ from claims_handling.application import (
     ClaimsUnavailableError,
 )
 from claims_handling.domain import (
+    FORM_ORDER,
     AdjusterId,
+    Box,
     Claim,
     ClaimId,
     ClaimNumber,
     ClaimState,
+    FieldKey,
+    FieldOrigin,
+    FieldValue,
     OpenedVia,
+    Upload,
+    UploadId,
 )
 
 if TYPE_CHECKING:
     from collections.abc import Generator, Mapping
 
     from capstone_platform.data_api import DataApi, Row, SqlExecutor, SqlValue
-    from claims_handling.domain import NewClaim
+    from claims_handling.domain import Extraction, NewClaim, Receipt
 
 _DEPENDENCY = "aurora"
 
@@ -83,6 +93,72 @@ class PostgresClaims:
             )
         return tuple(_to_claim(row) for row in rows)
 
+    async def field_values(self, claim_id: ClaimId) -> tuple[FieldValue, ...]:
+        """The current upload's values, then the typed ones."""
+        with _translated():
+            rows = await self._run(
+                self._database, "list_field_values", claim_id=claim_id
+            )
+        return tuple(
+            sorted(
+                map(_to_field_value, rows),
+                key=lambda v: (v.origin is FieldOrigin.FORM, FORM_ORDER[v.key]),
+            )
+        )
+
+    async def receive(self, receipt: Receipt) -> bool:
+        """Take it if nobody did, else see whether it was this very run."""
+        upload = receipt.upload
+        with _translated():
+            taken = await self._run(
+                self._database,
+                "receive_upload",
+                claim_id=upload.claim_id,
+                upload_id=upload.id,
+                version_id=receipt.version_id,
+                etag=receipt.etag,
+                execution_arn=receipt.execution_arn,
+                at=receipt.received_at,
+            )
+            if not taken:
+                taken = await self._run(
+                    self._database,
+                    "find_received_upload",
+                    claim_id=upload.claim_id,
+                    upload_id=upload.id,
+                    execution_arn=receipt.execution_arn,
+                )
+        return bool(taken)
+
+    async def record(self, extraction: Extraction) -> bool:
+        """One statement, so the fields and the new state commit together."""
+        found = {field.key: field.normalised for field in extraction.fields}
+        day = found.get(FieldKey.DATE_OF_LOSS)
+        rows = [
+            {
+                "field_key": field.key.value,
+                "raw": field.raw,
+                "normalised": field.normalised,
+                "confidence": None
+                if field.confidence is None
+                else str(field.confidence),
+                "boxes": [asdict(box) for box in field.boxes],
+            }
+            for field in extraction.fields
+        ]
+        with _translated():
+            recorded = await self._run(
+                self._database,
+                "record_extraction",
+                claim_id=extraction.upload.claim_id,
+                upload_id=extraction.upload.id,
+                fields=Json(value=rows),
+                policy_number=found.get(FieldKey.POLICY_NUMBER),
+                date_of_loss=None if day is None else date.fromisoformat(day),
+                at=extraction.extracted_at,
+            )
+        return bool(recorded)
+
     async def _store(self, transaction: SqlExecutor, new_claim: NewClaim) -> Claim:
         opener, at = new_claim.opening.opener, new_claim.opening.opened_at
         await self._run(
@@ -119,6 +195,16 @@ class PostgresClaims:
                 raw=entered.raw,
                 normalised=entered.normalised,
             )
+        if new_claim.upload_id is not None:
+            upload = Upload(claim_id=claim.id, id=new_claim.upload_id)
+            await self._run(
+                transaction,
+                "insert_upload",
+                id=upload.id,
+                claim_id=upload.claim_id,
+                s3_key=upload.key,
+                at=at,
+            )
         return claim
 
     async def _run(
@@ -147,4 +233,18 @@ def _to_claim(row: Row) -> Claim:
         assignee=AdjusterId(row["assignee_sub"]),
         opened_at=row["opened_at"],
         policyholder_name=row["policyholder_name"],
+        current_upload_id=None
+        if row["current_proof_of_loss_id"] is None
+        else UploadId(row["current_proof_of_loss_id"]),
+    )
+
+
+def _to_field_value(row: Row) -> FieldValue:
+    return FieldValue(
+        key=FieldKey(row["field_key"]),
+        origin=FieldOrigin(row["origin"]),
+        raw=row["raw"],
+        normalised=row["normalised"],
+        confidence=row["confidence"],
+        boxes=tuple(Box(**box) for box in row["boxes"] or ()),
     )

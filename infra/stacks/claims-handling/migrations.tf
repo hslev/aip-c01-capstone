@@ -12,7 +12,7 @@ module "migrator" {
     source_code_hash = try(filebase64sha256(var.pipeline_zip), "")
   }
   policy_json           = data.aws_iam_policy_document.database_access.json
-  environment_variables = local.database_environment
+  environment_variables = local.pipeline_environment
 
   # A paused cluster has to wake first; the function itself gives up after 3 min.
   settings = { timeout = 300 }

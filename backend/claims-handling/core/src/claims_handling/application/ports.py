@@ -6,10 +6,23 @@ from typing import TYPE_CHECKING, Protocol, override
 from claims_handling.domain import Conflict, NotFound, Unavailable, UpstreamFailed
 
 if TYPE_CHECKING:
+    from collections.abc import Mapping
     from datetime import datetime
     from uuid import UUID
 
-    from claims_handling.domain import AdjusterId, Claim, ClaimId, NewClaim
+    from claims_handling.domain import (
+        AdjusterId,
+        Claim,
+        ClaimId,
+        Extraction,
+        FieldKey,
+        FieldValue,
+        NewClaim,
+        Reading,
+        Receipt,
+        Upload,
+        UploadId,
+    )
 
 
 class Clock(Protocol):
@@ -102,4 +115,182 @@ class Claims(Protocol):
         self, adjuster: AdjusterId, *, before: ClaimId | None, limit: int
     ) -> tuple[Claim, ...]:
         """Up to ``limit`` of an Adjuster's Claims, newest first, after ``before``."""
+        ...
+
+    async def field_values(self, claim_id: ClaimId) -> tuple[FieldValue, ...]:
+        """What is known of a Claim's fields; nothing for a Claim that isn't there.
+
+        The values read from the current upload, then those typed in the form, each
+        in the order of the form.
+        """
+        ...
+
+    async def receive(self, receipt: Receipt) -> bool:
+        """Take the document in for one pipeline run: Opened becomes Extracting.
+
+        True when the upload is the Claim's current one and this run is the one that
+        received it, also when it is told so again. False when another run did, or
+        when the upload no longer counts: the run has nothing to do then.
+        """
+        ...
+
+    async def record(self, extraction: Extraction) -> bool:
+        """Store every field and move Extracting to Awaiting Review, all or nothing.
+
+        Fills the Claim's own policy number and date of loss where they are blank;
+        what an Adjuster typed stays. False, and nothing stored, unless the upload is
+        current and still being extracted, so it is safe to record again.
+        """
+        ...
+
+
+@dataclass(frozen=True, slots=True, kw_only=True)
+class UploadGrant:
+    """Permission to upload one document, for the browser to use without us."""
+
+    upload_id: UploadId
+    url: str
+    # The form fields to send before the file, exactly as they are.
+    fields: Mapping[str, str]
+    expires_at: datetime
+
+
+class UploadGrants(Protocol):
+    """Whoever hands out permissions to upload."""
+
+    async def grant(self, upload: Upload, *, now: datetime) -> UploadGrant:
+        """Allow one PDF of at most 10 MB under the upload's own key, for 15 minutes.
+
+        Granting again is harmless: it is the same key.
+        """
+        ...
+
+
+@dataclass(kw_only=True)
+class DocumentNotFoundError(NotFound):
+    """That version of the document is gone."""
+
+    upload_id: UploadId
+
+    @override
+    def __str__(self) -> str:
+        return f"upload {self.upload_id} isn't stored"
+
+
+@dataclass(kw_only=True)
+class DocumentsUnavailableError(Unavailable):
+    """Storage can't answer now."""
+
+    @override
+    def __str__(self) -> str:
+        return f"{self.dependency} can't answer now"
+
+
+@dataclass(kw_only=True)
+class DocumentsFailedError(UpstreamFailed):
+    """Storage refused a request that should have worked."""
+
+    @override
+    def __str__(self) -> str:
+        return f"{self.dependency} failed"
+
+
+class Documents(Protocol):
+    """The uploaded documents."""
+
+    async def read(self, upload: Upload, *, version_id: str) -> bytes:
+        """The bytes of exactly that version, not of a later upload to its key.
+
+        Raises:
+            DocumentNotFoundError: it isn't there.
+            DocumentsUnavailableError: try again in seconds.
+            DocumentsFailedError: trying again won't help.
+        """
+        ...
+
+
+class PageCounter(Protocol):
+    """Whoever can open a PDF."""
+
+    def count(self, pdf: bytes) -> int | None:
+        """How many pages it has, or None when it is broken or locked."""
+        ...
+
+
+@dataclass(kw_only=True)
+class ExtractorUnavailableError(Unavailable):
+    """The extractor is busy, or down for now."""
+
+    @override
+    def __str__(self) -> str:
+        return f"{self.dependency} can't answer now"
+
+
+@dataclass(kw_only=True)
+class ExtractionInterruptedError(Unavailable):
+    """The job died of a fault of the extractor's own; a new job may work."""
+
+    @override
+    def __str__(self) -> str:
+        return f"{self.dependency} gave the job up"
+
+
+@dataclass(kw_only=True)
+class ExtractionRefusedError(UpstreamFailed):
+    """The extractor won't read this document, however often it is asked."""
+
+    @override
+    def __str__(self) -> str:
+        return f"{self.dependency} refused the job"
+
+
+@dataclass(kw_only=True)
+class ExtractorFailedError(UpstreamFailed):
+    """The extractor refused a request that should have worked."""
+
+    @override
+    def __str__(self) -> str:
+        return f"{self.dependency} failed"
+
+
+@dataclass(kw_only=True)
+class UnreadableResultsError(UpstreamFailed):
+    """The results aren't in the shape the extractor documents."""
+
+    @override
+    def __str__(self) -> str:
+        return f"{self.dependency} wrote results nobody can read"
+
+
+class Extractor(Protocol):
+    """Reads the fields of a document, in a job of its own that takes minutes.
+
+    Each method may also raise ``ExtractorUnavailableError`` (try again in seconds)
+    or ``ExtractorFailedError``.
+    """
+
+    async def start(self, upload: Upload, *, attempt: int) -> str:
+        """Start a job and return its id.
+
+        One job per upload and attempt: starting it again returns the same job, so
+        nothing is paid for twice.
+        """
+        ...
+
+    async def check(self, job_id: str) -> str | None:
+        """The key of the job's results, or None while it is running.
+
+        Raises:
+            ExtractionInterruptedError: the job died; another attempt may work.
+            ExtractionRefusedError: another attempt won't.
+        """
+        ...
+
+    async def read(self, results_key: str) -> Mapping[FieldKey, Reading]:
+        """What the document says, without the fields it doesn't have.
+
+        Raises:
+            NotAProofOfLossError: it is some other document.
+            UnreadableResultsError: the results are malformed.
+        """
         ...

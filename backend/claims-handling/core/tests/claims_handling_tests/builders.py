@@ -2,19 +2,28 @@
 
 import uuid
 from datetime import UTC, date, datetime
+from decimal import Decimal
 from typing import TYPE_CHECKING
 
-from claims_handling.application import OpenClaimByForm
+from claims_handling.application import OpenClaimByForm, OpenClaimByUpload
 from claims_handling.domain import (
     Adjuster,
     AdjusterId,
+    Claim,
     ClaimId,
+    Extraction,
+    FieldKey,
     LossDetails,
     NewClaim,
     Opening,
     OpeningKey,
     PolicyNumber,
+    Reading,
+    Receipt,
     Region,
+    Upload,
+    UploadId,
+    read_fields,
 )
 
 if TYPE_CHECKING:
@@ -92,4 +101,61 @@ def new_claim(
             region=Region(code="FL"),
         ),
         typed_policy_number="fl 12345678",
+    )
+
+
+def open_by_upload(
+    *, caller: AdjusterId = ADJUSTER, idempotency_key: str | None = None
+) -> OpenClaimByUpload:
+    """A command that opens a Claim for a document still to come."""
+    return OpenClaimByUpload(
+        caller=caller,
+        caller_name="Dana Reyes",
+        idempotency_key=idempotency_key or str(uuid.uuid4()),
+    )
+
+
+def new_claim_by_upload(*, idempotency_key: str | None = None) -> NewClaim:
+    """A Claim ready to be stored that waits for its document."""
+    return NewClaim.by_upload(
+        claim_id=ClaimId(uuid.uuid7()),
+        opening=Opening(
+            opener=Adjuster(id=ADJUSTER, display_name="Dana Reyes"),
+            opened_at=NOON,
+            key=OpeningKey.derive(
+                opener=ADJUSTER, idempotency_key=idempotency_key or str(uuid.uuid4())
+            ),
+        ),
+        upload_id=UploadId(uuid.uuid7()),
+    )
+
+
+def upload_of(claim: Claim) -> Upload:
+    """The upload a Claim opened by upload waits for."""
+    assert claim.current_upload_id is not None
+    return Upload(claim_id=claim.id, id=claim.current_upload_id)
+
+
+def receipt(upload: Upload, *, execution: str = "run-1") -> Receipt:
+    """The document of ``upload`` as one pipeline run found it."""
+    return Receipt(
+        upload=upload,
+        version_id="v1",
+        etag="e1",
+        execution_arn=f"arn:aws:states:us-east-1:000000000000:execution:intake:{execution}",
+        received_at=NOON,
+    )
+
+
+def extraction(upload: Upload, **raw: str) -> Extraction:
+    """Every field of ``upload``: the given ones as read, the others blank."""
+    return Extraction(
+        upload=upload,
+        fields=read_fields(
+            {
+                FieldKey(key): Reading(raw=text, confidence=Decimal("0.9"))
+                for key, text in raw.items()
+            }
+        ),
+        extracted_at=NOON,
     )

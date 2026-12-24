@@ -1,18 +1,23 @@
 [project]
 name = "claims-handling-pipeline"
 version = "0.1.0"
-description = "Claims Handling task Lambdas: the migrator now, the document pipeline next (#103)."
+description = "Claims Handling task Lambdas: the migrator and the steps of the document pipeline."
 requires-python = "==3.14.*"
 dependencies = [
     "capstone-platform",
     "claims-handling",
     "pydantic-settings>=2.16.4",
+    "pypdf==7.4.0",
 ]
 
 # The generic `build` task smoke-imports each handler from the zip; IaC uses
 # `<module>.<attr>` as the function's handler.
 [project.entry-points."capstone.lambda"]
 migrator = "claims_handling_pipeline.migrator:handler"
+receive-upload = "claims_handling_pipeline.receive_upload:handler"
+start-extraction = "claims_handling_pipeline.start_extraction:handler"
+check-extraction = "claims_handling_pipeline.check_extraction:handler"
+record-extraction = "claims_handling_pipeline.record_extraction:handler"
 
 [tool.uv.sources]
 capstone-platform = { workspace = true }

@@ -1,0 +1,197 @@
+"""From an arrived document to a Claim that waits for review."""
+
+from decimal import Decimal
+from typing import TYPE_CHECKING
+
+import pytest
+
+from claims_handling.adapters import InMemoryClaims, Uuid7Ids
+from claims_handling.application import (
+    ArrivedDocument,
+    ExtractionRequest,
+    FinishedExtraction,
+    OpenClaim,
+    ReceiveUpload,
+    RecordExtraction,
+    StartExtraction,
+)
+from claims_handling.domain import (
+    ClaimState,
+    FieldKey,
+    NotAPdfError,
+    Reading,
+    TooManyPagesError,
+    UnknownDocumentKeyError,
+)
+
+from .builders import FixedClock, open_by_upload, upload_of
+
+if TYPE_CHECKING:
+    from collections.abc import Mapping
+
+    from claims_handling.domain import Claim, Upload
+
+PDF = b"%PDF-1.7 and so on"
+
+
+class StoredDocument:
+    """Implements ``Documents`` with one document."""
+
+    def __init__(self, content: bytes) -> None:
+        """Keep the bytes and which version was asked for."""
+        self.content = content
+        self.asked_for = ""
+
+    async def read(self, upload: Upload, *, version_id: str) -> bytes:  # noqa: ARG002 -- the port's signature (expires 2027-12-31)
+        """The document, whatever version."""
+        self.asked_for = version_id
+        return self.content
+
+
+class Pages:
+    """Implements ``PageCounter``: a fixed answer."""
+
+    def __init__(self, pages: int | None) -> None:
+        """Say ``pages`` of every document."""
+        self.pages = pages
+
+    def count(self, pdf: bytes) -> int | None:  # noqa: ARG002 -- the port's signature (expires 2027-12-31)
+        """The fixed answer."""
+        return self.pages
+
+
+class Jobs:
+    """Implements ``Extractor``: every job is done and says the same."""
+
+    def __init__(self, readings: Mapping[FieldKey, Reading] | None = None) -> None:
+        """Keep what a document says and which jobs were started."""
+        self.readings: Mapping[FieldKey, Reading] = {} if readings is None else readings
+        self.started: list[str] = []
+
+    async def start(self, upload: Upload, *, attempt: int) -> str:
+        """Name the job after what it is for."""
+        self.started.append(f"{upload.id}-{attempt}")
+        return self.started[-1]
+
+    async def check(self, job_id: str) -> str | None:
+        """Done at once."""
+        return f"extraction/{job_id}"
+
+    async def read(self, results_key: str) -> Mapping[FieldKey, Reading]:  # noqa: ARG002 -- the port's signature (expires 2027-12-31)
+        """What it was made with."""
+        return self.readings
+
+
+@pytest.fixture
+def claims() -> InMemoryClaims:
+    """No Claims yet."""
+    return InMemoryClaims()
+
+
+@pytest.fixture
+async def claim(claims: InMemoryClaims) -> Claim:
+    """A Claim that waits for its document."""
+    opening = OpenClaim(claims=claims, clock=FixedClock(), ids=Uuid7Ids())
+    return await opening(open_by_upload())
+
+
+def _arrived(key: str, *, run: str = "run-1") -> ArrivedDocument:
+    return ArrivedDocument(key=key, version_id="v1", etag="e1", execution_arn=run)
+
+
+async def test_the_first_run_takes_the_upload_and_a_second_one_is_stale(
+    claims: InMemoryClaims, claim: Claim
+) -> None:
+    """EventBridge may deliver an event twice, and a page costs money each time."""
+    receive = ReceiveUpload(claims=claims, clock=FixedClock())
+    arrived = _arrived(upload_of(claim).key)
+
+    first = await receive(arrived)
+    retried = await receive(arrived)
+    redelivered = await receive(_arrived(upload_of(claim).key, run="run-2"))
+
+    assert first.upload == upload_of(claim)
+    assert (first.is_current, retried.is_current) == (True, True)
+    assert not redelivered.is_current
+    assert (await claims.get(claim.id)).state is ClaimState.EXTRACTING
+
+
+@pytest.mark.parametrize("key", ["claims/readme.pdf", "extraction/x/job_metadata.json"])
+async def test_an_object_no_grant_named_is_refused(
+    claims: InMemoryClaims, key: str
+) -> None:
+    """Only something with rights to the bucket could have put it there."""
+    receive = ReceiveUpload(claims=claims, clock=FixedClock())
+
+    with pytest.raises(UnknownDocumentKeyError):
+        await receive(_arrived(key))
+
+
+@pytest.mark.parametrize("pages", [1, 5])
+async def test_a_short_pdf_is_read_in_the_version_that_arrived(
+    claim: Claim, pages: int
+) -> None:
+    """A later upload to the same key is another version."""
+    documents, jobs = StoredDocument(PDF), Jobs()
+    start = StartExtraction(
+        documents=documents, pages=Pages(pages), extractor=jobs, page_limit=5
+    )
+    upload = upload_of(claim)
+
+    job = await start(ExtractionRequest(upload=upload, version_id="v7", attempt=1))
+
+    assert documents.asked_for == "v7"
+    assert job == f"{upload.id}-1"
+
+
+@pytest.mark.parametrize(
+    ("content", "pages", "error"),
+    [
+        (b"PK a zip", 1, NotAPdfError),
+        (b"", 1, NotAPdfError),
+        (PDF, None, NotAPdfError),
+        (PDF, 6, TooManyPagesError),
+    ],
+)
+async def test_nothing_is_paid_for_a_document_we_would_not_read(
+    claim: Claim, content: bytes, pages: int | None, error: type[Exception]
+) -> None:
+    """The browser says what type a file is, and BDA bills per page."""
+    jobs = Jobs()
+    start = StartExtraction(
+        documents=StoredDocument(content),
+        pages=Pages(pages),
+        extractor=jobs,
+        page_limit=5,
+    )
+
+    with pytest.raises(error, match=str(upload_of(claim).id)):
+        await start(
+            ExtractionRequest(upload=upload_of(claim), version_id="v1", attempt=0)
+        )
+
+    assert jobs.started == []
+
+
+async def test_every_field_is_stored_as_the_claim_moves_on(
+    claims: InMemoryClaims, claim: Claim
+) -> None:
+    """Twice, as after a lost answer: the second time changes nothing."""
+    upload = upload_of(claim)
+    await ReceiveUpload(claims=claims, clock=FixedClock())(_arrived(upload.key))
+    said = {
+        FieldKey.POLICY_NUMBER: Reading(raw="FL 90417263", confidence=Decimal("0.9")),
+        FieldKey.DATE_OF_LOSS: Reading(raw="last week", confidence=Decimal("0.4")),
+    }
+    record = RecordExtraction(claims=claims, extractor=Jobs(said), clock=FixedClock())
+    finished = FinishedExtraction(upload=upload, results_key="extraction/x")
+
+    await record(finished)
+    await record(finished)
+
+    values = {v.key: v for v in await claims.field_values(claim.id)}
+    assert len(values) == len(FieldKey)
+    assert values[FieldKey.POLICY_NUMBER].normalised == "FL90417263"
+    unreadable = values[FieldKey.DATE_OF_LOSS]
+    assert (unreadable.raw, unreadable.normalised) == ("last week", None)
+    assert (await claims.get(claim.id)).state is ClaimState.AWAITING_REVIEW

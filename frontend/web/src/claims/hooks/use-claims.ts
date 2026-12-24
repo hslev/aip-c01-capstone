@@ -6,7 +6,7 @@ import { useClaimsApi } from "../api/claims-api";
 
 // What `ui/` needs of the api layer, which it never imports itself.
 export type { ApiFailure, FieldProblem } from "@/shared/api";
-export type { ClaimState, ClaimSummary } from "../api/claims-api";
+export type { ClaimId, ClaimState, ClaimSummary } from "../api/claims-api";
 
 export const CLAIMS_QUERY_KEY = ["claims"] as const;
 

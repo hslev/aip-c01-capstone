@@ -66,11 +66,11 @@ class HttpClient:
                 json=json.loads(response.read()),
             )
 
-    def open_claim(self, *, key: str) -> Answer:
-        """Open a Claim by form, retrying with the same key while Aurora wakes."""
+    def open_claim(self, *, key: str, body: object = DETAILS) -> Answer:
+        """Open a Claim, retrying with the same key while Aurora wakes."""
         deadline = time.monotonic() + _WAKING_S
         while True:
-            answer = self.send(HTTPMethod.POST, "/claims", body=DETAILS, key=key)
+            answer = self.send(HTTPMethod.POST, "/claims", body=body, key=key)
             is_waking = answer.status == HTTPStatus.SERVICE_UNAVAILABLE
             if not is_waking or time.monotonic() > deadline:
                 return answer
@@ -89,7 +89,8 @@ def open_a_claim_and_find_it(client: HttpClient) -> None:
     assert opened.json["state"] == "opened"
     assert again.json == opened.json
     assert page.status == HTTPStatus.OK
-    assert page.json["claims"][0] == opened.json
+    listed = {name: value for name, value in opened.json.items() if name != "upload"}
+    assert page.json["claims"][0] == listed
 
 
 def refuses_a_request_without_a_token(base_url: str) -> None:

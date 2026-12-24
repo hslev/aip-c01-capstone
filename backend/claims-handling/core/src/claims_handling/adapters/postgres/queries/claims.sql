@@ -43,6 +43,7 @@ SELECT
     claims.opened_via,
     claims.assignee_sub,
     claims.opened_at,
+    claims.current_proof_of_loss_id,
     policyholder.normalised AS policyholder_name
 FROM claims
 LEFT JOIN field_values AS policyholder
@@ -59,6 +60,7 @@ SELECT
     claims.opened_via,
     claims.assignee_sub,
     claims.opened_at,
+    claims.current_proof_of_loss_id,
     policyholder.normalised AS policyholder_name
 FROM claims
 LEFT JOIN field_values AS policyholder
@@ -70,3 +72,135 @@ WHERE
     AND (:before::uuid IS NULL OR claims.id < :before::uuid)
 ORDER BY claims.id DESC
 LIMIT :limit;
+
+-- name: insert_upload
+-- The upload and the Claim's pointer to it, in one step: the two refer to each other.
+WITH granted AS (
+    INSERT INTO
+        proof_of_loss_documents (
+            id, claim_id, status, s3_key, granted_at
+        )
+    VALUES (:id, :claim_id, 'granted', :s3_key, :at)
+    RETURNING id, claim_id
+)
+
+UPDATE claims
+SET current_proof_of_loss_id = granted.id, updated_at = :at
+FROM granted
+WHERE claims.id = granted.claim_id;
+
+-- name: receive_upload
+-- One row for the run that takes the document in, none for any other. The Claim is
+-- locked first, so of two runs at once the second sees what the first one did.
+WITH waiting AS (
+    SELECT id FROM claims
+    WHERE
+        id = :claim_id
+        AND current_proof_of_loss_id = :upload_id
+        AND state = 'opened'
+    FOR UPDATE
+),
+
+received AS (
+    UPDATE proof_of_loss_documents
+    SET
+        status = 'received',
+        s3_version_id = :version_id,
+        s3_etag = :etag,
+        execution_arn = :execution_arn,
+        received_at = :at
+    FROM waiting
+    WHERE
+        proof_of_loss_documents.id = :upload_id
+        AND proof_of_loss_documents.claim_id = waiting.id
+        AND proof_of_loss_documents.status = 'granted'
+    RETURNING proof_of_loss_documents.claim_id
+)
+
+UPDATE claims
+SET state = 'extracting', updated_at = :at
+FROM received
+WHERE claims.id = received.claim_id
+RETURNING claims.id;
+
+-- name: find_received_upload
+SELECT documents.id
+FROM proof_of_loss_documents AS documents
+INNER JOIN claims ON documents.id = claims.current_proof_of_loss_id
+WHERE
+    documents.id = :upload_id
+    AND documents.claim_id = :claim_id
+    AND documents.execution_arn = :execution_arn;
+
+-- name: record_extraction
+-- Returns the fields it stored; none when the upload no longer counts or was
+-- recorded before.
+WITH claim AS (
+    UPDATE claims
+    SET
+        state = 'awaiting_review',
+        policy_number = coalesce(policy_number, :policy_number),
+        date_of_loss = coalesce(date_of_loss, :date_of_loss),
+        updated_at = :at
+    WHERE
+        id = :claim_id
+        AND current_proof_of_loss_id = :upload_id
+        AND state = 'extracting'
+    RETURNING id, current_proof_of_loss_id
+),
+
+document AS (
+    UPDATE proof_of_loss_documents
+    SET extracted_at = :at
+    FROM claim
+    WHERE proof_of_loss_documents.id = claim.current_proof_of_loss_id
+)
+
+INSERT INTO
+    field_values (
+        claim_id,
+        origin,
+        proof_of_loss_id,
+        field_key,
+        raw,
+        normalised,
+        confidence,
+        boxes
+    )
+SELECT
+    claim.id,
+    'extraction' AS origin,
+    claim.current_proof_of_loss_id,
+    field.field_key,
+    field.raw,
+    field.normalised,
+    field.confidence,
+    field.boxes
+FROM claim
+CROSS JOIN
+    jsonb_to_recordset(:fields::jsonb)
+        AS field (
+            field_key text,
+            raw text,
+            normalised text,
+            confidence numeric,
+            boxes jsonb
+        )
+RETURNING field_key;
+
+-- name: list_field_values
+SELECT
+    field_values.field_key,
+    field_values.origin,
+    field_values.raw,
+    field_values.normalised,
+    field_values.confidence,
+    field_values.boxes
+FROM field_values
+INNER JOIN claims ON field_values.claim_id = claims.id
+WHERE
+    claims.id = :claim_id
+    AND (
+        field_values.proof_of_loss_id IS NULL
+        OR field_values.proof_of_loss_id = claims.current_proof_of_loss_id
+    );

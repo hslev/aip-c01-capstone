@@ -18,6 +18,8 @@ const CLAIM = {
   policyholderName: null,
 } as const;
 
+const FILE = new File(["%PDF-"], "claim.pdf", { type: "application/pdf" });
+
 function apiAnswering(body: unknown, status = 200) {
   const requests: Request[] = [];
   const api: ClaimsApi = createHttpClaimsApi({
@@ -60,6 +62,67 @@ test("a page of My Claims is asked for by its cursor", async () => {
     "https://site.example/api/claims",
     "https://site.example/api/claims?cursor=a%2Bb%3D",
   ]);
+});
+
+const OPENED = {
+  ...SUMMARY,
+  opened_by: "upload",
+  upload: {
+    upload_id: "0197a3b0-0000-7000-8000-000000000002",
+    url: "https://bucket.example/",
+    fields: { key: "claims/1/2", policy: "p" },
+    expires_at: "2026-05-01T09:15:00Z",
+  },
+};
+
+// The API opens the Claim and lets the browser send the file past it, in one answer.
+test("opening a Claim by upload answers with the Claim and its grant", async () => {
+  const { api, requests } = apiAnswering(OPENED, 201);
+
+  expect(await api.openClaimByUpload("a-key-of-16-chars")).toEqual({
+    claim: CLAIM,
+    grant: { url: "https://bucket.example/", fields: { key: "claims/1/2", policy: "p" } },
+  });
+
+  expect(requests[0]?.headers.get("idempotency-key")).toBe("a-key-of-16-chars");
+  expect(await requests[0]?.json()).toEqual({ opened_by: "upload" });
+});
+
+// Storage answers in XML, so each status has to lead to the right advice: wait,
+// choose another file, or try again under a new grant.
+test.each([
+  [503, "Unavailable"],
+  [400, "InvalidInput"],
+  [403, "UpstreamFailed"],
+] as const)("storage refusing a document with %i is %s", async (status, kind) => {
+  const api = createHttpClaimsApi({
+    baseUrl: "https://site.example/api",
+    idToken: () => Promise.resolve("token-1"),
+    postFormFn: () => Promise.resolve(status),
+  });
+
+  const uploading = api.uploadDocument({ url: "https://b.example/", fields: {} }, FILE, () => {});
+
+  expect(await uploading.catch((error: unknown) => error)).toHaveProperty("failure.kind", kind);
+});
+
+// The page's own names stay clear of the wire's, and a field keeps its blanks.
+test("a Claim's detail comes with its fields", async () => {
+  const field = { field: "phone", origin: "extraction", raw: null, normalised: null } as const;
+  const { api, requests } = apiAnswering({
+    ...SUMMARY,
+    state: "awaiting_review",
+    opened_by: "upload",
+    fields: [{ ...field, confidence: 0.31, boxes: [] }],
+  });
+
+  expect(await api.getClaim(CLAIM.id)).toEqual({
+    ...CLAIM,
+    state: "awaiting_review",
+    openedBy: "upload",
+    fields: [{ ...field, confidence: 0.31 }],
+  });
+  expect(requests[0]?.url).toBe(`https://site.example/api/claims/${SUMMARY.claim_id}`);
 });
 
 // The fake stands in for the API in tests and demo mode, so it must keep the

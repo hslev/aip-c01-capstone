@@ -2,7 +2,7 @@
 
 import json
 from http import HTTPStatus
-from typing import TYPE_CHECKING, get_args
+from typing import TYPE_CHECKING, Any, get_args
 
 import pytest
 from botocore.exceptions import EndpointConnectionError
@@ -15,6 +15,12 @@ from .requests import DANA, DETAILS, SAM, call, new_key
 
 if TYPE_CHECKING:
     from .conftest import Api
+    from .requests import Reply
+
+
+def _as_listed(opened: Reply) -> dict[str, Any]:
+    # The list has no grants: one is for whoever is uploading right now.
+    return {key: value for key, value in opened.json.items() if key != "upload"}
 
 
 def test_a_claim_opened_by_form_is_in_its_openers_list(api: Api) -> None:
@@ -28,7 +34,8 @@ def test_a_claim_opened_by_form_is_in_its_openers_list(api: Api) -> None:
     assert opened.json["opened_at"].endswith("Z")
     assert opened.json["policyholder_name"] is None
     assert opened.headers["Location"] == f"/api/claims/{opened.json['claim_id']}"
-    assert page.json == {"claims": [opened.json], "next_cursor": None}
+    assert opened.json["upload"] is None
+    assert page.json == {"claims": [_as_listed(opened)], "next_cursor": None}
 
 
 def test_a_retry_with_the_same_key_opens_one_claim(api: Api) -> None:
@@ -102,7 +109,7 @@ def test_a_retry_finds_the_claim_whose_answer_was_lost(api: Api) -> None:
     again = call(api.handler, "POST", "/claims", body=DETAILS, key=key)
 
     assert (lost.status, again.status) == (503, 201)
-    assert call(api.handler, "GET", "/claims").json["claims"] == [again.json]
+    assert call(api.handler, "GET", "/claims").json["claims"] == [_as_listed(again)]
 
 
 def test_an_opened_claim_is_answered_even_if_its_key_cannot_be_saved(
@@ -120,7 +127,7 @@ def test_an_opened_claim_is_answered_even_if_its_key_cannot_be_saved(
 
     assert (opened.status, too_soon.status) == (201, 409)
     assert (later.status, later.json) == (201, opened.json)
-    assert call(api.handler, "GET", "/claims").json["claims"] == [opened.json]
+    assert call(api.handler, "GET", "/claims").json["claims"] == [_as_listed(opened)]
 
 
 def _unreachable(**_: object) -> None:
@@ -141,7 +148,8 @@ def test_one_adjusters_claims_do_not_exist_for_another(api: Api) -> None:
 
     assert call(api.handler, "GET", "/claims", sub=SAM).json["claims"] == []
     assert call(api.handler, "GET", path, sub=SAM).status == HTTPStatus.NOT_FOUND
-    assert call(api.handler, "GET", path, sub=DANA).json == opened.json
+    theirs = call(api.handler, "GET", path, sub=DANA).json
+    assert theirs["claim_number"] == opened.json["claim_number"]
 
 
 def test_the_list_comes_in_pages(api: Api) -> None:

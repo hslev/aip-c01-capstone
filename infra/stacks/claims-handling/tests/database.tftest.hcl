@@ -21,6 +21,30 @@ mock_provider "aws" {
   mock_resource "aws_cloudwatch_log_group" {
     defaults = { arn = "arn:aws:logs:us-east-1:123456789012:log-group:mock" }
   }
+  mock_resource "aws_s3_bucket" {
+    defaults = { arn = "arn:aws:s3:::intake" }
+  }
+  mock_resource "aws_bedrockdataautomation_blueprint" {
+    defaults = { arn = "arn:aws:bedrock:us-east-1:123456789012:blueprint/mock" }
+  }
+  mock_resource "aws_bedrockdataautomation_project" {
+    defaults = { arn = "arn:aws:bedrock:us-east-1:123456789012:data-automation-project/mock" }
+  }
+  mock_resource "aws_lambda_function" {
+    defaults = { arn = "arn:aws:lambda:us-east-1:123456789012:function:mock" }
+  }
+  mock_resource "aws_sfn_state_machine" {
+    defaults = { arn = "arn:aws:states:us-east-1:123456789012:stateMachine:mock" }
+  }
+  mock_resource "aws_cloudwatch_event_rule" {
+    defaults = { arn = "arn:aws:events:us-east-1:123456789012:rule/mock" }
+  }
+  mock_resource "aws_sqs_queue" {
+    defaults = {
+      arn = "arn:aws:sqs:us-east-1:123456789012:mock"
+      url = "https://sqs.us-east-1.amazonaws.com/123456789012/mock"
+    }
+  }
   mock_resource "aws_api_gateway_rest_api" {
     defaults = {
       id            = "mockapi"

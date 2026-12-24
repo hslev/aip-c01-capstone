@@ -1,13 +1,33 @@
 """Claims Handling use cases, their ports and the error categories they raise."""
 
-from claims_handling.application.get_claim import ClaimRequest, GetClaim
+from claims_handling.application.extract_fields import (
+    ArrivedDocument,
+    CheckExtraction,
+    ExtractionRequest,
+    FinishedExtraction,
+    ReceivedUpload,
+    ReceiveUpload,
+    RecordExtraction,
+    StartExtraction,
+)
+from claims_handling.application.get_claim import (
+    ClaimDetail,
+    ClaimRequest,
+    GetClaim,
+    GetClaimDetail,
+)
+from claims_handling.application.grant_upload import GrantUpload
 from claims_handling.application.list_claims import (
     ClaimPage,
     ClaimPageRequest,
     ListClaims,
     MalformedCursorError,
 )
-from claims_handling.application.open_claim import OpenClaim, OpenClaimByForm
+from claims_handling.application.open_claim import (
+    OpenClaim,
+    OpenClaimByForm,
+    OpenClaimByUpload,
+)
 from claims_handling.application.ports import (
     ClaimAlreadyOpenedError,
     ClaimNotFoundError,
@@ -15,7 +35,20 @@ from claims_handling.application.ports import (
     ClaimsStoreFailedError,
     ClaimsUnavailableError,
     Clock,
+    DocumentNotFoundError,
+    Documents,
+    DocumentsFailedError,
+    DocumentsUnavailableError,
+    ExtractionInterruptedError,
+    ExtractionRefusedError,
+    Extractor,
+    ExtractorFailedError,
+    ExtractorUnavailableError,
     IdGenerator,
+    PageCounter,
+    UnreadableResultsError,
+    UploadGrant,
+    UploadGrants,
 )
 
 # Re-exported: an entrypoint names these to call a use case or map its errors,
@@ -27,17 +60,23 @@ from claims_handling.domain import (
     ClaimsHandlingError,
     Conflict,
     FieldProblem,
+    FieldValue,
     Forbidden,
     InvalidInput,
     NotFound,
     Unavailable,
+    Upload,
+    UploadId,
     UpstreamFailed,
 )
 
 __all__ = [
     "AdjusterId",
+    "ArrivedDocument",
+    "CheckExtraction",
     "Claim",
     "ClaimAlreadyOpenedError",
+    "ClaimDetail",
     "ClaimId",
     "ClaimNotFoundError",
     "ClaimPage",
@@ -49,9 +88,23 @@ __all__ = [
     "ClaimsUnavailableError",
     "Clock",
     "Conflict",
+    "DocumentNotFoundError",
+    "Documents",
+    "DocumentsFailedError",
+    "DocumentsUnavailableError",
+    "ExtractionInterruptedError",
+    "ExtractionRefusedError",
+    "ExtractionRequest",
+    "Extractor",
+    "ExtractorFailedError",
+    "ExtractorUnavailableError",
     "FieldProblem",
+    "FieldValue",
+    "FinishedExtraction",
     "Forbidden",
     "GetClaim",
+    "GetClaimDetail",
+    "GrantUpload",
     "IdGenerator",
     "InvalidInput",
     "ListClaims",
@@ -59,6 +112,17 @@ __all__ = [
     "NotFound",
     "OpenClaim",
     "OpenClaimByForm",
+    "OpenClaimByUpload",
+    "PageCounter",
+    "ReceiveUpload",
+    "ReceivedUpload",
+    "RecordExtraction",
+    "StartExtraction",
     "Unavailable",
+    "UnreadableResultsError",
+    "Upload",
+    "UploadGrant",
+    "UploadGrants",
+    "UploadId",
     "UpstreamFailed",
 ]

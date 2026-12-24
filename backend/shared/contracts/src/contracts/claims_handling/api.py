@@ -37,6 +37,32 @@ type ProblemType = Literal[
 ]
 
 
+# The dotted ones are a group on the form: the same three amounts per coverage.
+type FieldKey = Literal[
+    "policy_number",
+    "policyholder_name",
+    "property_street",
+    "property_city",
+    "property_state",
+    "property_zip",
+    "phone",
+    "email",
+    "date_of_loss",
+    "cause_of_loss",
+    "building_type",
+    "occupancy",
+    "coverage_a.amount_of_coverage",
+    "coverage_a.deductible",
+    "coverage_a.amount_claimed",
+    "coverage_b.amount_of_coverage",
+    "coverage_b.deductible",
+    "coverage_b.amount_claimed",
+    "net_amount_claimed",
+    "signature_present",
+    "date_signed",
+]
+
+
 class OpenClaimByFormRequest(BaseModel):
     """Open a Claim from typed details."""
 
@@ -55,6 +81,19 @@ class OpenClaimByFormRequest(BaseModel):
     region: Region
 
 
+class OpenClaimByUploadRequest(BaseModel):
+    """Open a Claim from a Proof of Loss, which the caller uploads next."""
+
+    model_config = ConfigDict(frozen=True, extra="forbid")
+
+    opened_by: Literal["upload"]
+
+
+type OpenClaimRequest = Annotated[
+    OpenClaimByFormRequest | OpenClaimByUploadRequest, Field(discriminator="opened_by")
+]
+
+
 class ClaimSummary(BaseModel):
     """A Claim as the worklist shows it."""
 
@@ -67,6 +106,65 @@ class ClaimSummary(BaseModel):
     opened_at: datetime
     # Null until a document that names the policyholder was read.
     policyholder_name: str | None
+
+
+class UploadGrant(BaseModel):
+    """Permission to send one PDF of at most 10 MB straight to storage.
+
+    POST a multipart form to `url`: every entry of `fields` as it is, then the
+    file as `file`, last.
+    """
+
+    model_config = ConfigDict(frozen=True, extra="ignore")
+
+    upload_id: UUID
+    url: str
+    fields: dict[str, str]
+    expires_at: datetime
+
+
+class OpenedClaim(ClaimSummary):
+    """A Claim just opened, or opened before by the same request."""
+
+    # Null unless the Claim was opened by upload. A retry gets a new one for the
+    # same upload.
+    upload: UploadGrant | None
+
+
+class PageBox(BaseModel):
+    """A place on the document, in fractions of the page (0 to 1) from the top left."""
+
+    model_config = ConfigDict(frozen=True, extra="ignore")
+
+    # The first page is 1.
+    page: int
+    left: float
+    top: float
+    width: float
+    height: float
+
+
+class ClaimField(BaseModel):
+    """What one source says about one field."""
+
+    model_config = ConfigDict(frozen=True, extra="ignore")
+
+    field: FieldKey
+    origin: Literal["extraction", "form"]
+    # The source's own words; null when the document doesn't have the field.
+    raw: str | None
+    # Canonical text: an ISO date, dollars with two decimals, a choice's code,
+    # `true` or `false`. Null when the words can't be read as that.
+    normalised: str | None
+    # From 0 to 1, for ranking only; null for a typed value.
+    confidence: float | None
+    boxes: list[PageBox]
+
+
+class ClaimDetail(ClaimSummary):
+    """A Claim with every field known so far, in the order of the form."""
+
+    fields: list[ClaimField]
 
 
 class ClaimPage(BaseModel):
@@ -102,12 +200,20 @@ class Problem(BaseModel):
 
 
 __all__ = [
+    "ClaimDetail",
+    "ClaimField",
     "ClaimPage",
     "ClaimState",
     "ClaimSummary",
+    "FieldKey",
     "OpenClaimByFormRequest",
+    "OpenClaimByUploadRequest",
+    "OpenClaimRequest",
+    "OpenedClaim",
+    "PageBox",
     "Problem",
     "ProblemError",
     "ProblemType",
     "Region",
+    "UploadGrant",
 ]

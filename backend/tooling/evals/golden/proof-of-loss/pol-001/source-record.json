@@ -1,0 +1,29 @@
+{
+  "id": "pol-001",
+  "layout": "typed",
+  "defect": null,
+  "nfip_anchor_id": null,
+  "fields": {
+    "policy_number": { "value": "FL90417263", "printed": "FL90417263", "pii": "NFIP_POLICY_NUMBER" },
+    "policyholder_name": { "value": "Marisol Vance", "printed": "Marisol Vance", "pii": "NAME" },
+    "property_street": { "value": "1184 Mangrove Quay Lane", "printed": "1184 Mangrove Quay Lane", "pii": "ADDRESS" },
+    "property_city": { "value": "Fort Myers", "printed": "Fort Myers", "pii": "ADDRESS" },
+    "property_state": { "value": "FL", "printed": "FL", "pii": "ADDRESS" },
+    "property_zip": { "value": "33901", "printed": "33901", "pii": "ADDRESS" },
+    "phone": { "value": "2395550142", "printed": "(239) 555-0142", "pii": "PHONE" },
+    "email": { "value": "marisol.vance@example.com", "printed": "marisol.vance@example.com", "pii": "EMAIL" },
+    "date_of_loss": { "value": "2026-09-28", "printed": "09/28/2026" },
+    "cause_of_loss": { "value": "overflow_of_waters", "printed": "Overflow of inland or tidal waters" },
+    "building_type": { "value": "single_family", "printed": "Residential single-family dwelling" },
+    "occupancy": { "value": "principal_residence", "printed": "Owner-occupied (principal residence)" },
+    "coverage_a.amount_of_coverage": { "value": "250000.00", "printed": "$250,000.00" },
+    "coverage_a.deductible": { "value": "1250.00", "printed": "$1,250.00" },
+    "coverage_a.amount_claimed": { "value": "48310.55", "printed": "$48,310.55" },
+    "coverage_b.amount_of_coverage": { "value": "100000.00", "printed": "$100,000.00" },
+    "coverage_b.deductible": { "value": "1250.00", "printed": "$1,250.00" },
+    "coverage_b.amount_claimed": { "value": "12480.00", "printed": "$12,480.00" },
+    "net_amount_claimed": { "value": "60790.55", "printed": "$60,790.55" },
+    "signature_present": { "value": "true", "printed": "Signed" },
+    "date_signed": { "value": "2026-10-19", "printed": "10/19/2026" }
+  }
+}

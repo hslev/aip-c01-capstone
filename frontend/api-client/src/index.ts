@@ -5,10 +5,13 @@
 // Building a schema probes `eval`, which the site's CSP reports, so import web's
 // `@/zod-setup` before this module.
 export {
+  ClaimDetail,
   ClaimPage,
   ClaimState,
   ClaimSummary,
+  FieldKey,
   OpenClaimByFormRequest,
+  OpenedClaim,
   Problem,
   ProblemType,
   Region,

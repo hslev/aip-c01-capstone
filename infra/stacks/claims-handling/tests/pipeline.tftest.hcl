@@ -1,0 +1,225 @@
+# Offline: every run plans against a mocked AWS provider, so no credentials
+# and no AWS calls are needed.
+
+mock_provider "aws" {
+  mock_data "aws_iam_policy_document" {
+    defaults = { json = "{}" }
+  }
+  mock_resource "aws_iam_role" {
+    defaults = { arn = "arn:aws:iam::123456789012:role/mock" }
+  }
+  # A real plan doesn't know these yet; the mock would leave the secret out.
+  mock_resource "aws_rds_cluster" {
+    defaults = {
+      arn                = "arn:aws:rds:us-east-1:123456789012:cluster:claims"
+      master_user_secret = [{ secret_arn = "arn:aws:secretsmanager:us-east-1:123456789012:secret:claims", kms_key_id = "mock", secret_status = "active" }]
+    }
+  }
+  mock_resource "aws_dynamodb_table" {
+    defaults = { arn = "arn:aws:dynamodb:us-east-1:123456789012:table/idempotency" }
+  }
+  mock_resource "aws_cloudwatch_log_group" {
+    defaults = { arn = "arn:aws:logs:us-east-1:123456789012:log-group:mock" }
+  }
+  mock_resource "aws_s3_bucket" {
+    defaults = { arn = "arn:aws:s3:::intake" }
+  }
+  mock_resource "aws_bedrockdataautomation_blueprint" {
+    defaults = { arn = "arn:aws:bedrock:us-east-1:123456789012:blueprint/mock" }
+  }
+  mock_resource "aws_bedrockdataautomation_project" {
+    defaults = { arn = "arn:aws:bedrock:us-east-1:123456789012:data-automation-project/mock" }
+  }
+  mock_resource "aws_lambda_function" {
+    defaults = { arn = "arn:aws:lambda:us-east-1:123456789012:function:mock" }
+  }
+  mock_resource "aws_sfn_state_machine" {
+    defaults = { arn = "arn:aws:states:us-east-1:123456789012:stateMachine:mock" }
+  }
+  mock_resource "aws_cloudwatch_event_rule" {
+    defaults = { arn = "arn:aws:events:us-east-1:123456789012:rule/mock" }
+  }
+  mock_resource "aws_sqs_queue" {
+    defaults = {
+      arn = "arn:aws:sqs:us-east-1:123456789012:mock"
+      url = "https://sqs.us-east-1.amazonaws.com/123456789012/mock"
+    }
+  }
+  mock_resource "aws_api_gateway_rest_api" {
+    defaults = {
+      id            = "mockapi"
+      execution_arn = "arn:aws:execute-api:us-east-1:123456789012:mockapi"
+    }
+  }
+}
+
+# What the foundation stack would publish.
+override_module {
+  target = module.foundation
+  outputs = {
+    user_pool_id      = "us-east-1_mockpool"
+    web_client_id     = "mock-web-client"
+    machine_client_id = "mock-machine-client"
+    auth_domain       = "auth.example.com"
+    issuer            = "https://cognito-idp.us-east-1.amazonaws.com/us-east-1_mockpool"
+  }
+}
+
+# Inputs: tests/terraform.tfvars (shared by every test file).
+
+# A Policyholder's documents.
+run "the_intake_bucket_is_private_and_keeps_versions" {
+  command = plan
+
+  assert {
+    condition = (
+      aws_s3_bucket_public_access_block.intake.block_public_acls
+      && aws_s3_bucket_public_access_block.intake.block_public_policy
+      && aws_s3_bucket_public_access_block.intake.ignore_public_acls
+      && aws_s3_bucket_public_access_block.intake.restrict_public_buckets
+    )
+    error_message = "Nothing in the intake bucket may ever be public."
+  }
+
+  assert {
+    condition     = one(aws_s3_bucket_versioning.intake.versioning_configuration).status == "Enabled"
+    error_message = "A run reads the version its event named, so versions must be kept."
+  }
+
+  assert {
+    condition     = one(data.aws_iam_policy_document.intake_bucket.statement).effect == "Deny"
+    error_message = "The bucket policy must only refuse requests without TLS, never allow any."
+  }
+}
+
+# The dearest mistake here: BDA's output starting a run, which writes output.
+run "only_an_upload_starts_a_run" {
+  command = plan
+
+  assert {
+    condition = jsonencode(jsondecode(aws_cloudwatch_event_rule.document_uploaded.event_pattern).detail) == jsonencode({
+      bucket = { name = ["aip-c01-capstone-dev-claims-handling-intake-123456789012"] }
+      object = { key = [{ prefix = "claims/" }] }
+    })
+    error_message = "The rule must match the claims/ prefix of the intake bucket and nothing else."
+  }
+
+  assert {
+    condition     = aws_s3_bucket_notification.intake.eventbridge
+    error_message = "Without EventBridge notifications no upload ever starts a run."
+  }
+
+  assert {
+    condition = alltrue(flatten([
+      for s in data.aws_iam_policy_document.start_extraction.statement : [
+        for resource in s.resources : resource == "arn:aws:s3:::intake/extraction/*"
+      ] if contains(s.actions, "s3:PutObject")
+    ]))
+    error_message = "A job may write under extraction/ only."
+  }
+}
+
+run "an_event_that_cannot_be_delivered_is_kept" {
+  command = plan
+
+  assert {
+    condition     = one(aws_cloudwatch_event_target.proof_of_loss.dead_letter_config).arn == "arn:aws:sqs:us-east-1:123456789012:mock"
+    error_message = "The target must have the dead-letter queue."
+  }
+
+  assert {
+    condition     = one(one(data.aws_iam_policy_document.undelivered_uploads.statement).condition).values == tolist(["arn:aws:events:us-east-1:123456789012:rule/mock"])
+    error_message = "Only this rule may write to the queue."
+  }
+
+  assert {
+    condition     = aws_sqs_queue.undelivered_uploads.message_retention_seconds == 1209600
+    error_message = "An undelivered event must stay for two weeks."
+  }
+}
+
+run "each_step_has_its_own_function_and_role" {
+  command = plan
+
+  assert {
+    condition = { for name, step in module.step : name => step.handler } == {
+      receive_upload    = "claims_handling_pipeline.receive_upload.handler"
+      start_extraction  = "claims_handling_pipeline.start_extraction.handler"
+      check_extraction  = "claims_handling_pipeline.check_extraction.handler"
+      record_extraction = "claims_handling_pipeline.record_extraction.handler"
+    }
+    error_message = "Every step must run its own handler."
+  }
+
+  assert {
+    condition     = length(distinct([for step in module.step : step.role_name])) == 4
+    error_message = "Every step must have a role of its own."
+  }
+
+  assert {
+    condition = toset(flatten([for s in data.aws_iam_policy_document.start_extraction.statement : s.actions])) == toset([
+      "s3:GetObject", "s3:GetObjectVersion", "s3:PutObject", "s3:ListBucket", "bedrock:InvokeDataAutomationAsync",
+    ])
+    error_message = "Starting a job needs the document, the output prefix and BDA, and no database."
+  }
+
+  assert {
+    condition     = one(data.aws_iam_policy_document.check_extraction.statement).actions == toset(["bedrock:GetDataAutomationStatus"])
+    error_message = "Checking a job may read its status and nothing else."
+  }
+
+  assert {
+    condition = (
+      one(data.aws_iam_policy_document.record_extraction.statement).actions == toset(["s3:GetObject"])
+      && one(data.aws_iam_policy_document.record_extraction.statement).resources == toset(["arn:aws:s3:::intake/extraction/*"])
+    )
+    error_message = "Besides the database, recording may read the extraction output only."
+  }
+}
+
+run "a_run_waits_for_minutes_and_logs_no_data" {
+  command = plan
+
+  assert {
+    condition     = aws_sfn_state_machine.proof_of_loss.type == "STANDARD"
+    error_message = "A run must happen once and can take minutes: Standard, not Express."
+  }
+
+  assert {
+    condition = (
+      one(aws_sfn_state_machine.proof_of_loss.logging_configuration).level == "ERROR"
+      && !one(aws_sfn_state_machine.proof_of_loss.logging_configuration).include_execution_data
+    )
+    error_message = "The state machine must log errors only, without their data."
+  }
+}
+
+run "every_function_of_the_deployable_starts" {
+  command = plan
+
+  # One Settings class reads all of them, so a function without one fails at init.
+  assert {
+    condition = alltrue([
+      for environment in concat([module.migrator.environment_variables], [for step in module.step : step.environment_variables]) :
+      length(setsubtract([
+        "CLAIMS_HANDLING_INTAKE_BUCKET",
+        "CLAIMS_HANDLING_DATA_AUTOMATION_PROJECT_ARN",
+        "CLAIMS_HANDLING_DATA_AUTOMATION_PROFILE_ARN",
+        "CLAIMS_HANDLING_PAGE_LIMIT",
+      ], keys(environment))) == 0
+    ])
+    error_message = "The migrator and every step must get every pipeline setting."
+  }
+
+  assert {
+    condition     = module.step["start_extraction"].environment_variables["CLAIMS_HANDLING_PAGE_LIMIT"] == "5"
+    error_message = "The page limit must be 5 unless a variable says otherwise."
+  }
+
+  assert {
+    condition = alltrue([
+      for step in module.step : step.environment_variables["CLAIMS_HANDLING_MIGRATIONS"] == aws_lambda_invocation.migrate.triggers["migrations"]
+    ])
+    error_message = "A step must depend on the migration run, or new code could meet an old schema."
+  }
+}
