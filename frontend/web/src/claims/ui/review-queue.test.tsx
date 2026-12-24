@@ -1,5 +1,5 @@
 import { expect, test } from "bun:test";
-import { fireEvent, screen, waitFor, within } from "@testing-library/react";
+import { cleanup, fireEvent, screen, waitFor, within } from "@testing-library/react";
 
 import { claimId, type ClaimsApi, createFakeClaimsApi, type FakeClaim } from "@/claims";
 
@@ -119,6 +119,43 @@ test("typing and other shortcuts don't leave the Claim", async () => {
 
   await Bun.sleep(20);
   expect(router.state.location.search).toEqual({ open: claimId("claim-4") });
+});
+
+// Whoever speaks to the computer, or hits a key by accident, sets off single letters
+// without wanting to (WCAG 2.1.4). Escape is no letter, so it goes on working.
+test("j and k can be turned off, and this browser remembers it", async () => {
+  render("/?open=claim-4");
+  await screen.findByText("1 of 3 awaiting review");
+
+  click("Turn off keys j and k");
+  press("j");
+  press("k");
+  await Bun.sleep(20);
+  await seeClaim(4);
+  expect(screen.getByRole("button", { name: "Next Claim" })).toBeDefined();
+  press("Escape");
+  await seeList();
+
+  cleanup();
+  const router = render("/?open=claim-4");
+  await screen.findByText("1 of 3 awaiting review");
+  press("j");
+  await Bun.sleep(20);
+  expect(router.state.location.search).toEqual({ open: claimId("claim-4") });
+
+  click("Turn on keys j and k");
+  press("j");
+  await seeClaim(2);
+});
+
+test("a stored setting that nobody wrote leaves the keys on", async () => {
+  localStorage.setItem("claims:review-keys", "{broken");
+  render("/?open=claim-4");
+  await screen.findByText("1 of 3 awaiting review");
+
+  press("j");
+
+  await seeClaim(2);
 });
 
 test("the keys do nothing behind a dialog", async () => {

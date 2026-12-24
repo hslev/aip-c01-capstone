@@ -4,6 +4,7 @@ import { Button } from "@/shared/ui/button";
 
 import { type ClaimId, type ClaimSummary, useClaims } from "../hooks/use-claims";
 import { useLiveUpdates } from "../hooks/use-live-updates";
+import { useReviewKeysSetting } from "../hooks/use-review-keys-setting";
 import { type ReviewQueue, reviewQueue, useReviewKeys } from "../hooks/use-review-queue";
 import { ClaimPage } from "./claim-page";
 import { ClaimsTable } from "./claims-table";
@@ -102,7 +103,12 @@ export function ClaimsPage({ openClaim, onOpenClaim, onShowList }: ClaimsPagePro
       onOpenClaim(id);
     }
   };
-  useReviewKeys(queue, { onOpen: open, onLeave: openClaim === undefined ? null : onShowList });
+  const keys = useReviewKeysSetting();
+  useReviewKeys(queue, {
+    areOn: keys.areOn,
+    onOpen: open,
+    onLeave: openClaim === undefined ? null : onShowList,
+  });
 
   return (
     <>
@@ -118,7 +124,7 @@ export function ClaimsPage({ openClaim, onOpenClaim, onShowList }: ClaimsPagePro
           // The key drops everything of the Claim that was open before.
           key={openClaim}
           id={openClaim}
-          pager={<ReviewPager queue={queue} onOpen={open} />}
+          pager={<ReviewPager queue={queue} keys={keys} onOpen={open} />}
           onReviewed={moveOn}
         />
       )}
