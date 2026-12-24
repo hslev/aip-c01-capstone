@@ -1,0 +1,46 @@
+{
+  "Entities": [
+    {
+      "Score": 0.9998,
+      "Type": "NAME",
+      "BeginOffset": 92,
+      "EndOffset": 107
+    },
+    {
+      "Score": 0.9994,
+      "Type": "ADDRESS",
+      "BeginOffset": 127,
+      "EndOffset": 165
+    },
+    {
+      "Score": 0.9999,
+      "Type": "PHONE",
+      "BeginOffset": 174,
+      "EndOffset": 188
+    },
+    {
+      "Score": 0.9997,
+      "Type": "EMAIL",
+      "BeginOffset": 197,
+      "EndOffset": 224
+    },
+    {
+      "Score": 0.9996,
+      "Type": "DATE_TIME",
+      "BeginOffset": 240,
+      "EndOffset": 250
+    },
+    {
+      "Score": 0.9995,
+      "Type": "NAME",
+      "BeginOffset": 582,
+      "EndOffset": 597
+    },
+    {
+      "Score": 0.9993,
+      "Type": "DATE_TIME",
+      "BeginOffset": 657,
+      "EndOffset": 667
+    }
+  ]
+}

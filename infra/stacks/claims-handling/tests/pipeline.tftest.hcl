@@ -176,13 +176,14 @@ run "each_step_has_its_own_function_and_role" {
       receive_upload    = "claims_handling_pipeline.receive_upload.handler"
       start_extraction  = "claims_handling_pipeline.start_extraction.handler"
       check_extraction  = "claims_handling_pipeline.check_extraction.handler"
+      redact_document   = "claims_handling_pipeline.redact_document.handler"
       record_extraction = "claims_handling_pipeline.record_extraction.handler"
     }
     error_message = "Every step must run its own handler."
   }
 
   assert {
-    condition     = length(distinct([for step in module.step : step.role_name])) == 4
+    condition     = length(distinct([for step in module.step : step.role_name])) == 5
     error_message = "Every step must have a role of its own."
   }
 
@@ -212,6 +213,30 @@ run "each_step_has_its_own_function_and_role" {
       "events:PutEvents" = "arn:aws:events:us-east-1:123456789012:event-bus/default"
     }
     error_message = "Besides the database, receiving may announce a state and nothing else."
+  }
+
+  assert {
+    condition = { for s in data.aws_iam_policy_document.redact_document.statement : one(s.actions) => one(s.resources) } == {
+      "s3:GetObject"                 = "arn:aws:s3:::intake/extraction/*"
+      "s3:PutObject"                 = "arn:aws:s3:::intake/redacted/*"
+      "comprehend:DetectPiiEntities" = "*"
+    }
+    error_message = "Redacting may read the extraction output, write redacted copies and call Comprehend, and no database."
+  }
+
+  assert {
+    condition = alltrue(flatten([
+      for document in [
+        data.aws_iam_policy_document.database_access,
+        data.aws_iam_policy_document.start_extraction,
+        data.aws_iam_policy_document.check_extraction,
+        data.aws_iam_policy_document.record_extraction,
+        data.aws_iam_policy_document.state_machine,
+        data.aws_iam_policy_document.api,
+        data.aws_iam_policy_document.sweeper,
+      ] : [for s in document.statement : [for action in s.actions : !startswith(action, "comprehend:")]]
+    ]))
+    error_message = "Only the redaction step may call Comprehend."
   }
 
   # The roles name it by hand.
@@ -264,6 +289,24 @@ run "every_failed_extraction_reaches_review" {
       endswith(jsondecode(aws_sfn_state_machine.proof_of_loss.definition).States[name].Resource, ".waitForTaskToken")
     ])
     error_message = "Both ways into Awaiting Review must wait for the Review."
+  }
+}
+
+run "a_failed_redaction_costs_the_claim_nothing" {
+  command = plan
+
+  assert {
+    condition = jsondecode(aws_sfn_state_machine.proof_of_loss.definition).States.RedactDocument.Catch == [{
+      ErrorEquals = ["States.ALL"]
+      Output      = { results_key = "{% $states.input.results_key %}", redaction = null }
+      Next        = "RecordExtraction"
+    }]
+    error_message = "Whatever goes wrong while a document is redacted, its fields must be recorded, and that there is no copy."
+  }
+
+  assert {
+    condition     = jsondecode(aws_sfn_state_machine.proof_of_loss.definition).States.IsExtracted.Choices[0].Next == "RedactDocument"
+    error_message = "Every document that was read must be redacted."
   }
 }
 

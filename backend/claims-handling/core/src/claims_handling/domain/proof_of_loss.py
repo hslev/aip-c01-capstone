@@ -13,6 +13,7 @@ if TYPE_CHECKING:
     from datetime import datetime
 
     from claims_handling.domain.extracted_field import ExtractedField
+    from claims_handling.domain.redaction import Redaction
 
 _UUID = r"[0-9a-f]{8}(?:-[0-9a-f]{4}){3}-[0-9a-f]{12}"
 _KEY = re.compile(rf"claims/({_UUID})/proof-of-loss/({_UUID})\.pdf")
@@ -84,6 +85,11 @@ class Upload:
         """The one object key its grant accepts."""
         return f"claims/{self.claim_id}/proof-of-loss/{self.id}.pdf"
 
+    @property
+    def redacted_key(self) -> str:
+        """The object key of its Redacted Copy."""
+        return f"redacted/{self.claim_id}/{self.id}.txt"
+
     @classmethod
     def from_key(cls, key: str) -> Upload:
         """Read back which upload an object is.
@@ -123,6 +129,8 @@ class Extraction:
 
     upload: Upload
     fields: tuple[ExtractedField, ...]
+    # None when redacting failed, which keeps nobody from the fields.
+    redaction: Redaction | None
     extracted_at: datetime
 
 

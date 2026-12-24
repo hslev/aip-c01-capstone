@@ -96,9 +96,12 @@ locals {
         },
         {
           width = 8
-          type  = "text"
+          type  = "metric"
           properties = {
-            markdown = "Failed redactions: filled in by the redaction slice."
+            # No alarm: the Claim's Review goes on, and its page has a note.
+            title   = "Documents without a redacted copy"
+            stat    = "Sum"
+            metrics = [[local.metric_namespace, "RedactionsFailed", "service", local.pipeline_service]]
           }
         },
       ]

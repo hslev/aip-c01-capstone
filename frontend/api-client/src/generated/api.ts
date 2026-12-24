@@ -132,6 +132,7 @@ export const ClaimDetail = zod
     opened_at: zod.iso.datetime({ offset: true }),
     opened_by: zod.enum(["form", "upload"]),
     policyholder_name: zod.union([zod.string(), zod.null()]),
+    redaction_failed: zod.boolean(),
     required_fields: zod.array(FieldKey),
     reviewed: zod.array(ReviewedField),
     state: ClaimState,

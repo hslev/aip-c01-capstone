@@ -32,6 +32,8 @@ class Metric(StrEnum):
     NOTIFIER_SENDS_FAILED = "NotifierSendsFailed"
     # A run stopped waiting for a Review, because its document was replaced.
     SUPERSEDED_RUNS = "SupersededRuns"
+    # A Claim reached Awaiting Review with its fields but without a Redacted Copy.
+    REDACTIONS_FAILED = "RedactionsFailed"
 
 
 class IngestCounters:
@@ -60,3 +62,7 @@ class IngestCounters:
     def run_superseded(self) -> None:
         """Count it."""
         self._metrics.count(Metric.SUPERSEDED_RUNS)
+
+    def redaction_failed(self) -> None:
+        """Count it."""
+        self._metrics.count(Metric.REDACTIONS_FAILED)

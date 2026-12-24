@@ -7,7 +7,11 @@ import json
 import re
 from typing import TYPE_CHECKING
 
-from claims_handling.application import AbandonedExtraction, FinishedExtraction
+from claims_handling.application import (
+    AbandonedExtraction,
+    FinishedExtraction,
+    Redaction,
+)
 from claims_handling_pipeline.task import TaskHandler, upload_in
 
 if TYPE_CHECKING:
@@ -29,12 +33,23 @@ async def record_extraction(use_cases: UseCases, event: Payload) -> dict[str, ob
     else:
         waits = await use_cases.record_extraction(
             FinishedExtraction(
-                upload=upload, results_key=event["results_key"], task_token=task_token
+                upload=upload,
+                results_key=event["results_key"],
+                redaction=_redaction(event),
+                task_token=task_token,
             )
         )
     if waits:
         await use_cases.announce_state(upload.claim_id)
     return {}
+
+
+def _redaction(event: Payload) -> Redaction | None:
+    # Missing in a run that started before there was a redaction step.
+    redaction = event.get("redaction")
+    if redaction is None:
+        return None
+    return Redaction(key=redaction["key"], counts=redaction["counts"])
 
 
 def error_name(failure: Payload) -> str:

@@ -1,8 +1,6 @@
 """A step's answer and its failure, as the state machine and the log see them."""
 
-import io
 import json
-import logging
 import uuid
 from typing import TYPE_CHECKING
 
@@ -19,24 +17,12 @@ from claims_handling_pipeline.settings import Settings
 from claims_handling_pipeline.task import TaskHandler
 
 if TYPE_CHECKING:
+    import io
     from collections.abc import Callable, Iterator
 
     from claims_handling_pipeline.task import Payload
 
 EVENT = {"claim_id": str(uuid.uuid4()), "upload_id": str(uuid.uuid4())}
-
-
-@pytest.fixture
-def logs(monkeypatch: pytest.MonkeyPatch) -> io.StringIO:
-    """What the Lambda's own log handler writes; pytest adds others beside it."""
-    (ours,) = [
-        handler
-        for handler in logging.getLogger().handlers
-        if type(handler) is logging.StreamHandler
-    ]
-    written = io.StringIO()
-    monkeypatch.setattr(ours, "stream", written)
-    return written
 
 
 @pytest.fixture

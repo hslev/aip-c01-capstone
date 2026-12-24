@@ -1,24 +1,32 @@
-"""An Adjuster opens and reviews Claims on the deployed site's own origin (#109-#114).
+"""An Adjuster opens and reviews Claims on the deployed site's own origin (#109-#115).
 
 Run it with `mise run //backend/claims-handling/api:test:cloud`. Needs the applied
 foundation, claims-handling and web stacks, the evals user
 (`mise run //infra:users:evals-adjuster`), and credentials that may read SSM
-parameters, call cognito-idp:AdminInitiateAuth on the pool, and list and describe Step
-Functions runs. Each run leaves four Claims, assigned to the evals user, and pays
-Bedrock Data Automation for one page.
+parameters, call cognito-idp:AdminInitiateAuth on the pool, list and describe Step
+Functions runs, and read redacted/ in the intake bucket. Each run leaves four Claims,
+assigned to the evals user, and pays Bedrock Data Automation and Comprehend for one
+page.
 """
 
 import json
+import re
 import time
 import uuid
 from http import HTTPMethod, HTTPStatus
 from pathlib import Path
+from typing import Any
 
 import boto3
 import pytest
 import urllib3
 
-from .deployed_site import ENVIRONMENT, base_url, sign_in_as_evals_adjuster
+from .deployed_site import (
+    ENVIRONMENT,
+    base_url,
+    intake_bucket,
+    sign_in_as_evals_adjuster,
+)
 from .http_journey import (
     Answer,
     HttpClient,
@@ -92,10 +100,23 @@ def _run_ends(claim_id: str, *, about: str = "") -> str:
     return status
 
 
+def _redacted_copy(claim: dict[str, Any]) -> str:
+    key = f"redacted/{claim['claim_id']}/{claim['upload_id']}.txt"
+    s3 = boto3.session.Session().client("s3")
+    copy = s3.get_object(Bucket=intake_bucket(), Key=key)["Body"].read().decode()
+    # A value broken across two lines is still readable.
+    return " ".join(copy.split())
+
+
+def _holds(text: str, value: str) -> bool:
+    # A whole word: the state's two letters are also in "FLOOD".
+    return re.search(rf"(?<!\w){re.escape(value)}(?!\w)", text) is not None
+
+
 def test_an_uploaded_proof_of_loss_is_read_as_its_source_record_says_and_reviewed(
     client: HttpClient,
 ) -> None:
-    """The only test in which the real Bedrock Data Automation reads the blueprint."""
+    """The only test with the real Bedrock Data Automation and the real Comprehend."""
     source = json.loads((_GOLDEN / "source-record.json").read_bytes())["fields"]
     pdf = (_GOLDEN / "document.pdf").read_bytes()
     assert pdf.startswith(b"%PDF"), (
@@ -112,6 +133,17 @@ def test_an_uploaded_proof_of_loss_is_read_as_its_source_record_says_and_reviewe
     assert read == truth
     shown = urllib3.request("GET", claim.json["document"]["url"])
     assert shown.data == pdf
+    assert claim.json["redaction_failed"] is False
+    redacted = _redacted_copy(claim.json)
+    labelled = {name: known for name, known in source.items() if known["pii"]}
+    left = [
+        name
+        for name, known in labelled.items()
+        if _holds(redacted, known["printed"]) or _holds(redacted, known["value"])
+    ]
+    # Names of fields only: a failure is printed in CI's log.
+    assert (len(labelled), left) == (8, [])
+    assert _holds(redacted, source["date_of_loss"]["printed"])
 
     submitted = submit_review(client, claim_id, {"phone": "(239) 555-0199"})
 

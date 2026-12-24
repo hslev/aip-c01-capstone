@@ -293,6 +293,44 @@ class ClaimsContract(ABC):
         assert after.extraction_error == "NotAPdfError"
         assert await claims.field_values(claim.id) == ()
 
+    async def test_a_failed_redaction_shows_until_the_document_is_replaced(
+        self, claims: Claims
+    ) -> None:
+        """The fields are there all the same; only the note says what is missing."""
+        claim = await claims.open(new_claim_by_upload())
+        read = extraction(upload_of(claim), policyholder_name="Marisol Vance")
+        await claims.receive(receipt(read.upload))
+        waiting = await claims.get(claim.id)
+
+        await claims.record(replace(read, redaction=None), task_token=token("t1"))
+        await claims.record(read, task_token=token("t2"))
+
+        after = await claims.get(claim.id)
+        assert after.state is ClaimState.AWAITING_REVIEW
+        assert (waiting.has_redaction_failed, after.has_redaction_failed) == (
+            False,
+            True,
+        )
+        assert await claims.assigned_to(ADJUSTER, before=None, limit=9) == (after,)
+        assert len(await claims.field_values(claim.id)) == len(read.fields)
+        await claims.replace_upload(replacement(claim))
+        assert not (await claims.get(claim.id)).has_redaction_failed
+
+    async def test_a_document_that_was_never_read_has_no_failed_redaction(
+        self, claims: Claims
+    ) -> None:
+        """Nor has one with a Redacted Copy: one reason at a time."""
+        unread = upload_of(await claims.open(new_claim_by_upload()))
+        copied = upload_of(await claims.open(new_claim_by_upload()))
+        await claims.receive(receipt(unread))
+        await claims.receive(receipt(copied))
+
+        await claims.record(failed_extraction(unread), task_token=token("t1"))
+        await claims.record(extraction(copied), task_token=token("t2"))
+
+        for upload in (unread, copied):
+            assert not (await claims.get(upload.claim_id)).has_redaction_failed
+
     async def test_a_finished_review_is_what_the_claim_says_from_then_on(
         self, claims: Claims
     ) -> None:
@@ -702,3 +740,21 @@ class TestPostgresClaims(ClaimsContract):
             database=replace(claims_database, client=lossy),
             queries=load_queries(QUERIES),
         )
+
+    async def test_a_redacted_copy_is_a_key_and_counts(
+        self, claims: Claims, claims_database: DataApi
+    ) -> None:
+        """Nobody reads them yet, so the port has no way to ask."""
+        upload = upload_of(await claims.open(new_claim_by_upload()))
+        await claims.receive(receipt(upload))
+
+        await claims.record(extraction(upload), task_token=token("t"))
+
+        assert await claims_database.execute(
+            "SELECT redacted_key, pii_entity_counts FROM proof_of_loss_documents", {}
+        ) == [
+            {
+                "redacted_key": f"redacted/{upload.claim_id}/{upload.id}.txt",
+                "pii_entity_counts": {"NAME": 2, "ADDRESS": 1},
+            }
+        ]

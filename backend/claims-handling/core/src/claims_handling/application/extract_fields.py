@@ -29,6 +29,7 @@ if TYPE_CHECKING:
         PageCounter,
         ReviewSignals,
     )
+    from claims_handling.domain import Redaction
 
 
 @dataclass(frozen=True, slots=True, kw_only=True)
@@ -138,6 +139,8 @@ class FinishedExtraction:
 
     upload: Upload
     results_key: str
+    # None when redacting failed.
+    redaction: Redaction | None
     task_token: str = field(repr=False)
 
 
@@ -148,6 +151,7 @@ class RecordExtraction:
     claims: Claims
     extractor: Extractor
     signals: ReviewSignals
+    metrics: IngestMetrics
     clock: Clock
 
     async def __call__(self, cmd: FinishedExtraction) -> bool:
@@ -161,12 +165,15 @@ class RecordExtraction:
             Extraction(
                 upload=cmd.upload,
                 fields=read_fields(readings),
+                redaction=cmd.redaction,
                 extracted_at=self.clock.now(),
             ),
             task_token=cmd.task_token,
         )
         if not waits:
             await self.signals.reviewed(cmd.upload.claim_id, task_token=cmd.task_token)
+        elif cmd.redaction is None:
+            self.metrics.redaction_failed()
         return waits
 
 

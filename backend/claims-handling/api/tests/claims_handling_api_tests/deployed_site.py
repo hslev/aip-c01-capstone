@@ -2,6 +2,7 @@
 
 import os
 from typing import TYPE_CHECKING
+from urllib.parse import urlsplit
 
 import boto3
 
@@ -30,6 +31,13 @@ def live_url() -> str:
     ssm = boto3.session.Session().client("ssm")
     site = _parameter(ssm, "web/site-url")
     return f"{site.replace('https://', 'wss://', 1)}/ws"
+
+
+def intake_bucket() -> str:
+    """Where uploads and Redacted Copies are; it's the first part of its host."""
+    ssm = boto3.session.Session().client("ssm")
+    host = urlsplit(_parameter(ssm, "claims-handling/upload-origin")).hostname or ""
+    return host.partition(".")[0]
 
 
 def sign_in(username: str, *, stored_in: str) -> HttpClient:

@@ -36,7 +36,7 @@ from claims_handling.domain import (
     UploadId,
 )
 
-from .builders import FixedClock, open_by_upload, token, upload_of
+from .builders import FixedClock, open_by_upload, redaction, token, upload_of
 
 if TYPE_CHECKING:
     from collections.abc import Mapping
@@ -197,13 +197,20 @@ async def test_every_field_is_stored_as_the_claim_moves_on(
     }
     signals = InMemoryReviewSignals()
     record = RecordExtraction(
-        claims=claims, extractor=Jobs(said), signals=signals, clock=FixedClock()
+        claims=claims,
+        extractor=Jobs(said),
+        signals=signals,
+        metrics=InMemoryMetrics(),
+        clock=FixedClock(),
     )
 
     for run in ("t1", "t2"):
         await record(
             FinishedExtraction(
-                upload=upload, results_key="extraction/x", task_token=token(run)
+                upload=upload,
+                results_key="extraction/x",
+                redaction=redaction(upload),
+                task_token=token(run),
             )
         )
 
@@ -225,10 +232,13 @@ async def test_an_extraction_nobody_waits_for_ends_its_own_run(
     signals, metrics, clock = InMemoryReviewSignals(), InMemoryMetrics(), FixedClock()
 
     await RecordExtraction(
-        claims=claims, extractor=Jobs(), signals=signals, clock=clock
+        claims=claims, extractor=Jobs(), signals=signals, metrics=metrics, clock=clock
     )(
         FinishedExtraction(
-            upload=upload, results_key="extraction/x", task_token=token("t1")
+            upload=upload,
+            results_key="extraction/x",
+            redaction=None,
+            task_token=token("t1"),
         )
     )
     await RecordFailedExtraction(
@@ -236,7 +246,7 @@ async def test_an_extraction_nobody_waits_for_ends_its_own_run(
     )(AbandonedExtraction(upload=upload, error="NotAPdfError", task_token=token("t2")))
 
     assert signals.sent == [(claim.id, token("t1")), (claim.id, token("t2"))]
-    assert metrics.failed_extractions == 0
+    assert (metrics.failed_extractions, metrics.failed_redactions) == (0, 0)
 
 
 async def test_a_failed_extraction_leads_to_review_and_is_counted(
@@ -265,3 +275,35 @@ async def test_a_failed_extraction_leads_to_review_and_is_counted(
         "TooManyPagesError",
     )
     assert metrics.failed_extractions == 1
+
+
+@pytest.mark.parametrize("has_copy", [True, False])
+async def test_the_fields_reach_review_without_a_redacted_copy_too(
+    claims: InMemoryClaims, claim: Claim, *, has_copy: bool
+) -> None:
+    """The Adjuster learns of it, and so do the operators."""
+    upload = upload_of(claim)
+    await ReceiveUpload(claims=claims, clock=FixedClock())(_arrived(upload.key))
+    metrics = InMemoryMetrics()
+    said = {FieldKey.PHONE: Reading(raw="2395550142", confidence=Decimal("0.9"))}
+
+    await RecordExtraction(
+        claims=claims,
+        extractor=Jobs(said),
+        signals=InMemoryReviewSignals(),
+        metrics=metrics,
+        clock=FixedClock(),
+    )(
+        FinishedExtraction(
+            upload=upload,
+            results_key="extraction/x",
+            redaction=redaction(upload) if has_copy else None,
+            task_token=token("t"),
+        )
+    )
+
+    after = await claims.get(claim.id)
+    assert after.state is ClaimState.AWAITING_REVIEW
+    assert len(await claims.field_values(claim.id)) == len(FieldKey)
+    assert after.has_redaction_failed is not has_copy
+    assert metrics.failed_redactions == (0 if has_copy else 1)

@@ -343,6 +343,10 @@ def _to_params(outcome: Extraction | FailedExtraction) -> dict[str, SqlValue]:
         return {
             "fields": Json(value=[]),
             "extraction_failure": outcome.error,
+            # Nothing was read, so there was nothing to redact.
+            "redacted_key": None,
+            "pii_entity_counts": None,
+            "has_redaction_failed": False,
             "policy_number": None,
             "date_of_loss": None,
             "at": outcome.failed_at,
@@ -359,9 +363,15 @@ def _to_params(outcome: Extraction | FailedExtraction) -> dict[str, SqlValue]:
         }
         for field in outcome.fields
     ]
+    redaction = outcome.redaction
     return {
         "fields": Json(value=rows),
         "extraction_failure": None,
+        "redacted_key": None if redaction is None else redaction.key,
+        "pii_entity_counts": None
+        if redaction is None
+        else Json(value=dict(redaction.counts)),
+        "has_redaction_failed": redaction is None,
         "policy_number": found.get(FieldKey.POLICY_NUMBER),
         "date_of_loss": None if day is None else date.fromisoformat(day),
         "at": outcome.extracted_at,
@@ -392,6 +402,8 @@ def _to_claim(row: Row) -> Claim:
         if row["current_proof_of_loss_id"] is None
         else UploadId(row["current_proof_of_loss_id"]),
         extraction_error=row["extraction_failure"],
+        # NULL while the Claim has no document at all.
+        has_redaction_failed=bool(row["redaction_failed"]),
     )
 
 

@@ -87,6 +87,7 @@ const NOTHING_KNOWN = {
   ],
   warnings: [],
   extractionFailure: null,
+  hasRedactionFailed: false,
   hasDocument: false,
   likelyDuplicate: null,
 } as const satisfies Partial<ClaimDetail>;

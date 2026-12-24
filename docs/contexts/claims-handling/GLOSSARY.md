@@ -50,6 +50,10 @@ _Avoid_: Claim form, POL, FNOL
 One value read from a **Proof of Loss**, with how confident the reading is and where on the page it was found.
 _Avoid_: Extraction, data point, result
 
+**Redacted Copy**:
+The text of a **Proof of Loss** with every personal detail of the **Claimant** masked; dates stay. A **Claim** goes to **Review** without one when making it fails.
+_Avoid_: Anonymised document, sanitised text
+
 **Review**:
 The assigned **Adjuster's** check of every **Extracted Field** on a **Claim**, accepting or correcting each, submitted once. Every **Claim** has one, whatever the confidence; a failed extraction reaches **Review** with its fields blank.
 _Avoid_: Verification, approval, QA

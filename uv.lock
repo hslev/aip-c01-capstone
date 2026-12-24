@@ -47,7 +47,7 @@ dev = [
     { name = "testcontainers-floci", specifier = "==0.4.0" },
     { name = "tf-policy-validator", git = "https://github.com/awslabs/terraform-iam-policy-validator?rev=0872b5d4a9d1ecb8bc2207e64ff4dd2409a78352" },
     { name = "ty", specifier = "==1.4.0" },
-    { name = "types-boto3", extras = ["apigatewaymanagementapi", "athena", "bedrock-data-automation-runtime", "cognito-idp", "dynamodb", "events", "glue", "iam", "lambda", "rds", "rds-data", "s3", "sqs", "ssm", "stepfunctions", "sts"], specifier = "==1.44.23" },
+    { name = "types-boto3", extras = ["apigatewaymanagementapi", "athena", "bedrock-data-automation-runtime", "cognito-idp", "comprehend", "dynamodb", "events", "glue", "iam", "lambda", "rds", "rds-data", "s3", "sqs", "ssm", "stepfunctions", "sts"], specifier = "==1.44.23" },
     { name = "websockets", specifier = "==17.4" },
 ]
 
@@ -2382,6 +2382,9 @@ bedrock-data-automation-runtime = [
 cognito-idp = [
     { name = "types-boto3-cognito-idp" },
 ]
+comprehend = [
+    { name = "types-boto3-comprehend" },
+]
 dynamodb = [
     { name = "types-boto3-dynamodb" },
 ]
@@ -2453,6 +2456,15 @@ source = { registry = "https://pypi.org/simple" }
 sdist = { url = "https://files.pythonhosted.org/packages/7f/cd/93fa50f3bc7a5d598822734ec569fa01037a3d9ab697604840ec790b540a/types_boto3_cognito_idp-1.44.7.tar.gz", hash = "sha256:959e2f09da83a54c82e85f6f4d0ceaf93e2b4b4558c662f1817298b6a0370932", size = 62696, upload-time = "2026-11-20T00:01:28.446Z" }
 wheels = [
     { url = "https://files.pythonhosted.org/packages/ec/bc/ba99473a44444dc7b0b81311992a6210d9895e2f7ad16b4059a8f0a7f0f7/types_boto3_cognito_idp-1.44.7-py3-none-any.whl", hash = "sha256:1e06fcf9a379d9056d1fc1ced89314cdbfe1c6269fec022bf5ee02f56c969711", size = 69413, upload-time = "2026-11-20T00:01:26.516Z" },
+]
+
+[[package]]
+name = "types-boto3-comprehend"
+version = "1.44.1"
+source = { registry = "https://pypi.org/simple" }
+sdist = { url = "https://files.pythonhosted.org/packages/16/bf/88c557aa12ac243b867742d0a05a09dd3b8d1e26b4709342cf0a47d3297f/types_boto3_comprehend-1.44.1.tar.gz", hash = "sha256:77f9cfe3844f8d1eb08279fa1b217f505b1dc3197011bedeae95d7db72551216", size = 43670, upload-time = "2026-11-11T23:41:46.171Z" }
+wheels = [
+    { url = "https://files.pythonhosted.org/packages/ab/f0/01c83988b2b8d56d70427098c7b01127646eccdd8e1bca6cc8b9a1c98ff8/types_boto3_comprehend-1.44.1-py3-none-any.whl", hash = "sha256:af9095000dccfadb786f029ede4ffeccee25fd0bc5c0d2356ca435929abd07a3", size = 49013, upload-time = "2026-11-11T23:41:44.323Z" },
 ]
 
 [[package]]
