@@ -127,6 +127,9 @@ module "cost_guard" {
 
   # Botocore times out at 3 s connect / 10 s read with 3 attempts (#55).
   settings = { timeout = 60 }
+
+  # The kill switch must start whatever happens to a layer.
+  tracing = false
 }
 
 resource "aws_sns_topic_subscription" "cost_guard" {

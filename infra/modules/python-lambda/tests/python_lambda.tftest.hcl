@@ -42,8 +42,8 @@ run "function_runs_the_given_zip_on_python_3_14_arm64" {
   }
 
   assert {
-    condition     = one(aws_lambda_function.this.environment).variables == tomap({ EXAMPLE_SETTING = "value" })
-    error_message = "The function must receive exactly the given environment variables."
+    condition     = one(aws_lambda_function.this.environment).variables["EXAMPLE_SETTING"] == "value"
+    error_message = "The function must receive the given environment variables."
   }
 }
 
@@ -104,5 +104,62 @@ run "log_retention_stays_30_days_whatever_the_caller_asks" {
   assert {
     condition     = aws_cloudwatch_log_group.this.retention_in_days == 30
     error_message = "Callers must not be able to change the 30-day log retention."
+  }
+}
+
+run "every_function_is_traced_and_writes_nothing_but_traces" {
+  command = plan
+
+  assert {
+    condition = (
+      one(aws_lambda_function.this.tracing_config).mode == "Active"
+      && aws_lambda_function.this.layers == tolist(["arn:aws:lambda:us-east-1:615299751070:layer:AWSOpenTelemetryDistroPython:35"])
+      && one(aws_lambda_function.this.environment).variables["AWS_LAMBDA_EXEC_WRAPPER"] == "/opt/otel-instrument"
+      && one(aws_lambda_function.this.environment).variables["OTEL_AWS_APPLICATION_SIGNALS_ENABLED"] == "false"
+    )
+    error_message = "Tracing must be on without asking, through AWS's layer and without Application Signals."
+  }
+
+  assert {
+    condition = (
+      aws_iam_role_policy.tracing.role == aws_iam_role.this.name
+      && one(data.aws_iam_policy_document.tracing.statement).actions == toset(["xray:PutTelemetryRecords", "xray:PutTraceSegments"])
+    )
+    error_message = "The layer may write traces and nothing else."
+  }
+}
+
+# The Lambda instrumentation writes the real path and query string into http.target.
+run "no_caller_can_put_real_paths_back_into_traces" {
+  command = plan
+
+  variables {
+    environment_variables = { AWS_REDACT_SPAN_ATTRIBUTES = "" }
+  }
+
+  assert {
+    condition = length(setsubtract(
+      ["http.target", "http.url", "http.user_agent", "url.*", "exception.message", "exception.stacktrace"],
+      split(",", one(aws_lambda_function.this.environment).variables["AWS_REDACT_SPAN_ATTRIBUTES"]),
+    )) == 0
+    error_message = "Paths, query strings and exception texts must be emptied in every span."
+  }
+}
+
+run "a_function_can_opt_out" {
+  command = plan
+
+  variables {
+    tracing = false
+  }
+
+  assert {
+    condition = (
+      length(coalesce(aws_lambda_function.this.layers, [])) == 0
+      && one(aws_lambda_function.this.tracing_config).mode == "PassThrough"
+      && one(aws_lambda_function.this.environment).variables == tomap({ EXAMPLE_SETTING = "value" })
+      && aws_iam_role_policy.tracing == null
+    )
+    error_message = "Without tracing the function must get no layer, no wrapper and no X-Ray rights."
   }
 }

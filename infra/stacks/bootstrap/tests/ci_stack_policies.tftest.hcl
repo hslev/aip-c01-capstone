@@ -63,7 +63,7 @@ run "ci_never_reads_business_data_or_a_password" {
       for doc in values(data.aws_iam_policy_document.ci_stack) : [
         for s in doc.statement : [
           for r in s.resources :
-          contains(["foundation", "claims-handling", "web"], split("/", trimprefix(r, "arn:aws:ssm:us-east-1:123456789012:parameter/aip-c01-capstone/dev/"))[0])
+          contains(["bootstrap", "foundation", "claims-handling", "web"], split("/", trimprefix(r, "arn:aws:ssm:us-east-1:123456789012:parameter/aip-c01-capstone/dev/"))[0])
         ] if contains(s.actions, "ssm:GetParameter") || contains(s.actions, "ssm:PutParameter")
       ]
     ]))
@@ -245,5 +245,20 @@ run "the_test_runner_can_sign_in_to_this_projects_pool" {
       ])
     ])
     error_message = "The test-runner must be able to sign a test user in, in this environment's pool only."
+  }
+}
+
+run "ci_can_give_a_function_the_tracing_layer_and_manage_alarms" {
+  command = plan
+
+  assert {
+    condition = {
+      for sid, s in { for s in data.aws_iam_policy_document.ci_stack["manage-observability"].statement : s.sid => s } : sid => s.resources
+      } == {
+      AlarmsManage     = toset(["arn:aws:cloudwatch:us-east-1:123456789012:alarm:aip-c01-capstone-dev-*"])
+      DashboardsManage = toset(["arn:aws:cloudwatch::123456789012:dashboard/aip-c01-capstone-dev-*"])
+      TracingLayerUse  = toset(["arn:aws:lambda:us-east-1:615299751070:layer:AWSOpenTelemetryDistroPython:*"])
+    }
+    error_message = "Apply needs the project's alarms and dashboards, and AWS's layer."
   }
 }

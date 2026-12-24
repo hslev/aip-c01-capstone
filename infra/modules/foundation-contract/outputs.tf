@@ -1,4 +1,4 @@
-# insecure_value: these are public identifiers. `value` is always marked
+# insecure_value: these are identifiers, not secrets. `value` is always marked
 # sensitive, which would hide every resource that uses one from the plan.
 
 output "user_pool_id" {
@@ -24,4 +24,9 @@ output "auth_domain" {
 output "issuer" {
   description = "Issuer (`iss`) of the pool's tokens."
   value       = data.aws_ssm_parameter.contract["issuer"].insecure_value
+}
+
+output "ops_alarm_topic_arn" {
+  description = "Topic a stack's alarms notify; it emails the operator."
+  value       = data.aws_ssm_parameter.contract["ops-alarm-topic-arn"].insecure_value
 }

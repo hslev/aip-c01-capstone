@@ -13,6 +13,12 @@ mock_provider "aws" {
   }
 }
 
+# What the bootstrap stack would publish.
+override_module {
+  target  = module.bootstrap
+  outputs = { ops_alarm_topic_arn = "arn:aws:sns:us-east-1:123456789012:aip-c01-capstone-dev-ops-alarm" }
+}
+
 # Inputs: tests/terraform.tfvars (shared by every test file).
 
 run "only_an_admin_creates_users" {
@@ -176,11 +182,12 @@ run "the_contract_is_published" {
 
   assert {
     condition = { for key, parameter in aws_ssm_parameter.contract : parameter.name => parameter.insecure_value } == {
-      "/aip-c01-capstone/dev/foundation/user-pool-id"      = aws_cognito_user_pool.staff.id
-      "/aip-c01-capstone/dev/foundation/web-client-id"     = aws_cognito_user_pool_client.web.id
-      "/aip-c01-capstone/dev/foundation/machine-client-id" = aws_cognito_user_pool_client.machine.id
-      "/aip-c01-capstone/dev/foundation/auth-domain"       = "aip-c01-capstone-dev.auth.us-east-1.amazoncognito.com"
-      "/aip-c01-capstone/dev/foundation/issuer"            = "https://cognito-idp.us-east-1.amazonaws.com/us-east-1_mockpool"
+      "/aip-c01-capstone/dev/foundation/user-pool-id"        = aws_cognito_user_pool.staff.id
+      "/aip-c01-capstone/dev/foundation/web-client-id"       = aws_cognito_user_pool_client.web.id
+      "/aip-c01-capstone/dev/foundation/machine-client-id"   = aws_cognito_user_pool_client.machine.id
+      "/aip-c01-capstone/dev/foundation/auth-domain"         = "aip-c01-capstone-dev.auth.us-east-1.amazoncognito.com"
+      "/aip-c01-capstone/dev/foundation/issuer"              = "https://cognito-idp.us-east-1.amazonaws.com/us-east-1_mockpool"
+      "/aip-c01-capstone/dev/foundation/ops-alarm-topic-arn" = "arn:aws:sns:us-east-1:123456789012:aip-c01-capstone-dev-ops-alarm"
     }
     error_message = "Every value foundation-contract reads must be published under /<project>/<env>/foundation/."
   }

@@ -44,9 +44,9 @@ resource "aws_budgets_budget" "monthly" {
 
 # Customer managed: AWS Budgets can't publish to a topic encrypted with the
 # AWS managed aws/sns key (its key policy can't grant budgets.amazonaws.com),
-# and trivy fails unencrypted topics. ~$1/month.
+# and trivy fails unencrypted topics. ~$1/month. The ops-alarm topic uses it too.
 resource "aws_kms_key" "alerts" {
-  description             = "Encrypts the ${local.name_prefix} budget alarm topic"
+  description             = "Encrypts the ${local.name_prefix} alarm topics"
   enable_key_rotation     = true
   deletion_window_in_days = 30
   policy                  = data.aws_iam_policy_document.alerts_key.json
@@ -81,6 +81,25 @@ data "aws_iam_policy_document" "alerts_key" {
     principals {
       type        = "Service"
       identifiers = ["budgets.amazonaws.com"]
+    }
+
+    condition {
+      test     = "StringEquals"
+      variable = "aws:SourceAccount"
+      values   = [var.aws_account_id]
+    }
+  }
+
+  # Only to encrypt for ops-alarm: the policy of budget-alarm lets no alarm publish.
+  statement {
+    sid       = "AlarmsPublish"
+    effect    = "Allow"
+    actions   = ["kms:Decrypt", "kms:GenerateDataKey*"]
+    resources = ["*"]
+
+    principals {
+      type        = "Service"
+      identifiers = ["cloudwatch.amazonaws.com"]
     }
 
     condition {
