@@ -26,6 +26,12 @@ def lambda_env(
         "CLAIMS_HANDLING_DATABASE_SECRET_ARN", aurora_database.secret_arn
     )
     monkeypatch.setenv("CLAIMS_HANDLING_DATABASE_NAME", aurora_database.name)
+    for unused in (
+        "INTAKE_BUCKET",
+        "DATA_AUTOMATION_PROJECT_ARN",
+        "DATA_AUTOMATION_PROFILE_ARN",
+    ):
+        monkeypatch.setenv(f"CLAIMS_HANDLING_{unused}", "unused")
     return aurora_database
 
 

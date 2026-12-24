@@ -1,4 +1,4 @@
-"""Uploads in the intake bucket: S3 itself holds the browser to the grant."""
+"""The intake bucket: who may upload to it, and what was uploaded."""
 
 import asyncio
 from datetime import timedelta
@@ -6,8 +6,15 @@ from typing import TYPE_CHECKING
 
 import boto3
 from botocore.config import Config
+from botocore.exceptions import BotoCoreError, ClientError
 
-from claims_handling.application import UploadGrant
+from claims_handling.adapters.aws_errors import is_transient
+from claims_handling.application import (
+    DocumentNotFoundError,
+    DocumentsFailedError,
+    DocumentsUnavailableError,
+    UploadGrant,
+)
 
 if TYPE_CHECKING:
     from datetime import datetime
@@ -19,6 +26,7 @@ if TYPE_CHECKING:
 _PDF = "application/pdf"
 _LARGEST_BYTES = 10 * 1024 * 1024
 _GOOD_FOR = timedelta(minutes=15)
+_GONE = frozenset({"NoSuchKey", "NoSuchVersion"})
 
 
 def connect_to_s3(*, region: str) -> S3Client:
@@ -71,3 +79,31 @@ class S3UploadGrants:
             fields=signed["fields"],
             expires_at=now + _GOOD_FOR,
         )
+
+
+class S3Documents:
+    """Implements ``Documents``."""
+
+    def __init__(self, *, client: S3Client, bucket: str) -> None:
+        """Take the client and the intake bucket."""
+        self._client = client
+        self._bucket = bucket
+
+    async def read(self, upload: Upload, *, version_id: str) -> bytes:
+        """Read it whole: no grant allows more than 10 MB."""
+        try:
+            return await asyncio.to_thread(self._read, upload.key, version_id)
+        except ClientError as error:
+            if error.response["Error"].get("Code") in _GONE:
+                raise DocumentNotFoundError(upload_id=upload.id) from error
+            if is_transient(error):
+                raise DocumentsUnavailableError(dependency="s3") from error
+            raise DocumentsFailedError(dependency="s3") from error
+        except BotoCoreError as error:
+            raise DocumentsUnavailableError(dependency="s3") from error
+
+    def _read(self, key: str, version_id: str) -> bytes:
+        response = self._client.get_object(
+            Bucket=self._bucket, Key=key, VersionId=version_id
+        )
+        return response["Body"].read()

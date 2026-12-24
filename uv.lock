@@ -357,6 +357,7 @@ dependencies = [
     { name = "capstone-platform" },
     { name = "claims-handling" },
     { name = "pydantic-settings" },
+    { name = "pypdf" },
 ]
 
 [package.metadata]
@@ -364,6 +365,7 @@ requires-dist = [
     { name = "capstone-platform", editable = "backend/shared/platform" },
     { name = "claims-handling", editable = "backend/claims-handling/core" },
     { name = "pydantic-settings", specifier = ">=2.16.4" },
+    { name = "pypdf", specifier = "==7.4.0" },
 ]
 
 [[package]]

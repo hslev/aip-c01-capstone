@@ -1,0 +1,785 @@
+{
+  "matched_blueprint": {
+    "arn": "arn:aws:bedrock:us-east-1:000000000000:blueprint/documented",
+    "name": "proof-of-loss",
+    "confidence": 1.0
+  },
+  "document_class": {
+    "type": "NFIP Proof of Loss"
+  },
+  "split_document": {
+    "page_indices": [
+      0
+    ]
+  },
+  "inference_result": {
+    "policy_number": "FL90417263",
+    "policyholder_name": "Marisol Vance",
+    "property_street": "1184 Mangrove Quay Lane",
+    "property_city": "Fort Myers",
+    "property_state": "FL",
+    "property_zip": "33901",
+    "phone": "(239) 555-0142",
+    "email": "marisol.vance@example.com",
+    "date_of_loss": "09/28/2026",
+    "cause_of_loss": "Overflow of inland or tidal waters",
+    "building_type": "Residential single-family dwelling",
+    "occupancy": "Owner-occupied (principal residence)",
+    "coverage_a": {
+      "amount_of_coverage": "$250,000.00",
+      "deductible": "$1,250.00",
+      "amount_claimed": "$48,310.55"
+    },
+    "coverage_b": {
+      "amount_of_coverage": "$100,000.00",
+      "deductible": "$1,250.00",
+      "amount_claimed": "$12,480.00"
+    },
+    "net_amount_claimed": "$60,790.55",
+    "signature_present": true,
+    "date_signed": "10/19/2026"
+  },
+  "explainability_info": [
+    {
+      "policy_number": {
+        "success": true,
+        "confidence": 0.98,
+        "type": "string",
+        "value": "FL90417263",
+        "geometry": [
+          {
+            "boundingBox": {
+              "top": 0.1,
+              "left": 0.12,
+              "width": 0.25,
+              "height": 0.0125
+            },
+            "vertices": [
+              {
+                "x": 0.12,
+                "y": 0.1
+              },
+              {
+                "x": 0.37,
+                "y": 0.1
+              },
+              {
+                "x": 0.37,
+                "y": 0.1125
+              },
+              {
+                "x": 0.12,
+                "y": 0.1125
+              }
+            ],
+            "page": 1
+          }
+        ]
+      },
+      "policyholder_name": {
+        "success": true,
+        "confidence": 0.97,
+        "type": "string",
+        "value": "Marisol Vance",
+        "geometry": [
+          {
+            "boundingBox": {
+              "top": 0.13,
+              "left": 0.12,
+              "width": 0.25,
+              "height": 0.0125
+            },
+            "vertices": [
+              {
+                "x": 0.12,
+                "y": 0.13
+              },
+              {
+                "x": 0.37,
+                "y": 0.13
+              },
+              {
+                "x": 0.37,
+                "y": 0.1425
+              },
+              {
+                "x": 0.12,
+                "y": 0.1425
+              }
+            ],
+            "page": 1
+          }
+        ]
+      },
+      "property_street": {
+        "success": true,
+        "confidence": 0.96,
+        "type": "string",
+        "value": "1184 Mangrove Quay Lane",
+        "geometry": [
+          {
+            "boundingBox": {
+              "top": 0.16,
+              "left": 0.12,
+              "width": 0.25,
+              "height": 0.0125
+            },
+            "vertices": [
+              {
+                "x": 0.12,
+                "y": 0.16
+              },
+              {
+                "x": 0.37,
+                "y": 0.16
+              },
+              {
+                "x": 0.37,
+                "y": 0.1725
+              },
+              {
+                "x": 0.12,
+                "y": 0.1725
+              }
+            ],
+            "page": 1
+          }
+        ]
+      },
+      "property_city": {
+        "success": true,
+        "confidence": 0.95,
+        "type": "string",
+        "value": "Fort Myers",
+        "geometry": [
+          {
+            "boundingBox": {
+              "top": 0.19,
+              "left": 0.12,
+              "width": 0.25,
+              "height": 0.0125
+            },
+            "vertices": [
+              {
+                "x": 0.12,
+                "y": 0.19
+              },
+              {
+                "x": 0.37,
+                "y": 0.19
+              },
+              {
+                "x": 0.37,
+                "y": 0.2025
+              },
+              {
+                "x": 0.12,
+                "y": 0.2025
+              }
+            ],
+            "page": 1
+          }
+        ]
+      },
+      "property_state": {
+        "success": true,
+        "confidence": 0.94,
+        "type": "string",
+        "value": "FL",
+        "geometry": [
+          {
+            "boundingBox": {
+              "top": 0.22,
+              "left": 0.12,
+              "width": 0.25,
+              "height": 0.0125
+            },
+            "vertices": [
+              {
+                "x": 0.12,
+                "y": 0.22
+              },
+              {
+                "x": 0.37,
+                "y": 0.22
+              },
+              {
+                "x": 0.37,
+                "y": 0.2325
+              },
+              {
+                "x": 0.12,
+                "y": 0.2325
+              }
+            ],
+            "page": 1
+          }
+        ]
+      },
+      "property_zip": {
+        "success": true,
+        "confidence": 0.93,
+        "type": "string",
+        "value": "33901",
+        "geometry": [
+          {
+            "boundingBox": {
+              "top": 0.25,
+              "left": 0.12,
+              "width": 0.25,
+              "height": 0.0125
+            },
+            "vertices": [
+              {
+                "x": 0.12,
+                "y": 0.25
+              },
+              {
+                "x": 0.37,
+                "y": 0.25
+              },
+              {
+                "x": 0.37,
+                "y": 0.2625
+              },
+              {
+                "x": 0.12,
+                "y": 0.2625
+              }
+            ],
+            "page": 1
+          }
+        ]
+      },
+      "phone": {
+        "success": true,
+        "confidence": 0.92,
+        "type": "string",
+        "value": "(239) 555-0142",
+        "geometry": [
+          {
+            "boundingBox": {
+              "top": 0.28,
+              "left": 0.12,
+              "width": 0.25,
+              "height": 0.0125
+            },
+            "vertices": [
+              {
+                "x": 0.12,
+                "y": 0.28
+              },
+              {
+                "x": 0.37,
+                "y": 0.28
+              },
+              {
+                "x": 0.37,
+                "y": 0.2925
+              },
+              {
+                "x": 0.12,
+                "y": 0.2925
+              }
+            ],
+            "page": 1
+          }
+        ]
+      },
+      "email": {
+        "success": true,
+        "confidence": 0.91,
+        "type": "string",
+        "value": "marisol.vance@example.com",
+        "geometry": [
+          {
+            "boundingBox": {
+              "top": 0.31,
+              "left": 0.12,
+              "width": 0.25,
+              "height": 0.0125
+            },
+            "vertices": [
+              {
+                "x": 0.12,
+                "y": 0.31
+              },
+              {
+                "x": 0.37,
+                "y": 0.31
+              },
+              {
+                "x": 0.37,
+                "y": 0.3225
+              },
+              {
+                "x": 0.12,
+                "y": 0.3225
+              }
+            ],
+            "page": 1
+          }
+        ]
+      },
+      "date_of_loss": {
+        "success": true,
+        "confidence": 0.9,
+        "type": "string",
+        "value": "09/28/2026",
+        "geometry": [
+          {
+            "boundingBox": {
+              "top": 0.34,
+              "left": 0.12,
+              "width": 0.25,
+              "height": 0.0125
+            },
+            "vertices": [
+              {
+                "x": 0.12,
+                "y": 0.34
+              },
+              {
+                "x": 0.37,
+                "y": 0.34
+              },
+              {
+                "x": 0.37,
+                "y": 0.3525
+              },
+              {
+                "x": 0.12,
+                "y": 0.3525
+              }
+            ],
+            "page": 1
+          }
+        ]
+      },
+      "cause_of_loss": {
+        "success": true,
+        "confidence": 0.89,
+        "type": "string",
+        "value": "Overflow of inland or tidal waters",
+        "geometry": [
+          {
+            "boundingBox": {
+              "top": 0.37,
+              "left": 0.12,
+              "width": 0.25,
+              "height": 0.0125
+            },
+            "vertices": [
+              {
+                "x": 0.12,
+                "y": 0.37
+              },
+              {
+                "x": 0.37,
+                "y": 0.37
+              },
+              {
+                "x": 0.37,
+                "y": 0.3825
+              },
+              {
+                "x": 0.12,
+                "y": 0.3825
+              }
+            ],
+            "page": 1
+          }
+        ]
+      },
+      "building_type": {
+        "success": true,
+        "confidence": 0.88,
+        "type": "string",
+        "value": "Residential single-family dwelling",
+        "geometry": [
+          {
+            "boundingBox": {
+              "top": 0.4,
+              "left": 0.12,
+              "width": 0.25,
+              "height": 0.0125
+            },
+            "vertices": [
+              {
+                "x": 0.12,
+                "y": 0.4
+              },
+              {
+                "x": 0.37,
+                "y": 0.4
+              },
+              {
+                "x": 0.37,
+                "y": 0.4125
+              },
+              {
+                "x": 0.12,
+                "y": 0.4125
+              }
+            ],
+            "page": 1
+          }
+        ]
+      },
+      "occupancy": {
+        "success": true,
+        "confidence": 0.87,
+        "type": "string",
+        "value": "Owner-occupied (principal residence)",
+        "geometry": [
+          {
+            "boundingBox": {
+              "top": 0.43,
+              "left": 0.12,
+              "width": 0.25,
+              "height": 0.0125
+            },
+            "vertices": [
+              {
+                "x": 0.12,
+                "y": 0.43
+              },
+              {
+                "x": 0.37,
+                "y": 0.43
+              },
+              {
+                "x": 0.37,
+                "y": 0.4425
+              },
+              {
+                "x": 0.12,
+                "y": 0.4425
+              }
+            ],
+            "page": 1
+          }
+        ]
+      },
+      "coverage_a": {
+        "amount_of_coverage": {
+          "success": true,
+          "confidence": 0.86,
+          "type": "string",
+          "value": "$250,000.00",
+          "geometry": [
+            {
+              "boundingBox": {
+                "top": 0.46,
+                "left": 0.12,
+                "width": 0.25,
+                "height": 0.0125
+              },
+              "vertices": [
+                {
+                  "x": 0.12,
+                  "y": 0.46
+                },
+                {
+                  "x": 0.37,
+                  "y": 0.46
+                },
+                {
+                  "x": 0.37,
+                  "y": 0.4725
+                },
+                {
+                  "x": 0.12,
+                  "y": 0.4725
+                }
+              ],
+              "page": 1
+            }
+          ]
+        },
+        "deductible": {
+          "success": true,
+          "confidence": 0.85,
+          "type": "string",
+          "value": "$1,250.00",
+          "geometry": [
+            {
+              "boundingBox": {
+                "top": 0.49,
+                "left": 0.12,
+                "width": 0.25,
+                "height": 0.0125
+              },
+              "vertices": [
+                {
+                  "x": 0.12,
+                  "y": 0.49
+                },
+                {
+                  "x": 0.37,
+                  "y": 0.49
+                },
+                {
+                  "x": 0.37,
+                  "y": 0.5025
+                },
+                {
+                  "x": 0.12,
+                  "y": 0.5025
+                }
+              ],
+              "page": 1
+            }
+          ]
+        },
+        "amount_claimed": {
+          "success": true,
+          "confidence": 0.84,
+          "type": "string",
+          "value": "$48,310.55",
+          "geometry": [
+            {
+              "boundingBox": {
+                "top": 0.52,
+                "left": 0.12,
+                "width": 0.25,
+                "height": 0.0125
+              },
+              "vertices": [
+                {
+                  "x": 0.12,
+                  "y": 0.52
+                },
+                {
+                  "x": 0.37,
+                  "y": 0.52
+                },
+                {
+                  "x": 0.37,
+                  "y": 0.5325
+                },
+                {
+                  "x": 0.12,
+                  "y": 0.5325
+                }
+              ],
+              "page": 1
+            }
+          ]
+        }
+      },
+      "coverage_b": {
+        "amount_of_coverage": {
+          "success": true,
+          "confidence": 0.83,
+          "type": "string",
+          "value": "$100,000.00",
+          "geometry": [
+            {
+              "boundingBox": {
+                "top": 0.55,
+                "left": 0.12,
+                "width": 0.25,
+                "height": 0.0125
+              },
+              "vertices": [
+                {
+                  "x": 0.12,
+                  "y": 0.55
+                },
+                {
+                  "x": 0.37,
+                  "y": 0.55
+                },
+                {
+                  "x": 0.37,
+                  "y": 0.5625
+                },
+                {
+                  "x": 0.12,
+                  "y": 0.5625
+                }
+              ],
+              "page": 1
+            }
+          ]
+        },
+        "deductible": {
+          "success": true,
+          "confidence": 0.82,
+          "type": "string",
+          "value": "$1,250.00",
+          "geometry": [
+            {
+              "boundingBox": {
+                "top": 0.58,
+                "left": 0.12,
+                "width": 0.25,
+                "height": 0.0125
+              },
+              "vertices": [
+                {
+                  "x": 0.12,
+                  "y": 0.58
+                },
+                {
+                  "x": 0.37,
+                  "y": 0.58
+                },
+                {
+                  "x": 0.37,
+                  "y": 0.5925
+                },
+                {
+                  "x": 0.12,
+                  "y": 0.5925
+                }
+              ],
+              "page": 1
+            }
+          ]
+        },
+        "amount_claimed": {
+          "success": true,
+          "confidence": 0.81,
+          "type": "string",
+          "value": "$12,480.00",
+          "geometry": [
+            {
+              "boundingBox": {
+                "top": 0.61,
+                "left": 0.12,
+                "width": 0.25,
+                "height": 0.0125
+              },
+              "vertices": [
+                {
+                  "x": 0.12,
+                  "y": 0.61
+                },
+                {
+                  "x": 0.37,
+                  "y": 0.61
+                },
+                {
+                  "x": 0.37,
+                  "y": 0.6225
+                },
+                {
+                  "x": 0.12,
+                  "y": 0.6225
+                }
+              ],
+              "page": 1
+            }
+          ]
+        }
+      },
+      "net_amount_claimed": {
+        "success": true,
+        "confidence": 0.8,
+        "type": "string",
+        "value": "$60,790.55",
+        "geometry": [
+          {
+            "boundingBox": {
+              "top": 0.64,
+              "left": 0.12,
+              "width": 0.25,
+              "height": 0.0125
+            },
+            "vertices": [
+              {
+                "x": 0.12,
+                "y": 0.64
+              },
+              {
+                "x": 0.37,
+                "y": 0.64
+              },
+              {
+                "x": 0.37,
+                "y": 0.6525
+              },
+              {
+                "x": 0.12,
+                "y": 0.6525
+              }
+            ],
+            "page": 1
+          }
+        ]
+      },
+      "signature_present": {
+        "success": true,
+        "confidence": 0.79,
+        "type": "boolean",
+        "value": true,
+        "geometry": [
+          {
+            "boundingBox": {
+              "top": 0.67,
+              "left": 0.12,
+              "width": 0.25,
+              "height": 0.0125
+            },
+            "vertices": [
+              {
+                "x": 0.12,
+                "y": 0.67
+              },
+              {
+                "x": 0.37,
+                "y": 0.67
+              },
+              {
+                "x": 0.37,
+                "y": 0.6825
+              },
+              {
+                "x": 0.12,
+                "y": 0.6825
+              }
+            ],
+            "page": 1
+          }
+        ]
+      },
+      "date_signed": {
+        "success": true,
+        "confidence": 0.78,
+        "type": "string",
+        "value": "10/19/2026",
+        "geometry": [
+          {
+            "boundingBox": {
+              "top": 0.7,
+              "left": 0.12,
+              "width": 0.25,
+              "height": 0.0125
+            },
+            "vertices": [
+              {
+                "x": 0.12,
+                "y": 0.7
+              },
+              {
+                "x": 0.37,
+                "y": 0.7
+              },
+              {
+                "x": 0.37,
+                "y": 0.7125
+              },
+              {
+                "x": 0.12,
+                "y": 0.7125
+              }
+            ],
+            "page": 1
+          }
+        ]
+      }
+    }
+  ]
+}

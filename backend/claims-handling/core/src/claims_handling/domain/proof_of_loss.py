@@ -51,6 +51,15 @@ class TooManyPagesError(InvalidInput):
         return f"upload {self.upload_id} has {self.pages} pages, over {self.limit}"
 
 
+@dataclass(kw_only=True)
+class NotAProofOfLossError(InvalidInput):
+    """A readable document, but of some other kind."""
+
+    @override
+    def __str__(self) -> str:
+        return "the document isn't a Proof of Loss"
+
+
 @dataclass(frozen=True, slots=True, kw_only=True)
 class Upload:
     """One upload of a Proof of Loss: whose Claim, and which try."""

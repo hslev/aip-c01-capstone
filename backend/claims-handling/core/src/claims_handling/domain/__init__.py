@@ -48,6 +48,7 @@ from claims_handling.domain.policy_number import (
 from claims_handling.domain.proof_of_loss import (
     Extraction,
     NotAPdfError,
+    NotAProofOfLossError,
     Receipt,
     TooManyPagesError,
     UnknownDocumentKeyError,
@@ -86,6 +87,7 @@ __all__ = [
     "MalformedPolicyNumberError",
     "NewClaim",
     "NotAPdfError",
+    "NotAProofOfLossError",
     "NotFound",
     "OpenedVia",
     "Opening",
