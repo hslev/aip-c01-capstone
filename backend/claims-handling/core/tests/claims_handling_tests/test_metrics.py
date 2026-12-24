@@ -1,16 +1,27 @@
 """The custom metrics: their budget, and what the use cases count."""
 
 import json
+from abc import ABC, abstractmethod
+from collections import Counter
 from datetime import timedelta
-from typing import TYPE_CHECKING
+from typing import Protocol, override
+
+import pytest
 
 from capstone_platform.metrics import Metrics
-from claims_handling.adapters import METRIC_NAMESPACE, IngestCounters, Metric
-
-if TYPE_CHECKING:
-    import pytest
+from claims_handling.adapters import (
+    METRIC_NAMESPACE,
+    IngestCounters,
+    InMemoryMetrics,
+    Metric,
+)
+from claims_handling.application import IngestMetrics, SocketMetrics
 
 FREE = 10
+
+
+class _Both(IngestMetrics, SocketMetrics, Protocol):
+    """One object implements the two ports."""
 
 
 def test_the_metrics_stay_in_the_free_tier() -> None:
@@ -18,25 +29,88 @@ def test_the_metrics_stay_in_the_free_tier() -> None:
     assert len(Metric) <= FREE
 
 
-def test_what_the_use_cases_count_reaches_cloudwatch_by_name(
-    capsys: pytest.CaptureFixture[str],
-) -> None:
-    """The alarm and the dashboard ask for these names."""
-    counters = IngestCounters(Metrics(namespace=METRIC_NAMESPACE, service="api"))
+class MetricsContract(ABC):
+    """What counting promises. It never raises, so there are no errors to cover."""
 
-    counters.extraction_failed()
-    counters.review_waited(timedelta(hours=2))
-    counters.review_signal_failed()
-    counters.send_failed()
-    counters.run_superseded()
-    counters.redaction_failed()
+    @pytest.fixture
+    @abstractmethod
+    def metrics(self) -> _Both:
+        """Nothing counted yet."""
 
-    lines = [json.loads(line) for line in capsys.readouterr().out.splitlines()]
-    assert [
-        lines[0]["ExtractionsFailed"],
-        lines[1]["ReviewWaitSeconds"],
-        lines[2]["ReviewSignalsFailed"],
-        lines[3]["NotifierSendsFailed"],
-        lines[4]["SupersededRuns"],
-        lines[5]["RedactionsFailed"],
-    ] == [[1.0], [7200.0], [1.0], [1.0], [1.0], [1.0]]
+    @abstractmethod
+    def counted(
+        self, metrics: _Both, capsys: pytest.CaptureFixture[str]
+    ) -> dict[str, float]:
+        """Every number, by the name that the alarms and the dashboard ask for."""
+
+    def test_each_count_is_a_number_of_its_own(
+        self, metrics: _Both, capsys: pytest.CaptureFixture[str]
+    ) -> None:
+        """Two that were swapped would raise the wrong alarm."""
+        metrics.extraction_failed()
+        for _ in range(2):
+            metrics.review_signal_failed()
+        for _ in range(3):
+            metrics.send_failed()
+        for _ in range(4):
+            metrics.run_superseded()
+        for _ in range(5):
+            metrics.redaction_failed()
+        metrics.review_waited(timedelta(hours=2))
+
+        assert self.counted(metrics, capsys) == {
+            "ExtractionsFailed": 1,
+            "ReviewSignalsFailed": 2,
+            "NotifierSendsFailed": 3,
+            "SupersededRuns": 4,
+            "RedactionsFailed": 5,
+            "ReviewWaitSeconds": 7200,
+        }
+
+
+class TestInMemoryMetrics(MetricsContract):
+    """The fake of the use-case tests."""
+
+    @override
+    @pytest.fixture
+    def metrics(self) -> _Both:
+        """One object for both ports."""
+        return InMemoryMetrics()
+
+    @override
+    def counted(
+        self, metrics: _Both, capsys: pytest.CaptureFixture[str]
+    ) -> dict[str, float]:
+        """It shows them as attributes."""
+        assert isinstance(metrics, InMemoryMetrics)
+        (wait,) = metrics.review_waits
+        return {
+            "ExtractionsFailed": metrics.failed_extractions,
+            "ReviewSignalsFailed": metrics.failed_signals,
+            "NotifierSendsFailed": metrics.failed_sends,
+            "SupersededRuns": metrics.superseded_runs,
+            "RedactionsFailed": metrics.failed_redactions,
+            "ReviewWaitSeconds": wait.total_seconds(),
+        }
+
+
+class TestIngestCounters(MetricsContract):
+    """The adapter, which prints what CloudWatch reads."""
+
+    @override
+    @pytest.fixture
+    def metrics(self) -> _Both:
+        """One object for both ports."""
+        return IngestCounters(Metrics(namespace=METRIC_NAMESPACE, service="api"))
+
+    @override
+    def counted(
+        self, metrics: _Both, capsys: pytest.CaptureFixture[str]
+    ) -> dict[str, float]:
+        """Add up the lines."""
+        found = Counter[str]()
+        for line in capsys.readouterr().out.splitlines():
+            document = json.loads(line)
+            for name in set(Metric) & document.keys():
+                found[name] += sum(document[name])
+        return dict(found)

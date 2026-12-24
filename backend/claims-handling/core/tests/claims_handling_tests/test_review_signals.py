@@ -1,15 +1,85 @@
-"""The ``ReviewSignals`` port on Step Functions."""
+"""The ``ReviewSignals`` port, in memory and on Step Functions."""
 
 import json
 import uuid
+from abc import ABC, abstractmethod
+from typing import TYPE_CHECKING, override
 
 import pytest
-from botocore.exceptions import ClientError, EndpointConnectionError
+from botocore.exceptions import EndpointConnectionError
 
+from claims_handling.adapters import InMemoryReviewSignals
 from claims_handling.adapters.step_functions import StepFunctionsReviewSignals
-from claims_handling.application import ClaimId, Unavailable, UpstreamFailed
+from claims_handling.application import (
+    ClaimId,
+    ReviewSignalFailedError,
+    ReviewSignalUnavailableError,
+    Unavailable,
+    UpstreamFailed,
+)
 
 from .builders import token
+from .refusals import raised, refusal, refusal_for
+
+if TYPE_CHECKING:
+    from claims_handling.application import ReviewSignals
+
+    from .refusals import Failure
+
+CLAIM_ID = ClaimId(uuid.uuid7())
+
+
+class ReviewSignalsContract(ABC):
+    """What ending a run promises, whichever way it ends."""
+
+    @abstractmethod
+    def signals(self, failure: Failure | None = None) -> ReviewSignals:
+        """The port; with ``failure``, one that raises it whatever it is asked."""
+
+    async def test_a_token_works_once(self) -> None:
+        """The run it named is over, however it was told."""
+        signals = self.signals()
+        await signals.reviewed(CLAIM_ID, task_token=token("a"))
+        await signals.superseded(CLAIM_ID, task_token=token("b"))
+
+        for used in (token("a"), token("b")):
+            with pytest.raises(ReviewSignalFailedError):
+                await signals.reviewed(CLAIM_ID, task_token=used)
+            with pytest.raises(ReviewSignalFailedError):
+                await signals.superseded(CLAIM_ID, task_token=used)
+
+    @pytest.mark.parametrize(
+        "failure", [ReviewSignalUnavailableError, ReviewSignalFailedError]
+    )
+    async def test_both_ways_fail_with_the_ports_own_errors(
+        self, failure: Failure
+    ) -> None:
+        """The use case goes on after these two, and after no other."""
+        signals = self.signals(failure)
+
+        with pytest.raises(failure):
+            await signals.reviewed(CLAIM_ID, task_token=token("a"))
+        with pytest.raises(failure):
+            await signals.superseded(CLAIM_ID, task_token=token("a"))
+
+
+class TestInMemoryReviewSignals(ReviewSignalsContract):
+    """The fake of the use-case tests."""
+
+    @override
+    def signals(self, failure: Failure | None = None) -> ReviewSignals:
+        """It raises what it is given."""
+        return InMemoryReviewSignals(failure=raised(failure))
+
+
+class TestStepFunctionsReviewSignals(ReviewSignalsContract):
+    """The adapter, on a client that refuses as Step Functions does."""
+
+    @override
+    def signals(self, failure: Failure | None = None) -> ReviewSignals:
+        """Throttled, or not allowed."""
+        client = _StepFunctions(refusal_for(failure))
+        return StepFunctionsReviewSignals(client=client)  # ty: ignore[invalid-argument-type] -- only the calls it makes (expires 2027-12-31)
 
 
 class _StepFunctions:
@@ -22,19 +92,12 @@ class _StepFunctions:
     def send_task_success(self, **request: str) -> None:
         if self._error is not None:
             raise self._error
+        if any(request["taskToken"] == used["taskToken"] for used in self.sent):
+            used_up = refusal("InvalidToken")
+            raise used_up
         self.sent.append(request)
 
     send_task_failure = send_task_success
-
-
-def _refusal(code: str) -> ClientError:
-    return ClientError(
-        {
-            "Error": {"Code": code, "Message": token("planted")},
-            "ResponseMetadata": {"HTTPStatusCode": 400},
-        },  # ty: ignore[invalid-argument-type] -- a real response has more metadata nobody reads (expires 2027-12-31)
-        "SendTaskSuccess",
-    )
 
 
 async def test_the_run_goes_on_with_nothing_but_the_claims_id() -> None:
@@ -68,10 +131,10 @@ async def test_a_superseded_run_fails_with_the_error_its_machine_catches() -> No
 @pytest.mark.parametrize(
     ("error", "category"),
     [
-        (_refusal("ThrottlingException"), Unavailable),
+        (refusal("ThrottlingException"), Unavailable),
         (EndpointConnectionError(endpoint_url="states"), Unavailable),
-        (_refusal("TaskTimedOut"), UpstreamFailed),
-        (_refusal("InvalidToken"), UpstreamFailed),
+        (refusal("TaskTimedOut"), UpstreamFailed),
+        (refusal("InvalidToken"), UpstreamFailed),
     ],
 )
 async def test_a_failure_says_whether_to_ask_again(

@@ -18,10 +18,16 @@ if TYPE_CHECKING:
 class InMemoryDocumentLinks:
     """Implements ``DocumentLinks`` with addresses nobody can open."""
 
+    def __init__(self, *, failure: Exception | None = None) -> None:
+        """Fail every link with ``failure``, if there is one."""
+        self.failure = failure
+
     async def link(
         self, upload: Upload, *, version_id: str, now: datetime
     ) -> DocumentLink:
         """Name the upload and its version in the address."""
+        if self.failure is not None:
+            raise self.failure
         return DocumentLink(
             url=f"https://intake.invalid/{upload.key}?versionId={version_id}",
             expires_at=now + timedelta(minutes=5),

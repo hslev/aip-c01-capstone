@@ -1,15 +1,21 @@
-"""The bus, the list of connections and the sockets, on AWS's own APIs."""
+"""The bus, the list of connections and the sockets, in memory and on AWS's APIs."""
 
 import json
 import uuid
+from abc import ABC, abstractmethod
 from datetime import UTC, datetime
-from typing import TYPE_CHECKING
+from typing import TYPE_CHECKING, override
 
 import boto3
 import pytest
-from botocore.exceptions import ClientError, EndpointConnectionError
+from botocore.config import Config
+from botocore.exceptions import EndpointConnectionError
 
-from claims_handling.adapters import InMemoryConnections
+from claims_handling.adapters import (
+    InMemoryClaimEvents,
+    InMemoryConnections,
+    InMemorySockets,
+)
 from claims_handling.adapters.claim_events import (
     EventBridgeClaimEvents,
     state_change_in,
@@ -19,17 +25,27 @@ from claims_handling.adapters.sockets import ApiGatewaySockets
 from claims_handling.application import (
     AdjusterId,
     ClaimEventsFailedError,
+    ClaimEventsUnavailableError,
     ClaimId,
     ClaimState,
     ClaimStateChanged,
     ConnectionId,
     ConnectionsFailedError,
+    ConnectionsUnavailableError,
+    SocketsFailedError,
+    SocketsUnavailableError,
     Unavailable,
     UpstreamFailed,
 )
 
+from .refusals import raised, refusal, refusal_for
+
 if TYPE_CHECKING:
-    from claims_handling.application import Connections
+    from types_boto3_dynamodb import DynamoDBClient
+
+    from claims_handling.application import ClaimEvents, Connections, Sockets
+
+    from .refusals import Failure
 
 EXPIRY = datetime(2026, 5, 4, 14, 0, tzinfo=UTC)
 CHANGE = ClaimStateChanged(
@@ -37,16 +53,6 @@ CHANGE = ClaimStateChanged(
     state=ClaimState.EXTRACTING,
     assignee=AdjusterId("dana"),
 )
-
-
-def _refusal(code: str, status: int = 400) -> ClientError:
-    return ClientError(
-        {
-            "Error": {"Code": code, "Message": "planted"},
-            "ResponseMetadata": {"HTTPStatusCode": status},
-        },  # ty: ignore[invalid-argument-type] -- a real response has more metadata nobody reads (expires 2027-12-31)
-        "AnyOperation",
-    )
 
 
 class _Aws:
@@ -75,6 +81,99 @@ def _events(client: _Aws, header: str | None = None) -> EventBridgeClaimEvents:
 
 def _sockets(client: _Aws) -> ApiGatewaySockets:
     return ApiGatewaySockets(client=client)  # ty: ignore[invalid-argument-type] -- only the call it makes (expires 2027-12-31)
+
+
+class ClaimEventsContract(ABC):
+    """What publishing a change promises."""
+
+    @abstractmethod
+    def events(self, failure: Failure | None = None) -> ClaimEvents:
+        """The port; with ``failure``, one that raises it whatever it is asked."""
+
+    async def test_the_same_change_may_be_published_again(self) -> None:
+        """A step that is retried does."""
+        events = self.events()
+
+        await events.publish(CHANGE)
+        await events.publish(CHANGE)
+
+    @pytest.mark.parametrize(
+        "failure", [ClaimEventsUnavailableError, ClaimEventsFailedError]
+    )
+    async def test_an_event_nobody_took_fails_with_the_ports_own_errors(
+        self, failure: Failure
+    ) -> None:
+        """The step that announces a state goes on after these two only."""
+        with pytest.raises(failure):
+            await self.events(failure).publish(CHANGE)
+
+
+class TestInMemoryClaimEvents(ClaimEventsContract):
+    """The fake of the pipeline's tests."""
+
+    @override
+    def events(self, failure: Failure | None = None) -> ClaimEvents:
+        """It raises what it is given."""
+        return InMemoryClaimEvents(failure=raised(failure))
+
+
+class TestEventBridgeClaimEvents(ClaimEventsContract):
+    """The adapter, on a client that refuses as EventBridge does."""
+
+    @override
+    def events(self, failure: Failure | None = None) -> ClaimEvents:
+        """Throttled, or not allowed."""
+        return _events(_Aws(error=refusal_for(failure)))
+
+
+class SocketsContract(ABC):
+    """What sending to an open page promises."""
+
+    @abstractmethod
+    def sockets(
+        self, failure: Failure | None = None, *, is_gone: bool = False
+    ) -> Sockets:
+        """The port, whose pages were closed or can't be reached if told so."""
+
+    async def test_the_answer_tells_whether_anybody_is_there(self) -> None:
+        """The notifier forgets a connection for this answer and for no error."""
+        assert await self.sockets().send(ConnectionId("d1"), CHANGE)
+        assert not await self.sockets(is_gone=True).send(ConnectionId("d1"), CHANGE)
+
+    @pytest.mark.parametrize("failure", [SocketsUnavailableError, SocketsFailedError])
+    async def test_a_lost_message_fails_with_the_ports_own_errors(
+        self, failure: Failure
+    ) -> None:
+        """The other pages get theirs after these two only."""
+        with pytest.raises(failure):
+            await self.sockets(failure).send(ConnectionId("d1"), CHANGE)
+
+
+class TestInMemorySockets(SocketsContract):
+    """The fake of the notifier's tests."""
+
+    @override
+    def sockets(
+        self, failure: Failure | None = None, *, is_gone: bool = False
+    ) -> Sockets:
+        """It knows one connection."""
+        page, error = ConnectionId("d1"), raised(failure)
+        return InMemorySockets(
+            gone={page} if is_gone else (),
+            failures=None if error is None else {page: error},
+        )
+
+
+class TestApiGatewaySockets(SocketsContract):
+    """The adapter, on a client that refuses as API Gateway does."""
+
+    @override
+    def sockets(
+        self, failure: Failure | None = None, *, is_gone: bool = False
+    ) -> Sockets:
+        """Gone, throttled, or not allowed."""
+        gone = refusal("GoneException", 410) if is_gone else None
+        return _sockets(_Aws(error=gone or refusal_for(failure)))
 
 
 async def test_a_published_change_reads_the_same_on_the_other_side() -> None:
@@ -140,20 +239,13 @@ async def test_the_page_gets_the_published_message() -> None:
     }
 
 
-async def test_a_closed_page_is_gone_not_broken() -> None:
-    """API Gateway answers 410 for it."""
-    sockets = _sockets(_Aws(error=_refusal("GoneException", 410)))
-
-    assert not await sockets.send(ConnectionId("d1"), CHANGE)
-
-
 @pytest.mark.parametrize(
     ("error", "category"),
     [
-        (_refusal("LimitExceededException", 429), Unavailable),
-        (_refusal("InternalFailure", 500), Unavailable),
+        (refusal("LimitExceededException", 429), Unavailable),
+        (refusal("InternalFailure", 500), Unavailable),
         (EndpointConnectionError(endpoint_url="aws"), Unavailable),
-        (_refusal("AccessDeniedException", 403), UpstreamFailed),
+        (refusal("AccessDeniedException", 403), UpstreamFailed),
     ],
 )
 async def test_a_failure_says_whether_to_ask_again(
@@ -170,48 +262,94 @@ async def test_a_failure_says_whether_to_ask_again(
     assert "planted" not in f"{bus.value} {socket.value}"
 
 
-@pytest.fixture(params=["memory", "dynamodb"])
-def connections(request: pytest.FixtureRequest) -> Connections:
-    """The port, in memory and on a table like the stack's."""
-    if request.param == "memory":
-        return InMemoryConnections()
-    request.getfixturevalue("moto")
-    client = boto3.session.Session().client("dynamodb")
-    client.create_table(
-        TableName="connections",
-        BillingMode="PAY_PER_REQUEST",
-        AttributeDefinitions=[
-            {"AttributeName": "connection_id", "AttributeType": "S"},
-            {"AttributeName": "adjuster", "AttributeType": "S"},
-        ],
-        KeySchema=[{"AttributeName": "connection_id", "KeyType": "HASH"}],
-        GlobalSecondaryIndexes=[
-            {
-                "IndexName": "adjuster",
-                "KeySchema": [{"AttributeName": "adjuster", "KeyType": "HASH"}],
-                "Projection": {"ProjectionType": "KEYS_ONLY"},
-            }
-        ],
+class ConnectionsContract(ABC):
+    """What keeping track of the open pages promises."""
+
+    @abstractmethod
+    def connections(self, failure: Failure | None = None) -> Connections:
+        """The port, empty; with ``failure``, one that raises it whatever is asked."""
+
+    async def test_connections_are_found_by_their_adjuster_until_removed(self) -> None:
+        """Both steps are safe to repeat, since API Gateway may ask twice."""
+        connections = self.connections()
+        dana, sam = AdjusterId("dana"), AdjusterId("sam")
+        for name, adjuster in (("d1", dana), ("d2", dana), ("d2", dana), ("s1", sam)):
+            await connections.add(
+                ConnectionId(name), adjuster=adjuster, expires_at=EXPIRY
+            )
+
+        assert sorted(await connections.of(dana)) == ["d1", "d2"]
+
+        await connections.remove(ConnectionId("d1"))
+        await connections.remove(ConnectionId("d1"))
+
+        assert await connections.of(dana) == ("d2",)
+        assert await connections.of(AdjusterId("nobody")) == ()
+
+    @pytest.mark.parametrize(
+        "failure", [ConnectionsUnavailableError, ConnectionsFailedError]
     )
-    return DynamoDbConnections(client=client, table="connections")
+    async def test_every_call_fails_with_the_ports_own_errors(
+        self, failure: Failure
+    ) -> None:
+        """An empty answer would look like nobody being there."""
+        connections, page = self.connections(failure), ConnectionId("d1")
+
+        with pytest.raises(failure):
+            await connections.add(page, adjuster=AdjusterId("dana"), expires_at=EXPIRY)
+        with pytest.raises(failure):
+            await connections.remove(page)
+        with pytest.raises(failure):
+            await connections.of(AdjusterId("dana"))
 
 
-@pytest.mark.timeout(30)  # starts moto for one of the two
-async def test_connections_are_found_by_their_adjuster_until_removed(
-    connections: Connections,
-) -> None:
-    """Both steps are safe to repeat, since API Gateway may ask twice."""
-    dana, sam = AdjusterId("dana"), AdjusterId("sam")
-    for name, adjuster in (("d1", dana), ("d2", dana), ("d2", dana), ("s1", sam)):
-        await connections.add(ConnectionId(name), adjuster=adjuster, expires_at=EXPIRY)
+def _unreachable_dynamodb() -> DynamoDBClient:
+    return boto3.session.Session().client(
+        "dynamodb",
+        # Nothing listens on that port, so the first try is over at once.
+        endpoint_url="http://127.0.0.1:9",
+        config=Config(retries={"mode": "standard", "total_max_attempts": 1}),
+    )
 
-    assert sorted(await connections.of(dana)) == ["d1", "d2"]
 
-    await connections.remove(ConnectionId("d1"))
-    await connections.remove(ConnectionId("d1"))
+class TestInMemoryConnections(ConnectionsContract):
+    """The fake of the live updates' tests."""
 
-    assert await connections.of(dana) == ("d2",)
-    assert await connections.of(AdjusterId("nobody")) == ()
+    @override
+    def connections(self, failure: Failure | None = None) -> Connections:
+        """It raises what it is given."""
+        return InMemoryConnections(failure=raised(failure))
+
+
+@pytest.mark.timeout(30)  # the first one starts moto
+@pytest.mark.usefixtures("moto")
+class TestDynamoDbConnections(ConnectionsContract):
+    """The adapter, on a table like the stack's."""
+
+    @override
+    def connections(self, failure: Failure | None = None) -> Connections:
+        """Without the table, or without anybody answering, if it has to fail."""
+        client = boto3.session.Session().client("dynamodb")
+        if failure is ConnectionsUnavailableError:
+            client = _unreachable_dynamodb()
+        elif failure is None:
+            client.create_table(
+                TableName="connections",
+                BillingMode="PAY_PER_REQUEST",
+                AttributeDefinitions=[
+                    {"AttributeName": "connection_id", "AttributeType": "S"},
+                    {"AttributeName": "adjuster", "AttributeType": "S"},
+                ],
+                KeySchema=[{"AttributeName": "connection_id", "KeyType": "HASH"}],
+                GlobalSecondaryIndexes=[
+                    {
+                        "IndexName": "adjuster",
+                        "KeySchema": [{"AttributeName": "adjuster", "KeyType": "HASH"}],
+                        "Projection": {"ProjectionType": "KEYS_ONLY"},
+                    }
+                ],
+            )
+        return DynamoDbConnections(client=client, table="connections")
 
 
 @pytest.mark.usefixtures("moto")
@@ -231,12 +369,3 @@ async def test_an_item_carries_the_second_it_expires() -> None:
 
     (item,) = client.scan(TableName="connections")["Items"]
     assert item["expires_at"] == {"N": "1777903200"}
-
-
-@pytest.mark.usefixtures("moto")
-async def test_a_missing_table_is_not_worth_another_try() -> None:
-    """Only a deploy repairs it."""
-    client = boto3.session.Session().client("dynamodb")
-
-    with pytest.raises(ConnectionsFailedError):
-        await DynamoDbConnections(client=client, table="none").of(AdjusterId("dana"))
