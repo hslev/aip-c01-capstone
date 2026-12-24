@@ -23,6 +23,7 @@ from claims_handling.domain import (
     Reading,
     Receipt,
     Region,
+    Replacement,
     Review,
     Upload,
     UploadId,
@@ -84,27 +85,28 @@ def open_by_form(
 
 def new_claim(
     *,
-    claim_id: UUID | None = None,
     opener: AdjusterId = ADJUSTER,
+    opener_name: str = "Dana Reyes",
     opened_at: datetime = NOON,
     idempotency_key: str | None = None,
+    policy_number: str = "FL12345678",
 ) -> NewClaim:
     """A Claim ready to be stored, from a request of its own unless given a key."""
     return NewClaim.by_form(
-        claim_id=ClaimId(claim_id or uuid.uuid7()),
+        claim_id=ClaimId(uuid.uuid7()),
         opening=Opening(
-            opener=Adjuster(id=opener, display_name="Dana Reyes"),
+            opener=Adjuster(id=opener, display_name=opener_name),
             opened_at=opened_at,
             key=OpeningKey.derive(
                 opener=opener, idempotency_key=idempotency_key or str(uuid.uuid4())
             ),
         ),
         details=LossDetails(
-            policy_number=PolicyNumber(value="FL12345678"),
+            policy_number=PolicyNumber(value=policy_number),
             date_of_loss=date(2026, 4, 30),
             region=Region(code="FL"),
         ),
-        typed_policy_number="fl 12345678",
+        typed_policy_number=f"{policy_number[:2].lower()} {policy_number[2:]}",
     )
 
 
@@ -194,8 +196,19 @@ REVIEWED_VALUES = {
 }
 
 
+def replacement(claim: Claim) -> Replacement:
+    """Another document for ``claim``, still to come."""
+    return Replacement(
+        upload=Upload(claim_id=claim.id, id=UploadId(uuid.uuid7())), at=NOON
+    )
+
+
 def review(
-    claim_id: ClaimId, *, upload_id: UploadId | None, at: datetime = NOON
+    claim_id: ClaimId,
+    *,
+    upload_id: UploadId | None,
+    at: datetime = NOON,
+    is_duplicate_acknowledged: bool = False,
 ) -> Review:
     """A complete Review whose Adjuster typed the required fields."""
     return Review(
@@ -203,4 +216,5 @@ def review(
         upload_id=upload_id,
         fields=review_fields((), accept_all(**REVIEWED_VALUES)),
         reviewed_at=at,
+        is_duplicate_acknowledged=is_duplicate_acknowledged,
     )

@@ -1,9 +1,9 @@
 import { cn } from "cn";
-import { useEffect, useRef, useState } from "react";
+import { useEffect, useId, useRef, useState } from "react";
 
 import { Button } from "@/shared/ui/button";
 
-import type { ClaimDetail, FieldKey } from "../hooks/use-claim";
+import type { ClaimDetail, FieldKey, LikelyDuplicate } from "../hooks/use-claim";
 import type { ClaimSummary } from "../hooks/use-claims";
 import {
   type ReviewDecisions,
@@ -26,7 +26,7 @@ function Hints({ claim: { extractionFailure, warnings } }: { claim: ClaimDetail 
       {extractionFailure !== null && (
         <p className="rounded-md border border-destructive p-3 text-sm">
           <strong>No fields could be read.</strong> {EXTRACTION_FAILURE_TEXT[extractionFailure]}{" "}
-          Fill in what you know and submit the Review.
+          Replace the document, or fill in what you know and submit the Review.
         </p>
       )}
       {warnings.length > 0 && (
@@ -131,13 +131,52 @@ function progressText(rows: readonly ReviewRow[], decisions: ReviewDecisions): s
 
 type Submission = ReturnType<typeof useSubmitReview>;
 
+// Nothing is merged or blocked: the Adjuster only has to say that they looked.
+function DuplicateCheck({
+  duplicate: { claimNumber, opener },
+  isAcknowledged,
+  isLocked,
+  onAcknowledge,
+}: {
+  duplicate: LikelyDuplicate;
+  isAcknowledged: boolean;
+  isLocked: boolean;
+  onAcknowledge: (isAcknowledged: boolean) => void;
+}) {
+  const textId = useId();
+  return (
+    <div className="mr-auto flex flex-col gap-1">
+      <p id={textId}>
+        <strong>Likely Duplicate:</strong> {claimNumber}, opened by {opener}, has the same policy
+        number and date of loss.
+      </p>
+      <label className="flex items-center gap-2">
+        <input
+          type="checkbox"
+          aria-describedby={textId}
+          checked={isAcknowledged}
+          disabled={isLocked}
+          onChange={(event) => {
+            onAcknowledge(event.currentTarget.checked);
+          }}
+        />
+        I have checked that this Claim isn't a duplicate
+      </label>
+    </div>
+  );
+}
+
 // Stays in view, however long the table is.
 function SubmitBar({
+  duplicate,
+  draft: { isDuplicateAcknowledged, acknowledgeDuplicate },
   progress,
   submission: { failure, isSubmitting, isWaiting },
   refusalCount,
   onSubmit,
 }: {
+  duplicate: LikelyDuplicate | null;
+  draft: ReturnType<typeof useReviewDraft>;
   progress: string;
   submission: Submission;
   refusalCount: number;
@@ -145,6 +184,14 @@ function SubmitBar({
 }) {
   return (
     <div className="sticky bottom-0 flex flex-wrap items-center justify-end gap-4 border-t bg-background py-3 text-sm">
+      {duplicate !== null && (
+        <DuplicateCheck
+          duplicate={duplicate}
+          isAcknowledged={isDuplicateAcknowledged}
+          isLocked={isSubmitting}
+          onAcknowledge={acknowledgeDuplicate}
+        />
+      )}
       {failure !== null && (
         <p role="alert" className="text-destructive">
           {failure.kind === "Conflict"
@@ -159,7 +206,10 @@ function SubmitBar({
       )}
       {/* Always there, so a screen reader announces each change of its text. */}
       <output>{isWaiting ? WAKING_TEXT : progress}</output>
-      <Button disabled={isSubmitting} onClick={onSubmit}>
+      <Button
+        disabled={isSubmitting || (duplicate !== null && !isDuplicateAcknowledged)}
+        onClick={onSubmit}
+      >
         Submit review
       </Button>
     </div>
@@ -209,7 +259,7 @@ function FieldsAndDocument({
       </div>
       {shownRow !== undefined && (
         <DocumentView
-          id={claim.id}
+          claim={claim}
           row={shownRow}
           onClose={() => {
             // The button that had the focus is about to go: back to the field's own.
@@ -231,9 +281,9 @@ export function ClaimReview({
   onReviewed: (claim: ClaimSummary) => void;
 }) {
   const rows = reviewRows(claim);
-  const draft = useReviewDraft(claim.id);
+  const draft = useReviewDraft(claim);
   const [filter, setFilter] = useState<Filter>("attention");
-  const submission = useSubmitReview(claim.id, {
+  const submission = useSubmitReview(claim, {
     onReviewed,
   });
   // A refused field is in view, whatever the filter says, and stays while it is changed.
@@ -255,6 +305,8 @@ export function ClaimReview({
       </div>
       <FieldsAndDocument claim={claim} rows={visible} draft={draft} submission={submission} />
       <SubmitBar
+        duplicate={claim.likelyDuplicate}
+        draft={draft}
         progress={progressText(rows, draft.decisions)}
         submission={submission}
         refusalCount={submission.refusalsFor(draft.decisions).length}

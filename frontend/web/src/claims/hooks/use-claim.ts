@@ -11,11 +11,12 @@ export type {
   ClaimWarning,
   ExtractionFailure,
   FieldKey,
+  LikelyDuplicate,
   ReviewedField,
 } from "../api/claims-api";
 
-function isBeingRead({ state, openedBy }: ClaimDetail): boolean {
-  return state === "extracting" || (state === "opened" && openedBy === "upload");
+function isBeingRead({ state, uploadId }: ClaimDetail): boolean {
+  return state === "extracting" || (state === "opened" && uploadId !== null);
 }
 
 // One Claim with its fields.

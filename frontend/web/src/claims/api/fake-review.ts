@@ -6,6 +6,7 @@ import {
   type FieldKey,
   type ReviewDecisions,
   type ReviewedField,
+  type ReviewSubmission,
 } from "./claims-api";
 
 // Enough of the API's rules (claims_handling/domain/review.py) to show every answer
@@ -41,15 +42,18 @@ function review(claim: ClaimDetail, field: FieldKey, decisions: ReviewDecisions)
 // Every field with its final value, or a refusal that names each field in the way.
 export function reviewFields(
   claim: ClaimDetail,
-  decisions: ReviewDecisions,
+  { uploadId, decisions, isDuplicateAcknowledged }: ReviewSubmission,
 ): readonly ReviewedField[] {
-  if (claim.state !== "awaiting_review") {
+  if (claim.state !== "awaiting_review" || claim.uploadId !== uploadId) {
     throw new ApiError({ kind: "Conflict" });
   }
   const outcomes = FIELD_KEYS.map((field) => [field, review(claim, field, decisions)] as const);
   const errors = outcomes.flatMap(([field, outcome]) =>
     typeof outcome === "string" ? [{ path: `/fields/${field}`, code: outcome }] : [],
   );
+  if (claim.likelyDuplicate !== null && !isDuplicateAcknowledged) {
+    errors.push({ path: "/duplicate_acknowledged", code: "required" });
+  }
   if (errors.length > 0) {
     throw new ApiError({ kind: "InvalidInput", errors });
   }

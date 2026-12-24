@@ -20,6 +20,7 @@ from claims_handling.adapters import (
 )
 from claims_handling.adapters.s3 import S3UploadGrants, connect_to_s3
 from claims_handling.application import (
+    AttachProofOfLoss,
     GetClaim,
     GetClaimDetail,
     GrantUpload,
@@ -28,8 +29,8 @@ from claims_handling.application import (
     SubmitReview,
 )
 from claims_handling_api.app import UseCases, create_app
+from claims_handling_api.create_once import CreateOnce
 from claims_handling_api.handler import ApiHandler
-from claims_handling_api.open_once import OpenOnce
 
 if TYPE_CHECKING:
     from collections.abc import Generator
@@ -80,8 +81,15 @@ def api(moto: str) -> Generator[Api]:
             submit_review=SubmitReview(
                 claims=claims, signals=signals, metrics=metrics, clock=SystemClock()
             ),
+            attach_proof_of_loss=AttachProofOfLoss(
+                claims=claims,
+                signals=signals,
+                metrics=metrics,
+                clock=SystemClock(),
+                ids=Uuid7Ids(),
+            ),
         ),
-        open_once=OpenOnce(
+        create_once=CreateOnce(
             store=DynamoDBPersistenceLayer(table_name=TABLE, boto3_client=dynamodb)
         ),
         runner=runner,

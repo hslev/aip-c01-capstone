@@ -26,6 +26,8 @@ from claims_handling.domain import (
     FieldKey,
     FieldOrigin,
     FieldValue,
+    LikelyDuplicate,
+    NotAcceptingUploadsError,
     NotAwaitingReviewError,
     Upload,
     UploadId,
@@ -40,6 +42,7 @@ from .builders import (
     new_claim,
     new_claim_by_upload,
     receipt,
+    replacement,
     review,
     token,
     upload_of,
@@ -82,7 +85,7 @@ class ClaimsContract(ABC):
         """A missing number would look like a Claim that somebody removed."""
         first = await claims.open(new_claim())
         with pytest.raises(ClaimAlreadyOpenedError):
-            await claims.open(new_claim(claim_id=first.id))
+            await claims.open(replace(new_claim(), id=first.id))
         second = await claims.open(new_claim())
 
         assert [str(first.number), str(second.number)] == [
@@ -359,6 +362,216 @@ class ClaimsContract(ABC):
 
         run = await claims.finish_review(review(upload.claim_id, upload_id=upload.id))
         assert run.task_token is None
+
+    async def test_a_document_can_follow_a_form(self, claims: Claims) -> None:
+        """The Claim waits for it as one opened by upload does."""
+        claim = await claims.open(new_claim())
+        attached = replacement(claim)
+
+        assert await claims.replace_upload(attached) == ()
+
+        waiting = await claims.get(claim.id)
+        assert (waiting.state, waiting.current_upload_id) == (
+            ClaimState.OPENED,
+            attached.upload.id,
+        )
+        assert await claims.receive(receipt(attached.upload))
+
+    async def test_a_replaced_document_counts_for_nothing_any_more(
+        self, claims: Claims
+    ) -> None:
+        """Its fields, its name, its late events and its Review all end with it."""
+        claim = await claims.open(new_claim_by_upload())
+        old = upload_of(claim)
+        await _await_review(claims, old, policyholder_name="Marisol Vance")
+        later = replacement(claim)
+
+        runs = await claims.replace_upload(later)
+
+        assert runs == (AwaitedRun(task_token=token("t"), waiting_since=NOON),)
+        assert await claims.get(claim.id) == replace(
+            claim, current_upload_id=later.upload.id
+        )
+        assert await claims.field_values(claim.id) == ()
+        assert not await claims.receive(receipt(old))
+        assert not await claims.record(extraction(old), task_token=token("t2"))
+        with pytest.raises(NotAwaitingReviewError):
+            await claims.finish_review(review(claim.id, upload_id=old.id))
+        await _await_review(claims, later.upload)
+        with pytest.raises(NotAwaitingReviewError):
+            await claims.finish_review(review(claim.id, upload_id=old.id))
+        await claims.finish_review(review(claim.id, upload_id=later.upload.id))
+
+    async def test_a_failed_extraction_is_forgotten_with_its_document(
+        self, claims: Claims
+    ) -> None:
+        """The next document starts without a reason to give up."""
+        claim = await claims.open(new_claim_by_upload())
+        upload = upload_of(claim)
+        await claims.receive(receipt(upload))
+        await claims.record(failed_extraction(upload), task_token=token("t"))
+
+        await claims.replace_upload(replacement(claim))
+
+        assert (await claims.get(claim.id)).extraction_error is None
+
+    async def test_a_run_nobody_told_comes_back_with_the_next_replacement(
+        self, claims: Claims
+    ) -> None:
+        """So that a request whose answer was lost can be repeated."""
+        claim = await claims.open(new_claim_by_upload())
+        await _await_review(claims, upload_of(claim))
+        first = await claims.replace_upload(replacement(claim))
+
+        again = await claims.replace_upload(replacement(claim))
+        await claims.forget_task_token(claim.id, task_token=token("t"))
+        told = await claims.replace_upload(replacement(claim))
+
+        assert again == first
+        assert told == ()
+
+    async def test_a_document_being_read_or_reviewed_stays(
+        self, claims: Claims
+    ) -> None:
+        """An extraction is paid for, and a Review is the Adjuster's word."""
+        claim = await claims.open(new_claim_by_upload())
+        upload = upload_of(claim)
+        await claims.receive(receipt(upload))
+        with pytest.raises(NotAcceptingUploadsError):
+            await claims.replace_upload(replacement(claim))
+        await _await_review(claims, upload)
+        await claims.finish_review(review(claim.id, upload_id=upload.id))
+
+        with pytest.raises(NotAcceptingUploadsError):
+            await claims.replace_upload(replacement(claim))
+
+        assert (await claims.get(claim.id)).current_upload_id == upload.id
+
+    async def test_of_replacements_that_race_the_last_one_counts(
+        self, claims: Claims
+    ) -> None:
+        """Two tabs get two grants, and one of the documents is taken in."""
+        claim = await claims.open(new_claim())
+        rivals = [replacement(claim) for _ in range(3)]
+
+        await asyncio.gather(*(claims.replace_upload(rival) for rival in rivals))
+
+        received = [await claims.receive(receipt(rival.upload)) for rival in rivals]
+        assert sorted(received) == [False, False, True]
+
+    async def test_a_form_that_names_a_known_loss_points_at_its_earliest_claim(
+        self, claims: Claims
+    ) -> None:
+        """Whoever opened it, and one way only: the earlier Claim stays as it was."""
+        first = await claims.open(
+            new_claim(opener=OTHER_ADJUSTER, opener_name="Sam Ortiz")
+        )
+        later = NOON + timedelta(minutes=1)
+        second = await claims.open(new_claim(opened_at=later))
+        third = await claims.open(new_claim(opened_at=later + timedelta(minutes=1)))
+        await claims.open(new_claim(policy_number="FL99999999"))
+
+        expected = LikelyDuplicate(
+            number=first.number, opened_by="Sam Ortiz", acknowledged_at=None
+        )
+        assert await claims.likely_duplicate(second.id) == expected
+        assert await claims.likely_duplicate(third.id) == expected
+        assert await claims.likely_duplicate(first.id) is None
+
+    async def test_a_document_that_names_a_known_loss_points_at_its_claim(
+        self, claims: Claims
+    ) -> None:
+        """Also when the other Claim came later: nobody has been told yet."""
+        claim = await claims.open(new_claim_by_upload())
+        other = await claims.open(new_claim(opened_at=NOON + timedelta(hours=1)))
+        assert await claims.likely_duplicate(claim.id) is None
+
+        await _await_review(
+            claims,
+            upload_of(claim),
+            policy_number="FL12345678",
+            date_of_loss="04/30/2026",
+        )
+
+        found = await claims.likely_duplicate(claim.id)
+        assert found is not None
+        assert found.number == other.number
+
+    async def test_the_typed_loss_and_the_read_one_are_both_looked_up(
+        self, claims: Claims
+    ) -> None:
+        """Either may be the wrong one, so each can be a duplicate."""
+        by_form = await claims.open(new_claim())
+        of_document = await claims.open(
+            new_claim(policy_number="TX87654321", opened_at=NOON + timedelta(minutes=1))
+        )
+        at = NOON + timedelta(hours=1)
+        read_only = await claims.open(
+            new_claim(policy_number="LA55555555", opened_at=at)
+        )
+        both = await claims.open(new_claim(opened_at=at))
+        for claim in (read_only, both):
+            attached = replacement(claim)
+            await claims.replace_upload(attached)
+            await _await_review(
+                claims,
+                attached.upload,
+                policy_number="TX87654321",
+                date_of_loss="04/30/2026",
+            )
+
+        found = [await claims.likely_duplicate(c.id) for c in (read_only, both)]
+
+        assert [d.number for d in found if d is not None] == [
+            of_document.number,
+            by_form.number,
+        ]
+
+    async def test_a_replaced_document_takes_its_duplicate_along(
+        self, claims: Claims
+    ) -> None:
+        """It may have been the wrong paper altogether."""
+        await claims.open(new_claim())
+        claim = await claims.open(new_claim_by_upload())
+        known = {"policy_number": "FL12345678", "date_of_loss": "04/30/2026"}
+        await _await_review(claims, upload_of(claim), **known)
+        assert await claims.likely_duplicate(claim.id) is not None
+        later = replacement(claim)
+
+        await claims.replace_upload(later)
+
+        assert await claims.likely_duplicate(claim.id) is None
+        await _await_review(claims, later.upload, policy_number="TX87654321")
+        assert await claims.likely_duplicate(claim.id) is None
+
+    async def test_a_checked_duplicate_says_when(self, claims: Claims) -> None:
+        """What the Adjuster confirmed is part of the Review."""
+        await claims.open(new_claim())
+        claim = await claims.open(new_claim())
+        attached = replacement(claim)
+        await claims.replace_upload(attached)
+        await _await_review(claims, attached.upload)
+
+        await claims.finish_review(
+            review(
+                claim.id, upload_id=attached.upload.id, is_duplicate_acknowledged=True
+            )
+        )
+
+        found = await claims.likely_duplicate(claim.id)
+        assert found is not None
+        assert found.acknowledged_at == NOON
+
+    async def test_a_removed_claim_is_nobodys_duplicate(self, claims: Claims) -> None:
+        """The later Claim outlives the one it pointed at."""
+        first = await claims.open(new_claim())
+        second = await claims.open(new_claim())
+
+        await claims.remove(
+            first.id, adjuster=ADJUSTER, opened_before=NOON + timedelta(seconds=1)
+        )
+
+        assert await claims.likely_duplicate(second.id) is None
 
     async def test_typed_values_are_fields_too(self, claims: Claims) -> None:
         """Review will show them beside the document's."""

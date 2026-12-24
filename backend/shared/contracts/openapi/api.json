@@ -63,6 +63,16 @@
             "title": "Fields",
             "type": "array"
           },
+          "likely_duplicate": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/LikelyDuplicate"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
           "opened_at": {
             "format": "date-time",
             "title": "Opened At",
@@ -104,6 +114,18 @@
           "state": {
             "$ref": "#/components/schemas/ClaimState"
           },
+          "upload_id": {
+            "anyOf": [
+              {
+                "format": "uuid",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Upload Id"
+          },
           "warnings": {
             "items": {
               "$ref": "#/components/schemas/ClaimWarning"
@@ -124,7 +146,9 @@
           "required_fields",
           "warnings",
           "extraction_failure",
-          "document"
+          "document",
+          "upload_id",
+          "likely_duplicate"
         ],
         "title": "ClaimDetail",
         "type": "object"
@@ -395,6 +419,25 @@
           "date_signed"
         ],
         "type": "string"
+      },
+      "LikelyDuplicate": {
+        "description": "Another Claim with the same policy number and date of loss.\n\nIt may be another Adjuster's, so this is all there is to see of it.",
+        "properties": {
+          "claim_number": {
+            "title": "Claim Number",
+            "type": "string"
+          },
+          "opener": {
+            "title": "Opener",
+            "type": "string"
+          }
+        },
+        "required": [
+          "claim_number",
+          "opener"
+        ],
+        "title": "LikelyDuplicate",
+        "type": "object"
       },
       "OpenClaimByFormRequest": {
         "additionalProperties": false,
@@ -722,8 +765,13 @@
       },
       "SubmitReviewRequest": {
         "additionalProperties": false,
-        "description": "The Adjuster's decision on every field.\n\nA field left out is answered as `undecided`, like every other field that keeps the\nReview from being submitted: `/fields/<field>` with `undecided`, `required` or\n`unparsable`.",
+        "description": "The Adjuster's decision on every field.\n\nA field left out is answered as `undecided`, like every other field that keeps the\nReview from being submitted: `/fields/<field>` with `undecided`, `required` or\n`unparsable`. A Likely Duplicate nobody checked is answered as\n`/duplicate_acknowledged` with `required`.",
         "properties": {
+          "duplicate_acknowledged": {
+            "default": false,
+            "title": "Duplicate Acknowledged",
+            "type": "boolean"
+          },
           "fields": {
             "additionalProperties": {
               "$ref": "#/components/schemas/FieldDecision"
@@ -733,6 +781,18 @@
             },
             "title": "Fields",
             "type": "object"
+          },
+          "upload_id": {
+            "anyOf": [
+              {
+                "format": "uuid",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Upload Id"
           }
         },
         "required": [
@@ -888,12 +948,12 @@
         "operationId": "openClaim",
         "parameters": [
           {
-            "description": "A random value per Claim; send the same one to retry.",
+            "description": "A random value per request; send the same one to retry.",
             "in": "header",
             "name": "idempotency-key",
             "required": true,
             "schema": {
-              "description": "A random value per Claim; send the same one to retry.",
+              "description": "A random value per request; send the same one to retry.",
               "maxLength": 128,
               "minLength": 16,
               "title": "Idempotency-Key",
@@ -1084,6 +1144,120 @@
           }
         },
         "summary": "One of the caller's own Claims, with its fields"
+      }
+    },
+    "/claims/{claim_id}/proof-of-loss": {
+      "post": {
+        "description": "Allowed in `opened` and `awaiting_review`. The Claim is in `opened` until the document arrives, and any earlier one no longer counts.",
+        "operationId": "attachProofOfLoss",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "claim_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Claim Id",
+              "type": "string"
+            }
+          },
+          {
+            "description": "A random value per request; send the same one to retry.",
+            "in": "header",
+            "name": "idempotency-key",
+            "required": true,
+            "schema": {
+              "description": "A random value per request; send the same one to retry.",
+              "maxLength": 128,
+              "minLength": 16,
+              "title": "Idempotency-Key",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "201": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/UploadGrant"
+                }
+              }
+            },
+            "description": "Created"
+          },
+          "403": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "Forbidden"
+          },
+          "404": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "Not Found"
+          },
+          "409": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "Conflict"
+          },
+          "422": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "Unprocessable Content"
+          },
+          "500": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "Internal Server Error"
+          },
+          "502": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "Bad Gateway"
+          },
+          "503": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "Service Unavailable"
+          }
+        },
+        "summary": "Attach a Proof of Loss to a Claim, or replace the one it has"
       }
     },
     "/claims/{claim_id}/review": {

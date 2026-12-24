@@ -9,7 +9,7 @@ from capstone_platform.data_api import DataApi
 from capstone_platform.named_queries import load_queries
 from claims_handling.adapters.postgres import QUERIES, PostgresClaims
 from claims_handling.application import ClaimId, Unavailable, UpstreamFailed
-from claims_handling.domain import ClaimNumber
+from claims_handling.domain import ClaimNumber, Replacement
 
 from .builders import (
     ADJUSTER,
@@ -76,6 +76,8 @@ async def test_a_database_failure_says_whether_to_ask_again(
         claims.field_values(claim.id),
         claims.receive(receipt(upload)),
         claims.record(extraction(upload), task_token=token("t")),
+        claims.replace_upload(Replacement(upload=upload, at=NOON)),
+        claims.likely_duplicate(claim.id),
         claims.finish_review(review(claim.id, upload_id=upload.id)),
         claims.forget_task_token(claim.id, task_token=token("t")),
         claims.reviewed_fields(claim.id),

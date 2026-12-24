@@ -26,6 +26,14 @@ export function claimId(raw: string): ClaimId {
   return ClaimIdSchema.parse(raw);
 }
 
+const UploadIdSchema = z.string().min(1).brand<"UploadId">();
+// One document sent for a Claim. Replacing the document means another one of these.
+export type UploadId = z.infer<typeof UploadIdSchema>;
+
+export function uploadId(raw: string): UploadId {
+  return UploadIdSchema.parse(raw);
+}
+
 export type { ClaimState, FieldDecision, FieldKey, Region };
 
 // Every field of the Proof of Loss, in the order of the form.
@@ -85,8 +93,14 @@ export type ExtractionFailure = NonNullable<ClaimDetailAnswer["extraction_failur
 // The Adjuster's word on each field. One left out is still undecided.
 export type ReviewDecisions = { readonly [field in FieldKey]?: FieldDecision | undefined };
 
+// Another Claim with the same policy number and date of loss. It may be somebody
+// else's, so there is no id to open it by.
+export type LikelyDuplicate = { readonly claimNumber: string; readonly opener: string };
+
 export type ClaimDetail = ClaimSummary & {
-  readonly openedBy: "form" | "upload";
+  // The document that counts, from the moment somebody asked to send it; null for a
+  // Claim opened by form that has none yet.
+  readonly uploadId: UploadId | null;
   // Every field known so far, in the order of the form.
   readonly fields: readonly ClaimField[];
   // Empty until the Claim is Reviewed.
@@ -98,10 +112,21 @@ export type ClaimDetail = ClaimSummary & {
   readonly extractionFailure: ExtractionFailure | null;
   // Whether `getDocument` has something to show.
   readonly hasDocument: boolean;
+  readonly likelyDuplicate: LikelyDuplicate | null;
+};
+
+// A finished Review, as an Adjuster sends it.
+export type ReviewSubmission = {
+  // The document they looked at: a Review of a replaced one is refused.
+  readonly uploadId: UploadId | null;
+  readonly decisions: ReviewDecisions;
+  // They have checked the Likely Duplicate, if there is one.
+  readonly isDuplicateAcknowledged: boolean;
 };
 
 // Permission to send one document straight to storage.
 export type UploadGrant = {
+  readonly uploadId: UploadId;
   readonly url: string;
   readonly fields: Readonly<Record<string, string>>;
 };
@@ -166,6 +191,10 @@ export type ClaimsApi = {
   readonly openClaimByUpload: (
     idempotencyKey: string,
   ) => Promise<{ readonly claim: ClaimSummary; readonly grant: UploadGrant }>;
+  // Permission to send a (new) Proof of Loss for a Claim that is open already. An
+  // earlier one stops counting at once. Rejects with Conflict while a document is being
+  // read, and once the Claim is Reviewed. Safe to repeat with the same key.
+  readonly attachDocument: (id: ClaimId, idempotencyKey: string) => Promise<UploadGrant>;
   // `onProgress` hears how much has been sent, from 0 to 1.
   readonly uploadDocument: (
     grant: UploadGrant,
@@ -176,8 +205,8 @@ export type ClaimsApi = {
   // The Claim's Proof of Loss, ready to show places of it.
   readonly getDocument: (id: ClaimId) => Promise<Pdf>;
   // Rejects with InvalidInput and `/fields/<field>` for each field in the way, and
-  // with Conflict if the Claim doesn't await a Review (any more).
-  readonly submitReview: (id: ClaimId, decisions: ReviewDecisions) => Promise<ClaimSummary>;
+  // with Conflict if the Claim doesn't await a Review of that document (any more).
+  readonly submitReview: (id: ClaimId, review: ReviewSubmission) => Promise<ClaimSummary>;
   // Calls back whenever one of the caller's Claims may have changed, until the function
   // it returns is called. It doesn't say what changed: ask for that.
   readonly onClaimsChanged: (onNews: () => void) => () => void;

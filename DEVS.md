@@ -210,7 +210,7 @@ aws stepfunctions start-execution --state-machine-arn "<the proof-of-loss state 
   --input '{"key": "<key>", "version_id": "<version id>", "etag": "<etag>"}'
 ```
 
-**Review signal failed.** A Review was submitted and stands, and the Adjuster sees a Reviewed Claim. Only the pipeline run that waited for it was never told, and would wait for up to a year. Find the API's log line `review signal failed`, which names the Claim, then find its run: search X-Ray for `annotation[claim_id] = "<id>"`, or look for the oldest running executions. Stop it:
+**Review signal failed.** A Review was submitted and stands, and the Adjuster sees a Reviewed Claim. Only the pipeline run that waited for it was never told, and would wait for up to a year. The same line also comes when an Adjuster replaced a document and the run of the old one couldn't be told; if it is still waiting, the next replacement tells it again. Find the API's log line `review signal failed`, which names the Claim, then find its run: search X-Ray for `annotation[claim_id] = "<id>"`, or look for the oldest running executions. Stop it:
 
 ```sh
 aws stepfunctions stop-execution --execution-arn "<the run's ARN>" --cause "review signal failed"

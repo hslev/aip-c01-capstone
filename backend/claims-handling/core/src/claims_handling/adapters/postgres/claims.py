@@ -32,6 +32,8 @@ from claims_handling.domain import (
     FieldKey,
     FieldOrigin,
     FieldValue,
+    LikelyDuplicate,
+    NotAcceptingUploadsError,
     NotAwaitingReviewError,
     OpenedVia,
     ReviewedField,
@@ -45,7 +47,13 @@ if TYPE_CHECKING:
     from datetime import datetime
 
     from capstone_platform.data_api import DataApi, Row, SqlExecutor, SqlValue
-    from claims_handling.domain import Extraction, NewClaim, Receipt, Review
+    from claims_handling.domain import (
+        Extraction,
+        NewClaim,
+        Receipt,
+        Replacement,
+        Review,
+    )
 
 _DEPENDENCY = "aurora"
 
@@ -161,6 +169,41 @@ class PostgresClaims:
                 )
         return bool(waits)
 
+    async def replace_upload(self, replacement: Replacement) -> tuple[AwaitedRun, ...]:
+        """Lock the Claim, then read and write: of two at once, the second sees all."""
+        upload, at = replacement.upload, replacement.at
+        with _translated():
+            async with self._database.transaction() as transaction:
+                if not await self._run(
+                    transaction, "lock_replaceable_claim", claim_id=upload.claim_id
+                ):
+                    raise NotAcceptingUploadsError(claim_id=upload.claim_id)
+                waiting = await self._run(
+                    transaction,
+                    "supersede_uploads",
+                    claim_id=upload.claim_id,
+                    at=at,
+                )
+                await self._insert_upload(transaction, upload, at=at)
+                await self._run(
+                    transaction, "reopen_claim", claim_id=upload.claim_id, at=at
+                )
+        return tuple(_to_awaited_run(row) for row in waiting if row["task_token"])
+
+    async def likely_duplicate(self, claim_id: ClaimId) -> LikelyDuplicate | None:
+        """Follow the Claim's pointer."""
+        with _translated():
+            rows = await self._run(
+                self._database, "find_likely_duplicate", claim_id=claim_id
+            )
+        if not rows:
+            return None
+        return LikelyDuplicate(
+            number=ClaimNumber.parse(rows[0]["claim_number"]),
+            opened_by=rows[0]["display_name"],
+            acknowledged_at=rows[0]["duplicate_acknowledged_at"],
+        )
+
     async def finish_review(self, review: Review) -> AwaitedRun:
         """One statement, so the decisions and the new state commit together."""
         rows = [
@@ -182,14 +225,12 @@ class PostgresClaims:
                 decisions=Json(value=rows),
                 policy_number=review.value_of(FieldKey.POLICY_NUMBER),
                 date_of_loss=None if day is None else date.fromisoformat(day),
+                is_duplicate_acknowledged=review.is_duplicate_acknowledged,
                 at=review.reviewed_at,
             )
         if not finished:
             raise NotAwaitingReviewError(claim_id=review.claim_id)
-        return AwaitedRun(
-            task_token=finished[0]["task_token"],
-            waiting_since=finished[0]["extracted_at"],
-        )
+        return _to_awaited_run(finished[0])
 
     async def forget_task_token(self, claim_id: ClaimId, *, task_token: str) -> None:
         """Clear it wherever the Claim's documents still hold it."""
@@ -276,15 +317,20 @@ class PostgresClaims:
             )
         if new_claim.upload_id is not None:
             upload = Upload(claim_id=claim.id, id=new_claim.upload_id)
-            await self._run(
-                transaction,
-                "insert_upload",
-                id=upload.id,
-                claim_id=upload.claim_id,
-                s3_key=upload.key,
-                at=at,
-            )
+            await self._insert_upload(transaction, upload, at=at)
         return claim
+
+    async def _insert_upload(
+        self, transaction: SqlExecutor, upload: Upload, *, at: datetime
+    ) -> None:
+        await self._run(
+            transaction,
+            "insert_upload",
+            id=upload.id,
+            claim_id=upload.claim_id,
+            s3_key=upload.key,
+            at=at,
+        )
 
     async def _run(
         self, executor: SqlExecutor, query: str, **params: SqlValue
@@ -347,6 +393,10 @@ def _to_claim(row: Row) -> Claim:
         else UploadId(row["current_proof_of_loss_id"]),
         extraction_error=row["extraction_failure"],
     )
+
+
+def _to_awaited_run(row: Row) -> AwaitedRun:
+    return AwaitedRun(task_token=row["task_token"], waiting_since=row["extracted_at"])
 
 
 def _to_field_value(row: Row) -> FieldValue:

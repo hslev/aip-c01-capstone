@@ -15,11 +15,16 @@ from claims_handling.application import (
 )
 
 if TYPE_CHECKING:
+    from collections.abc import Callable
+
     from types_boto3_stepfunctions import SFNClient
 
     from claims_handling.domain import ClaimId
 
 _DEPENDENCY = "step-functions"
+
+# The state machine ends a run that fails with it as a success.
+SUPERSEDED_ERROR = "Conflict"
 
 
 def connect_to_step_functions(*, region: str) -> SFNClient:
@@ -44,15 +49,28 @@ class StepFunctionsReviewSignals:
 
     async def reviewed(self, claim_id: ClaimId, *, task_token: str) -> None:
         """End the waiting state with the Claim's id, which its history may hold."""
-        try:
-            await asyncio.to_thread(
-                self._client.send_task_success,
-                taskToken=task_token,
-                output=json.dumps({"claim_id": str(claim_id)}),
-            )
-        except ClientError as error:
-            if is_transient(error):
-                raise ReviewSignalUnavailableError(dependency=_DEPENDENCY) from error
-            raise ReviewSignalFailedError(dependency=_DEPENDENCY) from error
-        except BotoCoreError as error:
+        await _send(
+            self._client.send_task_success,
+            taskToken=task_token,
+            output=json.dumps({"claim_id": str(claim_id)}),
+        )
+
+    async def superseded(self, claim_id: ClaimId, *, task_token: str) -> None:  # noqa: ARG002 -- the token alone names the run (expires 2027-12-31)
+        """Fail the waiting state with the one error its state machine catches."""
+        await _send(
+            self._client.send_task_failure,
+            taskToken=task_token,
+            error=SUPERSEDED_ERROR,
+            cause="ProofOfLossSuperseded",
+        )
+
+
+async def _send(call: Callable[..., object], **request: str) -> None:
+    try:
+        await asyncio.to_thread(call, **request)
+    except ClientError as error:
+        if is_transient(error):
             raise ReviewSignalUnavailableError(dependency=_DEPENDENCY) from error
+        raise ReviewSignalFailedError(dependency=_DEPENDENCY) from error
+    except BotoCoreError as error:
+        raise ReviewSignalUnavailableError(dependency=_DEPENDENCY) from error

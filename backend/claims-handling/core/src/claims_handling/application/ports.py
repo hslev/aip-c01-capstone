@@ -19,9 +19,11 @@ if TYPE_CHECKING:
         FailedExtraction,
         FieldKey,
         FieldValue,
+        LikelyDuplicate,
         NewClaim,
         Reading,
         Receipt,
+        Replacement,
         Review,
         ReviewedField,
         Upload,
@@ -107,6 +109,9 @@ class Claims(Protocol):
         Takes the next Claim Number of the UTC year it was opened in. Numbers have
         no gaps: a failed open gives its number back.
 
+        Points it at its Likely Duplicate: the Claim opened first of those with the
+        same policy number and date of loss. That one doesn't point back.
+
         One Claim per opening key: when a Claim already has it, that Claim is
         returned as it is now and no number is taken, also when two opens race.
         So after ``ClaimsUnavailableError`` it is safe to open again.
@@ -154,13 +159,36 @@ class Claims(Protocol):
 
         Stores every field, or why there are none, and the token that ends the run
         which now waits for the Review. Fills the Claim's own policy number and date
-        of loss where they are blank; what an Adjuster typed stays.
+        of loss where they are blank; what an Adjuster typed stays. Looks for a Likely
+        Duplicate again, by what was typed and by what was read.
 
         Safe to record again: a Claim that awaits the Review of this upload already
         keeps its fields and takes the new token, because each try has its own.
 
         False, and nothing stored, when the upload is no longer current or its Review
         is over: nobody will ever use the token.
+        """
+        ...
+
+    async def replace_upload(self, replacement: Replacement) -> tuple[AwaitedRun, ...]:
+        """Expect another document, all or nothing: the Claim is Opened until it comes.
+
+        Whatever upload counted before is superseded. It is kept with its fields,
+        but nothing of it shows on the Claim any more, its Likely Duplicate included.
+
+        Returns the runs that still wait for a Review of a superseded document. Each
+        comes back at every replacement until ``forget_task_token``.
+
+        Raises:
+            NotAcceptingUploadsError: the Claim is neither in Opened nor in Awaiting
+                Review.
+        """
+        ...
+
+    async def likely_duplicate(self, claim_id: ClaimId) -> LikelyDuplicate | None:
+        """The one other Claim this one points at, if any.
+
+        Whoever it is assigned to: this is all their colleague gets to see of it.
         """
         ...
 
@@ -456,6 +484,15 @@ class ReviewSignals(Protocol):
         """
         ...
 
+    async def superseded(self, claim_id: ClaimId, *, task_token: str) -> None:
+        """End the run that holds the token: another document took its place.
+
+        Raises:
+            ReviewSignalUnavailableError: try again in seconds.
+            ReviewSignalFailedError: trying again won't help.
+        """
+        ...
+
 
 class IngestMetrics(Protocol):
     """What the operators count. Never raises, and never names a Claim."""
@@ -469,7 +506,11 @@ class IngestMetrics(Protocol):
         ...
 
     def review_signal_failed(self) -> None:
-        """A Review stands, but the pipeline run that waited for it doesn't know."""
+        """A run waits on: it couldn't be told of a Review or a new document."""
+        ...
+
+    def run_superseded(self) -> None:
+        """A run that waited for a Review ended, as its document was replaced."""
         ...
 
 

@@ -1,6 +1,12 @@
 import { expect, test } from "bun:test";
 
-import { claimId, type ClaimsApi, createFakeClaimsApi, createHttpClaimsApi } from "@/claims";
+import {
+  claimId,
+  type ClaimsApi,
+  createFakeClaimsApi,
+  createHttpClaimsApi,
+  uploadId,
+} from "@/claims";
 
 const DETAILS = { policyNumber: "FL12345678", dateOfLoss: "2026-04-30", region: "FL" } as const;
 const SUMMARY = {
@@ -17,6 +23,8 @@ const CLAIM = {
   state: "opened",
   policyholderName: null,
 } as const;
+
+const UPLOAD_ID = "0197a3b0-0000-7000-8000-000000000002";
 
 const FILE = new File(["%PDF-"], "claim.pdf", { type: "application/pdf" });
 
@@ -65,11 +73,16 @@ test("a page of My Claims is asked for by its cursor", async () => {
   ]);
 });
 
+const GRANT = {
+  uploadId: uploadId(UPLOAD_ID),
+  url: "https://bucket.example/",
+  fields: { key: "claims/1/2", policy: "p" },
+};
 const OPENED = {
   ...SUMMARY,
   opened_by: "upload",
   upload: {
-    upload_id: "0197a3b0-0000-7000-8000-000000000002",
+    upload_id: UPLOAD_ID,
     url: "https://bucket.example/",
     fields: { key: "claims/1/2", policy: "p" },
     expires_at: "2026-05-01T09:15:00Z",
@@ -82,11 +95,23 @@ test("opening a Claim by upload answers with the Claim and its grant", async () 
 
   expect(await api.openClaimByUpload("a-key-of-16-chars")).toEqual({
     claim: CLAIM,
-    grant: { url: "https://bucket.example/", fields: { key: "claims/1/2", policy: "p" } },
+    grant: GRANT,
   });
 
   expect(requests[0]?.headers.get("idempotency-key")).toBe("a-key-of-16-chars");
   expect(await requests[0]?.json()).toEqual({ opened_by: "upload" });
+});
+
+// Attaching has no details of its own: the Claim is in the address.
+test("attaching a document asks for a grant under the idempotency key", async () => {
+  const { api, requests } = apiAnswering(OPENED.upload, 201);
+
+  expect(await api.attachDocument(CLAIM.id, "a-key-of-16-chars")).toEqual(GRANT);
+
+  const [request] = requests;
+  expect(request?.method).toBe("POST");
+  expect(request?.url).toBe(`https://site.example/api/claims/${SUMMARY.claim_id}/proof-of-loss`);
+  expect(request?.headers.get("idempotency-key")).toBe("a-key-of-16-chars");
 });
 
 // Storage answers in XML, so each status has to lead to the right advice: wait,
@@ -103,7 +128,7 @@ test.each([
     postFormFn: () => Promise.resolve(status),
   });
 
-  const uploading = api.uploadDocument({ url: "https://b.example/", fields: {} }, FILE, () => {});
+  const uploading = api.uploadDocument(GRANT, FILE, () => {});
 
   expect(await uploading.catch((error: unknown) => error)).toHaveProperty("failure.kind", kind);
 });
@@ -121,6 +146,8 @@ const DETAIL = {
   warnings: [{ check: "net_amount_mismatch", fields: ["net_amount_claimed"] }],
   extraction_failure: "too_many_pages",
   document: { url: LINK, expires_at: "2026-05-01T09:15:00Z" },
+  upload_id: UPLOAD_ID,
+  likely_duplicate: { claim_number: "CLM-2026-000003", opener: "Robin Reyes" },
 };
 
 // The page's own names stay clear of the wire's, and a field keeps its blanks. The
@@ -133,13 +160,14 @@ test("a Claim's detail comes with everything its Review needs", async () => {
   expect(claim).toEqual({
     ...CLAIM,
     state: "awaiting_review",
-    openedBy: "upload",
+    uploadId: uploadId(UPLOAD_ID),
     fields: [{ ...PHONE, confidence: 0.31, boxes: [BOX] }],
     reviewed: [{ field: "phone", decision: "correct", value: "2395550101" }],
     requiredFields: ["policy_number"],
     warnings: [{ check: "net_amount_mismatch", fields: ["net_amount_claimed"] }],
     extractionFailure: "too_many_pages",
     hasDocument: true,
+    likelyDuplicate: { claimNumber: "CLM-2026-000003", opener: "Robin Reyes" },
   });
   expect(JSON.stringify(claim)).not.toContain("signature=");
   expect(requests[0]?.url).toBe(`https://site.example/api/claims/${SUMMARY.claim_id}`);
@@ -149,8 +177,12 @@ test("a Review is sent as one decision per field", async () => {
   const { api, requests } = apiAnswering({ ...SUMMARY, state: "reviewed" });
 
   const reviewed = await api.submitReview(CLAIM.id, {
-    policy_number: { decision: "accept" },
-    "coverage_b.amount_claimed": { decision: "correct", value: "12,480.00" },
+    uploadId: uploadId(UPLOAD_ID),
+    decisions: {
+      policy_number: { decision: "accept" },
+      "coverage_b.amount_claimed": { decision: "correct", value: "12,480.00" },
+    },
+    isDuplicateAcknowledged: true,
   });
 
   expect(reviewed.state).toBe("reviewed");
@@ -161,6 +193,8 @@ test("a Review is sent as one decision per field", async () => {
       policy_number: { decision: "accept" },
       "coverage_b.amount_claimed": { decision: "correct", value: "12,480.00" },
     },
+    upload_id: UPLOAD_ID,
+    duplicate_acknowledged: true,
   });
 });
 
@@ -239,12 +273,16 @@ test("the fake takes a complete Review once, and names each field that isn't", a
     fields.map(({ field }) => [field, { decision: "accept" } as const]),
   );
 
+  const complete = { uploadId: grant.uploadId, decisions, isDuplicateAcknowledged: false };
   const refused = await api
     .submitReview(claim.id, {
-      ...decisions,
-      phone: undefined,
-      policy_number: { decision: "correct", value: " " },
-      date_of_loss: { decision: "correct", value: "last week" },
+      ...complete,
+      decisions: {
+        ...decisions,
+        phone: undefined,
+        policy_number: { decision: "correct", value: " " },
+        date_of_loss: { decision: "correct", value: "last week" },
+      },
     })
     .catch((error: unknown) => error);
 
@@ -256,7 +294,7 @@ test("the fake takes a complete Review once, and names each field that isn't", a
       { path: "/fields/date_of_loss", code: "unparsable" },
     ],
   });
-  expect((await api.submitReview(claim.id, decisions)).state).toBe("reviewed");
-  const again = await api.submitReview(claim.id, decisions).catch((error: unknown) => error);
+  expect((await api.submitReview(claim.id, complete)).state).toBe("reviewed");
+  const again = await api.submitReview(claim.id, complete).catch((error: unknown) => error);
   expect(again).toHaveProperty("failure.kind", "Conflict");
 });

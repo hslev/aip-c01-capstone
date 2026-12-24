@@ -3,6 +3,7 @@ import { useEffect, useRef, useState } from "react";
 
 import { Button } from "@/shared/ui/button";
 
+import type { ClaimDetail } from "../hooks/use-claim";
 import {
   cropAround,
   fullPage,
@@ -10,7 +11,6 @@ import {
   type Pdf,
   useClaimDocument,
 } from "../hooks/use-claim-document";
-import type { ClaimId } from "../hooks/use-claims";
 import type { ReviewRow } from "../hooks/use-review";
 import { FIELD_NAMES } from "./field-names";
 
@@ -138,15 +138,15 @@ function FieldInDocument({ document, row }: { document: Pdf; row: ReviewRow }) {
 // Where a field stands in the Claim's Proof of Loss: a crop if the place is known, and
 // whole pages to look through if it isn't.
 export function DocumentView({
-  id,
+  claim,
   row,
   onClose,
 }: {
-  id: ClaimId;
+  claim: ClaimDetail;
   row: ReviewRow;
   onClose: () => void;
 }) {
-  const { document, hasFailed } = useClaimDocument(id);
+  const { document, hasFailed } = useClaimDocument(claim);
   return (
     <section
       aria-label="Document"

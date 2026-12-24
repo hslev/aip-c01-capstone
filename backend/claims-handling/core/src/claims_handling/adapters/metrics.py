@@ -26,10 +26,12 @@ class Metric(StrEnum):
     EXTRACTIONS_FAILED = "ExtractionsFailed"
     # From Awaiting Review to a submitted Review.
     REVIEW_WAIT_SECONDS = "ReviewWaitSeconds"
-    # The Review stands, but the run that waited for it still waits.
+    # A run still waits: it couldn't be told of a Review, or of a new document.
     REVIEW_SIGNALS_FAILED = "ReviewSignalsFailed"
     # An open page didn't hear that its Claim changed; it asks again by itself.
     NOTIFIER_SENDS_FAILED = "NotifierSendsFailed"
+    # A run stopped waiting for a Review, because its document was replaced.
+    SUPERSEDED_RUNS = "SupersededRuns"
 
 
 class IngestCounters:
@@ -54,3 +56,7 @@ class IngestCounters:
     def send_failed(self) -> None:
         """Count it."""
         self._metrics.count(Metric.NOTIFIER_SENDS_FAILED)
+
+    def run_superseded(self) -> None:
+        """Count it."""
+        self._metrics.count(Metric.SUPERSEDED_RUNS)

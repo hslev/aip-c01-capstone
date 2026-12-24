@@ -13,6 +13,7 @@ export {
   FieldKey,
   OpenClaimByFormRequest,
   OpenedClaim,
+  UploadGrant,
   Problem,
   ProblemType,
   Region,

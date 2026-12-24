@@ -1,15 +1,16 @@
-"""An Adjuster opens and reviews Claims on the deployed site's own origin (#109-#113).
+"""An Adjuster opens and reviews Claims on the deployed site's own origin (#109-#114).
 
 Run it with `mise run //backend/claims-handling/api:test:cloud`. Needs the applied
 foundation, claims-handling and web stacks, the evals user
 (`mise run //infra:users:evals-adjuster`), and credentials that may read SSM
 parameters, call cognito-idp:AdminInitiateAuth on the pool, and list and describe Step
-Functions runs. Each run leaves three Claims, assigned to the evals user, and pays
+Functions runs. Each run leaves four Claims, assigned to the evals user, and pays
 Bedrock Data Automation for one page.
 """
 
 import json
 import time
+import uuid
 from http import HTTPMethod, HTTPStatus
 from pathlib import Path
 
@@ -21,10 +22,12 @@ from .deployed_site import ENVIRONMENT, base_url, sign_in_as_evals_adjuster
 from .http_journey import (
     Answer,
     HttpClient,
+    attach_document,
     open_a_claim_and_find_it,
     open_by_upload,
     refuses_a_request_without_a_token,
     review_by_hand,
+    send_document,
     submit_review,
 )
 
@@ -58,8 +61,11 @@ def _wait_until_extracted(client: HttpClient, claim_id: str) -> Answer:
         time.sleep(5)
 
 
-def _run_ends(claim_id: str) -> str:
-    """How the run of ``claim_id`` ended: only real IAM shows if the API may tell it."""
+def _run_ends(claim_id: str, *, about: str = "") -> str:
+    """How a Claim's only run ended, or the one whose input also has ``about``.
+
+    Only real IAM shows if the API may tell it.
+    """
     session = boto3.session.Session()
     runs = session.client("stepfunctions")
     # Built, not looked up: listing state machines can't be limited to this project.
@@ -74,7 +80,7 @@ def _run_ends(claim_id: str) -> str:
         for run in runs.list_executions(stateMachineArn=machine, maxResults=50)[
             "executions"
         ]
-        if claim_id
+        if f"{claim_id}/proof-of-loss/{about}"
         in runs.describe_execution(executionArn=run["executionArn"]).get("input", "")
     ]
     assert len(found) == 1
@@ -127,6 +133,28 @@ def test_a_file_nobody_can_read_is_reviewed_by_hand(client: HttpClient) -> None:
     review_by_hand(client, claim_id, failure="not_a_pdf")
 
     assert _run_ends(claim_id) == "SUCCEEDED"
+
+
+def test_a_document_is_attached_to_a_form_and_replaced(client: HttpClient) -> None:
+    """Costs no extraction either. The first run must end, not fail."""
+    claim_id = client.open_claim(key=str(uuid.uuid4())).json["claim_id"]
+    first = attach_document(client, claim_id)
+    send_document(first, b"not a pdf")
+    unread = _wait_until_extracted(client, claim_id).json
+    assert (unread["state"], unread["upload_id"]) == (
+        "awaiting_review",
+        first["upload_id"],
+    )
+
+    second = attach_document(client, claim_id)
+
+    assert _run_ends(claim_id, about=first["upload_id"]) == "SUCCEEDED"
+    send_document(second, b"not a pdf either")
+    _wait_until_extracted(client, claim_id)
+    typed = {"policyholder_name": "Marisol Vance", "net_amount_claimed": "1.00"}
+    submitted = submit_review(client, claim_id, typed)
+    assert submitted.status == HTTPStatus.OK, submitted.json
+    assert _run_ends(claim_id, about=second["upload_id"]) == "SUCCEEDED"
 
 
 def test_nobody_gets_in_without_a_token() -> None:

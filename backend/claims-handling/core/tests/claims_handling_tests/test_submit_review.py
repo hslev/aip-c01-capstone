@@ -1,5 +1,6 @@
 """Submitting a Review, and what the Claim says before and after."""
 
+from dataclasses import replace
 from datetime import timedelta
 from typing import TYPE_CHECKING
 
@@ -28,6 +29,8 @@ from claims_handling.domain import (
     FieldKey,
     IncompleteReviewError,
     NotAwaitingReviewError,
+    UnacknowledgedDuplicateError,
+    ValueOrigin,
 )
 
 from .builders import (
@@ -39,8 +42,10 @@ from .builders import (
     accept_all,
     extraction,
     failed_extraction,
+    new_claim,
     new_claim_by_upload,
     receipt,
+    replacement,
     token,
     upload_of,
 )
@@ -170,6 +175,77 @@ async def test_an_incomplete_review_changes_nothing(system: _System) -> None:
     assert [p.field for p in caught.value.field_problems()] == ["date_of_loss"]
     assert (await system.claims.get(claim.id)).state is ClaimState.AWAITING_REVIEW
     assert system.signals.sent == []
+
+
+async def test_a_likely_duplicate_has_to_be_checked_first(system: _System) -> None:
+    """By a person: nothing is merged or refused because of it."""
+    other = await system.claims.open(new_claim())
+    claim = await system.awaiting_review(
+        policy_number="FL12345678", date_of_loss="04/30/2026"
+    )
+    found = (await system.detail(claim)).likely_duplicate
+    assert found is not None
+    assert (found.number, found.opened_by) == (other.number, "Dana Reyes")
+
+    with pytest.raises(UnacknowledgedDuplicateError) as caught:
+        await system.submit(_submission(claim))
+
+    assert [p.field for p in caught.value.field_problems()] == [
+        "duplicate_acknowledged"
+    ]
+    assert str(claim.id) in str(caught.value)
+    assert (await system.claims.get(claim.id)).state is ClaimState.AWAITING_REVIEW
+    await system.submit(replace(_submission(claim), is_duplicate_acknowledged=True))
+    checked = (await system.detail(claim)).likely_duplicate
+    assert checked is not None
+    assert checked.acknowledged_at == LATER
+
+
+async def test_a_review_of_a_document_replaced_meanwhile_is_refused(
+    system: _System,
+) -> None:
+    """The Adjuster decided about values that aren't there any more."""
+    claim = await system.awaiting_review()
+    seen = upload_of(claim)
+    later = replacement(claim)
+    await system.claims.replace_upload(later)
+    await system.claims.receive(receipt(later.upload))
+    await system.claims.record(extraction(later.upload), task_token=token("t2"))
+
+    with pytest.raises(NotAwaitingReviewError):
+        await system.submit(replace(_submission(claim), upload_id=seen.id))
+
+    await system.submit(replace(_submission(claim), upload_id=later.upload.id))
+
+
+async def test_a_typed_value_the_document_contradicts_is_a_correction_from_the_form(
+    system: _System,
+) -> None:
+    """Accepting takes the document's; who typed the other one is still known."""
+    claim = await system.claims.open(new_claim())
+    attached = replacement(claim)
+    await system.claims.replace_upload(attached)
+    await system.claims.receive(receipt(attached.upload))
+    read = {"policy_number": "TX87654321", "date_of_loss": "04/29/2026"}
+    await system.claims.record(
+        extraction(attached.upload, **read), task_token=token("t")
+    )
+    corrections = {
+        k: v for k, v in REVIEWED_VALUES.items() if k not in {"date_of_loss"}
+    }
+
+    await system.submit(
+        ReviewSubmission(
+            caller=ADJUSTER,
+            claim_id=claim.id,
+            decisions=accept_all(**{**corrections, "policy_number": "FL 12345678"}),
+        )
+    )
+
+    final = {f.key: f for f in (await system.detail(claim)).reviewed}
+    kept, taken = final[FieldKey.POLICY_NUMBER], final[FieldKey.DATE_OF_LOSS]
+    assert (kept.value, kept.origin) == ("FL12345678", ValueOrigin.FORM)
+    assert (taken.value, taken.origin) == ("2026-04-29", ValueOrigin.EXTRACTION)
 
 
 async def test_only_a_claim_that_awaits_review_can_be_reviewed(

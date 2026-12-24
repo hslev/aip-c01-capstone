@@ -38,6 +38,18 @@ const UPLOAD_GRANT = {
   expires_at: "2026-05-01T09:15:00Z",
 };
 
+const FORBIDDEN = {
+  type: "Forbidden",
+  title: "Forbidden",
+  status: 403,
+  detail: "Your role doesn't allow this.",
+  errors: [],
+};
+
+const SECOND_UPLOAD_ID = "0197a3b0-0000-7000-8000-000000000003";
+
+type LikelyDuplicate = { readonly claim_number: string; readonly opener: string };
+
 const EXTRACTED_CLAIM = {
   claim_id: CLAIM_ID,
   claim_number: "CLM-2026-000001",
@@ -68,22 +80,48 @@ const EXTRACTED_CLAIM = {
   warnings: [],
   extraction_failure: null,
   document: { url: DOCUMENT_URL, expires_at: "2026-05-01T09:15:00Z" },
+  upload_id: UPLOAD_GRANT.upload_id,
+  likely_duplicate: null,
 };
 
-// The bucket, and the Claim as it is once its document has been read.
+// The bucket, and the permission to send another document. Sending one fills the Claim.
 async function serveUploads(
   page: Page,
-  seen: FakeClaimsServer,
-  currentClaim: { json: object },
+  { seen, read, currentClaim }: ReturnType<typeof startServer>,
 ): Promise<void> {
+  let uploadId = read.upload_id;
   await page.route(BUCKET_URL, (route) => {
     seen.uploads.push(route.request().postData() ?? "");
+    currentClaim.json = { ...read, upload_id: uploadId };
     return route.fulfill({ status: 204, headers: ALLOW_PAGE });
   });
   await page.route(DOCUMENT_URL, (route) => {
     seen.downloads.push(route.request());
     return route.fulfill({ headers: ALLOW_PAGE, contentType: "application/pdf", body: DOCUMENT });
   });
+  await page.route(`**/api/claims/${CLAIM_ID}/proof-of-loss`, (route) => {
+    seen.requests.push(route.request());
+    uploadId = SECOND_UPLOAD_ID;
+    currentClaim.json = {
+      ...read,
+      state: "opened",
+      fields: [],
+      document: null,
+      upload_id: uploadId,
+    };
+    return route.fulfill({
+      status: 201,
+      headers: ALLOW_PAGE,
+      json: { ...UPLOAD_GRANT, upload_id: uploadId },
+    });
+  });
+}
+
+// The Claim itself, and its Review.
+async function serveClaim(
+  page: Page,
+  { seen, currentClaim }: ReturnType<typeof startServer>,
+): Promise<void> {
   await page.route(`**/api/claims/${CLAIM_ID}`, (route) => {
     seen.requests.push(route.request());
     return route.fulfill({ headers: ALLOW_PAGE, json: currentClaim.json });
@@ -107,14 +145,18 @@ async function serveUploads(
   });
 }
 
-function startServer(isExtracting: boolean): {
-  seen: FakeClaimsServer;
-  currentClaim: { json: object };
-} {
+function startServer({
+  isExtracting,
+  likelyDuplicate,
+}: {
+  isExtracting: boolean;
+  likelyDuplicate: LikelyDuplicate | null;
+}) {
+  const read = { ...EXTRACTED_CLAIM, likely_duplicate: likelyDuplicate };
   const currentClaim: { json: object } = {
     json: isExtracting
-      ? { ...EXTRACTED_CLAIM, state: "extracting", policyholder_name: null, fields: [] }
-      : EXTRACTED_CLAIM,
+      ? { ...read, state: "extracting", policyholder_name: null, fields: [] }
+      : read,
   };
   const seen: FakeClaimsServer = {
     requests: [],
@@ -122,10 +164,10 @@ function startServer(isExtracting: boolean): {
     downloads: [],
     reviews: [],
     finishExtraction: () => {
-      currentClaim.json = EXTRACTED_CLAIM;
+      currentClaim.json = read;
     },
   };
-  return { seen, currentClaim };
+  return { seen, read, currentClaim };
 }
 
 // Call it before the page asks for My Claims.
@@ -134,9 +176,15 @@ export async function serveFakeClaims(
   {
     isForbidden = false,
     isExtracting = false,
-  }: { isForbidden?: boolean; isExtracting?: boolean } = {},
+    likelyDuplicate = null,
+  }: {
+    isForbidden?: boolean;
+    isExtracting?: boolean;
+    likelyDuplicate?: LikelyDuplicate | null;
+  } = {},
 ): Promise<FakeClaimsServer> {
-  const { seen, currentClaim } = startServer(isExtracting);
+  const server = startServer({ isExtracting, likelyDuplicate });
+  const { seen } = server;
   const claims: object[] = [];
 
   await page.route("**/api/claims", (route) => {
@@ -147,13 +195,7 @@ export async function serveFakeClaims(
         status: 403,
         headers: ALLOW_PAGE,
         contentType: "application/problem+json",
-        body: JSON.stringify({
-          type: "Forbidden",
-          title: "Forbidden",
-          status: 403,
-          detail: "Your role doesn't allow this.",
-          errors: [],
-        }),
+        body: JSON.stringify(FORBIDDEN),
       });
     }
     if (request.method() !== "POST") {
@@ -175,6 +217,7 @@ export async function serveFakeClaims(
       json: { ...opened, upload: isUpload ? UPLOAD_GRANT : null },
     });
   });
-  await serveUploads(page, seen, currentClaim);
+  await serveUploads(page, server);
+  await serveClaim(page, server);
   return seen;
 }
