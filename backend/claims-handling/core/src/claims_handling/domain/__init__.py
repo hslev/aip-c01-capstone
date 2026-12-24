@@ -6,6 +6,7 @@ from claims_handling.domain.claim import (
     ClaimId,
     ClaimState,
     EnteredValue,
+    ExtractionFailure,
     FieldOrigin,
     FieldValue,
     LossDetails,
@@ -50,7 +51,6 @@ from claims_handling.domain.policy_number import (
 )
 from claims_handling.domain.proof_of_loss import (
     Extraction,
-    ExtractionFailure,
     FailedExtraction,
     NotAcceptingUploadsError,
     NotAPdfError,
@@ -61,6 +61,7 @@ from claims_handling.domain.proof_of_loss import (
     TooManyPagesError,
     UnknownDocumentKeyError,
     Upload,
+    failure_named,
     is_pdf,
 )
 from claims_handling.domain.redaction import (
@@ -159,6 +160,7 @@ __all__ = [
     "UpstreamFailed",
     "ValueOrigin",
     "cross_check",
+    "failure_named",
     "is_pdf",
     "mask_pii",
     "normalise",

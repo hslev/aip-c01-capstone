@@ -25,7 +25,7 @@ from claims_handling.application import (
     OpenClaimByUpload,
     Upload,
 )
-from claims_handling.domain import FailedExtraction, Receipt
+from claims_handling.domain import ExtractionFailure, FailedExtraction, Receipt
 from claims_handling_pipeline.sweeper import handler
 
 if TYPE_CHECKING:
@@ -134,7 +134,9 @@ async def _await_review(claims: PostgresClaims, claim: Claim, *, run: str) -> No
     upload = await _start_reading(claims, claim, run=run)
     await claims.record(
         FailedExtraction(
-            upload=upload, error="NotAPdfError", failed_at=SystemClock().now()
+            upload=upload,
+            failure=ExtractionFailure.NOT_A_PDF,
+            failed_at=SystemClock().now(),
         ),
         task_token="t",  # noqa: S106 -- no secret (expires 2027-12-31)
     )

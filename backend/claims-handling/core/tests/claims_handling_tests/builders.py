@@ -12,6 +12,7 @@ from claims_handling.domain import (
     Claim,
     ClaimId,
     Extraction,
+    ExtractionFailure,
     FailedExtraction,
     FieldDecision,
     FieldKey,
@@ -185,10 +186,10 @@ def token(run: str) -> str:
 
 
 def failed_extraction(
-    upload: Upload, *, error: str = "NotAPdfError"
+    upload: Upload, *, failure: ExtractionFailure = ExtractionFailure.NOT_A_PDF
 ) -> FailedExtraction:
     """``upload`` as something nobody could read."""
-    return FailedExtraction(upload=upload, error=error, failed_at=NOON)
+    return FailedExtraction(upload=upload, failure=failure, failed_at=NOON)
 
 
 def accept_all(**corrections: str) -> tuple[FieldDecision, ...]:

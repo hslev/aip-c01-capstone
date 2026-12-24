@@ -30,7 +30,7 @@ if TYPE_CHECKING:
         PageCounter,
         ReviewSignals,
     )
-    from claims_handling.domain import Redaction
+    from claims_handling.domain import ExtractionFailure, Redaction
 
 
 @dataclass(frozen=True, slots=True, kw_only=True)
@@ -186,10 +186,10 @@ class RecordExtraction:
 
 @dataclass(frozen=True, slots=True, kw_only=True)
 class AbandonedExtraction:
-    """An upload that nobody could read, and the name of the error that said so."""
+    """An upload that nobody could read, and why."""
 
     upload: Upload
-    error: str
+    failure: ExtractionFailure
     task_token: str = field(repr=False)
 
 
@@ -209,7 +209,7 @@ class RecordFailedExtraction:
         """
         waits = await self.claims.record(
             FailedExtraction(
-                upload=cmd.upload, error=cmd.error, failed_at=self.clock.now()
+                upload=cmd.upload, failure=cmd.failure, failed_at=self.clock.now()
             ),
             task_token=cmd.task_token,
         )

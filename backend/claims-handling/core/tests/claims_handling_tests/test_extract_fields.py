@@ -15,6 +15,7 @@ from claims_handling.adapters import (
 from claims_handling.application import (
     AbandonedExtraction,
     ArrivedDocument,
+    ExtractionFailure,
     ExtractionRequest,
     FinishedExtraction,
     FinishedJob,
@@ -268,7 +269,11 @@ async def test_an_extraction_nobody_waits_for_ends_its_own_run(
     )
     await RecordFailedExtraction(
         claims=claims, signals=signals, metrics=metrics, clock=clock
-    )(AbandonedExtraction(upload=upload, error="NotAPdfError", task_token=token("t2")))
+    )(
+        AbandonedExtraction(
+            upload=upload, failure=ExtractionFailure.NOT_A_PDF, task_token=token("t2")
+        )
+    )
 
     assert signals.sent == [(claim.id, token("t1")), (claim.id, token("t2"))]
     assert (metrics.failed_extractions, metrics.failed_redactions) == (0, 0)
@@ -290,14 +295,16 @@ async def test_a_failed_extraction_leads_to_review_and_is_counted(
 
     await record(
         AbandonedExtraction(
-            upload=upload, error="TooManyPagesError", task_token=token("t")
+            upload=upload,
+            failure=ExtractionFailure.TOO_MANY_PAGES,
+            task_token=token("t"),
         )
     )
 
     after = await claims.get(claim.id)
-    assert (after.state, after.extraction_error) == (
+    assert (after.state, after.extraction_failure) == (
         ClaimState.AWAITING_REVIEW,
-        "TooManyPagesError",
+        ExtractionFailure.TOO_MANY_PAGES,
     )
     assert metrics.failed_extractions == 1
 

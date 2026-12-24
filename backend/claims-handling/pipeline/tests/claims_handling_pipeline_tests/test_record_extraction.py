@@ -4,7 +4,8 @@ import json
 
 import pytest
 
-from claims_handling_pipeline.record_extraction import error_name
+from claims_handling.application import ExtractionFailure
+from claims_handling_pipeline.record_extraction import Caught
 
 
 @pytest.mark.parametrize(
@@ -27,8 +28,24 @@ from claims_handling_pipeline.record_extraction import error_name
         ("not a name", "", "Unknown"),
     ],
 )
-def test_a_caught_failure_is_stored_as_a_name(
-    error: str, cause: str, name: str
-) -> None:
+def test_a_caught_failure_is_logged_by_name(error: str, cause: str, name: str) -> None:
     """Names only: any other text might quote the document."""
-    assert error_name({"error": error, "cause": cause}) == name
+    assert Caught.read({"error": error, "cause": cause}).name == name
+
+
+@pytest.mark.parametrize(
+    ("leaf", "failure"),
+    [
+        ("NotAPdfError", ExtractionFailure.NOT_A_PDF),
+        ("TooManyPagesError", ExtractionFailure.TOO_MANY_PAGES),
+        ("NotAProofOfLossError", ExtractionFailure.NOT_A_PROOF_OF_LOSS),
+        ("UnreadableResultsError", ExtractionFailure.FAILED),
+    ],
+)
+def test_a_caught_failure_means_something_to_the_adjuster(
+    leaf: str, failure: ExtractionFailure
+) -> None:
+    """Three of them can be put right with another file; the rest is ours."""
+    cause = json.dumps({"errorMessage": leaf})
+
+    assert Caught.read({"error": "InvalidInput", "cause": cause}).failure is failure

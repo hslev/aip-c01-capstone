@@ -203,7 +203,7 @@ class InMemoryClaims:
             current_upload_id=upload.id,
             document_version=None,
             policyholder_name=None,
-            extraction_error=None,
+            extraction_failure=None,
             has_redaction_failed=False,
         )
         self._losses[claim.id] = _loss_in(self._entered[claim.id])
@@ -251,7 +251,7 @@ class InMemoryClaims:
         claim = replace(claim, state=ClaimState.AWAITING_REVIEW)
         if isinstance(outcome, FailedExtraction):
             self._waiting_since[outcome.upload.id] = outcome.failed_at
-            return replace(claim, extraction_error=outcome.error)
+            return replace(claim, extraction_failure=outcome.failure)
         values = tuple(
             FieldValue(
                 key=field.key,

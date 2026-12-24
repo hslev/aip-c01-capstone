@@ -23,6 +23,7 @@ from claims_handling.application import (
 from claims_handling.domain import (
     Box,
     ClaimState,
+    ExtractionFailure,
     FieldKey,
     FieldOrigin,
     FieldValue,
@@ -277,7 +278,7 @@ class ClaimsContract(ABC):
             if value.key is FieldKey.PHONE
         ]
         assert phones == ["2395550142"]
-        assert (await claims.get(upload.claim_id)).extraction_error is None
+        assert (await claims.get(upload.claim_id)).extraction_failure is None
         run = await claims.finish_review(review(upload.claim_id, upload_id=upload.id))
         assert run.task_token == token("t3")
 
@@ -293,7 +294,7 @@ class ClaimsContract(ABC):
 
         after = await claims.get(claim.id)
         assert after.state is ClaimState.AWAITING_REVIEW
-        assert after.extraction_error == "NotAPdfError"
+        assert after.extraction_failure is ExtractionFailure.NOT_A_PDF
         assert await claims.field_values(claim.id) == ()
 
     async def test_a_failed_redaction_shows_until_the_document_is_replaced(
@@ -454,7 +455,7 @@ class ClaimsContract(ABC):
 
         await claims.replace_upload(replacement(claim))
 
-        assert (await claims.get(claim.id)).extraction_error is None
+        assert (await claims.get(claim.id)).extraction_failure is None
 
     async def test_a_run_nobody_told_comes_back_with_the_next_replacement(
         self, claims: Claims
@@ -833,3 +834,20 @@ class TestPostgresClaims(ClaimsContract):
                 "pii_entity_counts": {"NAME": 2, "ADDRESS": 1},
             }
         ]
+
+    async def test_a_failure_stored_by_its_errors_name_still_reads(
+        self, claims: Claims, claims_database: DataApi
+    ) -> None:
+        """The first version stored that name, and its rows are still there."""
+        upload = upload_of(await claims.open(new_claim_by_upload()))
+        await claims.receive(receipt(upload))
+        await claims.record(failed_extraction(upload), task_token=token("t"))
+        await claims_database.execute(
+            "UPDATE proof_of_loss_documents"
+            " SET extraction_failure = 'NotAProofOfLossError'",
+            {},
+        )
+
+        after = await claims.get(upload.claim_id)
+
+        assert after.extraction_failure is ExtractionFailure.NOT_A_PROOF_OF_LOSS

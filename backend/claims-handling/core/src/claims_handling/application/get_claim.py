@@ -6,7 +6,6 @@ from typing import TYPE_CHECKING
 from claims_handling.application.ports import ClaimNotFoundError
 from claims_handling.domain import (
     ClaimState,
-    ExtractionFailure,
     Upload,
     cross_check,
 )
@@ -23,6 +22,7 @@ if TYPE_CHECKING:
         Claim,
         ClaimId,
         CrossCheckWarning,
+        ExtractionFailure,
         FieldValue,
         ReviewedField,
     )
@@ -95,9 +95,7 @@ class GetClaimDetail:
             reviewed=await self.claims.reviewed_fields(claim.id) if is_reviewed else (),
             # They guide a Review; one that is over took them into account.
             warnings=() if is_reviewed else cross_check(fields),
-            failure=None
-            if claim.extraction_error is None
-            else ExtractionFailure.of(claim.extraction_error),
+            failure=claim.extraction_failure,
             document=await self._document_of(claim),
         )
 

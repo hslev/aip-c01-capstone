@@ -138,6 +138,7 @@ from claims_handling.domain import (
     Upload,
     UploadId,
     UpstreamFailed,
+    failure_named,
 )
 
 __all__ = [
@@ -255,4 +256,5 @@ __all__ = [
     "UploadGrants",
     "UploadId",
     "UpstreamFailed",
+    "failure_named",
 ]

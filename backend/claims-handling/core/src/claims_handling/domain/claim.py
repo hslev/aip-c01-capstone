@@ -39,6 +39,16 @@ class OpenedVia(StrEnum):
     UPLOAD = "upload"
 
 
+class ExtractionFailure(StrEnum):
+    """Why a Claim has no fields, as far as its Adjuster can do something about it."""
+
+    NOT_A_PDF = "not_a_pdf"
+    TOO_MANY_PAGES = "too_many_pages"
+    NOT_A_PROOF_OF_LOSS = "not_a_proof_of_loss"
+    # Ours to look into; the document may be fine.
+    FAILED = "failed"
+
+
 class FieldOrigin(StrEnum):
     """Where a field's value comes from."""
 
@@ -154,7 +164,7 @@ class NewClaim:
             policyholder_name=None,
             current_upload_id=self.upload_id,
             document_version=None,
-            extraction_error=None,
+            extraction_failure=None,
             has_redaction_failed=False,
             likely_duplicate=None,
         )
@@ -176,8 +186,8 @@ class Claim:
     current_upload_id: UploadId | None
     # The stored version of its document that arrived first; None before that.
     document_version: str | None
-    # The name of the error that kept the current upload from being read.
-    extraction_error: str | None
+    # What kept the current upload from being read.
+    extraction_failure: ExtractionFailure | None
     # Whether the current upload was read, but has no Redacted Copy.
     has_redaction_failed: bool
     # The other Claim this one points at, to be checked before the Review ends.

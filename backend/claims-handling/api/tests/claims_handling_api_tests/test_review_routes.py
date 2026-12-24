@@ -6,7 +6,7 @@ from typing import TYPE_CHECKING, Any, get_args
 
 import pytest
 
-from claims_handling.application import ReviewSignalFailedError
+from claims_handling.application import ExtractionFailure, ReviewSignalFailedError
 from claims_handling.domain import Reading
 from contracts.claims_handling.api import FieldKey
 
@@ -175,7 +175,9 @@ def test_the_detail_says_what_a_review_needs(api: Api) -> None:
     opened = call(api.handler, "POST", "/claims", body=BY_UPLOAD, key=new_key())
     path = f"/claims/{opened.json['claim_id']}"
     before = call(api.handler, "GET", path).json
-    let_extraction_fail(api.claims, opened.json, error="TooManyPagesError")
+    let_extraction_fail(
+        api.claims, opened.json, failure=ExtractionFailure.TOO_MANY_PAGES
+    )
 
     after = call(api.handler, "GET", path).json
 

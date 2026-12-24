@@ -66,7 +66,9 @@ class _System:
         self.metrics = InMemoryMetrics()
         self.clock = FixedClock(LATER)
 
-    async def awaiting_review(self, outcome: str | None = None, **raw: str) -> Claim:
+    async def awaiting_review(
+        self, outcome: ExtractionFailure | None = None, **raw: str
+    ) -> Claim:
         """A Claim whose document says ``raw``, or failed with ``outcome``."""
         claim = await self.claims.open(new_claim_by_upload())
         upload = upload_of(claim)
@@ -74,7 +76,7 @@ class _System:
         recorded: Extraction | FailedExtraction = (
             extraction(upload, **raw)
             if outcome is None
-            else failed_extraction(upload, error=outcome)
+            else failed_extraction(upload, failure=outcome)
         )
         await self.claims.record(recorded, task_token=token("t"))
         return claim
@@ -296,19 +298,8 @@ async def test_a_document_that_has_not_arrived_has_no_link(system: _System) -> N
     assert (await system.detail(claim)).document is None
 
 
-@pytest.mark.parametrize(
-    ("error", "reason"),
-    [
-        ("NotAPdfError", ExtractionFailure.NOT_A_PDF),
-        ("TooManyPagesError", ExtractionFailure.TOO_MANY_PAGES),
-        ("NotAProofOfLossError", ExtractionFailure.NOT_A_PROOF_OF_LOSS),
-        ("States.Timeout", ExtractionFailure.FAILED),
-    ],
-)
-async def test_a_failed_extraction_says_why_in_the_adjusters_terms(
-    system: _System, error: str, reason: ExtractionFailure
-) -> None:
-    """Three of them can be put right with another file."""
-    claim = await system.awaiting_review(error)
+async def test_a_failed_extraction_says_why(system: _System) -> None:
+    """The Adjuster can put most of them right with another file."""
+    claim = await system.awaiting_review(ExtractionFailure.TOO_MANY_PAGES)
 
-    assert (await system.detail(claim)).failure is reason
+    assert (await system.detail(claim)).failure is ExtractionFailure.TOO_MANY_PAGES

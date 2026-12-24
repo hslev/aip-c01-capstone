@@ -28,6 +28,7 @@ from claims_handling.domain import (
     ClaimNumber,
     ClaimState,
     Decision,
+    ExtractionFailure,
     FailedExtraction,
     FieldKey,
     FieldOrigin,
@@ -40,6 +41,7 @@ from claims_handling.domain import (
     Upload,
     UploadId,
     ValueOrigin,
+    failure_named,
 )
 
 if TYPE_CHECKING:
@@ -365,7 +367,7 @@ def _to_params(outcome: Extraction | FailedExtraction) -> dict[str, SqlValue]:
     if isinstance(outcome, FailedExtraction):
         return {
             "fields": Json(value=[]),
-            "extraction_failure": outcome.error,
+            "extraction_failure": outcome.failure.value,
             # Nothing was read, so there was nothing to redact.
             "redacted_key": None,
             "pii_entity_counts": None,
@@ -412,6 +414,16 @@ def _translated() -> Generator[None]:
         raise ClaimsStoreFailedError(dependency=_DEPENDENCY) from error
 
 
+def _to_failure(stored: str | None) -> ExtractionFailure | None:
+    if stored is None:
+        return None
+    try:
+        return ExtractionFailure(stored)
+    except ValueError:
+        # The first rows held the name of an error instead.
+        return failure_named(stored)
+
+
 def _to_claim(row: Row) -> Claim:
     return Claim(
         id=ClaimId(row["id"]),
@@ -425,7 +437,7 @@ def _to_claim(row: Row) -> Claim:
         if row["current_proof_of_loss_id"] is None
         else UploadId(row["current_proof_of_loss_id"]),
         document_version=row["s3_version_id"],
-        extraction_error=row["extraction_failure"],
+        extraction_failure=_to_failure(row["extraction_failure"]),
         # NULL while the Claim has no document at all.
         has_redaction_failed=bool(row["redaction_failed"]),
         likely_duplicate=None

@@ -2,11 +2,10 @@
 
 import re
 from dataclasses import dataclass
-from enum import StrEnum
 from typing import TYPE_CHECKING, override
 from uuid import UUID
 
-from claims_handling.domain.claim import ClaimId, UploadId
+from claims_handling.domain.claim import ClaimId, ExtractionFailure, UploadId
 from claims_handling.domain.errors import Conflict, InvalidInput
 
 if TYPE_CHECKING:
@@ -150,24 +149,8 @@ class FailedExtraction:
     """An upload that nothing could be read from."""
 
     upload: Upload
-    # The name of the error, for the log and ``ExtractionFailure``.
-    error: str
+    failure: ExtractionFailure
     failed_at: datetime
-
-
-class ExtractionFailure(StrEnum):
-    """Why a Claim has no fields, as far as its Adjuster can do something about it."""
-
-    NOT_A_PDF = "not_a_pdf"
-    TOO_MANY_PAGES = "too_many_pages"
-    NOT_A_PROOF_OF_LOSS = "not_a_proof_of_loss"
-    # Ours to look into; the document may be fine.
-    FAILED = "failed"
-
-    @classmethod
-    def of(cls, error: str) -> ExtractionFailure:
-        """What the error of that name means to an Adjuster."""
-        return _FAILURES.get(error, cls.FAILED)
 
 
 _FAILURES = {
@@ -175,6 +158,11 @@ _FAILURES = {
     TooManyPagesError.__name__: ExtractionFailure.TOO_MANY_PAGES,
     NotAProofOfLossError.__name__: ExtractionFailure.NOT_A_PROOF_OF_LOSS,
 }
+
+
+def failure_named(error: str) -> ExtractionFailure:
+    """What the error of that name means to an Adjuster."""
+    return _FAILURES.get(error, ExtractionFailure.FAILED)
 
 
 def is_pdf(content: bytes) -> bool:
