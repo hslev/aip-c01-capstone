@@ -3,4 +3,32 @@
 fmt = {}
 lint = {}
 typecheck = {}
+test = {}
 check = {}
+
+# Never part of `check`: it needs the deployed dev stack, and costs money.
+[tasks.run]
+description = "Start an Eval Run on the deployed dev stack: smoke (9 documents) or full (36). Costs money (by hand, or eval.yml)"
+usage = '''
+arg "<subset>" help="which documents" {
+  choices "smoke" "full"
+}
+flag "--max-cases <count>" help="upload only the first ones; at most 40"
+flag "--update-baseline" help="make this full run the Baseline if nothing absolute fails"
+'''
+run = '''
+uv run --frozen --package evals evals run "$usage_subset" \
+  ${usage_max_cases:+--max-cases "$usage_max_cases"} \
+  $([ "${usage_update_baseline:-false}" = true ] && echo --update-baseline)
+'''
+
+[tasks.score]
+description = "Score a recorded Eval Run again, offline and free"
+usage = '''
+arg "<folder>" help="the run, such as runs/20270104T090000Z-full"
+flag "--update-baseline" help="make this full run the Baseline if nothing absolute fails"
+'''
+run = '''
+uv run --frozen --package evals evals score "$usage_folder" \
+  $([ "${usage_update_baseline:-false}" = true ] && echo --update-baseline)
+'''
