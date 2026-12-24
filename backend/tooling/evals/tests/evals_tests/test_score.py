@@ -1,5 +1,6 @@
 """What a Score says of the fields the Adjuster is pointed to."""
 
+from evals.comparison import Outcome
 from evals.score import score_run
 
 from .recorded_run import GOLDEN, perfect_run, with_field
@@ -21,7 +22,7 @@ def test_a_wrong_field_is_flagged_by_low_confidence_or_by_being_blank() -> None:
 
 
 def test_only_a_value_that_was_read_rightly_can_be_a_false_flag() -> None:
-    """A field that is blank on paper too has no confidence to be low."""
+    """Blank on paper too, or without a confidence: neither says anything of 80 %."""
     case = next(c for c in GOLDEN.cases if c.id == "pol-001")
     phone = case.record.fields["phone"].value
     run = perfect_run(
@@ -32,4 +33,4 @@ def test_only_a_value_that_was_read_rightly_can_be_a_false_flag() -> None:
 
     outcomes = [o for scored in score.cases for o in scored.fields.values()]
     assert score.false_flags.right == 1
-    assert score.false_flags.total == outcomes.count("correct")
+    assert score.false_flags.total == outcomes.count(Outcome.CORRECT)

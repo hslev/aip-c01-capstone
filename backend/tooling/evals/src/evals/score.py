@@ -204,8 +204,7 @@ def _score_case(case: GoldenCase, run: RecordedRun) -> CaseScore:
             for key in case.record.fields
             if (field := read.get(key)) is None
             or field.normalised is None
-            or field.confidence is None
-            or field.confidence < _LOW_CONFIDENCE
+            or (field.confidence is not None and field.confidence < _LOW_CONFIDENCE)
         ),
         warnings=len(detail.warnings),
         handling_failure=handling_failure(
