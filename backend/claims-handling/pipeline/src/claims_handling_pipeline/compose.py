@@ -6,7 +6,7 @@ from typing import TYPE_CHECKING
 
 from capstone_platform.data_api import wait_until_awake
 from capstone_platform.named_queries import load_queries
-from claims_handling.adapters import SystemClock, UnconnectedMetrics
+from claims_handling.adapters import IngestCounters, SystemClock
 from claims_handling.adapters.bda import BdaExtractor, connect_to_data_automation
 from claims_handling.adapters.cognito import CognitoStaffUsers, connect_to_cognito
 from claims_handling.adapters.postgres import QUERIES, PostgresClaims, connect
@@ -24,6 +24,7 @@ from claims_handling.application import (
     SweepTestClaims,
 )
 from claims_handling_pipeline.pages import PdfPages
+from claims_handling_pipeline.telemetry import metrics
 
 if TYPE_CHECKING:
     from collections.abc import Awaitable, Callable
@@ -78,7 +79,7 @@ def compose(settings: Settings) -> UseCases:
             claims=claims, extractor=extractor, signals=signals, clock=clock
         ),
         record_failed_extraction=RecordFailedExtraction(
-            claims=claims, signals=signals, metrics=UnconnectedMetrics(), clock=clock
+            claims=claims, signals=signals, metrics=IngestCounters(metrics), clock=clock
         ),
         sweep_test_claims=SweepTestClaims(
             staff=CognitoStaffUsers(

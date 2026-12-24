@@ -8,7 +8,7 @@ from botocore.config import Config
 
 from capstone_platform import HandlerRunner
 from capstone_platform.named_queries import load_queries
-from claims_handling.adapters import SystemClock, UnconnectedMetrics, Uuid7Ids
+from claims_handling.adapters import IngestCounters, SystemClock, Uuid7Ids
 from claims_handling.adapters.postgres import QUERIES, PostgresClaims, connect
 from claims_handling.adapters.s3 import S3DocumentLinks, S3UploadGrants, connect_to_s3
 from claims_handling.adapters.step_functions import (
@@ -25,6 +25,7 @@ from claims_handling.application import (
 )
 from claims_handling_api.app import UseCases, create_app
 from claims_handling_api.open_once import OpenOnce
+from claims_handling_api.telemetry import metrics
 
 if TYPE_CHECKING:
     from aws_lambda_powertools.event_handler import APIGatewayRestResolver
@@ -75,7 +76,7 @@ def compose(settings: Settings) -> APIGatewayRestResolver:
                 signals=StepFunctionsReviewSignals(
                     client=connect_to_step_functions(region=settings.region)
                 ),
-                metrics=UnconnectedMetrics(),
+                metrics=IngestCounters(metrics),
                 clock=clock,
             ),
         ),

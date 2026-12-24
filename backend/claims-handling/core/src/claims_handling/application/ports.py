@@ -364,6 +364,14 @@ class UnreadableResultsError(UpstreamFailed):
         return f"{self.dependency} wrote results nobody can read"
 
 
+@dataclass(frozen=True, slots=True, kw_only=True)
+class FinishedJob:
+    """Where a job's results are, and how long it ran when the extractor says so."""
+
+    results_key: str
+    seconds: int | None
+
+
 class Extractor(Protocol):
     """Reads the fields of a document, in a job of its own that takes minutes.
 
@@ -379,8 +387,8 @@ class Extractor(Protocol):
         """
         ...
 
-    async def check(self, job_id: str) -> str | None:
-        """The key of the job's results, or None while it is running.
+    async def check(self, job_id: str) -> FinishedJob | None:
+        """What came of the job, or None while it is running.
 
         Raises:
             ExtractionInterruptedError: the job died; another attempt may work.

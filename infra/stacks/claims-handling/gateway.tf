@@ -41,13 +41,18 @@ resource "aws_api_gateway_stage" "claims" {
   # segment as the stage. No path has to be rewritten.
   stage_name = "api"
 
+  # No xray_tracing_enabled: API Gateway's own trace segment holds the real URL and the
+  # client's address. A request's trace starts at the function.
+
   # The account's logging role is in the foundation stack, applied before this one.
   access_log_settings {
     destination_arn = aws_cloudwatch_log_group.api_access.arn
     # The route's template, never the real path, query string or a header: those
     # can hold ids and the token.
     format = jsonencode({
+      time           = "$context.requestTime"
       request_id     = "$context.requestId"
+      trace_id       = "$context.xrayTraceId"
       method         = "$context.httpMethod"
       route          = "$context.resourcePath"
       status         = "$context.status"

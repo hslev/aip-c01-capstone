@@ -1,6 +1,6 @@
 # The stack's published interface. Other stacks read these parameters through
 # modules/foundation-contract, never this stack's state or resources. All of it
-# is public: the web app ships it to every browser.
+# but the alarm topic is public: the web app ships it to every browser.
 
 resource "aws_ssm_parameter" "contract" {
   for_each = {
@@ -9,6 +9,8 @@ resource "aws_ssm_parameter" "contract" {
     machine-client-id = aws_cognito_user_pool_client.machine.id
     auth-domain       = "${aws_cognito_user_pool_domain.staff.domain}.auth.${var.region}.amazoncognito.com"
     issuer            = "https://cognito-idp.${var.region}.amazonaws.com/${aws_cognito_user_pool.staff.id}"
+    # From bootstrap: a context reads this stack's contract only.
+    ops-alarm-topic-arn = module.bootstrap.ops_alarm_topic_arn
   }
 
   name = "/${var.project}/${var.environment}/foundation/${each.key}"

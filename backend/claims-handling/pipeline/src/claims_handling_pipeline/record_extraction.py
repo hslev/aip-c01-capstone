@@ -17,7 +17,8 @@ if TYPE_CHECKING:
 _NAME = re.compile(r"[A-Za-z][A-Za-z.]{0,99}")
 
 
-async def _record_extraction(use_cases: UseCases, event: Payload) -> dict[str, object]:
+async def record_extraction(use_cases: UseCases, event: Payload) -> dict[str, object]:
+    """Take the results, or why there are none."""
     upload, task_token = upload_in(event), event["task_token"]
     if "failure" in event:
         await use_cases.record_failed_extraction(
@@ -56,4 +57,4 @@ def error_name(failure: Payload) -> str:
     )
 
 
-handler = TaskHandler("record_extraction", _record_extraction)
+handler = TaskHandler("record_extraction", record_extraction)

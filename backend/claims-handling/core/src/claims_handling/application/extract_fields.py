@@ -24,6 +24,7 @@ if TYPE_CHECKING:
         Clock,
         Documents,
         Extractor,
+        FinishedJob,
         IngestMetrics,
         PageCounter,
         ReviewSignals,
@@ -84,6 +85,14 @@ class ExtractionRequest:
 
 
 @dataclass(frozen=True, slots=True, kw_only=True)
+class StartedExtraction:
+    """The job that reads a document, and how many pages it is paid for."""
+
+    job_id: str
+    pages: int
+
+
+@dataclass(frozen=True, slots=True, kw_only=True)
 class StartExtraction:
     """Check what was uploaded, then have it read. Every page read is paid for."""
 
@@ -92,8 +101,8 @@ class StartExtraction:
     extractor: Extractor
     page_limit: int
 
-    async def __call__(self, cmd: ExtractionRequest) -> str:
-        """Return the id of the extraction job.
+    async def __call__(self, cmd: ExtractionRequest) -> StartedExtraction:
+        """Start the extraction job.
 
         Raises:
             NotAPdfError: the bytes aren't a PDF anyone can open.
@@ -108,7 +117,8 @@ class StartExtraction:
             raise TooManyPagesError(
                 upload_id=upload.id, pages=pages, limit=self.page_limit
             )
-        return await self.extractor.start(upload, attempt=cmd.attempt)
+        job_id = await self.extractor.start(upload, attempt=cmd.attempt)
+        return StartedExtraction(job_id=job_id, pages=pages)
 
 
 @dataclass(frozen=True, slots=True, kw_only=True)
@@ -117,8 +127,8 @@ class CheckExtraction:
 
     extractor: Extractor
 
-    async def __call__(self, cmd: str) -> str | None:
-        """Return the key of its results, or None while it is running."""
+    async def __call__(self, cmd: str) -> FinishedJob | None:
+        """Return what came of it, or None while it is running."""
         return await self.extractor.check(cmd)
 
 

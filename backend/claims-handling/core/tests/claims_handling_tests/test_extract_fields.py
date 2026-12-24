@@ -17,10 +17,12 @@ from claims_handling.application import (
     ArrivedDocument,
     ExtractionRequest,
     FinishedExtraction,
+    FinishedJob,
     OpenClaim,
     ReceiveUpload,
     RecordExtraction,
     RecordFailedExtraction,
+    StartedExtraction,
     StartExtraction,
 )
 from claims_handling.domain import (
@@ -83,9 +85,9 @@ class Jobs:
         self.started.append(f"{upload.id}-{attempt}")
         return self.started[-1]
 
-    async def check(self, job_id: str) -> str | None:
+    async def check(self, job_id: str) -> FinishedJob | None:
         """Done at once."""
-        return f"extraction/{job_id}"
+        return FinishedJob(results_key=f"extraction/{job_id}", seconds=1)
 
     async def read(self, results_key: str) -> Mapping[FieldKey, Reading]:  # noqa: ARG002 -- the port's signature (expires 2027-12-31)
         """What it was made with."""
@@ -151,7 +153,7 @@ async def test_a_short_pdf_is_read_in_the_version_that_arrived(
     job = await start(ExtractionRequest(upload=upload, version_id="v7", attempt=1))
 
     assert documents.asked_for == "v7"
-    assert job == f"{upload.id}-1"
+    assert job == StartedExtraction(job_id=f"{upload.id}-1", pages=pages)
 
 
 @pytest.mark.parametrize(

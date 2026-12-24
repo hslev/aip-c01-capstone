@@ -63,11 +63,12 @@ override_resource {
 override_module {
   target = module.foundation
   outputs = {
-    user_pool_id      = "us-east-1_mockpool"
-    web_client_id     = "mock-web-client"
-    machine_client_id = "mock-machine-client"
-    auth_domain       = "auth.example.com"
-    issuer            = "https://cognito-idp.us-east-1.amazonaws.com/us-east-1_mockpool"
+    user_pool_id        = "us-east-1_mockpool"
+    web_client_id       = "mock-web-client"
+    machine_client_id   = "mock-machine-client"
+    auth_domain         = "auth.example.com"
+    issuer              = "https://cognito-idp.us-east-1.amazonaws.com/us-east-1_mockpool"
+    ops_alarm_topic_arn = "arn:aws:sns:us-east-1:123456789012:aip-c01-capstone-dev-ops-alarm"
   }
 }
 

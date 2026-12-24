@@ -1,6 +1,32 @@
 # A Python Lambda from a prebuilt zip (#37): its own role (caller's scoped
 # policy + log writing), its own log group, python3.14 on arm64 (the build
-# task targets aarch64-manylinux, #55).
+# task targets aarch64-manylinux, #55), traced through the OpenTelemetry layer (#105).
+
+locals {
+  # AWS's own layer, v0.24.0, the same for x86 and arm64. The version is pinned: a new
+  # one can write new attributes, so read what its spans hold before moving it.
+  tracing_layer_arn = "arn:aws:lambda:us-east-1:615299751070:layer:AWSOpenTelemetryDistroPython:35"
+
+  tracing_environment = {
+    AWS_LAMBDA_EXEC_WRAPPER = "/opt/otel-instrument"
+    # Traces only. The layer picks AWS's own exporter just when Application Signals is
+    # on, so without it both names below have to be given.
+    OTEL_AWS_APPLICATION_SIGNALS_ENABLED = "false"
+    OTEL_PYTHON_DISTRO                   = "aws_distro"
+    OTEL_PYTHON_CONFIGURATOR             = "aws_configurator"
+    # Emptied before a span leaves the function: real paths, query strings, exception
+    # texts and the access key's id. The route's template stays.
+    AWS_REDACT_SPAN_ATTRIBUTES = join(",", [
+      "http.target",
+      "http.url",
+      "http.user_agent",
+      "url.*",
+      "exception.message",
+      "exception.stacktrace",
+      "aws.auth.account.access_key",
+    ])
+  }
+}
 
 resource "aws_cloudwatch_log_group" "this" {
   name = "/aws/lambda/${var.name}"
@@ -47,6 +73,25 @@ resource "aws_iam_role_policy" "logs" {
   policy = data.aws_iam_policy_document.logs.json
 }
 
+data "aws_iam_policy_document" "tracing" {
+  statement {
+    effect  = "Allow"
+    actions = ["xray:PutTelemetryRecords", "xray:PutTraceSegments"]
+    # Neither action supports resource-level permissions.
+    resources = ["*"]
+  }
+}
+
+resource "aws_iam_role_policy" "tracing" {
+  name   = "tracing"
+  role   = aws_iam_role.this.name
+  policy = data.aws_iam_policy_document.tracing.json
+
+  lifecycle {
+    enabled = var.tracing
+  }
+}
+
 resource "aws_lambda_function" "this" {
   function_name    = var.name
   role             = aws_iam_role.this.arn
@@ -58,9 +103,15 @@ resource "aws_lambda_function" "this" {
   architectures    = ["arm64"]
   timeout          = var.settings.timeout
   memory_size      = var.settings.memory_size
+  layers           = var.tracing ? [local.tracing_layer_arn] : []
 
   environment {
-    variables = var.environment_variables
+    # The module's come last: no caller can switch the redaction off.
+    variables = merge(var.environment_variables, var.tracing ? local.tracing_environment : {})
+  }
+
+  tracing_config {
+    mode = var.tracing ? "Active" : "PassThrough"
   }
 
   logging_config {
@@ -68,6 +119,7 @@ resource "aws_lambda_function" "this" {
     log_group  = aws_cloudwatch_log_group.this.name
   }
 
-  # Rights first, so the first invocation can already log.
-  depends_on = [aws_iam_role_policy.function, aws_iam_role_policy.logs]
+  # Rights first: the first invocation must be able to log, and Lambda refuses active
+  # tracing to a role that can't write traces.
+  depends_on = [aws_iam_role_policy.function, aws_iam_role_policy.logs, aws_iam_role_policy.tracing]
 }

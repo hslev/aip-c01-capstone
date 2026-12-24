@@ -7,14 +7,14 @@
  */
 import * as zod from "zod";
 
-export const AcceptField = zod
+export const AcceptFieldRequest = zod
   .object({
     decision: zod.enum(["accept"]),
   })
   .describe("The field is right as it was read, or as it was typed when nothing was read.");
 
-export type AcceptField = zod.input<typeof AcceptField>;
-export type AcceptFieldOutput = zod.output<typeof AcceptField>;
+export type AcceptFieldRequest = zod.input<typeof AcceptFieldRequest>;
+export type AcceptFieldRequestOutput = zod.output<typeof AcceptFieldRequest>;
 
 export const DocumentLink = zod
   .object({
@@ -153,19 +153,19 @@ export const ClaimPage = zod
 export type ClaimPage = zod.input<typeof ClaimPage>;
 export type ClaimPageOutput = zod.output<typeof ClaimPage>;
 
-export const correctFieldValueMax = 500;
+export const correctFieldRequestValueMax = 500;
 
-export const CorrectField = zod
+export const CorrectFieldRequest = zod
   .object({
     decision: zod.enum(["correct"]),
-    value: zod.string().max(correctFieldValueMax),
+    value: zod.string().max(correctFieldRequestValueMax),
   })
   .describe("The field is something else.");
 
-export type CorrectField = zod.input<typeof CorrectField>;
-export type CorrectFieldOutput = zod.output<typeof CorrectField>;
+export type CorrectFieldRequest = zod.input<typeof CorrectFieldRequest>;
+export type CorrectFieldRequestOutput = zod.output<typeof CorrectFieldRequest>;
 
-export const FieldDecision = zod.union([AcceptField, CorrectField]);
+export const FieldDecision = zod.union([AcceptFieldRequest, CorrectFieldRequest]);
 
 export type FieldDecision = zod.input<typeof FieldDecision>;
 export type FieldDecisionOutput = zod.output<typeof FieldDecision>;

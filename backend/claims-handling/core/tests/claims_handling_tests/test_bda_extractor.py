@@ -24,6 +24,7 @@ from claims_handling.application import (
     ExtractionRefusedError,
     ExtractorFailedError,
     ExtractorUnavailableError,
+    FinishedJob,
     UnreadableResultsError,
     Upload,
     UploadId,
@@ -174,9 +175,10 @@ async def test_a_finished_job_says_where_its_results_are(
     bda.answer = {
         "status": "Success",
         "outputConfiguration": {"s3Uri": f"s3://{BUCKET}/{RESULTS}"},
+        "jobDurationInSeconds": 37,
     }
 
-    assert await extractor.check(JOB) == RESULTS
+    assert await extractor.check(JOB) == FinishedJob(results_key=RESULTS, seconds=37)
 
 
 @pytest.mark.parametrize(

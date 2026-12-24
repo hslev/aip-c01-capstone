@@ -209,7 +209,7 @@ class ClaimDetail(ClaimSummary):
     document: DocumentLink | None
 
 
-class AcceptField(BaseModel):
+class AcceptFieldRequest(BaseModel):
     """The field is right as it was read, or as it was typed when nothing was read."""
 
     model_config = ConfigDict(frozen=True, extra="forbid")
@@ -217,7 +217,7 @@ class AcceptField(BaseModel):
     decision: Literal["accept"]
 
 
-class CorrectField(BaseModel):
+class CorrectFieldRequest(BaseModel):
     """The field is something else."""
 
     model_config = ConfigDict(frozen=True, extra="forbid")
@@ -228,7 +228,7 @@ class CorrectField(BaseModel):
 
 
 type FieldDecision = Annotated[
-    AcceptField | CorrectField, Field(discriminator="decision")
+    AcceptFieldRequest | CorrectFieldRequest, Field(discriminator="decision")
 ]
 
 
@@ -278,14 +278,14 @@ class Problem(BaseModel):
 
 
 __all__ = [
-    "AcceptField",
+    "AcceptFieldRequest",
     "ClaimDetail",
     "ClaimField",
     "ClaimPage",
     "ClaimState",
     "ClaimSummary",
     "ClaimWarning",
-    "CorrectField",
+    "CorrectFieldRequest",
     "DocumentLink",
     "FieldDecision",
     "FieldKey",

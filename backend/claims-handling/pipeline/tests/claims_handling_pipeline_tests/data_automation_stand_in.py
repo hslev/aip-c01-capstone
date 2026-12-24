@@ -72,6 +72,7 @@ def _status(request: dict[str, Any]) -> dict[str, object]:
         return {"status": status}
     return {
         "status": status,
+        "jobDurationInSeconds": 7,
         "outputConfiguration": {"s3Uri": f"{output}/JOB_ID/job_metadata.json"},
     }
 

@@ -20,6 +20,7 @@ from claims_handling.application import (
     ExtractionRefusedError,
     ExtractorFailedError,
     ExtractorUnavailableError,
+    FinishedJob,
     UnreadableResultsError,
 )
 
@@ -89,14 +90,19 @@ class BdaExtractor:
         )
         return started["invocationArn"]
 
-    async def check(self, job_id: str) -> str | None:
+    async def check(self, job_id: str) -> FinishedJob | None:
         """Ask for the job's status."""
         job = await self._call(
             lambda: self._client.get_data_automation_status(invocationArn=job_id)
         )
         match job["status"]:
             case "Success":
-                return self._key_of(job.get("outputConfiguration", {}).get("s3Uri"))
+                return FinishedJob(
+                    results_key=self._key_of(
+                        job.get("outputConfiguration", {}).get("s3Uri")
+                    ),
+                    seconds=job.get("jobDurationInSeconds"),
+                )
             case "ServiceError":
                 raise ExtractionInterruptedError(dependency=_BDA)
             case "ClientError":

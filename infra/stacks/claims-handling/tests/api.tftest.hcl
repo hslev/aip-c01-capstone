@@ -63,11 +63,12 @@ override_resource {
 override_module {
   target = module.foundation
   outputs = {
-    user_pool_id      = "us-east-1_mockpool"
-    web_client_id     = "mock-web-client"
-    machine_client_id = "mock-machine-client"
-    auth_domain       = "auth.example.com"
-    issuer            = "https://cognito-idp.us-east-1.amazonaws.com/us-east-1_mockpool"
+    user_pool_id        = "us-east-1_mockpool"
+    web_client_id       = "mock-web-client"
+    machine_client_id   = "mock-machine-client"
+    auth_domain         = "auth.example.com"
+    issuer              = "https://cognito-idp.us-east-1.amazonaws.com/us-east-1_mockpool"
+    ops_alarm_topic_arn = "arn:aws:sns:us-east-1:123456789012:aip-c01-capstone-dev-ops-alarm"
   }
 }
 
@@ -125,8 +126,14 @@ run "no_log_can_hold_a_claimants_data" {
       "$context.requestId", "$context.httpMethod", "$context.resourcePath", "$context.status",
       "$context.error.responseType", "$context.authorizer.claims.sub",
       "$context.responseLatency", "$context.integrationLatency",
+      "$context.requestTime", "$context.xrayTraceId",
     ])
     error_message = "Access logs must hold the route's template, never a real path, a query string or a header."
+  }
+
+  assert {
+    condition     = aws_api_gateway_stage.claims.xray_tracing_enabled != true
+    error_message = "API Gateway's own trace segment holds the real URL, so only the function may be traced."
   }
 }
 

@@ -4,7 +4,7 @@ version = "0.1.0"
 description = "Claims Handling task Lambdas: the migrator, the steps of the document pipeline and the sweeper."
 requires-python = "==3.14.*"
 dependencies = [
-    "capstone-platform",
+    "capstone-platform[telemetry]",
     "claims-handling",
     "pydantic-settings>=2.16.4",
     "pypdf==7.4.0",

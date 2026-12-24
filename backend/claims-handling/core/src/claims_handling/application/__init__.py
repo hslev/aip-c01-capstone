@@ -10,6 +10,7 @@ from claims_handling.application.extract_fields import (
     ReceiveUpload,
     RecordExtraction,
     RecordFailedExtraction,
+    StartedExtraction,
     StartExtraction,
 )
 from claims_handling.application.get_claim import (
@@ -50,6 +51,7 @@ from claims_handling.application.ports import (
     Extractor,
     ExtractorFailedError,
     ExtractorUnavailableError,
+    FinishedJob,
     IdGenerator,
     IngestMetrics,
     PageCounter,
@@ -137,6 +139,7 @@ __all__ = [
     "FieldProblem",
     "FieldValue",
     "FinishedExtraction",
+    "FinishedJob",
     "Forbidden",
     "GetClaim",
     "GetClaimDetail",
@@ -165,6 +168,7 @@ __all__ = [
     "StaffUsersFailedError",
     "StaffUsersUnavailableError",
     "StartExtraction",
+    "StartedExtraction",
     "SubmitReview",
     "SubmittedReview",
     "SweepTestClaims",

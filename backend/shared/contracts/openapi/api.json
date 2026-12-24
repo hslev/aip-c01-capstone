@@ -1,7 +1,7 @@
 {
   "components": {
     "schemas": {
-      "AcceptField": {
+      "AcceptFieldRequest": {
         "additionalProperties": false,
         "description": "The field is right as it was read, or as it was typed when nothing was read.",
         "properties": {
@@ -14,7 +14,7 @@
         "required": [
           "decision"
         ],
-        "title": "AcceptField",
+        "title": "AcceptFieldRequest",
         "type": "object"
       },
       "ClaimDetail": {
@@ -311,7 +311,7 @@
         "title": "ClaimWarning",
         "type": "object"
       },
-      "CorrectField": {
+      "CorrectFieldRequest": {
         "additionalProperties": false,
         "description": "The field is something else.",
         "properties": {
@@ -330,7 +330,7 @@
           "decision",
           "value"
         ],
-        "title": "CorrectField",
+        "title": "CorrectFieldRequest",
         "type": "object"
       },
       "DocumentLink": {
@@ -356,17 +356,17 @@
       "FieldDecision": {
         "discriminator": {
           "mapping": {
-            "accept": "#/components/schemas/AcceptField",
-            "correct": "#/components/schemas/CorrectField"
+            "accept": "#/components/schemas/AcceptFieldRequest",
+            "correct": "#/components/schemas/CorrectFieldRequest"
           },
           "propertyName": "decision"
         },
         "oneOf": [
           {
-            "$ref": "#/components/schemas/AcceptField"
+            "$ref": "#/components/schemas/AcceptFieldRequest"
           },
           {
-            "$ref": "#/components/schemas/CorrectField"
+            "$ref": "#/components/schemas/CorrectFieldRequest"
           }
         ]
       },
