@@ -111,7 +111,8 @@ class Claims(Protocol):
         no gaps: a failed open gives its number back.
 
         Points it at its Likely Duplicate: the Claim opened first of those with the
-        same policy number and date of loss. That one doesn't point back.
+        same policy number and date of loss. That one never points back, also when it
+        is looked at again later: a Claim that points here is left out.
 
         One Claim per opening key: when a Claim already has it, that Claim is
         returned as it is now and no number is taken, also when two opens race.
@@ -222,8 +223,12 @@ class Claims(Protocol):
         """All of an Adjuster's Claims opened strictly before ``moment``."""
         ...
 
-    async def waiting_runs(self, claim_id: ClaimId) -> tuple[str, ...]:
-        """The pipeline runs that still wait for a Review of any of its documents."""
+    async def unfinished_runs(self, claim_id: ClaimId) -> tuple[str, ...]:
+        """The pipeline runs that still work for the Claim.
+
+        The one that reads its document, and those that wait for a Review of any of
+        its documents.
+        """
         ...
 
     async def remove(

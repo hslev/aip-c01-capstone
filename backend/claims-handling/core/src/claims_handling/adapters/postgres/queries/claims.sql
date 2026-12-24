@@ -16,6 +16,35 @@ ON CONFLICT (year) DO UPDATE
     SET last_value = counters.last_value + 1
 RETURNING last_value;
 
+-- name: lock_losses
+-- Until the transaction ends, nobody else looks for a Likely Duplicate by the loss
+-- typed for this Claim or by the given one. So of two Claims stored at once, the
+-- second sees the first. Always in one order, or two of these could deadlock.
+WITH losses AS (
+    SELECT
+        max(normalised) FILTER (WHERE field_key = 'policy_number')
+            AS policy_number,
+        (max(normalised) FILTER (WHERE field_key = 'date_of_loss'))::date
+            AS date_of_loss
+    FROM field_values
+    WHERE claim_id = :claim_id AND origin = 'form'
+    UNION ALL
+    SELECT
+        :policy_number::text AS policy_number,
+        :date_of_loss::date AS date_of_loss
+),
+
+hashed AS (
+    SELECT DISTINCT hashtextextended(policy_number || date_of_loss::text, 0) AS loss
+    FROM losses
+    WHERE policy_number IS NOT NULL AND date_of_loss IS NOT NULL
+    ORDER BY loss
+)
+
+-- As text, because the Data API can't return the function's void.
+SELECT pg_advisory_xact_lock(hashed.loss)::text AS locked
+FROM hashed;
+
 -- name: insert_claim
 -- Its Likely Duplicate is the first Claim opened with the same two values, if any.
 INSERT INTO
@@ -162,6 +191,7 @@ WHERE
 -- One row when the Claim begins to wait for its Review; none when the upload no
 -- longer counts or was recorded before. The Claim's own values here are still those
 -- typed in the form, so its Likely Duplicate matches either those or the read ones.
+-- Never a Claim that already points at this one, here or below: one of a pair is told.
 WITH claim AS (
     UPDATE claims
     SET
@@ -173,6 +203,7 @@ WITH claim AS (
             FROM claims AS others
             WHERE
                 others.id != claims.id
+                AND others.likely_duplicate_of IS DISTINCT FROM claims.id
                 AND (
                     (
                         others.policy_number = claims.policy_number
@@ -283,7 +314,9 @@ first_match AS (
         ON
             others.policy_number = typed.policy_number
             AND others.date_of_loss = typed.date_of_loss
-    WHERE others.id != :claim_id
+    WHERE
+        others.id != :claim_id
+        AND others.likely_duplicate_of IS DISTINCT FROM :claim_id
     ORDER BY others.opened_at, others.id
     LIMIT 1
 )
@@ -399,10 +432,22 @@ SELECT id FROM claims
 WHERE assignee_sub = :assignee_sub AND opened_at < :moment
 ORDER BY id;
 
--- name: list_waiting_runs
-SELECT execution_arn FROM proof_of_loss_documents
-WHERE claim_id = :claim_id AND task_token IS NOT NULL AND execution_arn IS NOT NULL
-ORDER BY id;
+-- name: list_unfinished_runs
+-- Those that wait for a Review hold a token; one that still reads has none yet.
+SELECT documents.execution_arn
+FROM proof_of_loss_documents AS documents
+INNER JOIN claims ON documents.claim_id = claims.id
+WHERE
+    claims.id = :claim_id
+    AND documents.execution_arn IS NOT NULL
+    AND (
+        documents.task_token IS NOT NULL
+        OR (
+            claims.state = 'extracting'
+            AND claims.current_proof_of_loss_id = documents.id
+        )
+    )
+ORDER BY documents.id;
 
 -- name: delete_claim_opened_before
 -- Documents, fields and decisions go with it: their foreign keys cascade.

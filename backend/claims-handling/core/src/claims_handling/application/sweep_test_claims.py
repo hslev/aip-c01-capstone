@@ -43,7 +43,7 @@ class NotATestUserError(InvalidInput):
 
 @dataclass(frozen=True, slots=True, kw_only=True)
 class SweepTestClaims:
-    """Delete test users' Claims, with their files and the runs that wait for them."""
+    """Delete test users' Claims, with their files and unfinished runs."""
 
     staff: StaffUsers
     claims: Claims
@@ -83,7 +83,7 @@ class SweepTestClaims:
         for claim_id in await self.claims.opened_before(
             opened_before, adjuster=adjuster
         ):
-            for run in await self.claims.waiting_runs(claim_id):
+            for run in await self.claims.unfinished_runs(claim_id):
                 await self.runs.stop(run)
             await self.files.delete(claim_id)
             if await self.claims.remove(

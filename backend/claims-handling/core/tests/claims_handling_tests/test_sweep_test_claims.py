@@ -225,6 +225,21 @@ async def test_the_runs_that_wait_for_a_removed_claims_review_are_stopped(
     assert set(runs.stopped) == {first, second}
 
 
+async def test_a_run_that_still_reads_a_removed_claims_document_is_stopped(
+    sweep: SweepTestClaims, claims: InMemoryClaims, runs: InMemoryPipelineRuns
+) -> None:
+    """It would write files for a Claim that is gone, which nobody finds again."""
+    old = await claims.open(
+        new_claim_by_upload(opener=EVALS_ADJUSTER, opened_at=NOON - timedelta(days=2))
+    )
+    reading = receipt(upload_of(old))
+    await claims.receive(reading)
+
+    assert await sweep() == (old.id,)
+
+    assert runs.stopped == [reading.execution_arn]
+
+
 async def test_a_claim_whose_run_could_not_be_stopped_is_swept_next_time(
     sweep: SweepTestClaims,
     claims: InMemoryClaims,

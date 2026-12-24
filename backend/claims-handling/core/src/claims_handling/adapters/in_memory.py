@@ -226,7 +226,9 @@ class InMemoryClaims:
         matches = [
             other
             for other in self._claims.values()
-            if other.id != claim_id and self._losses[other.id] in known
+            if other.id != claim_id
+            and self._losses[other.id] in known
+            and self._duplicate_of.get(other.id) != claim_id
         ]
         self._duplicate_of.pop(claim_id, None)
         if matches:
@@ -325,13 +327,19 @@ class InMemoryClaims:
             )
         )
 
-    async def waiting_runs(self, claim_id: ClaimId) -> tuple[str, ...]:
-        """Who received each upload whose token is still here."""
+    async def unfinished_runs(self, claim_id: ClaimId) -> tuple[str, ...]:
+        """Who reads the current upload, or received one whose token is still here."""
         self._check_available()
+        claim = self._claims.get(claim_id)
+        reading = (
+            claim.current_upload_id
+            if claim is not None and claim.state is ClaimState.EXTRACTING
+            else None
+        )
         return tuple(
             self._received_by[upload_id]
             for upload_id in self._uploads.get(claim_id, ())
-            if upload_id in self._task_tokens
+            if upload_id in self._task_tokens or upload_id == reading
         )
 
     async def remove(

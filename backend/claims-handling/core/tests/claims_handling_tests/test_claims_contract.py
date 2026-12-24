@@ -565,6 +565,47 @@ class ClaimsContract(ABC):
             by_form.number,
         ]
 
+    async def test_two_claims_never_point_at_each_other(self, claims: Claims) -> None:
+        """The first Claim's Adjuster would have to confirm it is no duplicate."""
+        first = await claims.open(new_claim())
+        second = await claims.open(new_claim(opened_at=NOON + timedelta(minutes=1)))
+        attached = replacement(first)
+
+        await claims.replace_upload(attached)
+
+        assert await claims.likely_duplicate(first.id) is None
+        await _await_review(
+            claims,
+            attached.upload,
+            policy_number="FL12345678",
+            date_of_loss="04/30/2026",
+        )
+        assert await claims.likely_duplicate(first.id) is None
+        found = await claims.likely_duplicate(second.id)
+        assert found is not None
+        assert found.number == first.number
+
+    async def test_of_two_documents_of_one_loss_at_once_one_points_at_the_other(
+        self, claims: Claims
+    ) -> None:
+        """Neither would see the other's values, and nothing looks again later."""
+        opened = [await claims.open(new_claim_by_upload()) for _ in range(2)]
+
+        await asyncio.gather(
+            *(
+                _await_review(
+                    claims,
+                    upload_of(claim),
+                    policy_number="FL12345678",
+                    date_of_loss="04/30/2026",
+                )
+                for claim in opened
+            )
+        )
+
+        found = [await claims.likely_duplicate(claim.id) for claim in opened]
+        assert len([d for d in found if d is not None]) == 1
+
     async def test_a_replaced_document_takes_its_duplicate_along(
         self, claims: Claims
     ) -> None:
@@ -635,28 +676,31 @@ class ClaimsContract(ABC):
 
         assert await claims.opened_before(NOON, adjuster=ADJUSTER) == (old.id,)
 
-    async def test_the_waiting_runs_of_a_claim_are_those_whose_token_was_not_used(
+    async def test_a_claims_unfinished_runs_read_its_document_or_wait_for_its_review(
         self, claims: Claims
     ) -> None:
-        """Of a replaced document too, until its run was told."""
+        """One that waits counts until it was told, for a replaced document too."""
         claim = await claims.open(new_claim_by_upload())
         other = await claims.open(new_claim_by_upload())
         first, others = receipt(upload_of(claim)), receipt(upload_of(other))
+        assert await claims.unfinished_runs(claim.id) == ()
         await claims.receive(first)
-        assert await claims.waiting_runs(claim.id) == ()
+        assert await claims.unfinished_runs(claim.id) == (first.execution_arn,)
         await claims.record(extraction(first.upload), task_token=token("first"))
         await claims.receive(others)
         await claims.record(extraction(others.upload), task_token=token("others"))
         await claims.replace_upload(replacement(claim))
         second = receipt(upload_of(await claims.get(claim.id)), execution="run-2")
         await claims.receive(second)
-        await claims.record(extraction(second.upload), task_token=token("second"))
 
-        both = await claims.waiting_runs(claim.id)
+        both = await claims.unfinished_runs(claim.id)
+        await claims.record(extraction(second.upload), task_token=token("second"))
+        still_both = await claims.unfinished_runs(claim.id)
         await claims.forget_task_token(claim.id, task_token=token("first"))
-        left = await claims.waiting_runs(claim.id)
+        left = await claims.unfinished_runs(claim.id)
 
         assert set(both) == {first.execution_arn, second.execution_arn}
+        assert set(still_both) == set(both)
         assert left == (second.execution_arn,)
 
     async def test_a_removed_claim_takes_everything_known_of_it_along(

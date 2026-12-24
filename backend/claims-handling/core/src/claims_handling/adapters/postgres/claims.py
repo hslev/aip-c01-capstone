@@ -148,32 +148,50 @@ class PostgresClaims:
     async def record(
         self, outcome: Extraction | FailedExtraction, *, task_token: str
     ) -> bool:
-        """One statement, so the fields, the token and the new state commit together."""
-        upload = outcome.upload
+        """Lock the losses, then store: of two at once, the second sees the first."""
+        upload, params = outcome.upload, _to_params(outcome)
         with _translated():
-            waits = await self._run(
-                self._database,
-                "record_extraction",
-                claim_id=upload.claim_id,
-                upload_id=upload.id,
-                task_token=task_token,
-                **_to_params(outcome),
-            )
-            if not waits:
+            async with self._database.transaction() as transaction:
+                await self._run(
+                    transaction,
+                    "lock_losses",
+                    claim_id=upload.claim_id,
+                    policy_number=params["policy_number"],
+                    date_of_loss=params["date_of_loss"],
+                )
                 waits = await self._run(
-                    self._database,
-                    "replace_task_token",
+                    transaction,
+                    "record_extraction",
                     claim_id=upload.claim_id,
                     upload_id=upload.id,
                     task_token=task_token,
+                    **params,
                 )
+                if not waits:
+                    waits = await self._run(
+                        transaction,
+                        "replace_task_token",
+                        claim_id=upload.claim_id,
+                        upload_id=upload.id,
+                        task_token=task_token,
+                    )
         return bool(waits)
 
     async def replace_upload(self, replacement: Replacement) -> tuple[AwaitedRun, ...]:
-        """Lock the Claim, then read and write: of two at once, the second sees all."""
+        """Lock its loss and the Claim, then write: of two, the second sees all.
+
+        The loss first, as ``record`` does, or the two could wait for each other.
+        """
         upload, at = replacement.upload, replacement.at
         with _translated():
             async with self._database.transaction() as transaction:
+                await self._run(
+                    transaction,
+                    "lock_losses",
+                    claim_id=upload.claim_id,
+                    policy_number=None,
+                    date_of_loss=None,
+                )
                 if not await self._run(
                     transaction, "lock_replaceable_claim", claim_id=upload.claim_id
                 ):
@@ -265,11 +283,11 @@ class PostgresClaims:
             )
         return tuple(ClaimId(row["id"]) for row in rows)
 
-    async def waiting_runs(self, claim_id: ClaimId) -> tuple[str, ...]:
-        """Those of the documents that still have a token."""
+    async def unfinished_runs(self, claim_id: ClaimId) -> tuple[str, ...]:
+        """Those whose document is being read, or still has a token."""
         with _translated():
             rows = await self._run(
-                self._database, "list_waiting_runs", claim_id=claim_id
+                self._database, "list_unfinished_runs", claim_id=claim_id
             )
         return tuple(str(row["execution_arn"]) for row in rows)
 
@@ -300,7 +318,16 @@ class PostgresClaims:
         claim = new_claim.numbered(
             ClaimNumber(year=at.year, sequence=counter["last_value"])
         )
-        policy_number = new_claim.policy_number
+        policy_number = (
+            None if new_claim.policy_number is None else new_claim.policy_number.value
+        )
+        await self._run(
+            transaction,
+            "lock_losses",
+            claim_id=claim.id,
+            policy_number=policy_number,
+            date_of_loss=new_claim.date_of_loss,
+        )
         await self._run(
             transaction,
             "insert_claim",
@@ -310,7 +337,7 @@ class PostgresClaims:
             opened_via=claim.opened_via.value,
             opening_key=new_claim.opening.key.value,
             assignee_sub=claim.assignee,
-            policy_number=None if policy_number is None else policy_number.value,
+            policy_number=policy_number,
             date_of_loss=new_claim.date_of_loss,
             opened_at=at,
         )

@@ -65,8 +65,8 @@ def bucket(resource_name: str) -> str:
 
 
 @pytest.fixture
-def waiting_run(resource_name: str) -> str:
-    """A run that ends only when somebody stops it; its ARN."""
+def endless_runs(resource_name: str) -> tuple[str, str]:
+    """Two runs that end only when somebody stops them; their ARNs."""
     runs = boto3.session.Session().client("stepfunctions")
     machine = runs.create_state_machine(
         name=resource_name,
@@ -78,9 +78,16 @@ def waiting_run(resource_name: str) -> str:
             }
         ),
     )
-    return runs.start_execution(stateMachineArn=machine["stateMachineArn"])[
-        "executionArn"
-    ]
+    first, second = (
+        runs.start_execution(stateMachineArn=machine["stateMachineArn"])["executionArn"]
+        for _ in range(2)
+    )
+    return first, second
+
+
+def _status_of(run: str) -> str:
+    runs = boto3.session.Session().client("stepfunctions")
+    return runs.describe_execution(executionArn=run)["status"]
 
 
 def _sub_of_new_user(user_pool: str, username: str) -> AdjusterId:
@@ -107,21 +114,27 @@ async def _open(claims: PostgresClaims, *, by: AdjusterId, days_ago: int) -> Cla
     )
 
 
-async def _await_review(claims: PostgresClaims, claim: Claim, *, run: str) -> None:
+async def _start_reading(claims: PostgresClaims, claim: Claim, *, run: str) -> Upload:
     assert claim.current_upload_id is not None
     upload = Upload(claim_id=claim.id, id=claim.current_upload_id)
-    now = SystemClock().now()
     await claims.receive(
         Receipt(
             upload=upload,
             version_id="v1",
             etag="e1",
             execution_arn=run,
-            received_at=now,
+            received_at=SystemClock().now(),
         )
     )
+    return upload
+
+
+async def _await_review(claims: PostgresClaims, claim: Claim, *, run: str) -> None:
+    upload = await _start_reading(claims, claim, run=run)
     await claims.record(
-        FailedExtraction(upload=upload, error="NotAPdfError", failed_at=now),
+        FailedExtraction(
+            upload=upload, error="NotAPdfError", failed_at=SystemClock().now()
+        ),
         task_token="t",  # noqa: S106 -- no secret (expires 2027-12-31)
     )
 
@@ -130,7 +143,7 @@ def test_only_the_evals_adjusters_old_claim_and_its_file_go(
     aurora_database: AuroraDatabase,
     user_pool: str,
     bucket: str,
-    waiting_run: str,
+    endless_runs: tuple[str, str],
     monkeypatch: pytest.MonkeyPatch,
 ) -> None:
     """Everything between the schedule and the three services, as deployed."""
@@ -142,6 +155,7 @@ def test_only_the_evals_adjusters_old_claim_and_its_file_go(
     )
     claims = PostgresClaims(database=database, queries=load_queries(QUERIES))
     evals = _sub_of_new_user(user_pool, "evals-adjuster")
+    waiting, reading = endless_runs
     dana = _sub_of_new_user(user_pool, "dana.reyes")
 
     async def three_claims() -> tuple[Claim, Claim, Claim]:
@@ -149,10 +163,12 @@ def test_only_the_evals_adjusters_old_claim_and_its_file_go(
             database, load_migrations(MIGRATIONS), now=lambda: datetime.now(UTC)
         )
         old = await _open(claims, by=evals, days_ago=2)
-        await _await_review(claims, old, run=waiting_run)
+        await _await_review(claims, old, run=waiting)
+        fresh = await _open(claims, by=evals, days_ago=0)
+        await _start_reading(claims, fresh, run=reading)
         return (
             old,
-            await _open(claims, by=evals, days_ago=0),
+            await claims.get(fresh.id),
             await _open(claims, by=dana, days_ago=2),
         )
 
@@ -174,8 +190,7 @@ def test_only_the_evals_adjusters_old_claim_and_its_file_go(
     assert handler({"detail-type": "Scheduled Event"}, None) == {"removed": 1}
     assert handler({"detail-type": "Scheduled Event"}, None) == {"removed": 0}
 
-    runs = boto3.session.Session().client("stepfunctions")
-    assert runs.describe_execution(executionArn=waiting_run)["status"] == "ABORTED"
+    assert (_status_of(waiting), _status_of(reading)) == ("ABORTED", "RUNNING")
 
     async def left() -> set[Claim]:
         return {
@@ -193,3 +208,4 @@ def test_only_the_evals_adjusters_old_claim_and_its_file_go(
     # What an Eval Run asks for first.
     assert handler({"owner": "evals-adjuster"}, None) == {"removed": 1}
     assert asyncio.run(left()) == {danas}
+    assert _status_of(reading) == "ABORTED"
