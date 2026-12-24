@@ -15,6 +15,7 @@ members = [
     "cost-guard",
     "evals",
     "portfolio-analytics",
+    "portfolio-analytics-admin",
     "repo-checks",
     "staff-users",
 ]
@@ -38,7 +39,7 @@ dev = [
     { name = "testcontainers-floci", specifier = "==0.4.0" },
     { name = "tf-policy-validator", git = "https://github.com/awslabs/terraform-iam-policy-validator?rev=0872b5d4a9d1ecb8bc2207e64ff4dd2409a78352" },
     { name = "ty", specifier = "==1.4.0" },
-    { name = "types-boto3", extras = ["cognito-idp", "iam", "lambda", "ssm"], specifier = "==1.44.23" },
+    { name = "types-boto3", extras = ["athena", "cognito-idp", "glue", "iam", "lambda", "s3", "ssm", "sts"], specifier = "==1.44.23" },
 ]
 
 [[package]]
@@ -448,6 +449,21 @@ dependencies = [
 sdist = { url = "https://files.pythonhosted.org/packages/88/7f/731ff914b0255d3d065f45fd4e626d4b8c95dbcbaada049f337a6ac16410/docker-7.2.0.tar.gz", hash = "sha256:cebb93773d334f778e023a7ee352a8d6e13ab1bd3b863a4d4a59dec897df43ac", size = 118731, upload-time = "2026-07-09T14:53:46.39Z" }
 wheels = [
     { url = "https://files.pythonhosted.org/packages/75/23/529140fe1aab80fc6992f93a706deec709140a6397439139a054e1515c45/docker-7.2.0-py3-none-any.whl", hash = "sha256:a3f45fdeb9165e2d25d9a1d02ddf3bc70fb572cf5ebbf9b58558c22caf29b71f", size = 148775, upload-time = "2026-07-09T14:53:45.224Z" },
+]
+
+[[package]]
+name = "duckdb"
+version = "2.0.1"
+source = { registry = "https://pypi.org/simple" }
+sdist = { url = "https://files.pythonhosted.org/packages/49/d8/ebb8ff07c617d1a8c25e7f7718a6955d2d5f7e539ec5219be1da478c0a42/duckdb-2.0.1.tar.gz", hash = "sha256:5b3f493140e35b75298ee0fc606d98e3065e8601e64fe81b09326de7a6fd68e0", size = 16997227, upload-time = "2026-11-20T13:35:52.22Z" }
+wheels = [
+    { url = "https://files.pythonhosted.org/packages/04/85/8ab6983bde86459bc7cc6a9b0d6bd5eaafa5a7f73a4bb492126dc9971b68/duckdb-2.0.1-cp312-abi3-macosx_10_15_universal2.whl", hash = "sha256:4c70c88a9cfb4dc6d4b1892da39a2974e6b51b67845cc12e192a99ec4e41b211", size = 37990428, upload-time = "2026-11-20T13:35:34.134Z" },
+    { url = "https://files.pythonhosted.org/packages/03/5b/88790e943df7bb760ed6075f378e9b2792c743b0f3ce7700db15d6165e1a/duckdb-2.0.1-cp312-abi3-macosx_10_15_x86_64.whl", hash = "sha256:f9458590d4f88d3c862393e3f709c097dc61dcb68533cc895b5d91545736bed6", size = 20235203, upload-time = "2026-11-20T13:35:36.724Z" },
+    { url = "https://files.pythonhosted.org/packages/88/f3/3c0a8de9668307610439dab9c113f067252b4b2b35288409ebfb7c7478bb/duckdb-2.0.1-cp312-abi3-macosx_11_0_arm64.whl", hash = "sha256:68ff6c4ff3dda16762019db0591ee775954094c266f99e16212884a4e656009d", size = 18043168, upload-time = "2026-11-20T13:35:39.62Z" },
+    { url = "https://files.pythonhosted.org/packages/2c/d2/65e72713f60b02d93798f012faedf364e9cbc5e6b7ef123392872f779dfe/duckdb-2.0.1-cp312-abi3-manylinux_2_26_aarch64.manylinux_2_28_aarch64.whl", hash = "sha256:ba06918b64d4061bd9ed722dc10adf66f9a10f96426e2403db93a36f590ba3dc", size = 22209956, upload-time = "2026-11-20T13:35:42.236Z" },
+    { url = "https://files.pythonhosted.org/packages/0d/3e/da0560077b09e964a42c9e4ec735610aaf24e8f010aa46d33c3ef62760e1/duckdb-2.0.1-cp312-abi3-manylinux_2_27_x86_64.manylinux_2_28_x86_64.whl", hash = "sha256:39ffeb136abed770a496e5592a464f18a07b1543e7ddb1ff6453215e179f1647", size = 24944619, upload-time = "2026-11-20T13:35:45.136Z" },
+    { url = "https://files.pythonhosted.org/packages/64/24/ef16dd65e70af5d8f8ea23a948f69354a86a13f47b8727a9c1d084e1fd67/duckdb-2.0.1-cp312-abi3-win_amd64.whl", hash = "sha256:67a7dab509897ec1f1d46283783edb8fdc005f02fde6e263fb77a8a3bf7f1b85", size = 16139439, upload-time = "2026-11-20T13:35:47.651Z" },
+    { url = "https://files.pythonhosted.org/packages/e4/3c/91080f5428794a647be62f18eb74e8592c08a23c566ec5eb3f7f7daafcc7/duckdb-2.0.1-cp312-abi3-win_arm64.whl", hash = "sha256:c73e8f28853c66d0590ec1bd35ee6ef837ccd50fa4b429149f79ec57e0f0556a", size = 15783028, upload-time = "2026-11-20T13:35:49.872Z" },
 ]
 
 [[package]]
@@ -968,14 +984,35 @@ name = "portfolio-analytics"
 version = "0.1.0"
 source = { editable = "backend/portfolio-analytics/core" }
 dependencies = [
+    { name = "boto3" },
     { name = "capstone-platform" },
     { name = "contracts" },
 ]
 
 [package.metadata]
 requires-dist = [
+    { name = "boto3" },
     { name = "capstone-platform", editable = "backend/shared/platform" },
     { name = "contracts", editable = "backend/shared/contracts" },
+]
+
+[[package]]
+name = "portfolio-analytics-admin"
+version = "0.1.0"
+source = { editable = "backend/portfolio-analytics/admin" }
+dependencies = [
+    { name = "boto3" },
+    { name = "duckdb" },
+    { name = "portfolio-analytics" },
+    { name = "pydantic-settings" },
+]
+
+[package.metadata]
+requires-dist = [
+    { name = "boto3" },
+    { name = "duckdb", specifier = ">=2.0.1" },
+    { name = "portfolio-analytics", editable = "backend/portfolio-analytics/core" },
+    { name = "pydantic-settings", specifier = ">=2.16.4" },
 ]
 
 [[package]]
@@ -1538,8 +1575,14 @@ wheels = [
 ]
 
 [package.optional-dependencies]
+athena = [
+    { name = "types-boto3-athena" },
+]
 cognito-idp = [
     { name = "types-boto3-cognito-idp" },
+]
+glue = [
+    { name = "types-boto3-glue" },
 ]
 iam = [
     { name = "types-boto3-iam" },
@@ -1547,8 +1590,23 @@ iam = [
 lambda = [
     { name = "types-boto3-lambda" },
 ]
+s3 = [
+    { name = "types-boto3-s3" },
+]
 ssm = [
     { name = "types-boto3-ssm" },
+]
+sts = [
+    { name = "types-boto3-sts" },
+]
+
+[[package]]
+name = "types-boto3-athena"
+version = "1.44.23"
+source = { registry = "https://pypi.org/simple" }
+sdist = { url = "https://files.pythonhosted.org/packages/7b/3a/a8534eddcb9d53f8af84ccf307982dc255bb458176e35a7da6e2144fdcae/types_boto3_athena-1.44.23.tar.gz", hash = "sha256:02da4b6f7d614261c47f9c7a9e3ea9ebf2e914bf59958140248b12ac51220efc", size = 40080, upload-time = "2026-12-11T09:44:24.695Z" }
+wheels = [
+    { url = "https://files.pythonhosted.org/packages/c7/29/551852831b19e09f3cc5129d6f49953e50a15f6828dd8cd1593ce6b9ad9c/types_boto3_athena-1.44.23-py3-none-any.whl", hash = "sha256:3c9a2622af570d1af3e77fe6f368c41e4c58debb7c7a5c27554497691e683ed9", size = 44834, upload-time = "2026-12-11T09:44:21.731Z" },
 ]
 
 [[package]]
@@ -1558,6 +1616,15 @@ source = { registry = "https://pypi.org/simple" }
 sdist = { url = "https://files.pythonhosted.org/packages/7f/cd/93fa50f3bc7a5d598822734ec569fa01037a3d9ab697604840ec790b540a/types_boto3_cognito_idp-1.44.7.tar.gz", hash = "sha256:959e2f09da83a54c82e85f6f4d0ceaf93e2b4b4558c662f1817298b6a0370932", size = 62696, upload-time = "2026-11-20T00:01:28.446Z" }
 wheels = [
     { url = "https://files.pythonhosted.org/packages/ec/bc/ba99473a44444dc7b0b81311992a6210d9895e2f7ad16b4059a8f0a7f0f7/types_boto3_cognito_idp-1.44.7-py3-none-any.whl", hash = "sha256:1e06fcf9a379d9056d1fc1ced89314cdbfe1c6269fec022bf5ee02f56c969711", size = 69413, upload-time = "2026-11-20T00:01:26.516Z" },
+]
+
+[[package]]
+name = "types-boto3-glue"
+version = "1.44.8"
+source = { registry = "https://pypi.org/simple" }
+sdist = { url = "https://files.pythonhosted.org/packages/2c/3e/a4bacff317fd2500cd8b8f38f6046a9d324586c5c141c21be1e297ad0295/types_boto3_glue-1.44.8.tar.gz", hash = "sha256:2e2cd5dbdda85912f7d485fc90f6006a435f87332eed9a19a05e1a7dbbbac8df", size = 161328, upload-time = "2026-11-20T22:21:33.564Z" }
+wheels = [
+    { url = "https://files.pythonhosted.org/packages/f3/78/aeb232cbe85926fceb9da93d245623bb5a745f36a8127c8bfeea48ae107b/types_boto3_glue-1.44.8-py3-none-any.whl", hash = "sha256:ce308f8f07db49aa7f0b720c6765f217c089a32efdd4055cb7393861dd8490bf", size = 163081, upload-time = "2026-11-20T22:21:32.1Z" },
 ]
 
 [[package]]
@@ -1579,12 +1646,30 @@ wheels = [
 ]
 
 [[package]]
+name = "types-boto3-s3"
+version = "1.44.6"
+source = { registry = "https://pypi.org/simple" }
+sdist = { url = "https://files.pythonhosted.org/packages/f0/1e/8450978ea83f4bfc49fc5e0f9d15945956ad50f973e19cc8a64edc26f591/types_boto3_s3-1.44.6.tar.gz", hash = "sha256:f47f262e0de6559ea65f7bc160cb8963b9b7378f9be5f8ae2c107e99b851f5bf", size = 79678, upload-time = "2026-11-19T01:14:36.334Z" }
+wheels = [
+    { url = "https://files.pythonhosted.org/packages/28/cf/cd42cd2adacd9fd1eef83bbcfb111205ae068157cb8da02e8474bbef7d34/types_boto3_s3-1.44.6-py3-none-any.whl", hash = "sha256:f2025cd9191b43c17d6c7926eb28bfc50c301772c5588d306b63d906515b76c3", size = 87050, upload-time = "2026-11-19T01:14:33.86Z" },
+]
+
+[[package]]
 name = "types-boto3-ssm"
 version = "1.44.3"
 source = { registry = "https://pypi.org/simple" }
 sdist = { url = "https://files.pythonhosted.org/packages/d9/18/9783ac6adeafa3742f905676f35b19b7f1f4ade9b258a3793953c7b7b870/types_boto3_ssm-1.44.3.tar.gz", hash = "sha256:43a798928a3c1ac2ba3f4dcf57eed2ad76eabb3b9ee3b7d2d1c349b238906391", size = 99095, upload-time = "2026-11-13T22:19:22.731Z" }
 wheels = [
     { url = "https://files.pythonhosted.org/packages/17/08/8eab2c64bb0c8e78c5b697d24e051230b6640e1340ca12443f2befa2df48/types_boto3_ssm-1.44.3-py3-none-any.whl", hash = "sha256:94ed5ceee3becbccd8ece7845e877a637a5c909e146cf8f67e1dd273c054b807", size = 100830, upload-time = "2026-11-13T22:19:20.382Z" },
+]
+
+[[package]]
+name = "types-boto3-sts"
+version = "1.44.20"
+source = { registry = "https://pypi.org/simple" }
+sdist = { url = "https://files.pythonhosted.org/packages/fa/a2/86c2347100063567a00893f60f013c572f62b72c0782f14113abb0e741ff/types_boto3_sts-1.44.20.tar.gz", hash = "sha256:6270987157cbab3af64351bc17c80bbcb9996a88b05ad8e2c170573285b9a7ed", size = 18250, upload-time = "2026-12-08T03:46:08.463Z" }
+wheels = [
+    { url = "https://files.pythonhosted.org/packages/35/bf/69b4fc86ebab87aeb3ca68a8b34433efaef74591d906d43eaee412dec958/types_boto3_sts-1.44.20-py3-none-any.whl", hash = "sha256:8e13f6c9c6edc302a5593db769cea651844d8c480dbb2f199b3ccd52b6ac6fec", size = 23326, upload-time = "2026-12-08T03:46:06.483Z" },
 ]
 
 [[package]]

@@ -23,6 +23,8 @@ fnox = "1.53.0"
 # Generated README sections for reusable infra modules (//infra:docs).
 terraform-docs = "0.25.1"
 trivy = "0.77.0"
+# Stores the pinned NFIP Parquet file (DATA_SOURCES.md); set up with lfs:setup.
+git-lfs = "3.8.1"
 # Contract breaking-change check (#41); the aqua: and ubi: backends fail for it.
 "github:oasdiff/oasdiff" = "1.46.0"
 bun = "1.4.5"
@@ -154,6 +156,54 @@ run = [
 [tasks.scan-secrets]
 description = "Betterleaks over the working tree; any finding fails (#32)"
 run = "betterleaks fs --no-banner --no-color ."
+
+[tasks."lfs:setup"]
+description = "Set up Git LFS in this clone, beside any hooks already there; safe to rerun"
+# Not a plain `git lfs install`: it stops at the post-merge hook dotagents owns
+# (#116). This sets the filter in this clone's config only, then appends LFS's
+# line to each of its four hooks, which keeps whatever they already do.
+run = '''
+set -eu
+hooks="$(git rev-parse --git-path hooks)"
+names="pre-push post-checkout post-commit post-merge"
+for name in $names; do
+  if [ -s "$hooks/$name" ] && ! head -n 1 "$hooks/$name" | grep -Eq '^#!.*sh( |$)'; then
+    echo "lfs:setup: $hooks/$name isn't a shell script; add \`git lfs $name\` to it by hand" >&2
+    exit 1
+  fi
+done
+git lfs install --local --skip-repo
+mkdir -p "$hooks"
+for name in $names; do
+  hook="$hooks/$name"
+  if grep -qs "git lfs $name" "$hook"; then continue; fi
+  if [ ! -s "$hook" ]; then echo '#!/bin/sh' > "$hook"; fi
+  {
+    echo
+    echo "command -v git-lfs >/dev/null 2>&1 || { echo 'git-lfs is not on PATH; activate mise in this shell' >&2; exit 2; }"
+    echo "git lfs $name \"\$@\""
+  } >> "$hook"
+  chmod +x "$hook"
+done
+'''
+
+# The NFIP history (#116), run by hand from a developer's machine and never by
+# `check` or CI. When to run which: DEVS.md, "The NFIP data".
+[tasks."nfip:fetch"]
+description = "Download FEMA's current NFIP file to .data/; fails if it isn't the pinned refresh"
+run = "uv run --frozen --package portfolio-analytics-admin nfip fetch"
+
+[tasks."nfip:bump"]
+description = "Pin the downloaded NFIP refresh: recompute nfip_pin.json and replace the tracked file"
+run = "uv run --frozen --package portfolio-analytics-admin nfip bump"
+
+[tasks."nfip:sample"]
+description = "Rewrite the committed 1,000-row test sample from the tracked NFIP file"
+run = "uv run --frozen --package portfolio-analytics-admin nfip sample"
+
+[tasks."nfip:load"]
+description = "Upload the pinned NFIP file, rebuild its Athena table, check its totals (real AWS, SSO)"
+run = "uv run --frozen --package portfolio-analytics-admin nfip load"
 
 # CI-only gates (#26, #32): they need full history or the network, so they sit
 # outside `check` and prek. Runnable locally with the same command CI uses.

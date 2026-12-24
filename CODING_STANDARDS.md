@@ -60,7 +60,7 @@ Every rule is one bullet:
 - **`no-committed-secrets`** · No secret is ever committed; Betterleaks fails on any finding, at any confidence.
   - *Why:* the repo is public, so a committed secret is exposed at once, and there is no GHAS push protection behind us (#32).
   - *Enforced:* Betterleaks in `check` (`//:scan-secrets`) and prek; full history in CI · fixture `planted/betterleaks-fake-secret` · fixture `planted/betterleaks-bundled-secret`
-- **`no-keys-or-large-files`** · No private key and no file over 500 KiB is committed.
+- **`no-keys-or-large-files`** · No private key and no file over 500 KiB is committed, unless `.gitattributes` puts that exact file in Git LFS (the pinned NFIP file).
   - *Why:* obvious mistakes are cheapest to stop before the commit exists.
   - *Enforced:* prek builtins `detect-private-key`, `check-added-large-files` · fixture `planted/private-key`
 - **`zizmor-clean`** · GitHub workflows pass zizmor offline; medium severity and up fails.
@@ -81,6 +81,9 @@ Every rule is one bullet:
 - **`workflow-apply-off-main`** · Only a workflow triggered solely by pushes to `main` may use environment `dev-apply`, and `dev-apply` accepts deployments from `main` only.
   - *Why:* the apply role trusts the `dev-apply` subject alone, so PR code must never reach it (#61).
   - *Enforced:* workflow guard `workflow-apply-off-main`; branch rule: set by `//infra:bootstrap:dev` · fixture `planted/workflow-apply-off-main`
+- **`ci-skips-nfip-data`** · No workflow downloads the NFIP file or loads it: no `lfs: true` checkout, no `git lfs pull` or `fetch` without `--include=<path>`, no `nfip:*` task.
+  - *Why:* the file is 108 MB, Git LFS bandwidth is metered, and no gate reads it; a load replaces a table, so a person runs it (#102, #116).
+  - *Enforced:* workflow guard `workflow-nfip-data` · fixture `planted/workflow-nfip-data`
 - **`release-age-7-days`** · No package version younger than 7 days is installed: uv `exclude-newer = "7 days"`, bun `minimumReleaseAge`, Dependabot cooldown, all aligned.
   - *Why:* most malicious releases are caught and yanked within days.
   - *Enforced:* uv `exclude-newer` (planted-index test `test_release_age` in `repo-checks`)

@@ -1,0 +1,9 @@
+# Bodies come from [monorepo.task_defaults] in the root mise.toml. No `build`:
+# this CLI runs from a developer's machine and is never deployed.
+[tasks]
+fmt = {}
+lint = {}
+typecheck = {}
+test = {}
+"test:cloud" = {}
+check = {}
