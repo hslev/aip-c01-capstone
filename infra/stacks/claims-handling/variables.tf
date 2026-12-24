@@ -40,3 +40,14 @@ variable "pipeline_zip" {
     error_message = "pipeline_zip doesn't exist; build it first: mise run //backend/claims-handling/pipeline:build."
   }
 }
+
+variable "api_zip" {
+  description = "Zip of the API Lambda. Build it first: mise run //backend/claims-handling/api:build."
+  type        = string
+  default     = "../../../backend/claims-handling/api/dist/claims-handling-api.zip"
+
+  validation {
+    condition     = fileexists(var.api_zip)
+    error_message = "api_zip doesn't exist; build it first: mise run //backend/claims-handling/api:build."
+  }
+}

@@ -1,0 +1,59 @@
+# The Claims Handling API (#100): one Lambda behind an API Gateway REST API, served
+# to browsers at /api/* on the site's own origin (the web stack's CloudFront).
+
+module "api" {
+  source = "../../modules/python-lambda"
+
+  name    = "${local.name_prefix}-api"
+  handler = "claims_handling_api.handler.handler"
+  artifact = {
+    filename = var.api_zip
+    # try(): tflint evaluates the default path without the zip being built.
+    source_code_hash = try(filebase64sha256(var.api_zip), "")
+  }
+  policy_json = data.aws_iam_policy_document.api.json
+  environment_variables = merge(local.database_environment, {
+    CLAIMS_HANDLING_IDEMPOTENCY_TABLE = aws_dynamodb_table.idempotency.name
+    # Nothing reads it. Naming the invocation here makes this function wait for the
+    # migrations; `depends_on` would hide the module's IAM policies from the plan.
+    CLAIMS_HANDLING_MIGRATIONS = aws_lambda_invocation.migrate.triggers["migrations"]
+  })
+
+  # Below the gateway's 29 s, so the function answers for itself. The memory buys
+  # CPU: importing the framework is most of a cold start.
+  settings = { timeout = 28, memory_size = 1024 }
+}
+
+data "aws_iam_policy_document" "api" {
+  source_policy_documents = [data.aws_iam_policy_document.database_access.json]
+
+  statement {
+    sid    = "RememberIdempotencyKeys"
+    effect = "Allow"
+    actions = [
+      "dynamodb:DeleteItem",
+      "dynamodb:GetItem",
+      "dynamodb:PutItem",
+      "dynamodb:UpdateItem",
+    ]
+    resources = [aws_dynamodb_table.idempotency.arn]
+  }
+}
+
+# Which Claim an Idempotency-Key opened, for 24 hours. Hashes and Claim ids only,
+# and losing it loses no Claim, so it has no backups and no prevent_destroy.
+resource "aws_dynamodb_table" "idempotency" {
+  name         = "${local.name_prefix}-idempotency"
+  billing_mode = "PAY_PER_REQUEST"
+  hash_key     = "id"
+
+  attribute {
+    name = "id"
+    type = "S"
+  }
+
+  ttl {
+    attribute_name = "expiration"
+    enabled        = true
+  }
+}

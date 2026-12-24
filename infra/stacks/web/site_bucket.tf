@@ -89,8 +89,8 @@ resource "aws_s3_object" "config" {
 
   content = jsonencode({
     environment = var.environment
-    # Same origin as the site, so the API needs no CORS. It exists from slice 2 (#109).
-    apiUrl = "${local.site_url}/api"
+    # Same origin as the site, so the API needs no CORS (cdn.tf).
+    apiUrl = "${local.site_url}/${module.claims_handling.api_stage}"
     cognito = {
       userPoolId       = module.foundation.user_pool_id
       userPoolClientId = module.foundation.web_client_id
