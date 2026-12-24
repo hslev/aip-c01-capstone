@@ -1,10 +1,12 @@
-"""Bedrock Data Automation for Floci, which has none: a Lambda behind a function URL.
+"""Bedrock Data Automation and Comprehend for Floci, which has neither.
 
-It answers the two calls the pipeline makes and writes the files in ``bda_recorded``,
-which come from a real job, where this one was told to. The job of a document that
-contains ``PlantedFailure`` fails, as if the service had a bad day. A Lambda rather
-than a server in the test, because Floci's containers can't reach the test's process on
-every machine.
+A Lambda behind a function URL. It answers the three calls the pipeline makes and writes
+a job's files where it was told to. The fields in ``bda_recorded`` come from a real job;
+the page text and Comprehend's answer, in ``from_aws_docs``, were written by hand. The
+job of a document that contains ``PlantedFailure`` fails, as if the service had a bad
+day; Comprehend refuses the text of one that contains ``PlantedRedactionFailure``. A
+Lambda rather than a server in the test, because Floci's containers can't reach the
+test's process on every machine.
 
 Runs in the plain Lambda runtime, so it may import only that: no package of ours.
 """
@@ -18,8 +20,9 @@ from typing import Any
 import boto3
 from botocore.config import Config
 
+_REFUSED = "PlantedRedactionFailure"
 _ARN = "arn:aws:bedrock:us-east-1:000000000000:data-automation-invocation/"
-_RECORDED = Path(__file__).parent
+_FILES = Path(__file__).parent
 
 
 def handler(event: dict[str, Any], _context: object) -> dict[str, object]:
@@ -34,7 +37,7 @@ def handler(event: dict[str, Any], _context: object) -> dict[str, object]:
     operation = headers["x-amz-target"].rpartition(".")[2]
     answer = _OPERATIONS[operation](request)
     return {
-        "statusCode": 200,
+        "statusCode": 400 if "__type" in answer else 200,
         "headers": {"Content-Type": "application/x-amz-json-1.1"},
         "body": json.dumps(answer),
     }
@@ -44,21 +47,25 @@ def _start(request: dict[str, Any]) -> dict[str, object]:
     output = request["outputConfiguration"]["s3Uri"]
     bucket, _, prefix = output.removeprefix("s3://").partition("/")
     s3 = boto3.client("s3", config=Config(s3={"addressing_style": "path"}))
-    metadata = (_RECORDED / "job_metadata.json").read_text()
+    source = request["inputConfiguration"]
+    _, _, key = source["s3Uri"].removeprefix("s3://").partition("/")
+    document = s3.get_object(Bucket=bucket, Key=key)["Body"].read()
+    standard_output = json.loads((_FILES / "standard_output.json").read_text())
+    if _REFUSED.encode() in document:
+        standard_output["pages"][0]["representation"]["markdown"] += _REFUSED
+    metadata = (_FILES / "job_metadata.json").read_text()
     metadata = metadata.replace("s3://BUCKET/OUTPUT_PREFIX", output)
     for key, content in (
         ("job_metadata.json", metadata),
         (
             "0/custom_output/0/result.json",
-            (_RECORDED / "result.json").read_text(),
+            (_FILES / "result.json").read_text(),
         ),
+        ("0/standard_output/0/result.json", json.dumps(standard_output)),
     ):
         s3.put_object(
             Bucket=bucket, Key=f"{prefix}/JOB_ID/{key}", Body=content.encode()
         )
-    source = request["inputConfiguration"]
-    _, _, key = source["s3Uri"].removeprefix("s3://").partition("/")
-    document = s3.get_object(Bucket=bucket, Key=key)["Body"].read()
     status = "ServiceError" if b"PlantedFailure" in document else "Success"
     # The job's id carries what a real service would remember.
     job = base64.urlsafe_b64encode(f"{status} {output}".encode()).decode()
@@ -77,7 +84,14 @@ def _status(request: dict[str, Any]) -> dict[str, object]:
     }
 
 
+def _detect(request: dict[str, Any]) -> dict[str, Any]:
+    if _REFUSED in request["Text"]:
+        return {"__type": "InvalidRequestException", "Message": "planted"}
+    return json.loads((_FILES / "detect_pii_entities.json").read_text())
+
+
 _OPERATIONS = {
     "InvokeDataAutomationAsync": _start,
     "GetDataAutomationStatus": _status,
+    "DetectPiiEntities": _detect,
 }

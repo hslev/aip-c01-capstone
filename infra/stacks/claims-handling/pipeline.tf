@@ -31,6 +31,10 @@ locals {
       policy_json = data.aws_iam_policy_document.check_extraction.json
       memory_size = 512
     }
+    redact_document = {
+      policy_json = data.aws_iam_policy_document.redact_document.json
+      memory_size = 512
+    }
     record_extraction = {
       policy_json = data.aws_iam_policy_document.record_extraction.json
       memory_size = 512
@@ -96,6 +100,32 @@ data "aws_iam_policy_document" "check_extraction" {
     effect    = "Allow"
     actions   = ["bedrock:GetDataAutomationStatus"]
     resources = ["arn:aws:bedrock:${var.region}:${var.aws_account_id}:data-automation-invocation/*"]
+  }
+}
+
+# The only role that may call Comprehend. It has no way to the database: the next step
+# records what it returns.
+data "aws_iam_policy_document" "redact_document" {
+  statement {
+    sid       = "ReadExtractionOutput"
+    effect    = "Allow"
+    actions   = ["s3:GetObject"]
+    resources = ["${aws_s3_bucket.intake.arn}/extraction/*"]
+  }
+
+  statement {
+    sid       = "WriteRedactedCopies"
+    effect    = "Allow"
+    actions   = ["s3:PutObject"]
+    resources = ["${aws_s3_bucket.intake.arn}/redacted/*"]
+  }
+
+  # Comprehend has no resource to name for this call.
+  statement {
+    sid       = "FindPersonalDetails"
+    effect    = "Allow"
+    actions   = ["comprehend:DetectPiiEntities"]
+    resources = ["*"]
   }
 }
 

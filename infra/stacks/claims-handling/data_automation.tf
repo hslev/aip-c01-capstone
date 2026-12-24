@@ -20,7 +20,7 @@ resource "aws_bedrockdataautomation_project" "proof_of_loss" {
   }
 
   # A document always gets a standard output too. This is the smallest one that still
-  # has the page text and boxes the redacted copy will need (#113).
+  # has the page text and boxes the redacted copy needs (#115).
   standard_output_configuration {
     document {
       extraction {
