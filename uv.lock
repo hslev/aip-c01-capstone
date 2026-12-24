@@ -38,7 +38,7 @@ dev = [
     { name = "testcontainers-floci", specifier = "==0.4.0" },
     { name = "tf-policy-validator", git = "https://github.com/awslabs/terraform-iam-policy-validator?rev=0872b5d4a9d1ecb8bc2207e64ff4dd2409a78352" },
     { name = "ty", specifier = "==1.4.0" },
-    { name = "types-boto3", extras = ["cognito-idp", "iam", "lambda", "ssm"], specifier = "==1.44.23" },
+    { name = "types-boto3", extras = ["cognito-idp", "iam", "lambda", "rds", "rds-data", "ssm"], specifier = "==1.44.23" },
 ]
 
 [[package]]
@@ -131,6 +131,12 @@ wheels = [
 name = "capstone-platform"
 version = "0.1.0"
 source = { editable = "backend/shared/platform" }
+dependencies = [
+    { name = "boto3" },
+]
+
+[package.metadata]
+requires-dist = [{ name = "boto3" }]
 
 [[package]]
 name = "certifi"
@@ -1547,6 +1553,12 @@ iam = [
 lambda = [
     { name = "types-boto3-lambda" },
 ]
+rds = [
+    { name = "types-boto3-rds" },
+]
+rds-data = [
+    { name = "types-boto3-rds-data" },
+]
 ssm = [
     { name = "types-boto3-ssm" },
 ]
@@ -1576,6 +1588,24 @@ source = { registry = "https://pypi.org/simple" }
 sdist = { url = "https://files.pythonhosted.org/packages/63/5a/90471f1a1a552be1b7e86ea8236966a02d2046cb3efb2ba0b3d7e61cfa4d/types_boto3_lambda-1.44.22.tar.gz", hash = "sha256:78ada4e16275ae55950e6c5d459d94cb369cd8b7a61d6c3c6a439cf64748ef60", size = 55549, upload-time = "2026-12-10T03:50:05.428Z" }
 wheels = [
     { url = "https://files.pythonhosted.org/packages/ae/ad/4e7b3badfcaf7665069202ef2f4ee7a2a0e6655add53a56ad4ac078f1c60/types_boto3_lambda-1.44.22-py3-none-any.whl", hash = "sha256:73cc84b26c7e70a66296423d2742b993c7ede71d8c4eb738d417ac9f441d348a", size = 64387, upload-time = "2026-12-10T03:50:02.717Z" },
+]
+
+[[package]]
+name = "types-boto3-rds"
+version = "1.44.18"
+source = { registry = "https://pypi.org/simple" }
+sdist = { url = "https://files.pythonhosted.org/packages/a5/5b/8d732b91909788d71fc14548136b864101e8ab86a244edc16138f4adfaa9/types_boto3_rds-1.44.18.tar.gz", hash = "sha256:0b97953d26bd9b3e4f32d8f2aed30189112b176cd95761c7910733aa54633719", size = 99557, upload-time = "2026-12-03T18:32:54.23Z" }
+wheels = [
+    { url = "https://files.pythonhosted.org/packages/1c/59/4d03f36a1a8bb27f2fb1b224b1c4eda5c46a48395752270f0c0e1edf623d/types_boto3_rds-1.44.18-py3-none-any.whl", hash = "sha256:d93211385d5f759710fb311ce135f653abd57f4a29342e5d9b17c52f8aecb7e2", size = 107211, upload-time = "2026-12-03T18:32:52.917Z" },
+]
+
+[[package]]
+name = "types-boto3-rds-data"
+version = "1.44.0"
+source = { registry = "https://pypi.org/simple" }
+sdist = { url = "https://files.pythonhosted.org/packages/9e/8e/8ee401f8d5899e5545a2c5d0decc13ba428e3db34365f461a5436ff852f8/types_boto3_rds_data-1.44.0.tar.gz", hash = "sha256:4e9db359ad21f1ac637a369bcdbd28653becc19ec904e54fe43991773b12ec7d", size = 16824, upload-time = "2026-11-10T22:49:01.268Z" }
+wheels = [
+    { url = "https://files.pythonhosted.org/packages/0c/d8/d05175c39873fca12ccf781e04d8a83c720772cd78cdeeb59913efe3eb4e/types_boto3_rds_data-1.44.0-py3-none-any.whl", hash = "sha256:5d103a275de007634267b39dc8a838e27f97fc69944f0986b4dcc15eb82316e9", size = 20890, upload-time = "2026-11-10T22:48:58.927Z" },
 ]
 
 [[package]]

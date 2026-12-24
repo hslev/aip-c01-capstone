@@ -17,7 +17,7 @@ Our Python code is async-first: adapters fan out boto3 calls through `asyncio.to
 - Tracing uses OpenTelemetry. Our code depends only on `opentelemetry-api`, and spans are created in `capstone_platform` and in adapters.
 - Lambdas use the AWS Lambda Layer for OpenTelemetry with `OTEL_AWS_APPLICATION_SIGNALS_ENABLED=false` (tracing only).
 - Powertools Tracer and `aws-xray-sdk` are banned through Ruff `TID251`.
-- Powertools stays for Logger, Parameters, Batch and Idempotency.
+- Powertools stays for the API resolver, Parameters, Batch and Idempotency. Not for Logger: it formats only its own records, while our logging setup (`capstone_platform.configure_logging`) puts every logger of the process, libraries included, through one allowlist.
 - GenAI content capture stays off in OTel, Strands and AgentCore telemetry (`telemetry-content-off` in `backend/CODING_STANDARDS.md`).
 
 ## Considered Options

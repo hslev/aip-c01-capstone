@@ -13,7 +13,7 @@ the reason.
 import logging
 from typing import TYPE_CHECKING, Any, Literal
 
-from capstone_platform import HandlerRunner
+from capstone_platform import HandlerRunner, configure_logging
 from cost_guard.application import EngageCommand, KillSwitchResult, ResetCommand
 from cost_guard.entrypoints.compose import UseCases, compose
 from cost_guard.entrypoints.settings import load_settings
@@ -52,9 +52,9 @@ class CostGuardHandler:
         action = _action_of(event)
         result = self._runner.run(self._run(action))
         _log.info(
-            "cost-guard %s",
-            action,
+            "cost-guard run finished",
             extra={
+                "operation": action,
                 "changed": len(result.changed),
                 "failed": len(result.failed),
                 "blocked": len(result.blocked),
@@ -92,6 +92,11 @@ def _action_of(event: Mapping[str, Any]) -> Action:
     raise ValueError(msg)
 
 
+configure_logging(
+    service="cost-guard",
+    first_party=["cost_guard", "capstone_platform"],
+    fields=["changed", "failed", "blocked"],
+)
 _handler: CostGuardHandler | None = None
 
 

@@ -211,8 +211,8 @@ Rules no tool can check. `/code-review` holds every change to them.
 
 ### Python: logging, tracing, IDs and time
 
-- **`logging-layers`** · The domain never logs; `application` and `adapters` use stdlib `logging.getLogger(__name__)`; only entrypoints configure Powertools Logger.
-  - *Why:* `application` needn't import `capstone_platform`, and one place owns the log config.
+- **`logging-layers`** · The domain never logs; `application` and `adapters` use stdlib `logging.getLogger(__name__)`; only an entrypoint calls `capstone_platform.configure_logging`, once, at module scope. Messages are constant templates and values go in `extra`; a context lists the extra fields it may log in its adapters' `LOG_FIELDS`.
+  - *Why:* `application` needn't import `capstone_platform`, one place owns the log config, and its allowlist formatter drops every argument and unlisted field.
   - *Enforced:* review
 - **`otel-api-only`** · Tracing uses `opentelemetry-api` only, with spans created in `capstone_platform` and adapters.
   - *Why:* one trace model end to end (`docs/adr/0002-opentelemetry-over-x-ray-sdk-and-powertools-tracer.md`).
@@ -235,7 +235,7 @@ Rules no tool can check. `/code-review` holds every change to them.
 
 ### Security
 
-- **`telemetry-content-off`** · The Powertools Logger has a redacting formatter; GenAI content capture is off in OTel, Strands and AgentCore; Bedrock model-invocation logging is off.
+- **`telemetry-content-off`** · Every logger goes through the allowlist formatter of `capstone_platform.configure_logging`; GenAI content capture is off in OTel, Strands and AgentCore; Bedrock model-invocation logging is off.
   - *Why:* backstops for `log-allowlist`, because prompts and completions hold document content.
   - *Enforced:* review
 - **`secrets-at-cold-start`** · Secrets are fetched at cold start through Powertools Parameters, never from environment variables; no `.env` files.

@@ -30,6 +30,9 @@ bun = "1.4.5"
 "npm:shadcn" = "4.24.1"
 # Agent skills from agents.toml: run `dotagents --project install`, never `npx` (unpinned).
 "npm:@sentry/dotagents" = "3.5.0"
+# Writes and checks the Claims Handling migrations (#103). The Community build:
+# Apache-licensed and never asks for a login.
+atlas-community = "1.4.0"
 # Release versioning (#75): next version and CHANGELOG.md from conventional commits.
 git-cliff = "2.14.2"
 
@@ -82,8 +85,10 @@ run = "uv run --frozen --all-packages pytest -m cloud || [ $? -eq 5 ]"
 description = "Run this package's `integration` tests against Floci (needs Docker, or FLOCI_ENDPOINT)"
 # Pulls first, so a cold image cache doesn't eat a test's 60 s budget.
 depends = ["//:floci:pull"]
+# Two workers, not one per core: each starts its own Floci and Postgres
+# containers, and a laptop's Docker VM has about 2 GB.
 # pytest exits 5 when the package has no `integration` tests yet; that is a pass.
-run = "uv run --frozen --all-packages pytest -m integration || [ $? -eq 5 ]"
+run = "uv run --frozen --all-packages pytest -m integration --numprocesses=2 || [ $? -eq 5 ]"
 
 [monorepo.task_defaults.coverage]
 description = "Gate: >= 95 % branch coverage of domain + application at the unit tier"
