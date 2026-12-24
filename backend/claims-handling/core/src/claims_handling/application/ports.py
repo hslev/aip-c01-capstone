@@ -298,6 +298,16 @@ class Documents(Protocol):
         """
         ...
 
+    async def newest_version(self, upload: Upload) -> str:
+        """Which version whoever names only the upload's key gets now.
+
+        Raises:
+            DocumentNotFoundError: there is none.
+            DocumentsUnavailableError: try again in seconds.
+            DocumentsFailedError: trying again won't help.
+        """
+        ...
+
 
 class ClaimFiles(Protocol):
     """Everything stored for a Claim outside its rows."""
@@ -512,8 +522,10 @@ class DocumentLink:
 class DocumentLinks(Protocol):
     """Whoever hands out permissions to read a document."""
 
-    async def link(self, upload: Upload, *, now: datetime) -> DocumentLink:
-        """Allow reading the upload for five minutes.
+    async def link(
+        self, upload: Upload, *, version_id: str, now: datetime
+    ) -> DocumentLink:
+        """Allow reading that version of the upload for five minutes.
 
         Doesn't look whether the document is there.
         """

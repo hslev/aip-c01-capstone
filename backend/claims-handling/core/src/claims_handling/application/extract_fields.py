@@ -11,6 +11,7 @@ from claims_handling.domain import (
     Extraction,
     FailedExtraction,
     NotAPdfError,
+    OverwrittenDocumentError,
     Receipt,
     TooManyPagesError,
     Upload,
@@ -108,6 +109,8 @@ class StartExtraction:
         Raises:
             NotAPdfError: the bytes aren't a PDF anyone can open.
             TooManyPagesError: it is longer than a Proof of Loss.
+            OverwrittenDocumentError: its grant was used again meanwhile, for a file
+                nobody has checked.
         """
         upload = cmd.upload
         content = await self.documents.read(upload, version_id=cmd.version_id)
@@ -118,6 +121,10 @@ class StartExtraction:
             raise TooManyPagesError(
                 upload_id=upload.id, pages=pages, limit=self.page_limit
             )
+        # The extractor gets a key and no version, so this comes last. A file that
+        # overtakes it in the seconds until the job reads it is still possible.
+        if await self.documents.newest_version(upload) != cmd.version_id:
+            raise OverwrittenDocumentError(upload_id=upload.id)
         job_id = await self.extractor.start(upload, attempt=cmd.attempt)
         return StartedExtraction(job_id=job_id, pages=pages)
 

@@ -102,8 +102,14 @@ class GetClaimDetail:
         )
 
     async def _document_of(self, claim: Claim) -> DocumentLink | None:
-        if claim.current_upload_id is None or claim.state not in _READ:
+        if (
+            claim.current_upload_id is None
+            or claim.document_version is None
+            or claim.state not in _READ
+        ):
             return None
         return await self.links.link(
-            Upload(claim_id=claim.id, id=claim.current_upload_id), now=self.clock.now()
+            Upload(claim_id=claim.id, id=claim.current_upload_id),
+            version_id=claim.document_version,
+            now=self.clock.now(),
         )

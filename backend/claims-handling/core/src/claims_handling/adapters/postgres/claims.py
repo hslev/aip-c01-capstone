@@ -424,6 +424,7 @@ def _to_claim(row: Row) -> Claim:
         current_upload_id=None
         if row["current_proof_of_loss_id"] is None
         else UploadId(row["current_proof_of_loss_id"]),
+        document_version=row["s3_version_id"],
         extraction_error=row["extraction_failure"],
         # NULL while the Claim has no document at all.
         has_redaction_failed=bool(row["redaction_failed"]),

@@ -54,6 +54,17 @@ class TooManyPagesError(InvalidInput):
 
 
 @dataclass(kw_only=True)
+class OverwrittenDocumentError(Conflict):
+    """Another file took the place of the one that arrived, under the same key."""
+
+    upload_id: UploadId
+
+    @override
+    def __str__(self) -> str:
+        return f"upload {self.upload_id} was overwritten"
+
+
+@dataclass(kw_only=True)
 class NotAProofOfLossError(InvalidInput):
     """A readable document, but of some other kind."""
 

@@ -167,7 +167,9 @@ class InMemoryClaims:
             return False
         if upload.id not in self._received_by and claim.state is ClaimState.OPENED:
             self._received_by[upload.id] = receipt.execution_arn
-            self._claims[claim.id] = replace(claim, state=ClaimState.EXTRACTING)
+            self._claims[claim.id] = replace(
+                claim, state=ClaimState.EXTRACTING, document_version=receipt.version_id
+            )
         return self._received_by.get(upload.id) == receipt.execution_arn
 
     async def record(
@@ -199,6 +201,7 @@ class InMemoryClaims:
             claim,
             state=ClaimState.OPENED,
             current_upload_id=upload.id,
+            document_version=None,
             policyholder_name=None,
             extraction_error=None,
             has_redaction_failed=False,
@@ -453,10 +456,12 @@ class InMemoryMetrics:
 class InMemoryDocumentLinks:
     """Implements ``DocumentLinks`` with addresses nobody can open."""
 
-    async def link(self, upload: Upload, *, now: datetime) -> DocumentLink:
-        """Name the upload in the address."""
+    async def link(
+        self, upload: Upload, *, version_id: str, now: datetime
+    ) -> DocumentLink:
+        """Name the upload and its version in the address."""
         return DocumentLink(
-            url=f"https://intake.invalid/{upload.key}",
+            url=f"https://intake.invalid/{upload.key}?versionId={version_id}",
             expires_at=now + timedelta(minutes=5),
         )
 

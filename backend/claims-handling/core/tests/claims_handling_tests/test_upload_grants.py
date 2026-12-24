@@ -73,7 +73,7 @@ async def test_a_document_link_reads_one_pdf_for_five_minutes(
     monkeypatch.delenv("AWS_CONFIG_FILE", raising=False)
     links = S3DocumentLinks(client=connect_to_s3(region="us-east-1"), bucket="intake")
 
-    link = await links.link(upload, now=NOON)
+    link = await links.link(upload, version_id="v7", now=NOON)
 
     address = urlsplit(link.url)
     assert (address.netloc, address.path) == (
@@ -81,6 +81,8 @@ async def test_a_document_link_reads_one_pdf_for_five_minutes(
         f"/{upload.key}",
     )
     query = parse_qs(address.query)
+    # Not whatever a second upload with the same grant put there.
+    assert query["versionId"] == ["v7"]
     assert query["X-Amz-Expires"] == ["300"]
     assert query["response-content-type"] == ["application/pdf"]
     assert link.expires_at == NOON + timedelta(minutes=5)

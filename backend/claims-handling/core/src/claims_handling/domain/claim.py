@@ -153,6 +153,7 @@ class NewClaim:
             opened_at=self.opening.opened_at,
             policyholder_name=None,
             current_upload_id=self.upload_id,
+            document_version=None,
             extraction_error=None,
             has_redaction_failed=False,
             likely_duplicate=None,
@@ -173,6 +174,8 @@ class Claim:
     policyholder_name: str | None
     # The upload that counts now, whether its document arrived yet or not.
     current_upload_id: UploadId | None
+    # The stored version of its document that arrived first; None before that.
+    document_version: str | None
     # The name of the error that kept the current upload from being read.
     extraction_error: str | None
     # Whether the current upload was read, but has no Redacted Copy.

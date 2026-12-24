@@ -32,7 +32,8 @@ _PDF = "application/pdf"
 _LARGEST_BYTES = 10 * 1024 * 1024
 _GOOD_FOR = timedelta(minutes=15)
 _READABLE_FOR = timedelta(minutes=5)
-_GONE = frozenset({"NoSuchKey", "NoSuchVersion"})
+# A HEAD has no body to name the error in, so its code is only the status.
+_GONE = frozenset({"NoSuchKey", "NoSuchVersion", "404"})
 # The first part of every key; the second is always the Claim's id.
 _KINDS = ("claims", "extraction", "redacted")
 
@@ -97,8 +98,10 @@ class S3DocumentLinks:
         self._client = client
         self._bucket = bucket
 
-    async def link(self, upload: Upload, *, now: datetime) -> DocumentLink:
-        """Sign a link for the upload's own key and nothing else."""
+    async def link(
+        self, upload: Upload, *, version_id: str, now: datetime
+    ) -> DocumentLink:
+        """Sign a link for that version of the upload's own key and nothing else."""
         # Signing asks for the role's credentials, which may be a network call.
         url = await asyncio.to_thread(
             self._client.generate_presigned_url,
@@ -106,6 +109,7 @@ class S3DocumentLinks:
             Params={
                 "Bucket": self._bucket,
                 "Key": upload.key,
+                "VersionId": version_id,
                 # Whatever the uploader called it, no browser may run it as a page.
                 "ResponseContentType": _PDF,
             },
@@ -124,13 +128,16 @@ class S3Documents:
 
     async def read(self, upload: Upload, *, version_id: str) -> bytes:
         """Read it whole: no grant allows more than 10 MB."""
-        with _translated():
-            try:
-                return await asyncio.to_thread(self._read, upload.key, version_id)
-            except ClientError as error:
-                if error.response["Error"].get("Code") in _GONE:
-                    raise DocumentNotFoundError(upload_id=upload.id) from error
-                raise
+        with _translated(), _found(upload):
+            return await asyncio.to_thread(self._read, upload.key, version_id)
+
+    async def newest_version(self, upload: Upload) -> str:
+        """Ask for the head of the key, without naming a version."""
+        with _translated(), _found(upload):
+            head = await asyncio.to_thread(
+                self._client.head_object, Bucket=self._bucket, Key=upload.key
+            )
+        return head["VersionId"]
 
     def _read(self, key: str, version_id: str) -> bytes:
         response = self._client.get_object(
@@ -191,6 +198,16 @@ class S3ClaimFiles:
             )
             if answer.get("Errors"):
                 raise DocumentsFailedError(dependency=_DEPENDENCY)
+
+
+@contextmanager
+def _found(upload: Upload) -> Generator[None]:
+    try:
+        yield
+    except ClientError as error:
+        if error.response["Error"].get("Code") in _GONE:
+            raise DocumentNotFoundError(upload_id=upload.id) from error
+        raise
 
 
 @contextmanager

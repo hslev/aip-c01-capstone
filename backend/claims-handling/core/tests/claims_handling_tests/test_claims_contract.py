@@ -185,7 +185,10 @@ class ClaimsContract(ABC):
         retried = await claims.receive(receipt(upload, execution="run-1"))
 
         assert (first, other, retried) == (True, False, True)
-        assert (await claims.get(claim.id)).state is ClaimState.EXTRACTING
+        received = await claims.get(claim.id)
+        assert received.state is ClaimState.EXTRACTING
+        assert claim.document_version is None
+        assert received.document_version == receipt(upload).version_id
 
     async def test_of_runs_that_race_for_an_upload_one_goes_on(
         self, claims: Claims

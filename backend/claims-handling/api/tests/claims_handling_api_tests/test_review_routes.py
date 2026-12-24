@@ -189,7 +189,8 @@ def test_the_detail_says_what_a_review_needs(api: Api) -> None:
         "date_of_loss",
         "net_amount_claimed",
     ]
-    assert after["document"]["url"].endswith(opened.json["upload"]["fields"]["key"])
+    key = opened.json["upload"]["fields"]["key"]
+    assert after["document"]["url"].endswith(f"{key}?versionId=v")
     assert after["document"]["expires_at"].endswith("Z")
 
 

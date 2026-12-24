@@ -280,7 +280,9 @@ async def test_the_detail_shows_what_a_review_needs(system: _System) -> None:
 
     assert [w.check for w in detail.warnings] == [CrossCheck.NET_AMOUNT_MISMATCH]
     assert detail.document is not None
-    assert detail.document.url.endswith(upload_of(claim).key)
+    assert detail.document.url.endswith(
+        f"{upload_of(claim).key}?versionId={receipt(upload_of(claim)).version_id}"
+    )
     assert detail.document.expires_at == LATER + timedelta(minutes=5)
     assert (detail.reviewed, detail.failure) == ((), None)
     await system.submit(_submission(claim))
