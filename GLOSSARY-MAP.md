@@ -17,3 +17,4 @@ Developer tooling, not domain language: they stay out of both context glossaries
 - **Dev Panel**: the developer-only sheet behind a bottom-right button, enabled by the runtime config's environment (never in prod).
 - **Dev Tool**: one section of the **Dev Panel**, plugged in through its contract.
 - **Dev Settings**: a **Dev Tool**'s per-browser state, kept in localStorage across reloads.
+- **Source Record**: claimgen's ground truth for one synthetic **Proof of Loss**: the true value of every field, which fields carry PII and of what kind, and any defect injected on purpose.

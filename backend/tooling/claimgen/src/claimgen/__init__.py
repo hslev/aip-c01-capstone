@@ -1,6 +1,19 @@
-"""Synthetic Claim generator; its Source Record is its own model.
+"""Synthetic Proofs of Loss, each with the Source Record it was made from."""
 
-Placeholder (#39): reserves the package so its import-linter contracts run.
-"""
+from claimgen.render import render
+from claimgen.source_record import (
+    FIELD_PATHS,
+    PiiType,
+    SourceField,
+    SourceRecord,
+    load_record,
+)
 
-__all__: list[str] = []
+__all__ = [
+    "FIELD_PATHS",
+    "PiiType",
+    "SourceField",
+    "SourceRecord",
+    "load_record",
+    "render",
+]
