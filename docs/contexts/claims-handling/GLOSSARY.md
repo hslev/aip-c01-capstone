@@ -42,6 +42,14 @@ _Avoid_: Case, ticket, file
 The human-readable identifier of a **Claim**, shown wherever a person reads it.
 _Avoid_: Claim id, reference, ticket number
 
+**Proof of Loss**:
+The **Claimant's** signed, sworn statement of the flood loss and the amount claimed under the **Policy**. An **Adjuster** can open a **Claim** by uploading one, or attach one to a **Claim** they opened by hand.
+_Avoid_: Claim form, POL, FNOL
+
+**Extracted Field**:
+One value read from a **Proof of Loss**, with how confident the reading is and where on the page it was found.
+_Avoid_: Extraction, data point, result
+
 **Claim Lifecycle**:
 The sequence of states a **Claim** passes through, from being opened to becoming a **Settled Claim**. It begins **Opened** → **Extracting** → **Awaiting Review** → **Reviewed**.
 _Avoid_: Workflow, pipeline, status flow

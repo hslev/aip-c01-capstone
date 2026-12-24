@@ -1,0 +1,3 @@
+why = "The blueprint AWS gets lacks a field that Claims Handling's field definition has"
+task = "//:gen-check"
+rule = "gen-check: generated files are out of date"

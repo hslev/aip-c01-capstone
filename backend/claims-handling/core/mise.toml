@@ -7,7 +7,19 @@ test = {}
 "test:cloud" = {}
 "test:integration" = { depends = ["//:floci:pull", ":migrations:drift"] }
 coverage = {}
-check = {}
+
+[tasks.check]
+# The default `check` depends plus `//:gen-check`: the blueprint is generated from
+# this package's field definition, so a change there must run it.
+depends = [
+  { task = ":lint", optional = true },
+  { task = ":typecheck", optional = true },
+  { task = ":test", optional = true },
+  { task = ":coverage", optional = true },
+  "//:lint-imports",
+  "//:root-config",
+  "//:gen-check",
+]
 
 [tasks."lint:sql"]
 description = "sqlfluff over schema.sql and the named queries (Atlas writes the migrations, so not those)"
@@ -30,3 +42,7 @@ run = 'sh scripts/atlas_dev.sh migrate diff "$usage_name"'
 description = "Gate: Postgres can prepare every named query against the migrated schema (part of test:integration)"
 # A task of its own so its planted fixture runs one test, not the whole tier.
 run = "uv run --frozen --all-packages pytest -m integration --numprocesses=0 tests/claims_handling_tests/test_named_queries_floci.py"
+
+[tasks.gen]
+description = "Write the BDA blueprint of the field definition to infra/stacks/claims-handling/blueprints/"
+run = "uv run --frozen --all-packages python scripts/export_blueprint.py"

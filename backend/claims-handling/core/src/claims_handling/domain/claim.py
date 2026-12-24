@@ -5,6 +5,8 @@ from enum import StrEnum
 from typing import TYPE_CHECKING, NewType, Self
 from uuid import UUID
 
+from claims_handling.domain.field_definition import FieldKey
+
 if TYPE_CHECKING:
     from datetime import date, datetime
 
@@ -31,14 +33,6 @@ class OpenedVia(StrEnum):
 
     FORM = "form"
     UPLOAD = "upload"
-
-
-class FieldKey(StrEnum):
-    """The fields of a Claim, by the name they are stored and sent under."""
-
-    POLICY_NUMBER = "policy_number"
-    DATE_OF_LOSS = "date_of_loss"
-    PROPERTY_STATE = "property_state"
 
 
 @dataclass(frozen=True, slots=True, kw_only=True)

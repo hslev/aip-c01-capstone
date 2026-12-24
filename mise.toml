@@ -392,7 +392,7 @@ description = "Fail if a committed generated file differs from what `gen` produc
 # also catches an uncommitted hand edit (which `gen` would silently overwrite)
 # and doesn't fail on freshly regenerated files that aren't committed yet.
 # A new `gen` task adds its output paths to GEN_PATHS.
-env = { GEN_PATHS = "backend/shared/contracts/schemas backend/shared/contracts/openapi frontend/api-client/src/generated" }
+env = { GEN_PATHS = "backend/shared/contracts/schemas backend/shared/contracts/openapi frontend/api-client/src/generated infra/stacks/claims-handling/blueprints" }
 run = '''
 snapshot() { find $GEN_PATHS -type f 2>/dev/null | LC_ALL=C sort | xargs shasum; }
 before="$(snapshot)"

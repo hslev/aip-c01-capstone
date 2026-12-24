@@ -6,7 +6,6 @@ from claims_handling.domain.claim import (
     ClaimId,
     ClaimState,
     EnteredValue,
-    FieldKey,
     LossDetails,
     NewClaim,
     OpenedVia,
@@ -23,6 +22,20 @@ from claims_handling.domain.errors import (
     UpstreamError,
     UpstreamFailed,
 )
+from claims_handling.domain.extracted_field import (
+    Box,
+    ExtractedField,
+    Reading,
+    normalise,
+    read_fields,
+)
+from claims_handling.domain.field_definition import (
+    FIELD_DEFINITIONS,
+    Choice,
+    FieldDefinition,
+    FieldKey,
+    FieldKind,
+)
 from claims_handling.domain.opening import Opening, OpeningKey
 from claims_handling.domain.policy_number import (
     MalformedPolicyNumberError,
@@ -31,9 +44,12 @@ from claims_handling.domain.policy_number import (
 from claims_handling.domain.region import REGION_CODES, Region, UnknownRegionError
 
 __all__ = [
+    "FIELD_DEFINITIONS",
     "REGION_CODES",
     "Adjuster",
     "AdjusterId",
+    "Box",
+    "Choice",
     "Claim",
     "ClaimId",
     "ClaimNumber",
@@ -41,7 +57,10 @@ __all__ = [
     "ClaimsHandlingError",
     "Conflict",
     "EnteredValue",
+    "ExtractedField",
+    "FieldDefinition",
     "FieldKey",
+    "FieldKind",
     "FieldProblem",
     "Forbidden",
     "InvalidInput",
@@ -54,9 +73,12 @@ __all__ = [
     "Opening",
     "OpeningKey",
     "PolicyNumber",
+    "Reading",
     "Region",
     "Unavailable",
     "UnknownRegionError",
     "UpstreamError",
     "UpstreamFailed",
+    "normalise",
+    "read_fields",
 ]
