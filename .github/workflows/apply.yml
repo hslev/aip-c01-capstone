@@ -1,8 +1,9 @@
 # Deploy on every push to main that can change one (#61, #111): `changes` asks
 # repo_checks.deploy_paths (the same list plan.yml uses), then `apply` assumes the
 # apply role, which only GitHub environment dev-apply can assume, and runs
-# infra/scripts/deploy.sh: every stack in order, then the site, stopping at the
-# first failure. Then the `cloud` tests run against what was deployed.
+# infra/scripts/deploy.sh: every stack in order (Macie's settings after
+# claims-handling), then the site, stopping at the first failure. Then the `cloud`
+# tests run against what was deployed.
 # dev-apply is restricted to main. repo_checks.workflow_guard
 # (workflow-apply-off-main) keeps any other trigger off this environment, so a
 # PR can never assume it. The IAM policy gate runs again on each plan it applies.

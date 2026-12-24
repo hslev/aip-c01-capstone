@@ -484,6 +484,7 @@ fi
 stage "Kill-switch cloud test"
 warn "While it runs (up to ~5 min) the guard denies EVERY Project-tagged role in the"
 warn "account, including the CI test-runner. Your SSO role isn't tagged, so you keep access."
+warn "If Macie is on, it is paused too, which cancels its running jobs."
 say "It creates a throwaway role, fires the budget topic, waits for the deny, resets, and"
 say "deletes the role. The reset also runs when the test fails."
 if confirm "Run the cloud test now?"; then

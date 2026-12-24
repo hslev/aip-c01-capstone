@@ -194,7 +194,33 @@ Open Claim pages hear of each step over a WebSocket at `/ws` on the site's own o
 
 A document that can't be read is no failed run. Its Claim reaches Awaiting Review with blank fields and the reason, and the Adjuster types in what the paper says. The run then waits, like any other, until the Review is submitted, however long that takes. A run that does fail is one that couldn't even store that: an alarm tells you, see the next section.
 
-The account runs under a $30/month budget. When actual spend reaches 100 %, the cost-guard Lambda attaches a deny-all policy to every project role. The only way back is the manual `MISE_ENV=dev mise run //infra:cost-guard:reset`.
+The account runs under a $30/month budget. When actual spend reaches 100 %, the cost-guard Lambda attaches a deny-all policy to every project role, and then pauses Macie, which no project role runs. The only way back is the manual `MISE_ENV=dev mise run //infra:cost-guard:reset`, which also turns Macie back on. If pausing Macie fails, the roles stay denied, the Lambda reports an error and AWS runs it again.
+
+#### Macie
+
+Amazon Macie looks for personal data in the intake bucket. `foundation` turns it on, `claims-handling` teaches it our policy-number format, and a task sets what OpenTofu can't: every day Macie reads a sample of the intake bucket and of no other. CI runs the task after each apply of `claims-handling`.
+
+```sh
+MISE_ENV=dev mise run //infra:macie:configure           # sets it; running it again changes nothing
+MISE_ENV=dev mise run //infra:macie:configure --check   # only reports what differs, and exits 1 if anything does
+MISE_ENV=dev mise run //infra:macie:verify-redacted     # reads every redacted copy now; exits 1 if it finds anything
+```
+
+- **First deploy:** apply `bootstrap` by hand first, for the new rights, then let CI deploy the rest. If Macie was ever turned on in the account by hand, creating it fails: run `MISE_ENV=dev mise x -- tofu import aws_macie2_account.this <account id>` in `infra/stacks/foundation` once.
+- **What it costs:** applying `foundation` starts a free trial of 30 days. After it, Macie costs $0.10 per bucket in the Region a month, whether it reads the bucket or not, plus $1 per GB read, with the first GB each month free. For this account that is about $0.60 a month.
+- **A new bucket** is read until the next run of `macie:configure`.
+- **While Macie is paused**, a deploy leaves it paused and `macie:configure` changes nothing. After the reset, run the task again if anything was deployed meanwhile. A pause also cancels every Macie job that is running.
+
+**`macie:verify-redacted` checks redaction on all copies at once.** Run it by hand after a full Eval Run has finished, which leaves about 35 copies. Finish before two things delete them: the daily sweep at 07:00 UTC, which takes Claims older than 24 hours, and the next Eval Run, which starts by deleting all of them. Run no `cloud` tests meanwhile, and above all not cost-guard's, which pauses Macie. The task fails rather than passes if copies vanished, if there were none, or if the job didn't finish. It needs your SSO session and costs less than a cent. Two limits: Macie recognises a Social Security number only near a word like "SSN", and a single file it couldn't read shows up only in the log group `/aws/macie/classificationjobs`.
+
+To see that a finding reaches your inbox, plant one. The task then exits 1, naming the file, and the email arrives within a few minutes:
+
+```sh
+bucket=$(cd infra/stacks/claims-handling && MISE_ENV=dev mise x -- tofu output -raw intake_bucket_name)
+echo "Policy number FL10000001" | aws s3 cp - "s3://$bucket/redacted/macie-test/finding.txt" --content-type text/plain
+MISE_ENV=dev mise run //infra:macie:verify-redacted
+aws s3 rm "s3://$bucket/redacted/macie-test/finding.txt"
+```
 
 #### When an alarm arrives
 
@@ -233,6 +259,10 @@ A stopped run counts as aborted, not as failed, so no other alarm goes off. If m
 **API failing.** Look at the Aurora cluster first (is it available, does it wake up?), then at the API function's log.
 
 **Live update undelivered.** The notifier couldn't tell an Adjuster's open pages that a Claim changed, and the event went to the queue `<project>-<env>-claims-handling-undelivered-live-updates`. Nothing is lost: a page asks the API again when it reconnects and when somebody comes back to its tab. Search the log group `/aws/lambda/<project>-<env>-claims-handling-live-notifier` for `notifier failed`, whose `error_leaf` names the cause. Fix that and purge the queue. Don't send the events again; they are old news.
+
+**Personal data may still be in a redacted copy.** Macie sent this one, not CloudWatch. The email has the kind of data, the severity and the file, whose name holds the Claim's and the upload's id. Findings on the originals and on the extraction output are expected and send nothing. Open the finding in the Macie console, which shows where in the file it is. If it's a real miss, delete every version of the copy, because nobody should read it any more, and fix the redaction step. If Macie is wrong, archive the finding.
+
+**The intake bucket may have become less private.** Macie saw a setting change: public access, sharing with another account, or encryption. The finding in the Macie console names the setting and who changed it. Run `MISE_ENV=dev mise run //infra:plan claims-handling`: the plan shows the change, and applying it puts the setting back.
 
 **To follow one Claim**, open X-Ray traces in the CloudWatch console and search for `annotation[claim_id] = "<id>"`, or the same with `upload_id`. You get one trace per API request and one per pipeline run. A `trace_id` from a log line opens its trace directly.
 
@@ -290,7 +320,7 @@ mise run //backend/tooling/evals:score runs/<run id>          # score a recorded
 - **What it needs:** the applied stacks, the user from `//infra:users:evals-adjuster`, the documents (`git lfs pull --include="backend/tooling/evals/golden/**"`), and SSO credentials with `AWS_PROFILE` set. The cost is printed before anything is touched. No run takes more than 40 documents.
 - **What it scores:** whatever is deployed, not your checkout. Only the Golden Set, the scorer and the Baseline come from the checkout.
 - **What it leaves:** `backend/tooling/evals/runs/<run id>/`, which git ignores, with a file per document, `score.json` and `summary.md`. The exit code is 1 if the gate failed, and 2 if there was nothing to judge.
-- **Start nothing else beside it:** a run first deletes every Claim of `evals-adjuster`. The `cloud` tests sign in as the same user, so a run started while they go on breaks them, and their Claims can spoil the run.
+- **Start nothing else beside it:** a run first deletes every Claim of `evals-adjuster`. The `cloud` tests sign in as the same user, so a run started while they go on breaks them, and their Claims can spoil the run. `//infra:macie:verify-redacted` reads the copies a full run leaves: run it after one run has finished and before you start the next (see [Macie](#macie)).
 
 Every run fails if a document doesn't finish within 10 minutes, a labelled value is still in a redacted copy, a defect is handled wrongly, or a Review gets another answer than it should. A full run also fails if it falls too far below the **Baseline**, `golden/proof-of-loss/baseline.json`: the gated accuracy by more than 2 points, any field by more than 2 documents, or with more false warnings. Handwriting under heavy noise is reported, but not part of the gated accuracy. The rules are in [gate.py](backend/tooling/evals/src/evals/gate.py).
 
@@ -326,12 +356,12 @@ Triggers: every push to `main`, which in practice means every merged PR. It asks
 The job runs `mise run //infra:deploy`:
 
 1. Build the site, so a build that fails changes nothing in AWS.
-2. For `bootstrap`, `foundation`, `claims-handling`, `portfolio-analytics` and `web`, in that order: plan, run the IAM gate on that exact plan, apply the saved plan. The next stack is planned only then, because it reads what this one published. Database migrations run inside the `claims-handling` apply, before the code that needs them.
+2. For `bootstrap`, `foundation`, `claims-handling`, `portfolio-analytics` and `web`, in that order: plan, run the IAM gate on that exact plan, apply the saved plan. The next stack is planned only then, because it reads what this one published. Database migrations run inside the `claims-handling` apply, before the code that needs them. After that apply, `//infra:macie:configure` sets which bucket Macie reads.
 3. Publish the site.
 
 The first failure stops everything after it. So a failed migration leaves the old API code and the old site running. Deploys queue one after another and are never cancelled halfway.
 
-Then `cloud tests against dev` runs in the `dev-test` environment, signed in as the test users: sign-in, Claims by form and one by upload, who may see which Claims, and a check that the site serves the commit that was merged. The job fetches the one golden document it uploads from Git LFS. CI never runs the other `cloud` tests: the browser's is run by hand, the cost-guard's denies every project role for a while, and the portfolio's needs the NFIP data, which CI doesn't load.
+Then `cloud tests against dev` runs in the `dev-test` environment, signed in as the test users: sign-in, Claims by form and one by upload, who may see which Claims, and a check that the site serves the commit that was merged. The job fetches the one golden document it uploads from Git LFS. CI never runs the other `cloud` tests: the browser's is run by hand, the cost-guard's denies every project role and pauses Macie for a while, and the portfolio's needs the NFIP data, which CI doesn't load.
 
 #### When a deploy fails
 

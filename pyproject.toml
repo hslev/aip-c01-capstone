@@ -126,6 +126,8 @@ root_packages = [
   "cost_guard_tests",
   "staff_users",
   "staff_users_tests",
+  "macie_checks",
+  "macie_checks_tests",
 ]
 # Needed to forbid third-party packages (boto3, pydantic, ...) at all.
 include_external_packages = true
@@ -166,6 +168,7 @@ ancestors = [
   "repo_checks",
   "cost_guard",
   "staff_users",
+  "macie_checks",
 ]
 unmatched_ignore_imports_alerting = "error"
 
@@ -226,6 +229,7 @@ forbidden_modules = [
   "claimgen",
   "cost_guard",
   "staff_users",
+  "macie_checks",
 ]
 unmatched_ignore_imports_alerting = "error"
 
@@ -286,7 +290,7 @@ unmatched_ignore_imports_alerting = "error"
 [[tool.importlinter.contracts]]
 name = "Tooling never imports a context or deployable"
 type = "forbidden"
-source_modules = ["evals", "claimgen", "cost_guard", "staff_users"]
+source_modules = ["evals", "claimgen", "cost_guard", "staff_users", "macie_checks"]
 forbidden_modules = [
   "claims_handling",
   "claims_handling_api",
@@ -308,13 +312,13 @@ source_modules = [
   "portfolio_analytics",
   "portfolio_analytics_admin",
 ]
-forbidden_modules = ["evals", "claimgen", "cost_guard", "staff_users"]
+forbidden_modules = ["evals", "claimgen", "cost_guard", "staff_users", "macie_checks"]
 unmatched_ignore_imports_alerting = "error"
 
 [[tool.importlinter.contracts]]
 name = "Tooling packages are independent"
 type = "independence"
-modules = ["evals", "claimgen", "cost_guard", "staff_users"]
+modules = ["evals", "claimgen", "cost_guard", "staff_users", "macie_checks"]
 unmatched_ignore_imports_alerting = "error"
 
 [[tool.importlinter.contracts]]

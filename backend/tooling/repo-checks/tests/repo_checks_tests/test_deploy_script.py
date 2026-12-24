@@ -138,6 +138,9 @@ def test_a_deploy_applies_every_stack_in_order_and_then_publishes(
             f"run //infra:apply {stack}",
         )
     ]
+    # Macie reads every bucket until this leaves out all but the intake bucket.
+    configured = steps.index("run //infra:apply claims-handling") + 1
+    steps.insert(configured, "run //infra:macie:configure")
     assert run.calls == [
         "run //frontend/web:build",
         *steps,
@@ -156,6 +159,7 @@ def test_a_pull_request_plans_every_stack_and_changes_nothing(
     assert f"run //infra:validate-iam stacks/{STACKS[-1]}/plan.json" in run.calls
     assert not _applied(run)
     assert "run //infra:web:publish" not in run.calls
+    assert "run //infra:macie:configure" not in run.calls
     assert run.summary.count("Plan: 1 to add, 0 to change, 0 to destroy.") == len(
         STACKS
     )

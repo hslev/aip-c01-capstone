@@ -23,6 +23,8 @@ if TYPE_CHECKING:
 _FOLDERS = (
     "infra/",
     "backend/tooling/cost-guard/",
+    # Sets what Macie reads, right after claims-handling is applied.
+    "backend/tooling/macie-checks/",
     # The Lambda zips: the context's own packages and the shared ones they import.
     "backend/claims-handling/",
     "backend/shared/",

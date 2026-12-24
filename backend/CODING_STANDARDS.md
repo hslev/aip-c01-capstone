@@ -45,7 +45,7 @@ Each rule below is an import-linter contract in the root `pyproject.toml`, named
 - **`deployables-above-core`** · "Deployable entrypoints sit above their core"; "Deployables call application, never domain": deployables sit in a layer above their context's `core` as independent siblings and never import `<ctx>.domain` directly (a tooling deployable such as `cost_guard` carries its own core, with `entrypoints` on top); each new deployable adds itself to `root_packages` and those contracts (recipe in the root `pyproject.toml`).
   - *Why:* entrypoints call use cases, so domain changes don't ripple into handlers (`docs/adr/0001-repo-structure-by-language-with-context-deployables.md`).
   - *Enforced:* import-linter · fixture `planted/import-linter-deployable-imports-domain`
-- **`tooling-isolated`** · Tooling (`evals`, `claimgen`, `cost_guard`, `staff_users`) never imports a context or deployable, and contexts and deployables never import tooling; "Tooling packages are independent"; `claimgen` never imports `contracts`.
+- **`tooling-isolated`** · Tooling (`evals`, `claimgen`, `cost_guard`, `staff_users`, `macie_checks`) never imports a context or deployable, and contexts and deployables never import tooling; "Tooling packages are independent"; `claimgen` never imports `contracts`.
   - *Why:* evals measure what is deployed (black-box), and claimgen's Source Record stays its own model.
   - *Enforced:* import-linter · fixture `planted/import-linter-tooling-imports-context`
 - **`claimgen-fields`** · claimgen's list of field paths (`FIELD_PATHS`) and the generated blueprint name the same fields; add or rename a field in both, then run claimgen's `generate`.
