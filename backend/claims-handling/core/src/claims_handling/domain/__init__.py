@@ -28,6 +28,8 @@ from claims_handling.domain.errors import (
 from claims_handling.domain.extracted_field import (
     Box,
     ExtractedField,
+    InvalidBoxError,
+    InvalidConfidenceError,
     Reading,
     normalise,
     read_fields,
@@ -62,6 +64,7 @@ from claims_handling.domain.proof_of_loss import (
     is_pdf,
 )
 from claims_handling.domain.redaction import (
+    InvalidPiiSpanError,
     PiiSpan,
     RedactedText,
     Redaction,
@@ -117,7 +120,10 @@ __all__ = [
     "FieldValue",
     "Forbidden",
     "IncompleteReviewError",
+    "InvalidBoxError",
+    "InvalidConfidenceError",
     "InvalidInput",
+    "InvalidPiiSpanError",
     "LikelyDuplicate",
     "LossDetails",
     "MalformedClaimNumberError",

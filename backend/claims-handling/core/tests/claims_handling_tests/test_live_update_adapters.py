@@ -90,8 +90,24 @@ async def test_a_published_change_reads_the_same_on_the_other_side() -> None:
     )
     assert entry["TraceHeader"] == "Root=1-a-b"
     detail = json.loads(entry["Detail"])
-    assert detail.keys() == {"claim_id", "state", "assignee"}
+    assert detail.keys() == {"schema_version", "claim_id", "state", "assignee"}
+    assert detail["schema_version"] == 1
     assert state_change_in({"detail": detail}) == CHANGE
+
+
+def test_an_event_from_before_the_versions_is_one_of_the_first() -> None:
+    """One may be in flight, or in the queue of undelivered ones, during a deploy."""
+    detail = {"claim_id": str(CHANGE.claim_id), "state": "extracting"}
+
+    assert state_change_in({"detail": {**detail, "assignee": "dana"}}) == CHANGE
+
+
+def test_an_event_of_a_later_version_is_not_guessed_at() -> None:
+    """Its fields may mean something else."""
+    detail = {"claim_id": str(CHANGE.claim_id), "state": "extracting"}
+
+    with pytest.raises(ValueError, match="schema_version"):
+        state_change_in({"detail": {**detail, "assignee": "dana", "schema_version": 2}})
 
 
 async def test_without_a_trace_the_event_has_no_header() -> None:

@@ -2,8 +2,9 @@
 
 from collections import Counter
 from dataclasses import dataclass
-from typing import TYPE_CHECKING
+from typing import TYPE_CHECKING, override
 
+from claims_handling.domain.errors import InvalidInput
 from claims_handling.domain.policy_number import find_policy_numbers
 
 if TYPE_CHECKING:
@@ -14,6 +15,18 @@ _POLICY_NUMBER = "POLICY_NUMBER"
 _KEPT = frozenset({"DATE_TIME"})
 
 
+@dataclass(kw_only=True)
+class InvalidPiiSpanError(InvalidInput):
+    """No characters lie between the two ends."""
+
+    start: int
+    end: int
+
+    @override
+    def __str__(self) -> str:
+        return f"{self.start} to {self.end} isn't a part of a text"
+
+
 @dataclass(frozen=True, slots=True, kw_only=True)
 class PiiSpan:
     """A personal detail in a text: what kind, and from where up to where."""
@@ -22,6 +35,11 @@ class PiiSpan:
     kind: str
     start: int
     end: int
+
+    def __post_init__(self) -> None:
+        """Reject an empty one, and one that would count from the text's end."""
+        if not 0 <= self.start < self.end:
+            raise InvalidPiiSpanError(start=self.start, end=self.end)
 
 
 @dataclass(frozen=True, slots=True, kw_only=True)

@@ -3,7 +3,7 @@
 import asyncio
 import json
 from functools import partial
-from typing import TYPE_CHECKING, Any
+from typing import TYPE_CHECKING, Any, Literal
 from uuid import UUID
 
 from botocore.config import Config
@@ -43,6 +43,9 @@ class _Detail(BaseModel):
 
     model_config = ConfigDict(frozen=True, extra="ignore", hide_input_in_errors=True)
 
+    # One more for each change that a reader of the last one would get wrong. An event
+    # from before there were versions is a 1.
+    schema_version: Literal[1] = 1
     claim_id: UUID
     state: ClaimState
     assignee: str

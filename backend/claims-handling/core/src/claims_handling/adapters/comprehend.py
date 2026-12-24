@@ -16,7 +16,7 @@ from claims_handling.application import (
     PiiDetectorFailedError,
     PiiDetectorUnavailableError,
 )
-from claims_handling.domain import PiiSpan
+from claims_handling.domain import InvalidPiiSpanError, PiiSpan
 
 if TYPE_CHECKING:
     from boto3.session import Session
@@ -62,13 +62,15 @@ class ComprehendPiiDetector:
                 self._client.detect_pii_entities, Text=sent, LanguageCode="en"
             )
         try:
-            return tuple(_span(entity, len(text)) for entity in answer["Entities"])
-        except (KeyError, ValueError) as error:
+            found = tuple(_span(entity) for entity in answer["Entities"])
+        except (KeyError, InvalidPiiSpanError) as error:
             raise PiiDetectorFailedError(dependency=_DEPENDENCY) from error
+        if any(span.end > len(text) for span in found):
+            raise PiiDetectorFailedError(dependency=_DEPENDENCY)
+        return found
 
 
-def _span(entity: PiiEntityTypeDef, length: int) -> PiiSpan:
-    start, end = entity["BeginOffset"], entity["EndOffset"]
-    if not 0 <= start < end <= length:
-        raise ValueError
-    return PiiSpan(kind=entity["Type"], start=start, end=end)
+def _span(entity: PiiEntityTypeDef) -> PiiSpan:
+    return PiiSpan(
+        kind=entity["Type"], start=entity["BeginOffset"], end=entity["EndOffset"]
+    )

@@ -18,7 +18,6 @@ from claims_handling.adapters.bda.results import (
     read_standard_output,
 )
 from claims_handling.application import (
-    ClaimsHandlingError,
     ExtractionInterruptedError,
     ExtractionRefusedError,
     ExtractorFailedError,
@@ -26,6 +25,7 @@ from claims_handling.application import (
     FinishedJob,
     UnreadableResultsError,
 )
+from claims_handling.domain import NotAProofOfLossError
 
 if TYPE_CHECKING:
     from collections.abc import Callable, Mapping
@@ -141,8 +141,8 @@ class BdaExtractor:
         try:
             uri = find_outputs(metadata)[name]
             return read(await self._read_json(self._key_of(uri)))
-        except ClaimsHandlingError:
-            raise  # NotAProofOfLossError is a ValueError too
+        except NotAProofOfLossError:
+            raise  # it is a ValueError too
         except _MALFORMED as error:
             raise UnreadableResultsError(dependency=_BDA) from error
 
