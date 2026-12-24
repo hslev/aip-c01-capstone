@@ -6,8 +6,13 @@ from typing import TYPE_CHECKING
 
 from capstone_platform.data_api import wait_until_awake
 from capstone_platform.named_queries import load_queries
+from capstone_platform.tracing import trace_header
 from claims_handling.adapters import IngestCounters, SystemClock
 from claims_handling.adapters.bda import BdaExtractor, connect_to_data_automation
+from claims_handling.adapters.claim_events import (
+    EventBridgeClaimEvents,
+    connect_to_event_bus,
+)
 from claims_handling.adapters.cognito import CognitoStaffUsers, connect_to_cognito
 from claims_handling.adapters.postgres import QUERIES, PostgresClaims, connect
 from claims_handling.adapters.s3 import S3ClaimFiles, S3Documents, connect_to_s3
@@ -16,6 +21,7 @@ from claims_handling.adapters.step_functions import (
     connect_to_step_functions,
 )
 from claims_handling.application import (
+    AnnounceState,
     CheckExtraction,
     ReceiveUpload,
     RecordExtraction,
@@ -41,6 +47,7 @@ class UseCases:
     check_extraction: CheckExtraction
     record_extraction: RecordExtraction
     record_failed_extraction: RecordFailedExtraction
+    announce_state: AnnounceState
     sweep_test_claims: SweepTestClaims
     wake_database: Callable[[], Awaitable[None]]
 
@@ -80,6 +87,13 @@ def compose(settings: Settings) -> UseCases:
         ),
         record_failed_extraction=RecordFailedExtraction(
             claims=claims, signals=signals, metrics=IngestCounters(metrics), clock=clock
+        ),
+        announce_state=AnnounceState(
+            claims=claims,
+            events=EventBridgeClaimEvents(
+                client=connect_to_event_bus(region=settings.region),
+                trace_header=trace_header,
+            ),
         ),
         sweep_test_claims=SweepTestClaims(
             staff=CognitoStaffUsers(

@@ -21,17 +21,19 @@ async def record_extraction(use_cases: UseCases, event: Payload) -> dict[str, ob
     """Take the results, or why there are none."""
     upload, task_token = upload_in(event), event["task_token"]
     if "failure" in event:
-        await use_cases.record_failed_extraction(
+        waits = await use_cases.record_failed_extraction(
             AbandonedExtraction(
                 upload=upload, error=error_name(event["failure"]), task_token=task_token
             )
         )
     else:
-        await use_cases.record_extraction(
+        waits = await use_cases.record_extraction(
             FinishedExtraction(
                 upload=upload, results_key=event["results_key"], task_token=task_token
             )
         )
+    if waits:
+        await use_cases.announce_state(upload.claim_id)
     return {}
 
 
