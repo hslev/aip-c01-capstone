@@ -37,6 +37,18 @@ class SnapshotConflictError(Conflict):
 
 
 @dataclass(kw_only=True)
+class SnapshotMissingError(NotFound):
+    """No file is archived for this refresh."""
+
+    refreshed_on: date
+
+    @override
+    def __str__(self) -> str:
+        """Name the refresh."""
+        return f"there is no raw snapshot of refresh {self.refreshed_on}"
+
+
+@dataclass(kw_only=True)
 class LossRecordTableMissingError(NotFound):
     """A Loss Record table isn't in the catalog."""
 
@@ -100,6 +112,19 @@ class SnapshotArchive(Protocol):
         """
         ...
 
+    async def restore(self, refreshed_on: date, target: Path) -> None:
+        """Write the archived file of this refresh to ``target``.
+
+        A failure can leave part of the file there, and nothing is verified:
+        give it a scratch path, then check the pin.
+
+        Raises:
+            SnapshotMissingError: that refresh was never archived.
+            DependencyUnavailableError: the store can't be reached for now.
+            DependencyFailedError: the store refused the call.
+        """
+        ...
+
 
 class HistoricalLossRecords(Protocol):
     """The table of historical NFIP Loss Records."""
@@ -135,4 +160,5 @@ __all__ = [
     "PinnedRefresh",
     "SnapshotArchive",
     "SnapshotConflictError",
+    "SnapshotMissingError",
 ]

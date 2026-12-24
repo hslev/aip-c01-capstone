@@ -1,27 +1,39 @@
 """In-memory fakes of the historical-load ports."""
 
+import asyncio
 from dataclasses import dataclass, field
 from typing import TYPE_CHECKING
 
-from portfolio_analytics.application import SnapshotConflictError
+from portfolio_analytics.application import SnapshotConflictError, SnapshotMissingError
 
 if TYPE_CHECKING:
     from datetime import date
+    from pathlib import Path
 
     from portfolio_analytics.application import LossRecordTotals, PinnedRefresh
 
 
 @dataclass(kw_only=True)
 class InMemorySnapshots:
-    """Raw snapshots by refresh date; keeps each file's MD5."""
+    """Raw snapshots by refresh date; keeps each file's MD5, and its bytes if any."""
 
     stored: dict[date, str] = field(default_factory=dict)
+    contents: dict[date, bytes] = field(default_factory=dict)
 
     async def store(self, refresh: PinnedRefresh) -> None:
         """Keep the first file of a refresh; refuse a different one."""
         kept = self.stored.setdefault(refresh.refreshed_on, refresh.md5)
         if kept != refresh.md5:
             raise SnapshotConflictError(refreshed_on=refresh.refreshed_on)
+        # The use-case tests name a file that doesn't exist.
+        if refresh.file.is_file():
+            self.contents.setdefault(refresh.refreshed_on, refresh.file.read_bytes())
+
+    async def restore(self, refreshed_on: date, target: Path) -> None:
+        """Write back the bytes that were stored."""
+        if refreshed_on not in self.contents:
+            raise SnapshotMissingError(refreshed_on=refreshed_on)
+        await asyncio.to_thread(target.write_bytes, self.contents[refreshed_on])
 
 
 @dataclass(kw_only=True)

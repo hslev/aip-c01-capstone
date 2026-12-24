@@ -32,7 +32,7 @@ def test_an_untracked_nested_git_repo_is_left_out_of_the_copy() -> None:
 
 
 def test_a_git_lfs_file_is_an_empty_stand_in_in_the_copy() -> None:
-    """The NFIP file is 108 MB, and every planted fixture makes its own copy.
+    """The golden set's PDFs are 12 MB, and every planted fixture makes its own copy.
 
     No gate reads an LFS file's content, so the copy only keeps its path.
     """

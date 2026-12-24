@@ -18,19 +18,26 @@ from portfolio_analytics_admin.settings import Settings
 
 if TYPE_CHECKING:
     from collections.abc import Callable
+    from datetime import date
+    from pathlib import Path
 
 
 def _fetch(settings: Settings) -> str:
     pin = NfipPin.read(settings.pin_file)
-    what = "downloaded" if fetch(pin, settings.download) else "already have"
-    return f"{what} the pinned refresh of {pin.refreshed_on}: {settings.download}"
+
+    def restore(refreshed_on: date, target: Path) -> None:
+        # Composed only when it's needed: fetching from FEMA works without AWS.
+        asyncio.run(compose(settings).snapshots.restore(refreshed_on, target))
+
+    how = fetch(pin, settings.file, restore)
+    return f"{settings.file} is the pinned refresh of {pin.refreshed_on}: {how}"
 
 
 def _load(settings: Settings) -> str:
     pin = NfipPin.read(settings.pin_file)
-    verify(pin, settings.tracked)
+    verify(pin, settings.file)
     refresh = PinnedRefresh(
-        file=settings.tracked, refreshed_on=pin.refreshed_on, md5=pin.md5
+        file=settings.file, refreshed_on=pin.refreshed_on, md5=pin.md5
     )
     result = asyncio.run(
         compose(settings).load(
@@ -44,25 +51,25 @@ def _load(settings: Settings) -> str:
 
 
 def _bump(settings: Settings) -> str:
-    pin = bump(settings.pin_file, settings.download, settings.tracked)
+    pin = bump(settings.pin_file, settings.file)
     return (
-        f"pinned the refresh of {pin.refreshed_on}: "
-        f"{pin.totals.row_count:,} rows, {pin.size_bytes:,} bytes, MD5 {pin.md5}\n"
+        f"pinned the refresh of {pin.refreshed_on}: {pin.totals.row_count:,} rows, "
+        f"{pin.size_bytes:,} bytes, SHA-256 {pin.sha256}, MD5 {pin.md5}\n"
         "Next: run `mise run nfip:sample`, update DATA_SOURCES.md, commit it all "
         "in one PR, then run `mise run nfip:load`"
     )
 
 
 def _sample(settings: Settings) -> str:
-    verify(NfipPin.read(settings.pin_file), settings.tracked)
-    write_sample(settings.tracked, settings.sample)
+    verify(NfipPin.read(settings.pin_file), settings.file)
+    write_sample(settings.file, settings.sample)
     return f"wrote {settings.sample}"
 
 
 _COMMANDS: dict[str, tuple[Callable[[Settings], str], str]] = {
-    "fetch": (_fetch, "download FEMA's file; fails if it isn't the pinned refresh"),
+    "fetch": (_fetch, "get the pinned file: from FEMA, else from its S3 snapshot"),
     "load": (_load, "load the pinned file into Athena and check its totals"),
-    "bump": (_bump, "pin the downloaded refresh and replace the tracked file"),
+    "bump": (_bump, "download FEMA's current refresh and pin it"),
     "sample": (_sample, "rewrite the committed 1,000-row test sample"),
 }
 

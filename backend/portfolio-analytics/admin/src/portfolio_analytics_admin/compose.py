@@ -19,6 +19,7 @@ from portfolio_analytics.application import (
 )
 
 if TYPE_CHECKING:
+    from portfolio_analytics.application import SnapshotArchive
     from portfolio_analytics_admin.settings import Settings
 
 
@@ -28,6 +29,8 @@ class UseCases:
 
     load: LoadNfipHistory
     check: CheckNfipHistory
+    # For `fetch`, whose fallback only reads one file back.
+    snapshots: SnapshotArchive
 
 
 def compose(settings: Settings) -> UseCases:
@@ -61,16 +64,16 @@ def compose(settings: Settings) -> UseCases:
         glue=session.client("glue", config=config),
         bucket=bucket,
     )
+    snapshots = S3SnapshotArchive(
+        client=session.client("s3", config=config), bucket=bucket
+    )
     check = CheckNfipHistory(loss_records=loss_records)
     return UseCases(
         check=check,
         load=LoadNfipHistory(
-            snapshots=S3SnapshotArchive(
-                client=session.client("s3", config=config), bucket=bucket
-            ),
-            loss_records=loss_records,
-            check=check,
+            snapshots=snapshots, loss_records=loss_records, check=check
         ),
+        snapshots=snapshots,
     )
 
 

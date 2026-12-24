@@ -6,8 +6,8 @@ agents.lock
 # Local exam-coverage tracker (AIP-C01), never versioned
 .study/
 
-# Local data downloads: `mise run nfip:fetch` writes FEMA's file here. The
-# pinned copy is tracked in Git LFS, in backend/portfolio-analytics/admin/data/.
+# Local data downloads: `mise run nfip:fetch` puts FEMA's file here. It must never
+# be committed, not even through Git LFS: DATA_SOURCES.md says why.
 .data/
 
 # Local Python environment and caches

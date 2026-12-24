@@ -15,9 +15,10 @@ Four rules over ``.github/workflows/*.y(a)ml``:
   deployment-branch rule is the real gate; this keeps a workflow edit from
   ever pointing the apply role at branch code if that setting is loosened.
 - ``workflow-nfip-data``: nothing downloads the NFIP file or loads it (#116): no
-  ``lfs: true`` checkout, no ``git lfs pull``/``fetch`` without ``--include``
-  (either takes every LFS file, and LFS bandwidth is metered) and no ``nfip:*``
-  task, which are a developer's to run.
+  ``nfip:*`` task, which are a developer's to run. FEMA can ask for every copy to
+  be destroyed, so none may end up in CI. Nor does anything pull all of Git LFS,
+  now only the golden set's PDFs: no ``lfs: true`` checkout, no ``git lfs
+  pull``/``fetch`` without ``--include``, because LFS bandwidth is metered.
 
 Local composite actions (``uses: ./...`` or ``$/...``) count as part of the
 job that uses them, and ``.github/actions/*/action.y(a)ml`` are scanned for

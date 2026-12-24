@@ -182,31 +182,32 @@ The account runs under a $30/month budget. When actual spend reaches 100 %, the 
 
 ### The NFIP data
 
-The historical NFIP records come from one FEMA file, pinned by checksum. [DATA_SOURCES.md](DATA_SOURCES.md) has the citation, the terms and every copy. CI never downloads the file and never loads it: loading is a person's job, from a level 3 setup.
+The historical NFIP records come from one FEMA file, pinned by checksum. [DATA_SOURCES.md](DATA_SOURCES.md) has the citation, the terms and every copy. The file itself is not in the repo: you work from a git-ignored copy in `.data/`. CI never downloads or loads it: loading is a person's job, from a level 3 setup.
 
 First load, or after a change to the stack:
 
 ```sh
 export AWS_PROFILE=<your dev account profile>   # nfip:* and the cloud test don't read infra/.env.dev.local
 aws sso login
-git lfs pull                                           # the real file, not the pointer
+mise run nfip:fetch                                    # the pinned file, into .data/
 MISE_ENV=dev mise run //infra:plan portfolio-analytics   # then read the plan
 MISE_ENV=dev mise run //infra:apply portfolio-analytics
-mise run nfip:load                                     # upload, rebuild the table, check its totals
+mise run nfip:load                                     # archive, rebuild the table, check its totals
 mise run //backend/portfolio-analytics/admin:test:cloud
 ```
 
 `nfip:load` can be run again at any time. It drops and rebuilds the table, so queries fail for the minute it takes. If it reports that totals differ, don't use the table until a load passes.
 
-FEMA replaces its file about once a month, at the same URL. `mise run nfip:fetch` downloads it to `.data/` and fails if it isn't the pinned refresh. To move to the new one:
+`nfip:fetch` tries FEMA first, which needs no AWS access. FEMA replaces its file about once a month, at the same URL, and keeps no old ones. If it no longer serves the pinned refresh, or can't be reached, `nfip:fetch` restores the snapshot that `nfip:load` archived in the lake bucket, and that needs the AWS sign-in above. Either way the file must match the pinned SHA-256. So load a refresh at least once before FEMA moves on: until then, the copies in `.data/` are the only ones.
+
+To move to FEMA's current refresh, load the old one first, then:
 
 ```sh
-mise run nfip:fetch     # fails on the checksum, but keeps the new file in .data/
-mise run nfip:bump      # recomputes the pin and replaces the tracked file
-mise run nfip:sample    # rewrites the test sample from the tracked file
+mise run nfip:bump      # downloads it, recomputes the pin, replaces the file in .data/
+mise run nfip:sample    # rewrites the test sample from that file
 ```
 
-Then update [DATA_SOURCES.md](DATA_SOURCES.md), commit it all in one PR, and run `nfip:load`. `nfip:bump` needs `mise run lfs:setup` first, or Git would commit the raw file.
+Then update [DATA_SOURCES.md](DATA_SOURCES.md), commit it all in one PR, and run `nfip:load`.
 
 ## The Golden Set
 
@@ -214,7 +215,7 @@ Then update [DATA_SOURCES.md](DATA_SOURCES.md), commit it all in one PR, and run
 
 ```sh
 mise run //backend/tooling/claimgen:generate   # records, documents and manifest, from anchors.json
-mise run //backend/tooling/claimgen:sample     # new anchors, from the NFIP file nfip:fetch leaves in .data/
+mise run //backend/tooling/claimgen:sample     # new anchors, from the pinned NFIP file in .data/ (nfip:fetch)
 ```
 
 Run `generate` after changing a template, a defect or a field, look at the pages, and commit the result. The same anchors and seed always give the same Source Records, which a test checks. The PDFs may differ by a few bytes between machines.

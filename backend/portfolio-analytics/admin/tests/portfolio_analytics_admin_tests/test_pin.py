@@ -15,6 +15,10 @@ def test_the_pin_is_the_refresh_of_november_2026() -> None:
 
     assert pin.refreshed_on == date(2026, 11, 16)
     assert pin.md5 == "baa19818ed64cdf2034fb7ae0c441876"
+    # From the Git LFS pointer that named the file until #116 took it out.
+    assert pin.sha256 == (
+        "96a3e607e9d649811c7a863715af76a72bdb456c0372a9fa138be0d6cba6f43e"
+    )
     assert (pin.size_bytes, pin.totals.row_count) == (107_977_813, 2_731_064)
     assert pin.totals.as_of_min == pin.totals.as_of_max
     assert pin.totals.as_of_max == datetime(2026, 11, 16, tzinfo=UTC)
