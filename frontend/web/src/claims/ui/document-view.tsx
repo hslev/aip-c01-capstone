@@ -150,7 +150,8 @@ export function DocumentView({
   return (
     <section
       aria-label="Document"
-      className="flex flex-col gap-2 self-start rounded-lg border p-3 lg:sticky lg:top-4"
+      // Above the table, and in view while it scrolls, until there is room beside it.
+      className="sticky top-0 flex flex-col gap-2 rounded-lg border bg-background p-3 max-xl:order-first max-xl:max-h-[42svh] max-xl:overflow-y-auto xl:top-4 xl:self-start"
     >
       <div className="flex items-center justify-between gap-2">
         <h2 className="text-sm font-medium">{FIELD_NAMES[row.field]}</h2>

@@ -28,7 +28,7 @@ export function ValueEditor({
     return (
       <Input
         {...control}
-        className="h-8"
+        className="h-8 @wide:min-w-76"
         autoComplete="off"
         value={value}
         onChange={(event) => {
@@ -41,7 +41,8 @@ export function ValueEditor({
     <NativeSelect
       {...control}
       size="sm"
-      className="max-w-56"
+      // As wide as its longest choice, which a cell alone wouldn't allow for.
+      className="min-w-76"
       value={value}
       onChange={(event) => {
         onChange(event.currentTarget.value);

@@ -1,5 +1,5 @@
 import { cn } from "cn";
-import { useEffect, useId, useRef, useState } from "react";
+import { type RefObject, useEffect, useId, useRef, useState } from "react";
 
 import { Button } from "@/shared/ui/button";
 
@@ -235,6 +235,27 @@ function useFocusOnRefusal(refusedAt: number) {
   return ref;
 }
 
+// The document may have come to lie on the row it was asked from, or the bar at the bottom
+// may lie there.
+function useShownRowInView(ref: RefObject<HTMLElement | null>, shownField: FieldKey | null) {
+  useEffect(() => {
+    if (shownField !== null) {
+      ref.current
+        ?.querySelector('tr:has([aria-pressed="true"])')
+        ?.scrollIntoView({ block: "nearest" });
+    }
+  }, [ref, shownField]);
+}
+
+// Side by side, table and document take what the page leaves free on the right.
+const SIDE_BY_SIDE =
+  "xl:mr-[max(-9rem,calc((72rem-100vw)/2))] xl:grid xl:grid-cols-[minmax(0,1fr)_24rem]";
+
+// What scrolls into view keeps clear of the bar at the bottom, and of the document at the
+// top where it isn't beside the table.
+const CLEAR_OF_BAR = "[&_:is(tr,button,input,select)]:scroll-mb-48";
+const CLEAR_OF_DOCUMENT = "max-xl:[&_:is(tr,button,input,select)]:scroll-mt-[45svh]";
+
 // The table, and beside it the place in the document that somebody asked for.
 function FieldsAndDocument({
   claim,
@@ -249,16 +270,19 @@ function FieldsAndDocument({
 }) {
   const [shownField, setShownField] = useState<FieldKey | null>(null);
   const tableRef = useFocusOnRefusal(submission.refusedAt);
+  useShownRowInView(tableRef, shownField);
   const shownRow = claim.hasDocument ? rows.find(({ field }) => field === shownField) : undefined;
   return (
-    <div
-      className={cn("grid gap-6", shownRow !== undefined && "lg:grid-cols-[minmax(0,1fr)_24rem]")}
-    >
-      <div ref={tableRef}>
+    <div className={cn("flex flex-col gap-6", shownRow !== undefined && SIDE_BY_SIDE)}>
+      <div
+        ref={tableRef}
+        className={cn("@container", CLEAR_OF_BAR, shownRow !== undefined && CLEAR_OF_DOCUMENT)}
+      >
         <ReviewTable
           rows={rows}
           decisions={draft.decisions}
           refusals={submission.refusalsFor(draft.decisions)}
+          wasRead={claim.extractionFailure === null}
           shownField={shownField}
           isLocked={submission.isSubmitting}
           onDecide={draft.decide}
