@@ -5,8 +5,9 @@
 # A labelled pull request scores what `main` deployed, not its own pipeline code.
 # Only the scorer, the Golden Set and the Baseline are the branch's.
 #
-# Don't start one while apply.yml's cloud tests run: both sign in as
-# `evals-adjuster`, and a run first deletes every Claim that user has.
+# It waits while apply.yml's cloud tests run, and they wait for it: both sign in as
+# `evals-adjuster`, and a run first deletes every Claim that user has. Runs started
+# on a laptop don't wait for anything.
 name: eval
 
 on:
@@ -43,10 +44,13 @@ jobs:
         && github.event.pull_request.user.login != 'dependabot[bot]'
       )
     # On the job: another label's skipped job then never joins the group.
+    # The same group as `cloud-tests` in apply.yml. Change both together.
     concurrency:
-      group: eval
+      group: evals-adjuster
       # Two runs would delete each other's Claims.
       cancel-in-progress: false
+      # Wait in line. By default a third job would cancel the one that waits.
+      queue: max
     runs-on: ubuntu-latest
     # The role's session lasts an hour.
     timeout-minutes: 60
@@ -54,6 +58,8 @@ jobs:
     permissions:
       contents: read
       id-token: write
+    # The first four steps are also those of `cloud-tests` in apply.yml: the repo has
+    # no local actions. Change both together.
     steps:
       - uses: actions/checkout@v7.0.1
         with:

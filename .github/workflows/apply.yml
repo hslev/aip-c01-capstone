@@ -99,12 +99,21 @@ jobs:
     needs: apply
     # Only after a deploy that worked, also when `changes` couldn't answer.
     if: ${{ !cancelled() && needs.apply.result == 'success' }}
+    # The same group as the Eval Run in eval.yml: both sign in as `evals-adjuster`,
+    # and a run first deletes every Claim that user has. Change both together.
+    concurrency:
+      group: evals-adjuster
+      cancel-in-progress: false
+      # Wait in line. By default a third job would cancel the one that waits.
+      queue: max
     runs-on: ubuntu-latest
     timeout-minutes: 20
     environment: dev-test
     permissions:
       contents: read
       id-token: write
+    # The first four steps are also eval.yml's, which fetches more documents: the repo
+    # has no local actions. Change both together.
     steps:
       - uses: actions/checkout@v7.0.1
         with:

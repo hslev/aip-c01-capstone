@@ -320,7 +320,7 @@ mise run //backend/tooling/evals:score runs/<run id>          # score a recorded
 - **What it needs:** the applied stacks, the user from `//infra:users:evals-adjuster`, the documents (`git lfs pull --include="backend/tooling/evals/golden/**"`), and SSO credentials with `AWS_PROFILE` set. The cost is printed before anything is touched. No run takes more than 40 documents.
 - **What it scores:** whatever is deployed, not your checkout. Only the Golden Set, the scorer and the Baseline come from the checkout.
 - **What it leaves:** `backend/tooling/evals/runs/<run id>/`, which git ignores, with a file per document, `score.json` and `summary.md`. The exit code is 1 if the gate failed, and 2 if there was nothing to judge.
-- **Start nothing else beside it:** a run first deletes every Claim of `evals-adjuster`. The `cloud` tests sign in as the same user, so a run started while they go on breaks them, and their Claims can spoil the run. `//infra:macie:verify-redacted` reads the copies a full run leaves: run it after one run has finished and before you start the next (see [Macie](#macie)).
+- **Start nothing else beside it:** a run first deletes every Claim of `evals-adjuster`. The `cloud` tests sign in as the same user, so a run started on a laptop while they go on breaks them, and their Claims can spoil the run. In CI the two wait for each other. `//infra:macie:verify-redacted` reads the copies a full run leaves: run it after one run has finished and before you start the next (see [Macie](#macie)).
 
 Every run fails if a document doesn't finish within 10 minutes, a labelled value is still in a redacted copy, a defect is handled wrongly, or a Review gets another answer than it should. A full run also fails if it falls too far below the **Baseline**, `golden/proof-of-loss/baseline.json`: the gated accuracy by more than 2 points, any field by more than 2 documents, or with more false warnings. Handwriting under heavy noise is reported, but not part of the gated accuracy. The rules are in [gate.py](backend/tooling/evals/src/evals/gate.py).
 
@@ -361,7 +361,7 @@ The job runs `mise run //infra:deploy`:
 
 The first failure stops everything after it. So a failed migration leaves the old API code and the old site running. Deploys queue one after another and are never cancelled halfway.
 
-Then `cloud tests against dev` runs in the `dev-test` environment, signed in as the test users: sign-in, Claims by form and one by upload, who may see which Claims, and a check that the site serves the commit that was merged. The job fetches the one golden document it uploads from Git LFS. CI never runs the other `cloud` tests: the browser's is run by hand, the cost-guard's denies every project role and pauses Macie for a while, and the portfolio's needs the NFIP data, which CI doesn't load.
+Then `cloud tests against dev` runs in the `dev-test` environment, signed in as the test users: sign-in, Claims by form and one by upload, who may see which Claims, and a check that the site serves the commit that was merged. The job fetches the one golden document it uploads from Git LFS. CI never runs the other `cloud` tests: the browser's is run by hand, the cost-guard's denies every project role and pauses Macie for a while, and the portfolio's needs the NFIP data, which CI doesn't load. The job waits while an Eval Run in CI goes on, which can take an hour, because both sign in as `evals-adjuster`.
 
 #### When a deploy fails
 
@@ -378,7 +378,7 @@ Triggers: by hand (Actions > eval > Run workflow, with `smoke` or `full`), and t
 
 **A labelled PR scores what is deployed from `main`, not the PR's own pipeline code.** The PR's part is the scorer, the Golden Set and the Baseline. So a change to the pipeline is scored after its merge: wait for `apply` to finish, its `cloud` tests included, then start a run by hand. To run again on the same PR, take the label off and put it back on.
 
-One run goes on at a time; a second one waits. It runs in the `dev-test` environment with the test-runner role. The job summary shows the score, and the recordings are kept as an artifact for 30 days: download it, unpack it and use `:score` to score it again. For a new Baseline, tick `update_baseline` with `full`, and commit the `baseline.json` from the artifact. Drafts and PRs from forks or Dependabot run nothing.
+One run goes on at a time, and never beside `apply`'s `cloud` tests: they share the concurrency group `evals-adjuster`. Whatever comes later waits, in the order it came. GitHub's default would keep only the newest waiting job and cancel the one before it, so both jobs set `queue: max`, which lets up to 100 wait. Nothing that runs is cancelled. It runs in the `dev-test` environment with the test-runner role. The job summary shows the score, and the recordings are kept as an artifact for 30 days: download it, unpack it and use `:score` to score it again. For a new Baseline, tick `update_baseline` with `full`, and commit the `baseline.json` from the artifact. Drafts and PRs from forks or Dependabot run nothing.
 
 ### [weekly-scan.yml](.github/workflows/weekly-scan.yml): the weekly backstop
 
