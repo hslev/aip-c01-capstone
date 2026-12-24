@@ -85,14 +85,17 @@ def suppression_violations(root: Path, *, today: dt.date) -> list[str]:
 
 def _python_problems(path: Path, today: dt.date) -> _Problems:
     text = path.read_text()
-    tokens = tokenize.generate_tokens(io.StringIO(text).readline)
-    for token in tokens:
-        if token.type == tokenize.COMMENT:
-            for problem in _python_comment_problems(token.string, today):
-                yield token.start[0], problem
-    for line, reason in _python_skip_reasons(text):
-        for problem in _quarantine_problems(reason, today):
-            yield line, problem
+    # Tokenizing and parsing every file takes most of a unit test's 1 s, so only
+    # files that contain a directive's or a skip's own word get it.
+    if "noqa" in text or "ignore" in text:
+        for token in tokenize.generate_tokens(io.StringIO(text).readline):
+            if token.type == tokenize.COMMENT:
+                for problem in _python_comment_problems(token.string, today):
+                    yield token.start[0], problem
+    if "skip" in text:
+        for line, reason in _python_skip_reasons(text):
+            for problem in _quarantine_problems(reason, today):
+                yield line, problem
 
 
 def _python_comment_problems(comment: str, today: dt.date) -> Iterator[str]:

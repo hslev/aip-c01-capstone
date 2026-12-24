@@ -1,8 +1,7 @@
 """Bedrock Data Automation as the ``Extractor``, over HTTP to a stand-in.
 
 No emulator has BDA, so ``FakeDataAutomation`` answers in the documented shape. The
-result files are in ``tests/bda_documented_shape``, built from the documentation and
-not yet recorded from the real service. S3 is moto's.
+result files in ``tests/bda_recorded`` come from a real job. S3 is moto's.
 """
 
 import json
@@ -36,7 +35,7 @@ if TYPE_CHECKING:
 
     from types_boto3_s3 import S3Client
 
-SHAPE = Path(__file__).parents[1] / "bda_documented_shape"
+RECORDED = Path(__file__).parents[1] / "bda_recorded"
 RECORD = (
     Path(__file__).parents[4]
     / "tooling/evals/golden/proof-of-loss/pol-001/source-record.json"
@@ -123,10 +122,10 @@ def upload() -> Upload:
 
 
 def _store_results(s3: S3Client, **changes: object) -> None:
-    metadata = (SHAPE / "job_metadata.json").read_text()
+    metadata = (RECORDED / "job_metadata.json").read_text()
     metadata = metadata.replace("s3://BUCKET/OUTPUT_PREFIX", f"s3://{BUCKET}/out")
     s3.put_object(Bucket=BUCKET, Key=RESULTS, Body=metadata.encode())
-    result = json.loads((SHAPE / "result.json").read_text()) | changes
+    result = json.loads((RECORDED / "result.json").read_text()) | changes
     s3.put_object(
         Bucket=BUCKET,
         Key="out/JOB_ID/0/custom_output/0/result.json",
@@ -268,8 +267,16 @@ async def test_every_field_is_read_with_its_confidence_and_place(
     del printed[FieldKey.SIGNATURE_PRESENT]
     assert copied == printed
     first = readings[FieldKey.POLICY_NUMBER]
-    assert first.confidence == Decimal("0.98")
-    assert first.boxes == (Box(page=1, left=0.12, top=0.1, width=0.25, height=0.0125),)
+    assert first.confidence == Decimal("0.93359375")
+    assert first.boxes == (
+        Box(
+            page=1,
+            left=0.6765416090571196,
+            top=0.17681095789459236,
+            width=0.08841397947028373,
+            height=0.009158905970704734,
+        ),
+    )
 
 
 async def test_a_field_bda_could_not_find_has_no_reading(

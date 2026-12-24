@@ -30,6 +30,7 @@ def test_every_suppression_in_the_repo_names_a_rule_a_reason_and_a_future_expiry
     [
         ("a.py", f"x = 1  # noqa: S603 {_TAIL}\n", None),
         ("a.py", "x = 1  # noqa -- why (expires 2027-06-30)\n", "suppression-no-rule"),
+        ("a.py", "x = 1  # ty: ignore[call-arg]\n", "suppression-no-reason"),
         ("main.tf", f"# trivy:ignore:AWS-0089 {_TAIL}\n", None),
         ("main.tf", "# trivy:ignore:AWS-0089\n", "suppression-no-reason"),
         (

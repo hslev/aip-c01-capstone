@@ -1,9 +1,11 @@
 # tf-policy-validator config (#61): a copy of iam_check/config/default.yaml at
 # awslabs/terraform-iam-policy-validator@0872b5d4 (the pin in pyproject.toml),
 # with THREE changes. Re-copy when the pin moves; keep each change still needed.
-#   1. The aws_kms_* arnServiceMap entries read `key_id?<default>`. Upstream's
-#      bare `fakeName` is looked up as an attribute and crashes on every
-#      aws_kms_key.
+#   1. Every arnServiceMap entry that upstream gives as a bare `fakeName` reads
+#      `<attribute>?<default>`. The bare name is looked up as an attribute and
+#      crashes the gate on every such policy: aws_kms_*, aws_sqs_queue_policy,
+#      aws_codebuild_resource_policy, aws_ecr_registry_policy,
+#      aws_glue_resource_policy, aws_vpc_endpoint.
 #   2. aws_lambda_permission is not in iamPolicyAttributes. Upstream builds its
 #      Resource as `arn::lambda:::function:<name>` (lib/tfPlan.py), an ARN with
 #      no partition, region or account, so every permission fails with ERRORs.
@@ -30,8 +32,8 @@ arnServiceMap:
   aws_cloudwatch_log_destination_policy: destination_name?fakeDestinationName
   aws_codeartifact_domain_permissions_policy: domain?fakeDomain
   aws_codeartifact_repository_permissions_policy: repository?fakeRepository
-  aws_codebuild_resource_policy: fakename
-  aws_ecr_registry_policy: fakename
+  aws_codebuild_resource_policy: resource_arn?fakename
+  aws_ecr_registry_policy: registry_id?fakename
   aws_ecr_repository_policy: repository?fakeRepositoryName
   aws_ecrpublic_repository_policy: repository_name?fakeRepositoryName
   aws_efs_file_system_policy: file_system_id?fakeFileSystemId 
@@ -39,7 +41,7 @@ arnServiceMap:
   aws_elasticsearch_domain_policy: domain_name?fakeDomainName
   aws_glacier_vault: name?fakename
   aws_glacier_vault_lock: vault_name?fakeVaultName
-  aws_glue_resource_policy: fakeName
+  aws_glue_resource_policy: id?fakeName
   aws_iot_policy: name?fakename
   aws_kms_external_key: key_id?fakeKeyId
   aws_kms_key: key_id?fakeKeyId
@@ -62,14 +64,14 @@ arnServiceMap:
   aws_sns_topic: name?fakename
   aws_sns_topic_policy: arn?fakename
   aws_sqs_queue: name?fakename
-  aws_sqs_queue_policy: fakeQueueUrl
+  aws_sqs_queue_policy: queue_url?fakeQueueUrl
   aws_ssoadmin_permission_set_inline_policy: instance_arn?fakeSSOInstanceArn
   aws_sagemaker_model_package_group_policy: model_package_group_name?fakeModelPackageGroupName 
   aws_secretsmanager_secret: name?fakename
   aws_secretsmanager_secret_policy: secret_arn?fakeSecretArn
   aws_transfer_access: server_id?fakeServerId
   aws_transfer_user: user_name?fakeUserName
-  aws_vpc_endpoint: fakeName
+  aws_vpc_endpoint: service_name?fakeName
   aws_s3tables_table_bucket_policy: table_bucket_arn?fakeTableBucketARN
   aws_s3tables_table_policy: table_bucket_arn?fakeTableBucketARN
   aws_kinesis_resource_policy: resource_arn?fakeResourceArn

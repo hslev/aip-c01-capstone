@@ -55,7 +55,7 @@ _ZIP = Path(__file__).resolve().parents[2] / "dist/claims-handling-pipeline-loca
 _DEFINITION = (
     _REPO / "infra/stacks/claims-handling/state_machines/proof-of-loss.asl.json"
 )
-_SHAPE = _REPO / "backend/claims-handling/core/tests/bda_documented_shape"
+_RECORDED = _REPO / "backend/claims-handling/core/tests/bda_recorded"
 _GOLDEN = _REPO / "backend/tooling/evals/golden/proof-of-loss/pol-001"
 _ROLE = "arn:aws:iam::000000000000:role/floci-does-not-check"
 _STEPS = ("receive_upload", "start_extraction", "check_extraction", "record_extraction")
@@ -234,7 +234,7 @@ def _stand_in_zip() -> bytes:
     module = Path(__file__).with_name("data_automation_stand_in.py")
     buffer = io.BytesIO()
     with zipfile.ZipFile(buffer, "w") as archive:
-        for file in (module, *_SHAPE.glob("*.json")):
+        for file in (module, *_RECORDED.glob("*.json")):
             archive.write(file, file.name)
     return buffer.getvalue()
 

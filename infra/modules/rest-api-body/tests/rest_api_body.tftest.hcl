@@ -55,22 +55,23 @@ run "the_gateways_own_errors_are_problem_details" {
   assert {
     condition = alltrue([
       for response in values(jsondecode(output.json)["x-amazon-apigateway-gateway-responses"]) :
-      response.responseParameters["gatewayresponse.header.Content-Type"] == "'application/problem+json'"
-      && keys(jsondecode(response.responseTemplates["application/json"])) == ["detail", "errors", "status", "title", "type"]
-      && jsondecode(response.responseTemplates["application/json"]).status == response.statusCode
+      keys(response.responseTemplates) == ["application/problem+json"]
+      && keys(jsondecode(response.responseTemplates["application/problem+json"])) == ["detail", "errors", "status", "title", "type"]
+      && jsondecode(response.responseTemplates["application/problem+json"]).status == response.statusCode
     ])
     error_message = "Every gateway response must be a problem document that repeats its status."
   }
 
   assert {
     condition = {
-      for name in ["UNAUTHORIZED", "MISSING_AUTHENTICATION_TOKEN", "REQUEST_TOO_LARGE", "THROTTLED", "INTEGRATION_TIMEOUT"] :
-      name => "${jsondecode(output.json)["x-amazon-apigateway-gateway-responses"][name].statusCode} ${jsondecode(jsondecode(output.json)["x-amazon-apigateway-gateway-responses"][name].responseTemplates["application/json"]).type}"
+      for name in ["UNAUTHORIZED", "MISSING_AUTHENTICATION_TOKEN", "REQUEST_TOO_LARGE", "THROTTLED", "INTEGRATION_FAILURE", "INTEGRATION_TIMEOUT"] :
+      name => "${jsondecode(output.json)["x-amazon-apigateway-gateway-responses"][name].statusCode} ${jsondecode(jsondecode(output.json)["x-amazon-apigateway-gateway-responses"][name].responseTemplates["application/problem+json"]).type}"
       } == {
       UNAUTHORIZED                 = "401 Forbidden"
       MISSING_AUTHENTICATION_TOKEN = "404 NotFound"
       REQUEST_TOO_LARGE            = "413 InvalidInput"
       THROTTLED                    = "429 Unavailable"
+      INTEGRATION_FAILURE          = "503 Unavailable"
       INTEGRATION_TIMEOUT          = "504 Unavailable"
     }
     error_message = "Each error must carry the category that tells a client what to do."
