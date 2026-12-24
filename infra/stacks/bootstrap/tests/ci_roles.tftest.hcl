@@ -248,7 +248,7 @@ run "test_runner_can_invoke_and_touch_test_data_but_not_deploy" {
           "states:StartExecution",
           "states:StartSyncExecution",
           "states:StopExecution",
-          # A cloud test signs in as evals-adjuster (#111).
+          # Cloud tests sign in as test users (#111).
           "cognito-idp:AdminInitiateAuth",
         ], a)
         || (

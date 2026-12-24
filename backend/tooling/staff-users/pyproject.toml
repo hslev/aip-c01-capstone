@@ -7,8 +7,8 @@ dependencies = [
     "boto3",
 ]
 
-# Run them through `mise run //infra:users:create` and
-# `mise run //infra:users:evals-adjuster`.
+# Run them through `mise run //infra:users:create`, `//infra:users:evals-adjuster`
+# and `//infra:users:cloud-test-users`.
 [project.scripts]
 staff-users = "staff_users.cli:main"
 

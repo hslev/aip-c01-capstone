@@ -53,6 +53,12 @@ mock_provider "aws" {
   }
 }
 
+# The provider makes this name.
+override_resource {
+  target = aws_s3_bucket.intake
+  values = { arn = "arn:aws:s3:::intake", bucket = "mock-intake" }
+}
+
 # What the foundation stack would publish.
 override_module {
   target = module.foundation
@@ -178,7 +184,7 @@ run "publishes_where_the_api_is" {
       "/aip-c01-capstone/dev/claims-handling/api-domain" = "mockapi.execute-api.us-east-1.amazonaws.com"
       "/aip-c01-capstone/dev/claims-handling/api-stage"  = "api"
       # The address a signed upload grant holds (claims_handling.adapters.s3).
-      "/aip-c01-capstone/dev/claims-handling/upload-origin" = "https://aip-c01-capstone-dev-claims-handling-intake-123456789012.s3.us-east-1.amazonaws.com"
+      "/aip-c01-capstone/dev/claims-handling/upload-origin" = "https://mock-intake.s3.us-east-1.amazonaws.com"
     }
     error_message = "modules/claims-handling-contract reads exactly these parameters."
   }

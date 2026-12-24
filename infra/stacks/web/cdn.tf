@@ -55,6 +55,14 @@ resource "aws_cloudfront_response_headers_policy" "site" {
       }
     }
   }
+
+  # Checked on the real values, because they come from other stacks.
+  lifecycle {
+    precondition {
+      condition     = !strcontains(jsonencode(local.security_headers), var.aws_account_id)
+      error_message = "A security header would show the account id to everyone; look for a resource named after it."
+    }
+  }
 }
 
 data "aws_cloudfront_cache_policy" "caching_optimized" {

@@ -53,6 +53,12 @@ mock_provider "aws" {
   }
 }
 
+# The provider makes this name.
+override_resource {
+  target = aws_s3_bucket.intake
+  values = { arn = "arn:aws:s3:::intake", bucket = "mock-intake" }
+}
+
 # What the foundation stack would publish.
 override_module {
   target = module.foundation
@@ -92,13 +98,30 @@ run "the_intake_bucket_is_private_and_keeps_versions" {
   }
 }
 
+# The site's CSP and every upload grant show the bucket's name to a browser.
+run "the_buckets_name_does_not_give_the_account_away" {
+  command = plan
+
+  assert {
+    condition     = aws_s3_bucket.intake.bucket_prefix == "aip-c01-capstone-dev-claims-intake-"
+    error_message = "The provider must make the name, from a prefix without the account id."
+  }
+
+  assert {
+    condition = alltrue([
+      for parameter in aws_ssm_parameter.contract : !strcontains(parameter.insecure_value, var.aws_account_id)
+    ])
+    error_message = "What this stack publishes ends up on the site, so it must not hold the account id."
+  }
+}
+
 # The dearest mistake here: BDA's output starting a run, which writes output.
 run "only_an_upload_starts_a_run" {
   command = plan
 
   assert {
     condition = jsonencode(jsondecode(aws_cloudwatch_event_rule.document_uploaded.event_pattern).detail) == jsonencode({
-      bucket = { name = ["aip-c01-capstone-dev-claims-handling-intake-123456789012"] }
+      bucket = { name = ["mock-intake"] }
       object = { key = [{ prefix = "claims/" }] }
     })
     error_message = "The rule must match the claims/ prefix of the intake bucket and nothing else."

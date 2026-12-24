@@ -21,4 +21,16 @@ locals {
     "X-Content-Type-Options",
     "X-Frame-Options",
   ]
+
+  # What the app reads from config.json; anyone can.
+  runtime_config = {
+    environment = var.environment
+    # Same origin as the site, so the API needs no CORS (cdn.tf).
+    apiUrl = "${local.site_url}/${module.claims_handling.api_stage}"
+    cognito = {
+      userPoolId       = module.foundation.user_pool_id
+      userPoolClientId = module.foundation.web_client_id
+      domain           = module.foundation.auth_domain
+    }
+  }
 }

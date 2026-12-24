@@ -13,16 +13,17 @@ locals {
   api_gateway_logs_policy_arn = "arn:aws:iam::aws:policy/service-role/AmazonAPIGatewayPushToCloudWatchLogs"
 
   parameter_arn_prefix = "arn:aws:ssm:${local.account_arn_part}:parameter/${var.project}/${var.environment}"
-  # Not all of the environment's: evals/ holds a password.
+  # Not all of the environment's: evals/ holds passwords.
   contract_parameter_arns = [for stack in ["foundation", "claims-handling", "web"] : "${local.parameter_arn_prefix}/${stack}/*"]
 
   user_pool_arns = ["arn:aws:cognito-idp:${local.account_arn_part}:userpool/*"]
   # Each stack picks its own prefix in its locals.tf; this one adds its name.
   claims_handling_prefix = "${local.name_prefix}-claims-handling"
-  # claims-handling picks what follows `intake`: the site's CSP shows the name, so it
-  # needn't be the account id. The pattern also matches the bucket's objects, so no
+  # The provider makes up what follows the prefix, because the site's CSP shows the name
+  # and it mustn't hold the account id. S3 allows a prefix of 37 characters, too few for
+  # claims_handling_prefix and `intake`. The pattern also matches the bucket's objects, so no
   # object action may go with it (`bootstrap` `tofu test`).
-  intake_bucket   = "arn:aws:s3:::${local.claims_handling_prefix}-intake*"
+  intake_bucket   = "arn:aws:s3:::${local.name_prefix}-claims-intake-*"
   lake_buckets    = [for kind in ["lake", "athena"] : "arn:aws:s3:::${local.name_prefix}-portfolio-${kind}-${var.aws_account_id}"]
   site_bucket     = "arn:aws:s3:::${local.name_prefix}-web-site-${var.aws_account_id}"
   rest_api_arns   = ["arn:aws:apigateway:${var.region}::/restapis", "arn:aws:apigateway:${var.region}::/restapis/*", "arn:aws:apigateway:${var.region}::/tags/*"]

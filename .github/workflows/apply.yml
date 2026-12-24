@@ -128,9 +128,9 @@ jobs:
           mask-aws-account-id: true
       # Named one by one, never `test:cloud` for all: cost-guard's denies every
       # project role for a while, and portfolio-analytics' needs the NFIP data,
-      # which CI doesn't load. They sign in as evals-adjuster; the daily sweeper
+      # which CI doesn't load. They sign in as test users; the daily sweeper
       # deletes the Claims they leave.
       - name: Sign-in, and the site serves this commit
         run: mise run //backend/tooling/staff-users:test:cloud
-      - name: Claims, by form and by upload
+      - name: Claims, by form and by upload, and who sees them
         run: mise run //backend/claims-handling/api:test:cloud

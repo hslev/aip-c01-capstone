@@ -1,8 +1,11 @@
 # The intake bucket: what Adjusters upload under claims/, and what Bedrock Data
 # Automation read from it under extraction/. Both hold a Policyholder's personal data.
 
+# The site's CSP names this bucket to everyone, so its name must not hold the account id.
+# The provider adds a random suffix once and keeps it in the state. A prefix may have 37
+# characters at most, which is why this one is shorter than local.name_prefix.
 resource "aws_s3_bucket" "intake" {
-  bucket = "${local.name_prefix}-intake-${var.aws_account_id}"
+  bucket_prefix = "${var.project}-${var.environment}-claims-intake-"
 
   lifecycle {
     prevent_destroy = true

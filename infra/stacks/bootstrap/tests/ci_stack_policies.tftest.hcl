@@ -67,7 +67,7 @@ run "ci_never_reads_business_data_or_a_password" {
         ] if contains(s.actions, "ssm:GetParameter") || contains(s.actions, "ssm:PutParameter")
       ]
     ]))
-    error_message = "CI may use the stacks' contracts only: evals/ holds the evals user's password."
+    error_message = "CI may use the stacks' contracts only: evals/ holds the test users' passwords."
   }
 }
 
@@ -80,7 +80,7 @@ run "ci_finds_the_intake_bucket_whatever_its_name_ends_in" {
         for doc in values(data.aws_iam_policy_document.ci_stack) : [
           for s in doc.statement : s.resources if contains(s.actions, action)
         ]
-      ]), "arn:aws:s3:::aip-c01-capstone-dev-claims-handling-intake*")
+      ]), "arn:aws:s3:::aip-c01-capstone-dev-claims-intake-*")
     ])
     error_message = "The bucket's name is public on the site, so CI's rights must not depend on the account id in it."
   }
@@ -231,7 +231,7 @@ run "ci_rights_are_narrow_where_the_service_allows_it" {
   }
 }
 
-# Cloud tests sign in as evals-adjuster with its password.
+# Cloud tests sign in as the test users with their passwords.
 run "the_test_runner_can_sign_in_to_this_projects_pool" {
   command = plan
 

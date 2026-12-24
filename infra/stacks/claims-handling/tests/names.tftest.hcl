@@ -89,7 +89,7 @@ run "ci_has_rights_for_these_names" {
   }
 
   assert {
-    condition     = startswith(aws_s3_bucket.intake.bucket, "aip-c01-capstone-dev-claims-handling-intake")
+    condition     = aws_s3_bucket.intake.bucket_prefix == "aip-c01-capstone-dev-claims-intake-"
     error_message = "CI may manage only an intake bucket whose name starts so."
   }
 }

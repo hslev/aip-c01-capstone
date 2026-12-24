@@ -19,6 +19,10 @@ if TYPE_CHECKING:
 TEST_USERNAMES = (
     # `mise run //infra:users:evals-adjuster`
     "evals-adjuster",
+    # `mise run //infra:users:cloud-test-users`. The API refuses the Analyst, but the
+    # test of that would open a Claim if it ever stopped.
+    "test-second-adjuster",
+    "test-analyst",
 )
 _KEPT_FOR = timedelta(hours=24)
 

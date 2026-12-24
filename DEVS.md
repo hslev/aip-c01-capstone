@@ -158,11 +158,15 @@ Nobody can sign themselves up. Create users with a role and a Region (a two-lett
 ```sh
 mise run //infra:users:create --username ada --email ada@example.com --name "Ada Adjuster" --role adjuster --region TX
 mise run //infra:users:evals-adjuster        # the user that cloud tests and evals sign in as
+mise run //infra:users:cloud-test-users      # a second Adjuster and an Analyst, for the tests of who sees what
 mise run //backend/tooling/staff-users:test:cloud
-mise run //backend/claims-handling/api:test:cloud   # opens a Claim by form and one by upload through the site, and leaves them there
+mise run //backend/claims-handling/api:test:cloud   # opens Claims by form and one by upload through the site, and leaves them there
+mise run //frontend/web:test:cloud           # signs in to the site as the Analyst in a real browser
 ```
 
-Cognito emails a new user a temporary password, which they replace the first time they sign in. Until `evals-adjuster` exists, the `cloud` tests that follow each deploy fail; create it once per account.
+Cognito emails a user made with `users:create` a temporary password, which they replace the first time they sign in. The other two tasks make test users: they send no email, and they keep the passwords in SSM as SecureStrings. Running either again gives its users new passwords. `mise run test:cloud` runs the backend's cloud tests only, so run the browser one yourself.
+
+The `cloud` tests that follow each deploy sign in as these test users, and fail until both tasks have run once in the account.
 
 Test Claims don't pile up: every day at 07:00 UTC the sweeper Lambda deletes the Claims that test users such as `evals-adjuster` opened more than 24 hours ago, with their rows and files. Test users are the ones named in `TEST_USERNAMES` in [sweep_test_claims.py](backend/claims-handling/core/src/claims_handling/application/sweep_test_claims.py); a new one has to be added there. It never touches anyone else's.
 
@@ -255,7 +259,7 @@ The job runs `mise run //infra:deploy`:
 
 The first failure stops everything after it. So a failed migration leaves the old API code and the old site running. Deploys queue one after another and are never cancelled halfway.
 
-Then `cloud tests against dev` runs in the `dev-test` environment, signed in as `evals-adjuster`: sign-in, a Claim by form and one by upload, and a check that the site serves the commit that was merged. The job fetches the one golden document it uploads from Git LFS. CI never runs the other `cloud` tests: the cost-guard's denies every project role for a while, and the portfolio's needs the NFIP data, which CI doesn't load.
+Then `cloud tests against dev` runs in the `dev-test` environment, signed in as the test users: sign-in, Claims by form and one by upload, who may see which Claims, and a check that the site serves the commit that was merged. The job fetches the one golden document it uploads from Git LFS. CI never runs the other `cloud` tests: the browser's is run by hand, the cost-guard's denies every project role for a while, and the portfolio's needs the NFIP data, which CI doesn't load.
 
 #### When a deploy fails
 

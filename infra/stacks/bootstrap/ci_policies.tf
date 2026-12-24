@@ -431,7 +431,7 @@ data "aws_iam_policy_document" "ci_test_runner" {
     resources = ["arn:aws:ssm:${local.account_arn_part}:parameter/${var.project}/${var.environment}/*"]
   }
 
-  # Cloud tests sign in as evals-adjuster, whose password is one of the parameters
+  # Cloud tests sign in as test users, whose passwords are among the parameters
   # above. The pool's id is random; its tags aren't.
   statement {
     sid       = "SignInTestUsers"

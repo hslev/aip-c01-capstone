@@ -208,6 +208,38 @@ run "the_app_gets_this_environments_config" {
   }
 }
 
+# Anyone can read these without signing in. The intake bucket was once named after the
+# account, and the CSP names that bucket.
+run "a_header_that_holds_the_account_id_is_refused" {
+  command = plan
+
+  override_module {
+    target = module.claims_handling
+    outputs = {
+      api_domain    = "mock.execute-api.us-east-1.amazonaws.com"
+      api_stage     = "api"
+      upload_origin = "https://intake-123456789012.s3.us-east-1.amazonaws.com"
+    }
+  }
+
+  expect_failures = [aws_cloudfront_response_headers_policy.site]
+}
+
+run "a_config_that_holds_the_account_id_is_refused" {
+  command = plan
+
+  override_module {
+    target = module.claims_handling
+    outputs = {
+      api_domain    = "mock.execute-api.us-east-1.amazonaws.com"
+      api_stage     = "api-123456789012"
+      upload_origin = "https://mock-intake.s3.us-east-1.amazonaws.com"
+    }
+  }
+
+  expect_failures = [aws_s3_object.config]
+}
+
 run "the_api_is_served_from_the_sites_origin" {
   command = plan
 
