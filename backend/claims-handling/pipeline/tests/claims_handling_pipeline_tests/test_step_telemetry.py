@@ -153,11 +153,8 @@ def test_a_stale_run_is_counted_and_every_run_is_found_by_its_ids(
     assert attributes["upload_id"] == str(upload.id)
 
 
-def test_an_extraction_that_failed_is_counted(
-    use_cases: UseCases, runner: HandlerRunner, capsys: pytest.CaptureFixture[str]
-) -> None:
-    """The run itself succeeds, so nothing else would say so."""
-    claims = InMemoryClaims()
+def _extracting(claims: InMemoryClaims, runner: HandlerRunner) -> Upload:
+    """A Claim whose document is being read."""
     claim = runner.run(
         OpenClaim(claims=claims, clock=SystemClock(), ids=Uuid7Ids())(
             OpenClaimByUpload(
@@ -175,13 +172,22 @@ def test_an_extraction_that_failed_is_counted(
             )
         )
     )
+    return upload
+
+
+def test_an_extraction_that_failed_is_counted(
+    use_cases: UseCases, runner: HandlerRunner, capsys: pytest.CaptureFixture[str]
+) -> None:
+    """The run itself succeeds, so nothing else would say so."""
+    claims = InMemoryClaims()
+    upload = _extracting(claims, runner)
     failed = replace(use_cases.record_failed_extraction, claims=claims)
     wired = replace(use_cases, record_failed_extraction=failed)
     step = TaskHandler("step", record_extraction, build=lambda: (wired, runner))
 
     step(
         {
-            "claim_id": str(claim.id),
+            "claim_id": str(upload.claim_id),
             "upload_id": str(upload.id),
             "task_token": "made-up",
             "failure": {"error": "UpstreamFailed", "cause": "ExtractionTimedOut"},
@@ -190,6 +196,43 @@ def test_an_extraction_that_failed_is_counted(
     )
 
     assert _counted(capsys) == {"ExtractionsFailed": [1.0]}
+
+
+@pytest.mark.parametrize(
+    ("redaction", "counted"),
+    [
+        ({"redaction": {"key": "redacted/x", "counts": {"NAME": 2}}}, {}),
+        ({"redaction": None}, {"RedactionsFailed": [1.0]}),
+        # A run that started before there was such a step.
+        ({}, {"RedactionsFailed": [1.0]}),
+    ],
+)
+def test_a_document_without_a_redacted_copy_is_counted(
+    use_cases: UseCases,
+    runner: HandlerRunner,
+    capsys: pytest.CaptureFixture[str],
+    redaction: dict[str, object],
+    counted: dict[str, list[float]],
+) -> None:
+    """The Claim reaches its Review all the same, so nothing else would say so."""
+    claims = InMemoryClaims()
+    upload = _extracting(claims, runner)
+    recorded = replace(use_cases.record_extraction, claims=claims, extractor=Jobs(None))
+    wired = replace(use_cases, record_extraction=recorded)
+    step = TaskHandler("step", record_extraction, build=lambda: (wired, runner))
+
+    step(
+        {
+            "claim_id": str(upload.claim_id),
+            "upload_id": str(upload.id),
+            "task_token": "made-up",
+            "results_key": "extraction/x",
+            **redaction,
+        },
+        None,
+    )
+
+    assert _counted(capsys) == counted
 
 
 def test_a_later_step_is_found_by_the_ids_in_its_event(

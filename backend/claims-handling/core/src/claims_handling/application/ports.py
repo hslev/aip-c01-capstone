@@ -20,6 +20,7 @@ if TYPE_CHECKING:
         FieldValue,
         LikelyDuplicate,
         NewClaim,
+        PiiSpan,
         Reading,
         Receipt,
         Replacement,
@@ -160,6 +161,9 @@ class Claims(Protocol):
         which now waits for the Review. Fills the Claim's own policy number and date
         of loss where they are blank; what an Adjuster typed stays. Looks for a Likely
         Duplicate again, by what was typed and by what was read.
+
+        Without a Redacted Copy the Claim says that redacting failed; the fields are
+        stored all the same.
 
         Safe to record again: a Claim that awaits the Review of this upload already
         keeps its fields and takes the new token, because each try has its own.
@@ -434,6 +438,67 @@ class Extractor(Protocol):
         ...
 
 
+class ExtractedTexts(Protocol):
+    """The whole text of each document an extractor has read."""
+
+    async def read_text(self, results_key: str) -> str:
+        """Every page in order, with its lines; never empty.
+
+        Raises:
+            NotAProofOfLossError: it is some other document.
+            UnreadableResultsError: the results are malformed, or have no text.
+            ExtractorUnavailableError: try again in seconds.
+            ExtractorFailedError: trying again won't help.
+        """
+        ...
+
+
+@dataclass(kw_only=True)
+class PiiDetectorUnavailableError(Unavailable):
+    """The detector is busy, or down for now."""
+
+    @override
+    def __str__(self) -> str:
+        return f"{self.dependency} can't answer now"
+
+
+@dataclass(kw_only=True)
+class PiiDetectorFailedError(UpstreamFailed):
+    """The detector refused the text, or its answer doesn't fit the text."""
+
+    @override
+    def __str__(self) -> str:
+        return f"{self.dependency} failed"
+
+
+class PiiDetector(Protocol):
+    """Finds personal details in a text. Every call is paid for."""
+
+    async def detect(self, text: str) -> tuple[PiiSpan, ...]:
+        """Where they are, in no particular order; they may overlap.
+
+        Dates are among them, policy numbers aren't.
+
+        Raises:
+            PiiDetectorUnavailableError: try again in seconds.
+            PiiDetectorFailedError: trying again won't help.
+        """
+        ...
+
+
+class RedactedCopies(Protocol):
+    """The Redacted Copies."""
+
+    async def store(self, upload: Upload, text: str) -> str:
+        """Store the upload's one copy and return its key. Again replaces it.
+
+        Raises:
+            DocumentsUnavailableError: try again in seconds.
+            DocumentsFailedError: trying again won't help.
+        """
+        ...
+
+
 @dataclass(frozen=True, slots=True, kw_only=True)
 class DocumentLink:
     """Permission to read one document, for the browser to use without us."""
@@ -510,4 +575,8 @@ class IngestMetrics(Protocol):
 
     def run_superseded(self) -> None:
         """A run that waited for a Review ended, as its document was replaced."""
+        ...
+
+    def redaction_failed(self) -> None:
+        """A Claim reached Awaiting Review with its fields but no Redacted Copy."""
         ...

@@ -117,6 +117,7 @@ def to_detail(known: KnownClaim) -> ClaimDetail:
             for warning in known.warnings
         ],
         extraction_failure=None if known.failure is None else known.failure.value,
+        redaction_failed=known.claim.has_redaction_failed,
         document=None
         if known.document is None
         else DocumentLink(url=known.document.url, expires_at=known.document.expires_at),

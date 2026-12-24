@@ -22,6 +22,7 @@ from claims_handling.domain import (
     PolicyNumber,
     Reading,
     Receipt,
+    Redaction,
     Region,
     Replacement,
     Review,
@@ -153,6 +154,11 @@ def receipt(upload: Upload, *, execution: str = "run-1") -> Receipt:
     )
 
 
+def redaction(upload: Upload) -> Redaction:
+    """The Redacted Copy of ``upload``."""
+    return Redaction(key=upload.redacted_key, counts={"NAME": 2, "ADDRESS": 1})
+
+
 def extraction(upload: Upload, **raw: str) -> Extraction:
     """Every field of ``upload``: the given ones as read, the others blank."""
     return Extraction(
@@ -163,6 +169,7 @@ def extraction(upload: Upload, **raw: str) -> Extraction:
                 for key, text in raw.items()
             }
         ),
+        redaction=redaction(upload),
         extracted_at=NOON,
     )
 

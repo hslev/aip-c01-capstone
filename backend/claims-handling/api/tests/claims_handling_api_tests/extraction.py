@@ -12,6 +12,7 @@ from claims_handling.domain import (
     FieldKey,
     Reading,
     Receipt,
+    Redaction,
     Upload,
     UploadId,
     read_fields,
@@ -27,14 +28,23 @@ TASK_TOKEN = "planted-task-token"  # noqa: S105 -- of no run at all (expires 202
 
 
 def let_extraction_finish(
-    claims: Claims, opened: Mapping[str, Any], readings: dict[str, Reading]
+    claims: Claims,
+    opened: Mapping[str, Any],
+    readings: dict[str, Reading],
+    *,
+    is_redacted: bool = True,
 ) -> None:
     """Record ``readings`` as what the document of ``opened`` says."""
+    upload = _upload_of(opened)
+    redaction = Redaction(key=upload.redacted_key, counts={"NAME": 1})
     fields = read_fields({FieldKey(key): read for key, read in readings.items()})
     _record(
         claims,
         Extraction(
-            upload=_upload_of(opened), fields=fields, extracted_at=datetime.now(UTC)
+            upload=upload,
+            fields=fields,
+            redaction=redaction if is_redacted else None,
+            extracted_at=datetime.now(UTC),
         ),
     )
 

@@ -17,6 +17,7 @@ migrator = "claims_handling_pipeline.migrator:handler"
 receive-upload = "claims_handling_pipeline.receive_upload:handler"
 start-extraction = "claims_handling_pipeline.start_extraction:handler"
 check-extraction = "claims_handling_pipeline.check_extraction:handler"
+redact-document = "claims_handling_pipeline.redact_document:handler"
 record-extraction = "claims_handling_pipeline.record_extraction:handler"
 sweeper = "claims_handling_pipeline.sweeper:handler"
 

@@ -210,3 +210,25 @@ def test_the_detail_warns_of_fields_that_do_not_add_up(api: Api) -> None:
     assert detail["warnings"] == [
         {"check": "signed_before_loss", "fields": ["date_signed", "date_of_loss"]}
     ]
+
+
+@pytest.mark.parametrize("is_redacted", [True, False])
+def test_the_detail_says_when_there_is_no_redacted_copy(
+    api: Api, *, is_redacted: bool
+) -> None:
+    """A note, no obstacle: the fields are there and the Review goes through."""
+    opened = call(api.handler, "POST", "/claims", body=BY_UPLOAD, key=new_key())
+    let_extraction_finish(
+        api.claims,
+        opened.json,
+        {key: Reading(raw=raw, confidence=None) for key, raw in READ.items()},
+        is_redacted=is_redacted,
+    )
+
+    detail = call(api.handler, "GET", f"/claims/{opened.json['claim_id']}").json
+    submitted = _submit(api, opened, _decisions(phone=_correct("")))
+
+    assert detail["redaction_failed"] is not is_redacted
+    assert len(detail["fields"]) == len(get_args(FieldKey.__value__))
+    assert "redacted/" not in json.dumps(detail), "a key is no business of the page"
+    assert submitted.status == HTTPStatus.OK

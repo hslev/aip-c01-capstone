@@ -139,6 +139,27 @@ class S3Documents:
         return response["Body"].read()
 
 
+class S3RedactedCopies:
+    """Implements ``RedactedCopies``."""
+
+    def __init__(self, *, client: S3Client, bucket: str) -> None:
+        """Take the client and the intake bucket."""
+        self._client = client
+        self._bucket = bucket
+
+    async def store(self, upload: Upload, text: str) -> str:
+        """Store it under the upload's own key, which starts no pipeline run."""
+        with _translated():
+            await asyncio.to_thread(
+                self._client.put_object,
+                Bucket=self._bucket,
+                Key=upload.redacted_key,
+                Body=text.encode(),
+                ContentType="text/plain; charset=utf-8",
+            )
+        return upload.redacted_key
+
+
 class S3ClaimFiles:
     """Implements ``ClaimFiles`` on a bucket that keeps versions."""
 

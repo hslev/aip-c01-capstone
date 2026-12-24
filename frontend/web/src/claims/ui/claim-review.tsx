@@ -19,14 +19,24 @@ import { ReviewTable } from "./review-table";
 
 type Filter = "attention" | "all";
 
-// Why there is nothing to accept, and what doesn't fit together.
-function Hints({ claim: { extractionFailure, warnings } }: { claim: ClaimDetail }) {
+// Why there is nothing to accept, what is missing, and what doesn't fit together.
+function Hints({
+  claim: { extractionFailure, hasRedactionFailed, warnings },
+}: {
+  claim: ClaimDetail;
+}) {
   return (
     <>
       {extractionFailure !== null && (
         <p className="rounded-md border border-destructive p-3 text-sm">
           <strong>No fields could be read.</strong> {EXTRACTION_FAILURE_TEXT[extractionFailure]}{" "}
           Replace the document, or fill in what you know and submit the Review.
+        </p>
+      )}
+      {hasRedactionFailed && (
+        <p className="rounded-md border p-3 text-sm">
+          <strong>There is no redacted copy of this document.</strong> Its personal details couldn't
+          be masked. The fields below aren't affected, and you can submit the Review.
         </p>
       )}
       {warnings.length > 0 && (

@@ -9,8 +9,17 @@ from capstone_platform.named_queries import load_queries
 from claims_handling.adapters import IngestCounters, SystemClock
 from claims_handling.adapters.bda import BdaExtractor, connect_to_data_automation
 from claims_handling.adapters.cognito import CognitoStaffUsers, connect_to_cognito
+from claims_handling.adapters.comprehend import (
+    ComprehendPiiDetector,
+    connect_to_comprehend,
+)
 from claims_handling.adapters.postgres import QUERIES, PostgresClaims, connect
-from claims_handling.adapters.s3 import S3ClaimFiles, S3Documents, connect_to_s3
+from claims_handling.adapters.s3 import (
+    S3ClaimFiles,
+    S3Documents,
+    S3RedactedCopies,
+    connect_to_s3,
+)
 from claims_handling.adapters.step_functions import (
     StepFunctionsReviewSignals,
     connect_to_step_functions,
@@ -20,6 +29,7 @@ from claims_handling.application import (
     ReceiveUpload,
     RecordExtraction,
     RecordFailedExtraction,
+    RedactDocument,
     StartExtraction,
     SweepTestClaims,
 )
@@ -39,6 +49,7 @@ class UseCases:
     receive_upload: ReceiveUpload
     start_extraction: StartExtraction
     check_extraction: CheckExtraction
+    redact_document: RedactDocument
     record_extraction: RecordExtraction
     record_failed_extraction: RecordFailedExtraction
     sweep_test_claims: SweepTestClaims
@@ -63,6 +74,7 @@ def compose(settings: Settings) -> UseCases:
     )
     claims = PostgresClaims(database=database, queries=load_queries(QUERIES))
     clock = SystemClock()
+    counters = IngestCounters(metrics)
     signals = StepFunctionsReviewSignals(
         client=connect_to_step_functions(region=settings.region)
     )
@@ -75,11 +87,22 @@ def compose(settings: Settings) -> UseCases:
             page_limit=settings.page_limit,
         ),
         check_extraction=CheckExtraction(extractor=extractor),
+        redact_document=RedactDocument(
+            texts=extractor,
+            detector=ComprehendPiiDetector(
+                client=connect_to_comprehend(region=settings.region)
+            ),
+            copies=S3RedactedCopies(client=s3, bucket=settings.intake_bucket),
+        ),
         record_extraction=RecordExtraction(
-            claims=claims, extractor=extractor, signals=signals, clock=clock
+            claims=claims,
+            extractor=extractor,
+            signals=signals,
+            metrics=counters,
+            clock=clock,
         ),
         record_failed_extraction=RecordFailedExtraction(
-            claims=claims, signals=signals, metrics=IngestCounters(metrics), clock=clock
+            claims=claims, signals=signals, metrics=counters, clock=clock
         ),
         sweep_test_claims=SweepTestClaims(
             staff=CognitoStaffUsers(

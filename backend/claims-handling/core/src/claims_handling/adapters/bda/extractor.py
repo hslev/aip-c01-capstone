@@ -13,7 +13,11 @@ from botocore.config import Config
 from botocore.exceptions import BotoCoreError, ClientError
 
 from claims_handling.adapters.aws_errors import is_transient
-from claims_handling.adapters.bda.results import find_custom_output, read_custom_output
+from claims_handling.adapters.bda.results import (
+    find_outputs,
+    read_custom_output,
+    read_standard_output,
+)
 from claims_handling.application import (
     ClaimsHandlingError,
     ExtractionInterruptedError,
@@ -53,7 +57,7 @@ def connect_to_data_automation(*, region: str) -> RuntimeforBedrockDataAutomatio
 
 
 class BdaExtractor:
-    """Implements ``Extractor``. A job's id is its invocation ARN."""
+    """Implements ``Extractor`` and ``ExtractedTexts``. A job's id is its ARN."""
 
     def __init__(
         self,
@@ -112,11 +116,24 @@ class BdaExtractor:
 
     async def read(self, results_key: str) -> Mapping[FieldKey, Reading]:
         """Follow the job's metadata to what the blueprint found."""
+        return await self._follow(results_key, "custom_output_path", read_custom_output)
+
+    async def read_text(self, results_key: str) -> str:
+        """Follow the job's metadata to the words of the document."""
+        text = await self._follow(
+            results_key, "standard_output_path", read_standard_output
+        )
+        if not text.strip():
+            raise UnreadableResultsError(dependency=_BDA)
+        return text
+
+    async def _follow[T](
+        self, results_key: str, name: str, read: Callable[[Mapping[str, Any]], T]
+    ) -> T:
         metadata = await self._read_json(results_key)
         try:
-            custom_output = find_custom_output(metadata)
-            output = await self._read_json(self._key_of(custom_output))
-            return read_custom_output(output)
+            uri = find_outputs(metadata)[name]
+            return read(await self._read_json(self._key_of(uri)))
         except ClaimsHandlingError:
             raise  # NotAProofOfLossError is a ValueError too
         except _MALFORMED as error:

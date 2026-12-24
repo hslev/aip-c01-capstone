@@ -1,7 +1,8 @@
 """The pipeline as deployed, on Floci: from an upload to the submitted Review.
 
 The real zip, the real state machine definition and S3's own event. Only Bedrock Data
-Automation is a stand-in, reached through the SDK's standard endpoint setting.
+Automation and Comprehend are a stand-in, reached through the SDK's standard endpoint
+setting.
 """
 
 import asyncio
@@ -65,7 +66,7 @@ if TYPE_CHECKING:
 
     from claims_handling.application import Claim
 
-# Four cold starts, a new Aurora cluster and one 10-second wait.
+# Five cold starts, a new Aurora cluster and one 10-second wait.
 pytestmark = [pytest.mark.integration, pytest.mark.timeout(180)]
 
 _REPO = Path(__file__).resolve().parents[5]
@@ -73,10 +74,16 @@ _ZIP = Path(__file__).resolve().parents[2] / "dist/claims-handling-pipeline-loca
 _DEFINITION = (
     _REPO / "infra/stacks/claims-handling/state_machines/proof-of-loss.asl.json"
 )
-_RECORDED = _REPO / "backend/claims-handling/core/tests/bda_recorded"
+_CORE_TESTS = _REPO / "backend/claims-handling/core/tests"
 _GOLDEN = _REPO / "backend/tooling/evals/golden/proof-of-loss/pol-001"
 _ROLE = "arn:aws:iam::000000000000:role/floci-does-not-check"
-_STEPS = ("receive_upload", "start_extraction", "check_extraction", "record_extraction")
+_STEPS = (
+    "receive_upload",
+    "start_extraction",
+    "check_extraction",
+    "redact_document",
+    "record_extraction",
+)
 _DANA = AdjusterId("dana")
 
 
@@ -221,6 +228,7 @@ def pipeline(
         code=_stand_in_zip(),
         environment={},
     )
+    stand_in_url = functions.url_inside_floci(stand_in)
     environment = {
         "CLAIMS_HANDLING_DATABASE_CLUSTER_ARN": aurora_database.cluster_arn,
         "CLAIMS_HANDLING_DATABASE_SECRET_ARN": aurora_database.secret_arn,
@@ -229,9 +237,8 @@ def pipeline(
         "CLAIMS_HANDLING_DATA_AUTOMATION_PROJECT_ARN": "arn:project",
         "CLAIMS_HANDLING_DATA_AUTOMATION_PROFILE_ARN": "arn:profile",
         "CLAIMS_HANDLING_USER_POOL_ID": "unused",
-        "AWS_ENDPOINT_URL_BEDROCK_DATA_AUTOMATION_RUNTIME": functions.url_inside_floci(
-            stand_in
-        ),
+        "AWS_ENDPOINT_URL_BEDROCK_DATA_AUTOMATION_RUNTIME": stand_in_url,
+        "AWS_ENDPOINT_URL_COMPREHEND": stand_in_url,
     }
     definition = _DEFINITION.read_text()
     for step in _STEPS:
@@ -255,7 +262,11 @@ def _stand_in_zip() -> bytes:
     module = Path(__file__).with_name("data_automation_stand_in.py")
     buffer = io.BytesIO()
     with zipfile.ZipFile(buffer, "w") as archive:
-        for file in (module, *_RECORDED.glob("*.json")):
+        answers = [
+            *(_CORE_TESTS / "bda_recorded").glob("*.json"),
+            *(_CORE_TESTS / "from_aws_docs").glob("*.json"),
+        ]
+        for file in (module, *answers):
             archive.write(file, file.name)
     return buffer.getvalue()
 
@@ -389,6 +400,16 @@ def _detail(claims: PostgresClaims, claim_id: ClaimId) -> ClaimDetail:
     return asyncio.run(get_detail(ClaimRequest(caller=_DANA, claim_id=claim_id)))
 
 
+def _redacted_copies(bucket: str) -> dict[str, str]:
+    s3 = boto3.session.Session().client("s3")
+    found = s3.list_objects_v2(Bucket=bucket, Prefix="redacted/").get("Contents", [])
+    keys = [entry.get("Key", "") for entry in found]
+    return {
+        key: s3.get_object(Bucket=bucket, Key=key)["Body"].read().decode()
+        for key in keys
+    }
+
+
 def _once_awaiting_review(claims: PostgresClaims, claim_id: ClaimId) -> ClaimDetail:
     deadline = time.monotonic() + 90
     while (detail := _detail(claims, claim_id)).claim.state != "awaiting_review":
@@ -437,6 +458,16 @@ def test_an_uploaded_proof_of_loss_is_read_once_and_reviewed(
     assert {value.key: value.normalised for value in extracted.fields} == {
         key: field["value"] for key, field in record["fields"].items()
     }
+    assert not extracted.claim.has_redaction_failed
+    ((key, redacted),) = _redacted_copies(resource_name).items()
+    assert key == upload.redacted_key
+    printed = {
+        name: field["printed"]
+        for name, field in record["fields"].items()
+        if field["pii"] is not None
+    }
+    assert [name for name, value in printed.items() if value in redacted] == []
+    assert record["fields"]["date_of_loss"]["printed"] in redacted
 
     submitted = _submit(claims, upload.claim_id, {"phone": "(239) 555-0199"})
 
@@ -482,6 +513,29 @@ def test_a_proof_of_loss_nobody_can_read_is_reviewed_by_hand(
 
     # The second one's job was given another chance, once.
     assert outcomes == [("not_a_pdf", 1), ("failed", 2)]
+
+
+def test_a_failed_redaction_still_reaches_review_with_its_fields(
+    pipeline: _Pipeline, claims: PostgresClaims, resource_name: str
+) -> None:
+    """The Adjuster needs the fields, and nothing half-masked may be left behind."""
+    upload = _open_and_upload(
+        claims,
+        bucket=resource_name,
+        document=_one_page_pdf(title="PlantedRedactionFailure"),
+    )
+
+    detail = _once_awaiting_review(claims, upload.claim_id)
+
+    assert detail.claim.has_redaction_failed
+    assert (detail.failure, len(detail.fields)) == (None, len(FieldKey))
+    assert _redacted_copies(resource_name) == {}
+    assert _submit(claims, upload.claim_id, {}).signal_failure is None
+    assert pipeline.ended_runs(expected=1)[-1][-3:] == [
+        "RedactDocument",
+        "RecordExtraction",
+        "Reviewed",
+    ]
 
 
 def test_a_replaced_document_ends_its_run_and_counts_for_nothing(

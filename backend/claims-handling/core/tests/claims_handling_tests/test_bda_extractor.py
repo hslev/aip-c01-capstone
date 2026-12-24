@@ -1,16 +1,14 @@
 """Bedrock Data Automation as the ``Extractor``, over HTTP to a stand-in.
 
-No emulator has BDA, so ``FakeDataAutomation`` answers in the documented shape. The
+No emulator has BDA, so ``FakeService`` answers in the documented shape. The
 result files in ``tests/bda_recorded`` come from a real job. S3 is moto's.
 """
 
 import json
-import threading
 import uuid
 from decimal import Decimal
-from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from pathlib import Path
-from typing import TYPE_CHECKING, Any, override
+from typing import TYPE_CHECKING, Any
 
 import boto3
 import pytest
@@ -31,12 +29,16 @@ from claims_handling.application import (
 )
 from claims_handling.domain import Box, FieldKey, NotAProofOfLossError
 
+from .fake_service import FakeService
+
 if TYPE_CHECKING:
     from collections.abc import Generator
 
     from types_boto3_s3 import S3Client
 
 RECORDED = Path(__file__).parents[1] / "bda_recorded"
+# Written by hand from the documentation, not recorded: see the README there.
+FROM_DOCS = Path(__file__).parents[1] / "from_aws_docs"
 RECORD = (
     Path(__file__).parents[4]
     / "tooling/evals/golden/proof-of-loss/pol-001/source-record.json"
@@ -46,46 +48,10 @@ BUCKET = "intake"
 RESULTS = "extraction/claim/upload/job-1/job_metadata.json"
 
 
-class FakeDataAutomation:
-    """A server that gives one answer and remembers the requests."""
-
-    def __init__(self) -> None:
-        """Listen on a free port."""
-        self.status = 200
-        self.answer: dict[str, Any] = {}
-        self.requests: list[dict[str, Any]] = []
-        fake = self
-
-        class Handler(BaseHTTPRequestHandler):
-            def do_POST(self) -> None:
-                size = int(self.headers["Content-Length"])
-                fake.requests.append(json.loads(self.rfile.read(size)))
-                body = json.dumps(fake.answer).encode()
-                self.send_response(fake.status)
-                self.send_header("Content-Type", "application/x-amz-json-1.1")
-                self.send_header("x-amzn-ErrorType", fake.answer.get("__type", ""))
-                self.send_header("Content-Length", str(len(body)))
-                self.end_headers()
-                self.wfile.write(body)
-
-            @override
-            def log_message(self, format: str, *args: object) -> None:
-                """Say nothing."""
-
-        self._server = ThreadingHTTPServer(("127.0.0.1", 0), Handler)
-        self.url = f"http://127.0.0.1:{self._server.server_port}"
-        threading.Thread(target=self._server.serve_forever, daemon=True).start()
-
-    def stop(self) -> None:
-        """Free the port."""
-        self._server.shutdown()
-        self._server.server_close()
-
-
 @pytest.fixture
-def bda() -> Generator[FakeDataAutomation]:
+def bda() -> Generator[FakeService]:
     """The stand-in for the service."""
-    fake = FakeDataAutomation()
+    fake = FakeService()
     yield fake
     fake.stop()
 
@@ -103,7 +69,7 @@ def s3(moto: str) -> S3Client:  # noqa: ARG001 -- points boto3 at moto (expires 
 
 @pytest.fixture
 def extractor(
-    s3: S3Client, bda: FakeDataAutomation, monkeypatch: pytest.MonkeyPatch
+    s3: S3Client, bda: FakeService, monkeypatch: pytest.MonkeyPatch
 ) -> BdaExtractor:
     """The adapter, reaching the stand-in as botocore itself allows."""
     monkeypatch.setenv("AWS_ENDPOINT_URL_BEDROCK_DATA_AUTOMATION_RUNTIME", bda.url)
@@ -135,7 +101,7 @@ def _store_results(s3: S3Client, **changes: object) -> None:
 
 
 async def test_a_job_reads_the_upload_and_writes_outside_the_claims_prefix(
-    extractor: BdaExtractor, bda: FakeDataAutomation, upload: Upload
+    extractor: BdaExtractor, bda: FakeService, upload: Upload
 ) -> None:
     """Output under ``claims/`` would start another run, and pay again."""
     bda.answer = {"invocationArn": JOB}
@@ -160,7 +126,7 @@ async def test_a_job_reads_the_upload_and_writes_outside_the_claims_prefix(
 
 @pytest.mark.parametrize("status", ["Created", "InProgress"])
 async def test_a_running_job_has_no_results_yet(
-    extractor: BdaExtractor, bda: FakeDataAutomation, status: str
+    extractor: BdaExtractor, bda: FakeService, status: str
 ) -> None:
     """The state machine waits and asks again."""
     bda.answer = {"status": status}
@@ -169,7 +135,7 @@ async def test_a_running_job_has_no_results_yet(
 
 
 async def test_a_finished_job_says_where_its_results_are(
-    extractor: BdaExtractor, bda: FakeDataAutomation
+    extractor: BdaExtractor, bda: FakeService
 ) -> None:
     """A key, not the content: the state machine's history keeps what it gets."""
     bda.answer = {
@@ -195,7 +161,7 @@ async def test_a_finished_job_says_where_its_results_are(
 )
 async def test_a_job_that_failed_says_whether_another_one_may_work(
     extractor: BdaExtractor,
-    bda: FakeDataAutomation,
+    bda: FakeService,
     answer: dict[str, Any],
     error: type[Exception],
 ) -> None:
@@ -218,7 +184,7 @@ async def test_a_job_that_failed_says_whether_another_one_may_work(
 )
 async def test_a_refused_request_is_retried_only_when_that_can_help(
     extractor: BdaExtractor,
-    bda: FakeDataAutomation,
+    bda: FakeService,
     status: int,
     code: str,
     error: type[Exception],
@@ -305,6 +271,8 @@ async def test_a_document_the_blueprint_does_not_fit_is_no_proof_of_loss(
 
     with pytest.raises(NotAProofOfLossError):
         await extractor.read(RESULTS)
+    with pytest.raises(NotAProofOfLossError):
+        await extractor.read_text(RESULTS)
 
 
 @pytest.mark.parametrize("body", [b"not json", b"[]", b"{}"])
@@ -316,6 +284,49 @@ async def test_results_of_another_shape_are_an_upstream_failure(
 
     with pytest.raises(UnreadableResultsError):
         await extractor.read(RESULTS)
+
+
+def _store_text(s3: S3Client, output: object) -> None:
+    s3.put_object(
+        Bucket=BUCKET,
+        Key="out/JOB_ID/0/standard_output/0/result.json",
+        Body=json.dumps(output).encode(),
+    )
+
+
+async def test_the_text_of_every_page_is_read_in_order(
+    extractor: BdaExtractor, s3: S3Client
+) -> None:
+    """The blueprint's output has the fields only, not the words around them."""
+    _store_results(s3)
+    page = json.loads((FROM_DOCS / "standard_output.json").read_text())["pages"][0]
+    second = {"page_index": 1, "representation": {"markdown": "Page two"}}
+    _store_text(s3, {"pages": [second, page]})
+
+    text = await extractor.read_text(RESULTS)
+
+    assert text == page["representation"]["markdown"] + "\nPage two"
+
+
+@pytest.mark.parametrize(
+    "output",
+    [
+        {},
+        {"pages": []},
+        {"pages": [{"page_index": 0, "representation": {"markdown": " \n"}}]},
+        {"pages": [{"page_index": 0, "representation": {"html": "<p>"}}]},
+        {"pages": [{"page_index": 0, "representation": {"markdown": None}}]},
+    ],
+)
+async def test_a_document_without_text_is_an_upstream_failure(
+    extractor: BdaExtractor, s3: S3Client, output: object
+) -> None:
+    """An empty Redacted Copy would claim that there was nothing to hide."""
+    _store_results(s3)
+    _store_text(s3, output)
+
+    with pytest.raises(UnreadableResultsError):
+        await extractor.read_text(RESULTS)
 
 
 async def test_a_document_is_read_in_one_version(s3: S3Client, upload: Upload) -> None:

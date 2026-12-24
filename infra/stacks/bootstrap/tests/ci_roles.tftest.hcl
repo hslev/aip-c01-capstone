@@ -269,6 +269,17 @@ run "test_runner_can_invoke_and_touch_test_data_but_not_deploy" {
     error_message = "The test-runner must list the runs of this project's state machines, and no others."
   }
 
+  # The pipeline's cloud test reads its Redacted Copy (#115).
+  assert {
+    condition = toset(flatten([
+      for s in data.aws_iam_policy_document.ci_test_runner.statement : s.resources if contains(s.actions, "s3:GetObject")
+      ])) == toset([
+      "arn:aws:s3:::aip-c01-capstone-dev-*/test-runs/*",
+      "arn:aws:s3:::aip-c01-capstone-dev-claims-intake-*/redacted/*",
+    ])
+    error_message = "Of a Policyholder's files the test-runner may read the redacted copies only."
+  }
+
   assert {
     condition     = aws_iam_role_policy.ci["test_runner"].role == "aip-c01-capstone-dev-ci-test-runner"
     error_message = "The test-runner policy must be attached to the test-runner role."

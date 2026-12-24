@@ -110,6 +110,8 @@ export type ClaimDetail = ClaimSummary & {
   readonly warnings: readonly ClaimWarning[];
   // Why the document couldn't be read, if it couldn't.
   readonly extractionFailure: ExtractionFailure | null;
+  // The fields were read, but no copy without personal details could be made.
+  readonly hasRedactionFailed: boolean;
   // Whether `getDocument` has something to show.
   readonly hasDocument: boolean;
   readonly likelyDuplicate: LikelyDuplicate | null;

@@ -69,6 +69,7 @@ const EXTRACTED_CLAIM = {
   required_fields: ["policyholder_name"],
   warnings: [],
   extraction_failure: null,
+  redaction_failed: false,
   document: { url: DOCUMENT_URL, expires_at: "2026-05-01T09:15:00Z" },
   upload_id: UPLOAD_GRANT.upload_id,
   likely_duplicate: null,
