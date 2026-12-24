@@ -26,5 +26,7 @@ No modules.
 | ---- | ----------- |
 | api_domain | Host of the Claims Handling API, without a scheme. |
 | api_stage | The API's stage: the first segment of every path, `/<stage>/claims`. |
+| socket_domain | Host of the WebSocket API for live updates, without a scheme. |
+| socket_stage | The WebSocket API's stage, and its whole path: `/<stage>`. |
 | upload_origin | Origin the browser uploads documents to, for the page's connect-src. |
 <!-- END_TF_DOCS -->

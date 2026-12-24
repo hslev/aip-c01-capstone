@@ -30,6 +30,17 @@ locals {
         }
       }
     }
+    live-update-undelivered = {
+      description = "Check the notifier's logs for 'notifier failed', then empty the queue: open pages missed a message, and each asks the API again by itself, so nothing is lost and nothing has to be sent again."
+      metrics = {
+        waiting = {
+          namespace  = "AWS/SQS"
+          name       = "ApproximateNumberOfMessagesVisible"
+          stat       = "Maximum"
+          dimensions = { QueueName = aws_sqs_queue.undelivered_live_updates.name }
+        }
+      }
+    }
     review-signal-failed = {
       description = "Stop the orphaned run: the Review stands and nothing is lost, but the run that waited for it was never told and waits on. The API's log line 'review signal failed' names the Claim."
       metrics = {

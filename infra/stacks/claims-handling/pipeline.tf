@@ -19,7 +19,7 @@ locals {
 
   steps = {
     receive_upload = {
-      policy_json = data.aws_iam_policy_document.database_access.json
+      policy_json = data.aws_iam_policy_document.receive_upload.json
       memory_size = 512
     }
     # A 10 MB PDF is opened in memory.
@@ -90,6 +90,17 @@ data "aws_iam_policy_document" "start_extraction" {
   }
 }
 
+data "aws_iam_policy_document" "receive_upload" {
+  source_policy_documents = [data.aws_iam_policy_document.database_access.json]
+
+  statement {
+    sid       = "AnnounceStates"
+    effect    = "Allow"
+    actions   = ["events:PutEvents"]
+    resources = [local.default_bus_arn]
+  }
+}
+
 data "aws_iam_policy_document" "check_extraction" {
   statement {
     sid       = "ReadJobStatus"
@@ -115,5 +126,12 @@ data "aws_iam_policy_document" "record_extraction" {
     effect    = "Allow"
     actions   = ["states:SendTaskSuccess"]
     resources = [local.state_machine_arn]
+  }
+
+  statement {
+    sid       = "AnnounceStates"
+    effect    = "Allow"
+    actions   = ["events:PutEvents"]
+    resources = [local.default_bus_arn]
   }
 }

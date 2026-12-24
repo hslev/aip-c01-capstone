@@ -45,6 +45,12 @@ mock_provider "aws" {
       url = "https://sqs.us-east-1.amazonaws.com/123456789012/mock"
     }
   }
+  mock_resource "aws_apigatewayv2_api" {
+    defaults = {
+      id            = "mocklive"
+      execution_arn = "arn:aws:execute-api:us-east-1:123456789012:mocklive"
+    }
+  }
   mock_resource "aws_api_gateway_rest_api" {
     defaults = {
       id            = "mockapi"
@@ -196,8 +202,16 @@ run "each_step_has_its_own_function_and_role" {
     condition = { for s in data.aws_iam_policy_document.record_extraction.statement : one(s.actions) => one(s.resources) } == {
       "s3:GetObject"           = "arn:aws:s3:::intake/extraction/*"
       "states:SendTaskSuccess" = "arn:aws:states:us-east-1:123456789012:stateMachine:aip-c01-capstone-dev-claims-handling-proof-of-loss"
+      "events:PutEvents"       = "arn:aws:events:us-east-1:123456789012:event-bus/default"
     }
-    error_message = "Besides the database, recording may read the extraction output and end its own run."
+    error_message = "Besides the database, recording may read the extraction output, end its own run and announce a state."
+  }
+
+  assert {
+    condition = { for s in data.aws_iam_policy_document.receive_upload.statement : one(s.actions) => one(s.resources) } == {
+      "events:PutEvents" = "arn:aws:events:us-east-1:123456789012:event-bus/default"
+    }
+    error_message = "Besides the database, receiving may announce a state and nothing else."
   }
 
   # The roles name it by hand.

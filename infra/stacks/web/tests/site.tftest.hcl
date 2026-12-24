@@ -34,6 +34,8 @@ override_module {
   outputs = {
     api_domain    = "mock.execute-api.us-east-1.amazonaws.com"
     api_stage     = "api"
+    socket_domain = "mocklive.execute-api.us-east-1.amazonaws.com"
+    socket_stage  = "ws"
     upload_origin = "https://mock-intake.s3.us-east-1.amazonaws.com"
   }
 }
@@ -218,6 +220,8 @@ run "a_header_that_holds_the_account_id_is_refused" {
     outputs = {
       api_domain    = "mock.execute-api.us-east-1.amazonaws.com"
       api_stage     = "api"
+      socket_domain = "mocklive.execute-api.us-east-1.amazonaws.com"
+      socket_stage  = "ws"
       upload_origin = "https://intake-123456789012.s3.us-east-1.amazonaws.com"
     }
   }
@@ -233,6 +237,8 @@ run "a_config_that_holds_the_account_id_is_refused" {
     outputs = {
       api_domain    = "mock.execute-api.us-east-1.amazonaws.com"
       api_stage     = "api-123456789012"
+      socket_domain = "mocklive.execute-api.us-east-1.amazonaws.com"
+      socket_stage  = "ws"
       upload_origin = "https://mock-intake.s3.us-east-1.amazonaws.com"
     }
   }
@@ -245,8 +251,8 @@ run "the_api_is_served_from_the_sites_origin" {
 
   assert {
     condition = (
-      one(aws_cloudfront_distribution.site.ordered_cache_behavior).path_pattern == "/api/*"
-      && one(aws_cloudfront_distribution.site.ordered_cache_behavior).target_origin_id == "claims-api"
+      aws_cloudfront_distribution.site.ordered_cache_behavior[0].path_pattern == "/api/*"
+      && aws_cloudfront_distribution.site.ordered_cache_behavior[0].target_origin_id == "claims-api"
       && contains([
         for o in aws_cloudfront_distribution.site.origin :
         "${o.origin_id} ${o.domain_name}"
@@ -256,7 +262,7 @@ run "the_api_is_served_from_the_sites_origin" {
   }
 
   assert {
-    condition     = length(one(aws_cloudfront_distribution.site.ordered_cache_behavior).function_association) == 0
+    condition     = length(aws_cloudfront_distribution.site.ordered_cache_behavior[0].function_association) == 0
     error_message = "The API's paths must not be rewritten to the app shell."
   }
 }
@@ -267,7 +273,7 @@ run "nothing_of_the_api_is_cached" {
 
   assert {
     condition = (
-      one(aws_cloudfront_distribution.site.ordered_cache_behavior).cache_policy_id == data.aws_cloudfront_cache_policy.caching_disabled.id
+      aws_cloudfront_distribution.site.ordered_cache_behavior[0].cache_policy_id == data.aws_cloudfront_cache_policy.caching_disabled.id
       && data.aws_cloudfront_cache_policy.caching_disabled.name == "Managed-CachingDisabled"
     )
     error_message = "The API's behaviour must not cache."
@@ -291,5 +297,35 @@ run "the_api_gets_the_token_but_no_cookies" {
       && one(aws_cloudfront_origin_request_policy.api.cookies_config).cookie_behavior == "none"
     )
     error_message = "The Authorization header must reach the API; the session cookies must not."
+  }
+}
+
+run "the_websocket_is_served_from_the_sites_origin" {
+  command = plan
+
+  assert {
+    condition = (
+      aws_cloudfront_distribution.site.ordered_cache_behavior[1].path_pattern == "/ws"
+      && aws_cloudfront_distribution.site.ordered_cache_behavior[1].target_origin_id == "claims-live"
+      && contains([
+        for o in aws_cloudfront_distribution.site.origin :
+        "${o.origin_id} ${o.domain_name}"
+      ], "claims-live mocklive.execute-api.us-east-1.amazonaws.com")
+    )
+    error_message = "/ws must go to the WebSocket API, whose stage has that name."
+  }
+
+  assert {
+    condition = (
+      aws_cloudfront_distribution.site.ordered_cache_behavior[1].viewer_protocol_policy == "https-only"
+      && aws_cloudfront_distribution.site.ordered_cache_behavior[1].origin_request_policy_id == aws_cloudfront_origin_request_policy.api.id
+      && aws_cloudfront_distribution.site.ordered_cache_behavior[1].cache_policy_id == data.aws_cloudfront_cache_policy.caching_disabled.id
+    )
+    error_message = "The handshake needs the viewer's Sec-WebSocket headers, one of which holds the token, and TLS all the way."
+  }
+
+  assert {
+    condition     = length(aws_cloudfront_distribution.site.logging_config) == 0
+    error_message = "With logging on, somebody has to check first that no log can hold the handshake's headers."
   }
 }
