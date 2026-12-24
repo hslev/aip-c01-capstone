@@ -42,13 +42,24 @@ class PostgresClaims:
         self._queries = queries
 
     async def open(self, new_claim: NewClaim) -> Claim:
-        """Store everything in one transaction, the Claim Number included."""
+        """Store everything in one transaction, the Claim Number included.
+
+        A repeat breaks the unique opening key, so its transaction rolls back and
+        gives the number back; only then is the first Claim read.
+        """
         with _translated():
             try:
                 async with self._database.transaction() as transaction:
                     return await self._store(transaction, new_claim)
             except UniqueViolationError as error:
-                raise ClaimAlreadyOpenedError(claim_id=new_claim.id) from error
+                rows = await self._run(
+                    self._database,
+                    "find_claim_id_by_opening_key",
+                    opening_key=new_claim.opening.key.value,
+                )
+                if not rows:
+                    raise ClaimAlreadyOpenedError(claim_id=new_claim.id) from error
+        return await self.get(ClaimId(rows[0]["id"]))
 
     async def get(self, claim_id: ClaimId) -> Claim:
         """The Claim, whoever it is assigned to."""
@@ -73,7 +84,7 @@ class PostgresClaims:
         return tuple(_to_claim(row) for row in rows)
 
     async def _store(self, transaction: SqlExecutor, new_claim: NewClaim) -> Claim:
-        opener, at = new_claim.opener, new_claim.opened_at
+        opener, at = new_claim.opening.opener, new_claim.opening.opened_at
         await self._run(
             transaction,
             "upsert_adjuster",
@@ -93,6 +104,7 @@ class PostgresClaims:
             claim_number=str(claim.number),
             state=claim.state.value,
             opened_via=claim.opened_via.value,
+            opening_key=new_claim.opening.key.value,
             assignee_sub=claim.assignee,
             policy_number=None if policy_number is None else policy_number.value,
             date_of_loss=new_claim.date_of_loss,

@@ -8,6 +8,8 @@ from claims_handling.domain import (
     ClaimId,
     LossDetails,
     NewClaim,
+    Opening,
+    OpeningKey,
     PolicyNumber,
     Region,
 )
@@ -21,10 +23,14 @@ if TYPE_CHECKING:
 
 @dataclass(frozen=True, slots=True, kw_only=True)
 class OpenClaimByForm:
-    """Command: an Adjuster opens a Claim from the details they typed."""
+    """Command: an Adjuster opens a Claim from the details they typed.
+
+    ``idempotency_key`` names the request: sent again, it opens no second Claim.
+    """
 
     caller: AdjusterId
     caller_name: str
+    idempotency_key: str
     policy_number: str
     date_of_loss: date
     region: str
@@ -41,6 +47,8 @@ class OpenClaim:
     async def __call__(self, cmd: OpenClaimByForm) -> Claim:
         """Return the Claim in Opened, with its Claim Number.
 
+        A repeated command returns the Claim it opened before, as it is now.
+
         Raises:
             MalformedPolicyNumberError: the policy number has the wrong format.
             UnknownRegionError: no Region has that code.
@@ -53,8 +61,13 @@ class OpenClaim:
         return await self.claims.open(
             NewClaim.by_form(
                 claim_id=ClaimId(self.ids.new_id()),
-                opener=Adjuster(id=cmd.caller, display_name=cmd.caller_name),
-                opened_at=self.clock.now(),
+                opening=Opening(
+                    opener=Adjuster(id=cmd.caller, display_name=cmd.caller_name),
+                    opened_at=self.clock.now(),
+                    key=OpeningKey.derive(
+                        opener=cmd.caller, idempotency_key=cmd.idempotency_key
+                    ),
+                ),
                 details=details,
                 typed_policy_number=cmd.policy_number,
             )

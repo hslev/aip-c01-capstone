@@ -1,8 +1,7 @@
 """Claims Handling domain: pure value objects and rules, no I/O."""
 
+from claims_handling.domain.adjuster import Adjuster, AdjusterId
 from claims_handling.domain.claim import (
-    Adjuster,
-    AdjusterId,
     Claim,
     ClaimId,
     ClaimState,
@@ -24,6 +23,7 @@ from claims_handling.domain.errors import (
     UpstreamError,
     UpstreamFailed,
 )
+from claims_handling.domain.opening import Opening, OpeningKey
 from claims_handling.domain.policy_number import (
     MalformedPolicyNumberError,
     PolicyNumber,
@@ -51,6 +51,8 @@ __all__ = [
     "NewClaim",
     "NotFound",
     "OpenedVia",
+    "Opening",
+    "OpeningKey",
     "PolicyNumber",
     "Region",
     "Unavailable",

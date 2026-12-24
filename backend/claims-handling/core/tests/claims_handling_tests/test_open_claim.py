@@ -9,7 +9,7 @@ from claims_handling.adapters import InMemoryClaims
 from claims_handling.application import FieldProblem, InvalidInput, OpenClaim
 from claims_handling.domain import ClaimState, OpenedVia
 
-from .builders import ADJUSTER, FixedClock, SequentialIds, open_by_form
+from .builders import ADJUSTER, OTHER_ADJUSTER, FixedClock, SequentialIds, open_by_form
 
 if TYPE_CHECKING:
     from claims_handling.application import Claim
@@ -43,6 +43,30 @@ async def test_claim_opened_by_form_is_assigned_to_its_opener() -> None:
     assert claim.state is ClaimState.OPENED
     assert claim.opened_via is OpenedVia.FORM
     assert claim.policyholder_name is None
+
+
+async def test_a_key_belongs_to_the_adjuster_who_sent_it() -> None:
+    """Another Adjuster's same key must never lead to the first one's Claim."""
+    open_claim = _open_claim()
+
+    mine, again, theirs = [
+        await open_claim(open_by_form(caller=caller, idempotency_key="same-key"))
+        for caller in (ADJUSTER, ADJUSTER, OTHER_ADJUSTER)
+    ]
+
+    assert mine == again
+    assert (theirs.id != mine.id, theirs.assignee) == (True, OTHER_ADJUSTER)
+
+
+async def test_the_key_itself_is_never_stored() -> None:
+    """It comes from outside, so it may hold anything; a hash of it can't."""
+    claims = _RecordingClaims()
+
+    await OpenClaim(claims=claims, clock=FixedClock(), ids=SequentialIds())(
+        open_by_form(idempotency_key="planted")
+    )
+
+    assert "planted" not in repr(claims.opened)
 
 
 async def test_claim_numbers_count_up_and_start_over_each_utc_year() -> None:

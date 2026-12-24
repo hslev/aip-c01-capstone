@@ -5,6 +5,7 @@ from http import HTTPStatus
 from typing import TYPE_CHECKING, get_args
 
 import pytest
+from botocore.exceptions import EndpointConnectionError
 
 from claims_handling.application import ClaimsUnavailableError
 from contracts.claims_handling.api import Region
@@ -49,7 +50,7 @@ def test_a_key_is_kept_for_a_day_without_the_claimants_details(api: Api) -> None
     kept_ms = int(item["in_progress_expiration"]["N"])
 
     assert int(item["expiration"]["N"]) - kept_ms / 1000 == pytest.approx(
-        24 * 60 * 60 - 20, abs=2
+        24 * 60 * 60 - 10, abs=2
     )
     assert DETAILS["policy_number"] not in json.dumps(item)
     assert set(json.loads(item["data"]["S"])) == {"claim_id"}
@@ -90,6 +91,47 @@ def test_a_failed_open_may_be_retried_with_the_same_key(api: Api) -> None:
 
     assert (asleep.status, asleep.json["type"]) == (503, "Unavailable")
     assert awake.status == HTTPStatus.CREATED
+
+
+def test_a_retry_finds_the_claim_whose_answer_was_lost(api: Api) -> None:
+    """The client saw 503 and retries by itself, so this must not open a second."""
+    key = new_key()
+    api.claims.lose_next_answer = True
+
+    lost = call(api.handler, "POST", "/claims", body=DETAILS, key=key)
+    again = call(api.handler, "POST", "/claims", body=DETAILS, key=key)
+
+    assert (lost.status, again.status) == (503, 201)
+    assert call(api.handler, "GET", "/claims").json["claims"] == [again.json]
+
+
+def test_an_opened_claim_is_answered_even_if_its_key_cannot_be_saved(
+    api: Api,
+) -> None:
+    """The Claim is open, and once the unfinished record lapses a retry gets it."""
+    key = new_key()
+    api.dynamodb.meta.events.register("before-call.dynamodb.UpdateItem", _unreachable)
+    opened = call(api.handler, "POST", "/claims", body=DETAILS, key=key)
+    api.dynamodb.meta.events.unregister("before-call.dynamodb.UpdateItem", _unreachable)
+
+    too_soon = call(api.handler, "POST", "/claims", body=DETAILS, key=key)
+    _let_the_unfinished_record_lapse(api)
+    later = call(api.handler, "POST", "/claims", body=DETAILS, key=key)
+
+    assert (opened.status, too_soon.status) == (201, 409)
+    assert (later.status, later.json) == (201, opened.json)
+    assert call(api.handler, "GET", "/claims").json["claims"] == [opened.json]
+
+
+def _unreachable(**_: object) -> None:
+    raise EndpointConnectionError(endpoint_url="dynamodb")
+
+
+def _let_the_unfinished_record_lapse(api: Api) -> None:
+    (item,) = api.dynamodb.scan(TableName=TABLE)["Items"]
+    api.dynamodb.put_item(
+        TableName=TABLE, Item={**item, "in_progress_expiration": {"N": "0"}}
+    )
 
 
 def test_one_adjusters_claims_do_not_exist_for_another(api: Api) -> None:

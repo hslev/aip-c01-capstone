@@ -19,17 +19,21 @@ RETURNING last_value;
 -- name: insert_claim
 INSERT INTO
     claims (
-        id, claim_number, state, opened_via, assignee_sub,
+        id, claim_number, state, opened_via, opening_key, assignee_sub,
         policy_number, date_of_loss, opened_at, updated_at
     )
 VALUES (
-    :id, :claim_number, :state, :opened_via, :assignee_sub,
+    :id, :claim_number, :state, :opened_via, :opening_key, :assignee_sub,
     :policy_number, :date_of_loss, :opened_at, :opened_at
 );
 
 -- name: insert_entered_value
 INSERT INTO field_values (claim_id, origin, field_key, raw, normalised)
 VALUES (:claim_id, 'form', :field_key, :raw, :normalised);
+
+-- name: find_claim_id_by_opening_key
+SELECT id FROM claims
+WHERE opening_key = :opening_key;
 
 -- name: find_claim
 SELECT

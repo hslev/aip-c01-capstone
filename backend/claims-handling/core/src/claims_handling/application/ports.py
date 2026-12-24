@@ -81,8 +81,12 @@ class Claims(Protocol):
         Takes the next Claim Number of the UTC year it was opened in. Numbers have
         no gaps: a failed open gives its number back.
 
+        One Claim per opening key: when a Claim already has it, that Claim is
+        returned as it is now and no number is taken, also when two opens race.
+        So after ``ClaimsUnavailableError`` it is safe to open again.
+
         Raises:
-            ClaimAlreadyOpenedError: a Claim with this id exists.
+            ClaimAlreadyOpenedError: another opening key opened a Claim with this id.
         """
         ...
 

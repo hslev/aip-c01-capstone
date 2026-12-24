@@ -11,6 +11,8 @@ from claims_handling.domain import (
     ClaimId,
     LossDetails,
     NewClaim,
+    Opening,
+    OpeningKey,
     PolicyNumber,
     Region,
 )
@@ -54,11 +56,13 @@ def open_by_form(
     policy_number: str = "FL12345678",
     date_of_loss: date = date(2026, 4, 30),
     region: str = "FL",
+    idempotency_key: str | None = None,
 ) -> OpenClaimByForm:
-    """A command that opens a Claim."""
+    """A command that opens a Claim, each with a key of its own unless given one."""
     return OpenClaimByForm(
         caller=caller,
         caller_name="Dana Reyes",
+        idempotency_key=idempotency_key or str(uuid.uuid4()),
         policy_number=policy_number,
         date_of_loss=date_of_loss,
         region=region,
@@ -70,12 +74,18 @@ def new_claim(
     claim_id: UUID | None = None,
     opener: AdjusterId = ADJUSTER,
     opened_at: datetime = NOON,
+    idempotency_key: str | None = None,
 ) -> NewClaim:
-    """A Claim ready to be stored."""
+    """A Claim ready to be stored, from a request of its own unless given a key."""
     return NewClaim.by_form(
         claim_id=ClaimId(claim_id or uuid.uuid7()),
-        opener=Adjuster(id=opener, display_name="Dana Reyes"),
-        opened_at=opened_at,
+        opening=Opening(
+            opener=Adjuster(id=opener, display_name="Dana Reyes"),
+            opened_at=opened_at,
+            key=OpeningKey.derive(
+                opener=opener, idempotency_key=idempotency_key or str(uuid.uuid4())
+            ),
+        ),
         details=LossDetails(
             policy_number=PolicyNumber(value="FL12345678"),
             date_of_loss=date(2026, 4, 30),

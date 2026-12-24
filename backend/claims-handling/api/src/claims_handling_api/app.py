@@ -108,6 +108,7 @@ def create_app(
                     OpenClaimByForm(
                         caller=me.id,
                         caller_name=me.display_name,
+                        idempotency_key=idempotency_key,
                         policy_number=request.policy_number,
                         date_of_loss=request.date_of_loss,
                         region=request.region,

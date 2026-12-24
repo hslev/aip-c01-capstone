@@ -36,6 +36,9 @@ CREATE TABLE claims (
     claim_number text NOT NULL,
     state text NOT NULL,
     opened_via text NOT NULL,
+    -- A hash of who opened it and their Idempotency-Key. Unique, so a request that
+    -- arrives again opens nothing, whatever else was forgotten about it.
+    opening_key text NOT NULL,
     assignee_sub text NOT NULL,
     current_proof_of_loss_id uuid,
     -- What a Likely Duplicate is found by: entered values, else extracted ones.
@@ -47,6 +50,7 @@ CREATE TABLE claims (
     updated_at timestamptz NOT NULL,
     reviewed_at timestamptz,
     CONSTRAINT claims_claim_number_key UNIQUE (claim_number),
+    CONSTRAINT claims_opening_key_key UNIQUE (opening_key),
     CONSTRAINT claims_state_check CHECK (
         state IN ('opened', 'extracting', 'awaiting_review', 'reviewed')
     ),

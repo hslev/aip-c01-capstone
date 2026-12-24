@@ -8,13 +8,13 @@ from uuid import UUID
 if TYPE_CHECKING:
     from datetime import date, datetime
 
+    from claims_handling.domain.adjuster import AdjusterId
     from claims_handling.domain.claim_number import ClaimNumber
+    from claims_handling.domain.opening import Opening
     from claims_handling.domain.policy_number import PolicyNumber
     from claims_handling.domain.region import Region
 
 ClaimId = NewType("ClaimId", UUID)
-# An Adjuster's permanent id: the `sub` of their Cognito user.
-AdjusterId = NewType("AdjusterId", str)
 
 
 class ClaimState(StrEnum):
@@ -42,14 +42,6 @@ class FieldKey(StrEnum):
 
 
 @dataclass(frozen=True, slots=True, kw_only=True)
-class Adjuster:
-    """The Adjuster acting: who they are, and the name other staff know them by."""
-
-    id: AdjusterId
-    display_name: str
-
-
-@dataclass(frozen=True, slots=True, kw_only=True)
 class EnteredValue:
     """A field an Adjuster typed: their words, and the canonical text for them."""
 
@@ -72,9 +64,8 @@ class NewClaim:
     """A Claim about to be opened. Storing it is what gives it a Claim Number."""
 
     id: ClaimId
-    opener: Adjuster
+    opening: Opening
     opened_via: OpenedVia
-    opened_at: datetime
     policy_number: PolicyNumber | None
     date_of_loss: date | None
     entered: tuple[EnteredValue, ...]
@@ -84,8 +75,7 @@ class NewClaim:
         cls,
         *,
         claim_id: ClaimId,
-        opener: Adjuster,
-        opened_at: datetime,
+        opening: Opening,
         details: LossDetails,
         typed_policy_number: str,
     ) -> Self:
@@ -94,9 +84,8 @@ class NewClaim:
         region = details.region.code
         return cls(
             id=claim_id,
-            opener=opener,
+            opening=opening,
             opened_via=OpenedVia.FORM,
-            opened_at=opened_at,
             policy_number=details.policy_number,
             date_of_loss=details.date_of_loss,
             entered=(
@@ -119,8 +108,8 @@ class NewClaim:
             number=number,
             state=ClaimState.OPENED,
             opened_via=self.opened_via,
-            assignee=self.opener.id,
-            opened_at=self.opened_at,
+            assignee=self.opening.opener.id,
+            opened_at=self.opening.opened_at,
             policyholder_name=None,
         )
 
