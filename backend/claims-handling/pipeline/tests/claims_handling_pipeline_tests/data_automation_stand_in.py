@@ -1,12 +1,11 @@
 """Bedrock Data Automation and Comprehend for Floci, which has neither.
 
 A Lambda behind a function URL. It answers the three calls the pipeline makes and writes
-a job's files where it was told to. The fields in ``bda_recorded`` come from a real job;
-the page text and Comprehend's answer, in ``from_aws_docs``, were written by hand. The
-job of a document that contains ``PlantedFailure`` fails, as if the service had a bad
-day; Comprehend refuses the text of one that contains ``PlantedRedactionFailure``. A
-Lambda rather than a server in the test, because Floci's containers can't reach the
-test's process on every machine.
+a job's files where it was told to. The answers, in ``bda_recorded``, come from the real
+services. The job of a document that contains ``PlantedFailure`` fails, as if the
+service had a bad day; Comprehend refuses the text of one that contains
+``PlantedRedactionFailure``. A Lambda rather than a server in the test, because Floci's
+containers can't reach the test's process on every machine.
 
 Runs in the plain Lambda runtime, so it may import only that: no package of ours.
 """

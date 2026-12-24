@@ -1,7 +1,7 @@
 """Finding personal details with Comprehend, and storing Redacted Copies.
 
 ``FakeService`` answers for Comprehend over HTTP; S3 is moto's. Its good answer comes
-from ``tests/from_aws_docs``, which holds no recording: see the README there.
+from ``tests/bda_recorded``: what the real one said to the text beside it.
 """
 
 import json
@@ -32,7 +32,7 @@ from .fake_service import FakeService
 if TYPE_CHECKING:
     from collections.abc import Generator
 
-FROM_DOCS = Path(__file__).parents[1] / "from_aws_docs"
+RECORDED = Path(__file__).parents[1] / "bda_recorded"
 RECORD = (
     Path(__file__).parents[4]
     / "tooling/evals/golden/proof-of-loss/pol-001/source-record.json"
@@ -66,11 +66,11 @@ def _entity(kind: str, start: int, end: int) -> dict[str, Any]:
 async def test_one_call_leaves_nothing_of_the_known_document(
     detector: ComprehendPiiDetector, comprehend: FakeService
 ) -> None:
-    """The offsets fit the text, and masking them removes every labelled value."""
-    text = json.loads((FROM_DOCS / "standard_output.json").read_text())["pages"][0][
+    """With the real services' answers, no labelled value can still be read."""
+    text = json.loads((RECORDED / "standard_output.json").read_text())["pages"][0][
         "representation"
     ]["markdown"]
-    comprehend.answer = json.loads((FROM_DOCS / "detect_pii_entities.json").read_text())
+    comprehend.answer = json.loads((RECORDED / "detect_pii_entities.json").read_text())
 
     redacted = mask_pii(text, await detector.detect(text))
 
@@ -79,12 +79,14 @@ async def test_one_call_leaves_nothing_of_the_known_document(
     labelled = [field["printed"] for field in fields if field["pii"] is not None]
     assert [value for value in labelled if value in text] == labelled
     assert [value for value in labelled if value in redacted.text] == []
-    assert "09/26/2024" in redacted.text
+    assert "**DATE OF LOSS:** 09/26/2024" in redacted.text
+    # Comprehend takes the end of the bold label for a part of the address.
+    assert "**PROPERTY ADDRESS:*[ADDRESS]\n" in redacted.text
     assert redacted.counts == {
         "NAME": 2,
-        "ADDRESS": 1,
+        "ADDRESS": 4,
         "PHONE": 1,
-        "EMAIL": 1,
+        "EMAIL": 2,
         "POLICY_NUMBER": 1,
     }
 

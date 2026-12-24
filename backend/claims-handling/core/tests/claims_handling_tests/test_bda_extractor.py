@@ -37,8 +37,6 @@ if TYPE_CHECKING:
     from types_boto3_s3 import S3Client
 
 RECORDED = Path(__file__).parents[1] / "bda_recorded"
-# Written by hand from the documentation, not recorded: see the README there.
-FROM_DOCS = Path(__file__).parents[1] / "from_aws_docs"
 RECORD = (
     Path(__file__).parents[4]
     / "tooling/evals/golden/proof-of-loss/pol-001/source-record.json"
@@ -339,7 +337,7 @@ async def test_the_text_of_every_page_is_read_in_order(
 ) -> None:
     """The blueprint's output has the fields only, not the words around them."""
     _store_results(s3)
-    page = json.loads((FROM_DOCS / "standard_output.json").read_text())["pages"][0]
+    page = json.loads((RECORDED / "standard_output.json").read_text())["pages"][0]
     second = {"page_index": 1, "representation": {"markdown": "Page two"}}
     _store_text(s3, {"pages": [second, page]})
 

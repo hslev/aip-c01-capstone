@@ -177,16 +177,15 @@ The pipeline that reads an uploaded Proof of Loss is part of `claims-handling`, 
 After a deploy, check what no local test can:
 
 1. Run `mise run //backend/claims-handling/api:test:cloud`. It uploads a synthetic document and compares all 21 fields with what was printed on it. If `start-extraction` fails because the blueprint isn't usable, look at the blueprint's `LIVE` stage in the BDA console.
-2. After a change to the blueprint or to `pol-001`, record the test responses again. Those in `backend/claims-handling/core/tests/bda_recorded/` come from a real run. Copy the `job_metadata.json` and the `custom_output` `result.json` of the new run from `extraction/<claim id>/<upload id>/` in the intake bucket. They stay there until the Claim is deleted. Put back the placeholders the folder's `README.txt` lists, so that no account id or bucket name is committed, and run the unit and integration tests again.
-3. After the first deploy, replace the two hand-written answers in `backend/claims-handling/core/tests/from_aws_docs/` with recorded ones. They were made up from the AWS documentation, so until then no offline test shows what the services really say. Take the `standard_output` `result.json` of a `pol-001` run from the same place as in step 2, and send exactly its page text to Comprehend:
+2. After a change to the blueprint or to `pol-001`, record the test responses again. Those in `backend/claims-handling/core/tests/bda_recorded/` come from real runs. Copy the `job_metadata.json`, the `custom_output` `result.json` and the `standard_output` `result.json` (as `standard_output.json`) of the new run from `extraction/<claim id>/<upload id>/` in the intake bucket. They stay there until the Claim is deleted. Then send exactly the page text to Comprehend:
 
    ```sh
    jq '{LanguageCode: "en", Text: .pages[0].representation.markdown}' standard_output.json > request.json
    aws comprehend detect-pii-entities --cli-input-json file://request.json > detect_pii_entities.json
    ```
 
-   Move both to `bda_recorded/` or a folder of their own, update its `README.txt`, and run the unit and integration tests again. Delete `request.json`.
-4. When the first bill arrives, compare BDA's price per page with the expected $0.04. The project asks for standard output as well as the blueprint's, which may add $0.01.
+   Delete `request.json`, put back the placeholders the folder's `README.txt` lists, so that no account id, bucket name or Claim id is committed, and run the unit and integration tests again.
+3. When the first bill arrives, compare BDA's price per page with the expected $0.04. The project asks for standard output as well as the blueprint's, which may add $0.01.
 
 Every document that was read gets a Redacted Copy: its text with the personal details masked, under `redacted/` in the intake bucket. Finding them takes one Comprehend call per document, at $0.0001 per 100 characters. A one-page Proof of Loss costs about $0.003, and the longest text Comprehend takes (100 KB) about $0.10. If this step fails, the Claim still reaches Review with its fields, the page has a note, and there is no copy. No alarm goes off. The dashboard counts these as `RedactionsFailed`, and the step's log line `step failed` names the exception.
 
