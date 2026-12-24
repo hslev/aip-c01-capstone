@@ -52,7 +52,7 @@ The design decisions behind this picture are recorded as [ADRs](docs/adr/). For 
 │   ├── claims-handling/        context: core (domain, application, adapters) + deployables
 │   ├── portfolio-analytics/    context, same shape
 │   ├── shared/                 platform (capstone_platform) and cross-context contracts
-│   └── tooling/                repo-checks, cost-guard, evals, claimgen
+│   └── tooling/                repo-checks, cost-guard, staff-users, evals, claimgen
 ├── docs/
 │   ├── adr/                    repo-wide architecture decisions
 │   ├── agents/                 how agents use the issue tracker, labels and domain docs

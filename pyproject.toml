@@ -27,7 +27,7 @@ dev = [
     # PyPI pin once a release > 0.0.9 ships.
     "tf-policy-validator @ git+https://github.com/awslabs/terraform-iam-policy-validator@0872b5d4a9d1ecb8bc2207e64ff4dd2409a78352",
     "ty==1.4.0",
-    "types-boto3[athena,glue,iam,lambda,s3,sts]==1.44.23",
+    "types-boto3[athena,cognito-idp,glue,iam,lambda,s3,ssm,sts]==1.44.23",
 ]
 
 [tool.uv]
@@ -102,6 +102,8 @@ root_packages = [
   "repo_checks_tests",
   "cost_guard",
   "cost_guard_tests",
+  "staff_users",
+  "staff_users_tests",
 ]
 # Needed to forbid third-party packages (boto3, pydantic, ...) at all.
 include_external_packages = true
@@ -138,6 +140,7 @@ ancestors = [
   "claimgen",
   "repo_checks",
   "cost_guard",
+  "staff_users",
 ]
 unmatched_ignore_imports_alerting = "error"
 
@@ -194,6 +197,7 @@ forbidden_modules = [
   "evals",
   "claimgen",
   "cost_guard",
+  "staff_users",
 ]
 unmatched_ignore_imports_alerting = "error"
 
@@ -238,7 +242,7 @@ unmatched_ignore_imports_alerting = "error"
 [[tool.importlinter.contracts]]
 name = "Tooling never imports a context or deployable"
 type = "forbidden"
-source_modules = ["evals", "claimgen", "cost_guard"]
+source_modules = ["evals", "claimgen", "cost_guard", "staff_users"]
 forbidden_modules = [
   "claims_handling",
   "portfolio_analytics",
@@ -254,13 +258,13 @@ source_modules = [
   "portfolio_analytics",
   "portfolio_analytics_admin",
 ]
-forbidden_modules = ["evals", "claimgen", "cost_guard"]
+forbidden_modules = ["evals", "claimgen", "cost_guard", "staff_users"]
 unmatched_ignore_imports_alerting = "error"
 
 [[tool.importlinter.contracts]]
 name = "Tooling packages are independent"
 type = "independence"
-modules = ["evals", "claimgen", "cost_guard"]
+modules = ["evals", "claimgen", "cost_guard", "staff_users"]
 unmatched_ignore_imports_alerting = "error"
 
 [[tool.importlinter.contracts]]

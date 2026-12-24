@@ -1,0 +1,3 @@
+why = "The built SPA is scanned too: only aws-amplify's error names are let through, never a password"
+task = "//:scan-secrets"
+rule = "generic-password"

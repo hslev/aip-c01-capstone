@@ -29,7 +29,7 @@ _Avoid_: Superuser, operator
 Every staff member holds exactly one of these roles.
 
 **Region**:
-One US state; the unit a **Claims Supervisor** oversees and **Claims** are grouped by.
+One US state, the District of Columbia, or one US territory; the unit a **Claims Supervisor** oversees and **Claims** are grouped by.
 _Avoid_: Territory, area, branch
 
 ### Claims

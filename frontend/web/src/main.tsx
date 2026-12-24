@@ -9,6 +9,7 @@ import { createRoot } from "react-dom/client";
 
 import { ClaimsApiProvider, createFakeClaimsApi } from "@/claims";
 import { router } from "@/router";
+import { AuthApiProvider, AuthGate, createCognitoAuthApi, createFakeAuthApi } from "@/shared/auth";
 import { loadConfig } from "@/shared/config";
 import { DevPanelGate } from "@/shared/dev-panel";
 
@@ -20,10 +21,18 @@ if (rootElement === null) {
 // Fails startup loudly if config.json is missing or malformed.
 const config = await loadConfig();
 
-// Only the fake api exists until #12 adds the HTTP one (built from the config
-// above); the fake then stays as demo mode and backs the Playwright journeys.
+// Demo mode: `local` has no Cognito, so it starts signed in with sample data.
+const isDemo = config.environment === "local";
+const authApi = isDemo
+  ? createFakeAuthApi({ user: { displayName: "Demo Adjuster" }, signedIn: true })
+  : createCognitoAuthApi(config.cognito, globalThis.location.origin);
+
+// Only the fake api exists until the Claims API adds the HTTP one, so a deployed
+// site shows an empty My Claims.
 const claimsApi = createFakeClaimsApi({
-  claims: [{ id: "demo-1", summary: "Demo claim: **water damage** to the ground floor." }],
+  claims: isDemo
+    ? [{ id: "demo-1", summary: "Demo claim: **water damage** to the ground floor." }]
+    : [],
 });
 const queryClient = new QueryClient();
 
@@ -31,14 +40,18 @@ createRoot(rootElement).render(
   <StrictMode>
     {/* The query cache is outermost, then each feature's api; test/render.tsx matches. */}
     <QueryClientProvider client={queryClient}>
-      <ClaimsApiProvider api={claimsApi}>
-        <RouterProvider router={router} />
-        {/* Beside the router, so it renders last and is the last Tab stop. */}
-        <DevPanelGate
-          config={config}
-          loadTools={async () => (await import("@/dev-tools")).devTools}
-        />
-      </ClaimsApiProvider>
+      <AuthApiProvider api={authApi}>
+        <ClaimsApiProvider api={claimsApi}>
+          <AuthGate>
+            <RouterProvider router={router} />
+          </AuthGate>
+          {/* Beside the router, so it renders last and is the last Tab stop. */}
+          <DevPanelGate
+            config={config}
+            loadTools={async () => (await import("@/dev-tools")).devTools}
+          />
+        </ClaimsApiProvider>
+      </AuthApiProvider>
     </QueryClientProvider>
   </StrictMode>,
 );

@@ -6,6 +6,7 @@ import tailwindcss from "@tailwindcss/vite";
 import react, { reactCompilerPreset } from "@vitejs/plugin-react";
 import { defineConfig, type Plugin } from "vite";
 
+import devConfig from "./dev/config.json" with { type: "json" };
 import securityHeaders from "./security-headers.json" with { type: "json" };
 
 type Handler = (
@@ -49,6 +50,21 @@ const appMetadata = {
   buildTime: new Date().toISOString(),
 };
 
+// security-headers.json is also the source for CloudFront's headers, so what
+// differs per environment is a placeholder: AUTH_ORIGINS, the two Cognito
+// origins sign-in calls. infra/stacks/web fills it for the deployed site.
+function previewHeaders(): Record<string, string> {
+  const { domain, userPoolId } = devConfig.cognito;
+  const region = userPoolId.split("_")[0];
+  const authOrigins = `https://${domain} https://cognito-idp.${region}.amazonaws.com`;
+  return Object.fromEntries(
+    Object.entries(securityHeaders).map(([name, value]) => [
+      name,
+      value.replace("AUTH_ORIGINS", authOrigins),
+    ]),
+  );
+}
+
 // Vite requires a default export from its config file (oxlint override in frontend/.oxlintrc.json).
 export default defineConfig({
   // React Compiler through Babel: the stable path (plugin-react's Rust compiler is experimental).
@@ -69,8 +85,7 @@ export default defineConfig({
     // the production CSP's `font-src 'self'` and `img-src 'self'` block them.
     assetsInlineLimit: 0,
   },
-  // The production headers (security-headers.json, also the source for the
-  // CloudFront response headers), so Playwright journeys run under the real CSP.
+  // The production headers, so Playwright journeys run under the real CSP.
   // Not on the dev server: its HMR client needs inline scripts.
-  preview: { headers: securityHeaders },
+  preview: { headers: previewHeaders() },
 });
