@@ -96,7 +96,7 @@ class DeployedSite:
             )
             content = answer["Payload"].read()
         except (BotoCoreError, ClientError) as error:
-            message = f"the sweeper couldn't be started: {error}"
+            message = f"the sweeper couldn't be started: {_reason(error)}"
             raise SiteError(message) from error
         if "FunctionError" in answer:
             message = "the sweeper failed; its log says why"
@@ -149,7 +149,7 @@ class DeployedSite:
             # S3 only says that an object doesn't exist to those who may list them.
             if error.response["Error"].get("Code") in {"NoSuchKey", "AccessDenied"}:
                 return None
-            message = f"the redacted copy can't be read: {error}"
+            message = f"the redacted copy can't be read: {_reason(error)}"
             raise SiteError(message) from error
         except BotoCoreError as error:
             raise _unreachable(error, "the bucket") from error
@@ -159,7 +159,7 @@ class DeployedSite:
         try:
             found = self._ssm.get_parameter(Name=name, WithDecryption=True)
         except (BotoCoreError, ClientError) as error:
-            message = f"{name} can't be read: {error}"
+            message = f"{name} can't be read: {_reason(error)}"
             raise SiteError(message) from error
         return found["Parameter"].get("Value", "")
 
@@ -176,7 +176,7 @@ class DeployedSite:
                     AuthParameters={"USERNAME": _USER, "PASSWORD": password},
                 )
             except (BotoCoreError, ClientError) as error:
-                message = f"{_USER} can't sign in: {error}"
+                message = f"{_USER} can't sign in: {_reason(error)}"
                 raise SiteError(message) from error
             self._token = answer.get("AuthenticationResult", {}).get("IdToken", "")
             self._token_until = time.monotonic() + _TOKEN_S
@@ -220,6 +220,13 @@ class DeployedSite:
         if answer.status in _BUSY:
             raise _unexpected(answer.status, "the API")
         return answer
+
+
+def _reason(error: BotoCoreError | ClientError) -> str:
+    # AWS's own text may name the account, and CI publishes the recordings.
+    if isinstance(error, ClientError):
+        return error.response["Error"].get("Code", "unknown")
+    return type(error).__name__
 
 
 def _unexpected(status: int, who: str) -> SiteError:

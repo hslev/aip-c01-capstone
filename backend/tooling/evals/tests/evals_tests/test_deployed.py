@@ -263,8 +263,12 @@ def test_a_failed_sweep_is_an_error(environment: str) -> None:
 
 
 def test_an_environment_that_is_not_applied_is_named(moto: str) -> None:
-    """Rather than a stack trace."""
+    """With AWS's code only: its text may name the account."""
     assert moto
 
-    with pytest.raises(SiteError, match="/aip-c01-capstone/dev/web/site-url"):
+    with pytest.raises(SiteError) as error:
         _site("dev")
+
+    assert str(error.value) == (
+        "/aip-c01-capstone/dev/web/site-url can't be read: ParameterNotFound"
+    )
