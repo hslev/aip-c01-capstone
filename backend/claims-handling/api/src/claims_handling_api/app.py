@@ -14,13 +14,22 @@ from claims_handling.application import (
     ClaimPageRequest,
     ClaimRequest,
     OpenClaimByForm,
+    OpenClaimByUpload,
+    Upload,
 )
 from claims_handling_api.problems import PROBLEM_JSON, problem_for
 from contracts.claims_handling.api import (
+    ClaimDetail,
+    ClaimField,
     ClaimPage,
     ClaimSummary,
     OpenClaimByFormRequest,
+    OpenClaimByUploadRequest,
+    OpenClaimRequest,
+    OpenedClaim,
+    PageBox,
     Problem,
+    UploadGrant,
 )
 
 if TYPE_CHECKING:
@@ -29,7 +38,15 @@ if TYPE_CHECKING:
     from aws_lambda_powertools.event_handler.openapi.types import OpenAPIResponse
 
     from capstone_platform import HandlerRunner
-    from claims_handling.application import Claim, GetClaim, ListClaims, OpenClaim
+    from claims_handling.application import (
+        Claim,
+        FieldValue,
+        GetClaim,
+        GetClaimDetail,
+        GrantUpload,
+        ListClaims,
+        OpenClaim,
+    )
     from claims_handling_api.open_once import OpenOnce
 
 _PAGE_SIZE = 50
@@ -43,7 +60,9 @@ class UseCases:
     """Everything the routes can run."""
 
     open_claim: OpenClaim
+    grant_upload: GrantUpload
     get_claim: GetClaim
+    get_claim_detail: GetClaimDetail
     list_claims: ListClaims
 
 
@@ -85,10 +104,10 @@ def create_app(
         operation_id="openClaim",
         summary="Open a Claim, assigned to the caller",
         status_code=HTTPStatus.CREATED,
-        responses=_responses(created=ClaimSummary, problems=[409, 413, 422]),
+        responses=_responses(created=OpenedClaim, problems=[409, 413, 422]),
     )
     def open_claim(
-        request: Annotated[OpenClaimByFormRequest, Body()],
+        request: Annotated[OpenClaimRequest, Body()],
         idempotency_key: Annotated[
             str,
             Header(
@@ -98,22 +117,13 @@ def create_app(
                 description="A random value per Claim; send the same one to retry.",
             ),
         ],
-    ) -> Response[ClaimSummary]:
+    ) -> Response[OpenedClaim]:
         me = caller()
         opened: list[Claim] = []
 
         def run() -> UUID:
             claim = runner.run(
-                use_cases.open_claim(
-                    OpenClaimByForm(
-                        caller=me.id,
-                        caller_name=me.display_name,
-                        idempotency_key=idempotency_key,
-                        policy_number=request.policy_number,
-                        date_of_loss=request.date_of_loss,
-                        region=request.region,
-                    )
-                )
+                use_cases.open_claim(_to_command(request, me, idempotency_key))
             )
             opened.append(claim)
             return claim.id
@@ -130,7 +140,9 @@ def create_app(
         return Response(
             status_code=HTTPStatus.CREATED,
             content_type="application/json",
-            body=_to_summary(claim),
+            body=OpenedClaim(
+                **_summary_of(claim).model_dump(), upload=_grant_for(claim)
+            ),
             headers={"Location": f"/api/claims/{claim_id}"},
         )
 
@@ -152,28 +164,96 @@ def create_app(
             )
         )
         return ClaimPage(
-            claims=[_to_summary(claim) for claim in page.claims],
+            claims=[_summary_of(claim) for claim in page.claims],
             next_cursor=page.next_cursor,
         )
 
     @app.get(
         "/claims/<claim_id>",
         operation_id="getClaim",
-        summary="One of the caller's own Claims",
-        responses=_responses(ok=ClaimSummary, problems=[404, 422]),
+        summary="One of the caller's own Claims, with its fields",
+        responses=_responses(ok=ClaimDetail, problems=[404, 422]),
     )
-    def get_claim(claim_id: Annotated[UUID, Path()]) -> ClaimSummary:
-        return _to_summary(_get(caller(), claim_id))
+    def get_claim(claim_id: Annotated[UUID, Path()]) -> ClaimDetail:
+        detail = runner.run(
+            use_cases.get_claim_detail(
+                ClaimRequest(caller=caller().id, claim_id=ClaimId(claim_id))
+            )
+        )
+        return ClaimDetail(
+            **_summary_of(detail.claim).model_dump(),
+            fields=[_to_field(value) for value in detail.fields],
+        )
 
     def _get(me: Caller, claim_id: UUID) -> Claim:
         return runner.run(
             use_cases.get_claim(ClaimRequest(caller=me.id, claim_id=ClaimId(claim_id)))
         )
 
+    def _grant_for(claim: Claim) -> UploadGrant | None:
+        # Signed for every answer, never stored: a retry may come after the first
+        # grant ran out, and it is for the same upload.
+        if claim.current_upload_id is None:
+            return None
+        grant = runner.run(
+            use_cases.grant_upload(
+                Upload(claim_id=claim.id, id=claim.current_upload_id)
+            )
+        )
+        return UploadGrant(
+            upload_id=grant.upload_id,
+            url=grant.url,
+            fields=dict(grant.fields),
+            expires_at=grant.expires_at,
+        )
+
     return app
 
 
-def _to_summary(claim: Claim) -> ClaimSummary:
+def _to_command(
+    request: OpenClaimByFormRequest | OpenClaimByUploadRequest,
+    me: Caller,
+    idempotency_key: str,
+) -> OpenClaimByForm | OpenClaimByUpload:
+    match request:
+        case OpenClaimByFormRequest():
+            return OpenClaimByForm(
+                caller=me.id,
+                caller_name=me.display_name,
+                idempotency_key=idempotency_key,
+                policy_number=request.policy_number,
+                date_of_loss=request.date_of_loss,
+                region=request.region,
+            )
+        case OpenClaimByUploadRequest():
+            return OpenClaimByUpload(
+                caller=me.id,
+                caller_name=me.display_name,
+                idempotency_key=idempotency_key,
+            )
+
+
+def _to_field(value: FieldValue) -> ClaimField:
+    return ClaimField(
+        field=value.key.value,
+        origin=value.origin.value,
+        raw=value.raw,
+        normalised=value.normalised,
+        confidence=None if value.confidence is None else float(value.confidence),
+        boxes=[
+            PageBox(
+                page=box.page,
+                left=box.left,
+                top=box.top,
+                width=box.width,
+                height=box.height,
+            )
+            for box in value.boxes
+        ],
+    )
+
+
+def _summary_of(claim: Claim) -> ClaimSummary:
     return ClaimSummary(
         claim_id=claim.id,
         claim_number=str(claim.number),
@@ -187,8 +267,8 @@ def _to_summary(claim: Claim) -> ClaimSummary:
 def _responses(
     *,
     problems: list[int],
-    ok: type[ClaimPage | ClaimSummary] | None = None,
-    created: type[ClaimSummary] | None = None,
+    ok: type[ClaimPage | ClaimDetail] | None = None,
+    created: type[OpenedClaim] | None = None,
 ) -> dict[int, OpenAPIResponse]:
     success: dict[int, OpenAPIResponse] = {
         status: {

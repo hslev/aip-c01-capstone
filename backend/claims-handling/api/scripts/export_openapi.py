@@ -15,7 +15,14 @@ from aws_lambda_powertools.utilities.idempotency import DynamoDBPersistenceLayer
 
 from capstone_platform import HandlerRunner
 from claims_handling.adapters import InMemoryClaims, SystemClock, Uuid7Ids
-from claims_handling.application import GetClaim, ListClaims, OpenClaim
+from claims_handling.adapters.s3 import S3UploadGrants
+from claims_handling.application import (
+    GetClaim,
+    GetClaimDetail,
+    GrantUpload,
+    ListClaims,
+    OpenClaim,
+)
 from claims_handling_api.app import UseCases, create_app
 from claims_handling_api.open_once import OpenOnce
 
@@ -27,22 +34,29 @@ _TARGET = (
 def main() -> None:
     """Build the routes over fakes, which generating never calls, and dump them."""
     claims = InMemoryClaims()
+    # Named here, so generating never looks for real credentials.
+    session = boto3.session.Session(
+        region_name="us-east-1",
+        aws_access_key_id="unused",
+        aws_secret_access_key="unused",  # noqa: S106 -- a placeholder (expires 2027-12-31)
+    )
     app = create_app(
         use_cases=UseCases(
             open_claim=OpenClaim(claims=claims, clock=SystemClock(), ids=Uuid7Ids()),
+            grant_upload=GrantUpload(
+                grants=S3UploadGrants(
+                    client=session.client("s3"), bucket="never-called"
+                ),
+                clock=SystemClock(),
+            ),
             get_claim=GetClaim(claims=claims),
+            get_claim_detail=GetClaimDetail(claims=claims),
             list_claims=ListClaims(claims=claims),
         ),
         open_once=OpenOnce(
             store=DynamoDBPersistenceLayer(
                 table_name="never-called",
-                # Named here, so generating never looks for real credentials.
-                boto3_client=boto3.session.Session().client(
-                    "dynamodb",
-                    region_name="us-east-1",
-                    aws_access_key_id="unused",
-                    aws_secret_access_key="unused",  # noqa: S106 -- a placeholder (expires 2027-12-31)
-                ),
+                boto3_client=session.client("dynamodb"),
             )
         ),
         runner=HandlerRunner(max_workers=1),

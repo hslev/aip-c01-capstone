@@ -9,8 +9,16 @@ from capstone_platform.data_api import DataApi
 from capstone_platform.named_queries import load_queries
 from claims_handling.adapters.postgres import QUERIES, PostgresClaims
 from claims_handling.application import ClaimId, Unavailable, UpstreamFailed
+from claims_handling.domain import ClaimNumber
 
-from .builders import ADJUSTER, new_claim
+from .builders import (
+    ADJUSTER,
+    extraction,
+    new_claim,
+    new_claim_by_upload,
+    receipt,
+    upload_of,
+)
 
 
 class _FailingRdsData:
@@ -55,10 +63,16 @@ async def test_a_database_failure_says_whether_to_ask_again(
         queries=load_queries(QUERIES),
     )
 
+    claim = new_claim_by_upload()
+    upload = upload_of(claim.numbered(ClaimNumber(year=2026, sequence=1)))
+
     for call in (
         claims.open(new_claim()),
         claims.get(ClaimId(new_claim().id)),
         claims.assigned_to(ADJUSTER, before=None, limit=1),
+        claims.field_values(claim.id),
+        claims.receive(receipt(upload)),
+        claims.record(extraction(upload)),
     ):
         with pytest.raises(category) as caught:
             await call

@@ -7,7 +7,7 @@ from pydantic_settings import BaseSettings, SettingsConfigDict
 
 
 class Settings(BaseSettings):
-    """Which database and which table the API works on."""
+    """What the API works on: a database, a table and the bucket for uploads."""
 
     model_config = SettingsConfigDict(
         env_prefix="CLAIMS_HANDLING_",
@@ -20,5 +20,8 @@ class Settings(BaseSettings):
     database_secret_arn: str
     database_name: str
     idempotency_table: str
+    intake_bucket: str
+    # Lambda sets it; the bucket's address, which a grant names, depends on it.
+    region: Annotated[str, Field(validation_alias="AWS_REGION")]
     # Sizes the executor, the semaphore and the connection pool together.
     concurrency: Annotated[int, Field(gt=0)] = 4

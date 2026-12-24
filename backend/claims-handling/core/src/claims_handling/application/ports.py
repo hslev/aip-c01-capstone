@@ -6,10 +6,21 @@ from typing import TYPE_CHECKING, Protocol, override
 from claims_handling.domain import Conflict, NotFound, Unavailable, UpstreamFailed
 
 if TYPE_CHECKING:
+    from collections.abc import Mapping
     from datetime import datetime
     from uuid import UUID
 
-    from claims_handling.domain import AdjusterId, Claim, ClaimId, NewClaim
+    from claims_handling.domain import (
+        AdjusterId,
+        Claim,
+        ClaimId,
+        Extraction,
+        FieldValue,
+        NewClaim,
+        Receipt,
+        Upload,
+        UploadId,
+    )
 
 
 class Clock(Protocol):
@@ -102,4 +113,52 @@ class Claims(Protocol):
         self, adjuster: AdjusterId, *, before: ClaimId | None, limit: int
     ) -> tuple[Claim, ...]:
         """Up to ``limit`` of an Adjuster's Claims, newest first, after ``before``."""
+        ...
+
+    async def field_values(self, claim_id: ClaimId) -> tuple[FieldValue, ...]:
+        """What is known of a Claim's fields; nothing for a Claim that isn't there.
+
+        The values read from the current upload, then those typed in the form, each
+        in the order of the form.
+        """
+        ...
+
+    async def receive(self, receipt: Receipt) -> bool:
+        """Take the document in for one pipeline run: Opened becomes Extracting.
+
+        True when the upload is the Claim's current one and this run is the one that
+        received it, also when it is told so again. False when another run did, or
+        when the upload no longer counts: the run has nothing to do then.
+        """
+        ...
+
+    async def record(self, extraction: Extraction) -> bool:
+        """Store every field and move Extracting to Awaiting Review, all or nothing.
+
+        Fills the Claim's own policy number and date of loss where they are blank;
+        what an Adjuster typed stays. False, and nothing stored, unless the upload is
+        current and still being extracted, so it is safe to record again.
+        """
+        ...
+
+
+@dataclass(frozen=True, slots=True, kw_only=True)
+class UploadGrant:
+    """Permission to upload one document, for the browser to use without us."""
+
+    upload_id: UploadId
+    url: str
+    # The form fields to send before the file, exactly as they are.
+    fields: Mapping[str, str]
+    expires_at: datetime
+
+
+class UploadGrants(Protocol):
+    """Whoever hands out permissions to upload."""
+
+    async def grant(self, upload: Upload, *, now: datetime) -> UploadGrant:
+        """Allow one PDF of at most 10 MB under the upload's own key, for 15 minutes.
+
+        Granting again is harmless: it is the same key.
+        """
         ...

@@ -6,9 +6,12 @@ from claims_handling.domain.claim import (
     ClaimId,
     ClaimState,
     EnteredValue,
+    FieldOrigin,
+    FieldValue,
     LossDetails,
     NewClaim,
     OpenedVia,
+    UploadId,
 )
 from claims_handling.domain.claim_number import ClaimNumber, MalformedClaimNumberError
 from claims_handling.domain.errors import (
@@ -31,6 +34,7 @@ from claims_handling.domain.extracted_field import (
 )
 from claims_handling.domain.field_definition import (
     FIELD_DEFINITIONS,
+    FORM_ORDER,
     Choice,
     FieldDefinition,
     FieldKey,
@@ -41,10 +45,20 @@ from claims_handling.domain.policy_number import (
     MalformedPolicyNumberError,
     PolicyNumber,
 )
+from claims_handling.domain.proof_of_loss import (
+    Extraction,
+    NotAPdfError,
+    Receipt,
+    TooManyPagesError,
+    UnknownDocumentKeyError,
+    Upload,
+    is_pdf,
+)
 from claims_handling.domain.region import REGION_CODES, Region, UnknownRegionError
 
 __all__ = [
     "FIELD_DEFINITIONS",
+    "FORM_ORDER",
     "REGION_CODES",
     "Adjuster",
     "AdjusterId",
@@ -58,27 +72,37 @@ __all__ = [
     "Conflict",
     "EnteredValue",
     "ExtractedField",
+    "Extraction",
     "FieldDefinition",
     "FieldKey",
     "FieldKind",
+    "FieldOrigin",
     "FieldProblem",
+    "FieldValue",
     "Forbidden",
     "InvalidInput",
     "LossDetails",
     "MalformedClaimNumberError",
     "MalformedPolicyNumberError",
     "NewClaim",
+    "NotAPdfError",
     "NotFound",
     "OpenedVia",
     "Opening",
     "OpeningKey",
     "PolicyNumber",
     "Reading",
+    "Receipt",
     "Region",
+    "TooManyPagesError",
     "Unavailable",
+    "UnknownDocumentKeyError",
     "UnknownRegionError",
+    "Upload",
+    "UploadId",
     "UpstreamError",
     "UpstreamFailed",
+    "is_pdf",
     "normalise",
     "read_fields",
 ]

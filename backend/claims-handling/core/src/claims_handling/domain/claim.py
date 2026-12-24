@@ -9,14 +9,17 @@ from claims_handling.domain.field_definition import FieldKey
 
 if TYPE_CHECKING:
     from datetime import date, datetime
+    from decimal import Decimal
 
     from claims_handling.domain.adjuster import AdjusterId
     from claims_handling.domain.claim_number import ClaimNumber
+    from claims_handling.domain.extracted_field import Box
     from claims_handling.domain.opening import Opening
     from claims_handling.domain.policy_number import PolicyNumber
     from claims_handling.domain.region import Region
 
 ClaimId = NewType("ClaimId", UUID)
+UploadId = NewType("UploadId", UUID)
 
 
 class ClaimState(StrEnum):
@@ -33,6 +36,28 @@ class OpenedVia(StrEnum):
 
     FORM = "form"
     UPLOAD = "upload"
+
+
+class FieldOrigin(StrEnum):
+    """Where a field's value comes from."""
+
+    EXTRACTION = "extraction"
+    FORM = "form"
+
+
+@dataclass(frozen=True, slots=True, kw_only=True)
+class FieldValue:
+    """A field as the Claim holds it: read from its document, or typed.
+
+    Typed values have no confidence and no place on a page.
+    """
+
+    key: FieldKey
+    origin: FieldOrigin
+    raw: str | None
+    normalised: str | None
+    confidence: Decimal | None = None
+    boxes: tuple[Box, ...] = ()
 
 
 @dataclass(frozen=True, slots=True, kw_only=True)
@@ -63,6 +88,8 @@ class NewClaim:
     policy_number: PolicyNumber | None
     date_of_loss: date | None
     entered: tuple[EnteredValue, ...]
+    # The upload its Proof of Loss is expected as; None when opened by hand.
+    upload_id: UploadId | None
 
     @classmethod
     def by_form(
@@ -82,6 +109,7 @@ class NewClaim:
             opened_via=OpenedVia.FORM,
             policy_number=details.policy_number,
             date_of_loss=details.date_of_loss,
+            upload_id=None,
             entered=(
                 EnteredValue(
                     key=FieldKey.POLICY_NUMBER,
@@ -95,6 +123,21 @@ class NewClaim:
             ),
         )
 
+    @classmethod
+    def by_upload(
+        cls, *, claim_id: ClaimId, opening: Opening, upload_id: UploadId
+    ) -> Self:
+        """Open from a document still to come, which will say everything else."""
+        return cls(
+            id=claim_id,
+            opening=opening,
+            opened_via=OpenedVia.UPLOAD,
+            policy_number=None,
+            date_of_loss=None,
+            entered=(),
+            upload_id=upload_id,
+        )
+
     def numbered(self, number: ClaimNumber) -> Claim:
         """The Claim this becomes once it holds ``number``."""
         return Claim(
@@ -105,6 +148,7 @@ class NewClaim:
             assignee=self.opening.opener.id,
             opened_at=self.opening.opened_at,
             policyholder_name=None,
+            current_upload_id=self.upload_id,
         )
 
 
@@ -120,3 +164,5 @@ class Claim:
     opened_at: datetime
     # Read from the current Proof of Loss, so None until one was extracted.
     policyholder_name: str | None
+    # The upload that counts now, whether its document arrived yet or not.
+    current_upload_id: UploadId | None

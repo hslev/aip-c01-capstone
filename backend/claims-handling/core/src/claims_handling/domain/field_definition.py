@@ -232,3 +232,8 @@ FIELD_DEFINITIONS: tuple[FieldDefinition, ...] = (
         "The date after DATE SIGNED, as written (MM/DD/YYYY).",
     ),
 )
+
+# For sorting values by where they stand on the form.
+FORM_ORDER = {
+    definition.key: place for place, definition in enumerate(FIELD_DEFINITIONS)
+}

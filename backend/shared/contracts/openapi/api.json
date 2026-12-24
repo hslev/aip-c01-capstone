@@ -1,6 +1,131 @@
 {
   "components": {
     "schemas": {
+      "ClaimDetail": {
+        "description": "A Claim with every field known so far, in the order of the form.",
+        "properties": {
+          "claim_id": {
+            "format": "uuid",
+            "title": "Claim Id",
+            "type": "string"
+          },
+          "claim_number": {
+            "title": "Claim Number",
+            "type": "string"
+          },
+          "fields": {
+            "items": {
+              "$ref": "#/components/schemas/ClaimField"
+            },
+            "title": "Fields",
+            "type": "array"
+          },
+          "opened_at": {
+            "format": "date-time",
+            "title": "Opened At",
+            "type": "string"
+          },
+          "opened_by": {
+            "enum": [
+              "form",
+              "upload"
+            ],
+            "title": "Opened By",
+            "type": "string"
+          },
+          "policyholder_name": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Policyholder Name"
+          },
+          "state": {
+            "$ref": "#/components/schemas/ClaimState"
+          }
+        },
+        "required": [
+          "claim_id",
+          "claim_number",
+          "state",
+          "opened_by",
+          "opened_at",
+          "policyholder_name",
+          "fields"
+        ],
+        "title": "ClaimDetail",
+        "type": "object"
+      },
+      "ClaimField": {
+        "description": "What one source says about one field.",
+        "properties": {
+          "boxes": {
+            "items": {
+              "$ref": "#/components/schemas/PageBox"
+            },
+            "title": "Boxes",
+            "type": "array"
+          },
+          "confidence": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Confidence"
+          },
+          "field": {
+            "$ref": "#/components/schemas/FieldKey"
+          },
+          "normalised": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Normalised"
+          },
+          "origin": {
+            "enum": [
+              "extraction",
+              "form"
+            ],
+            "title": "Origin",
+            "type": "string"
+          },
+          "raw": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Raw"
+          }
+        },
+        "required": [
+          "field",
+          "origin",
+          "raw",
+          "normalised",
+          "confidence",
+          "boxes"
+        ],
+        "title": "ClaimField",
+        "type": "object"
+      },
       "ClaimPage": {
         "description": "One page of the caller's Claims, newest first.",
         "properties": {
@@ -90,6 +215,32 @@
         "title": "ClaimSummary",
         "type": "object"
       },
+      "FieldKey": {
+        "enum": [
+          "policy_number",
+          "policyholder_name",
+          "property_street",
+          "property_city",
+          "property_state",
+          "property_zip",
+          "phone",
+          "email",
+          "date_of_loss",
+          "cause_of_loss",
+          "building_type",
+          "occupancy",
+          "coverage_a.amount_of_coverage",
+          "coverage_a.deductible",
+          "coverage_a.amount_claimed",
+          "coverage_b.amount_of_coverage",
+          "coverage_b.deductible",
+          "coverage_b.amount_claimed",
+          "net_amount_claimed",
+          "signature_present",
+          "date_signed"
+        ],
+        "type": "string"
+      },
       "OpenClaimByFormRequest": {
         "additionalProperties": false,
         "description": "Open a Claim from typed details.",
@@ -121,6 +272,135 @@
           "region"
         ],
         "title": "OpenClaimByFormRequest",
+        "type": "object"
+      },
+      "OpenClaimByUploadRequest": {
+        "additionalProperties": false,
+        "description": "Open a Claim from a Proof of Loss, which the caller uploads next.",
+        "properties": {
+          "opened_by": {
+            "const": "upload",
+            "title": "Opened By",
+            "type": "string"
+          }
+        },
+        "required": [
+          "opened_by"
+        ],
+        "title": "OpenClaimByUploadRequest",
+        "type": "object"
+      },
+      "OpenClaimRequest": {
+        "discriminator": {
+          "mapping": {
+            "form": "#/components/schemas/OpenClaimByFormRequest",
+            "upload": "#/components/schemas/OpenClaimByUploadRequest"
+          },
+          "propertyName": "opened_by"
+        },
+        "oneOf": [
+          {
+            "$ref": "#/components/schemas/OpenClaimByFormRequest"
+          },
+          {
+            "$ref": "#/components/schemas/OpenClaimByUploadRequest"
+          }
+        ]
+      },
+      "OpenedClaim": {
+        "description": "A Claim just opened, or opened before by the same request.",
+        "properties": {
+          "claim_id": {
+            "format": "uuid",
+            "title": "Claim Id",
+            "type": "string"
+          },
+          "claim_number": {
+            "title": "Claim Number",
+            "type": "string"
+          },
+          "opened_at": {
+            "format": "date-time",
+            "title": "Opened At",
+            "type": "string"
+          },
+          "opened_by": {
+            "enum": [
+              "form",
+              "upload"
+            ],
+            "title": "Opened By",
+            "type": "string"
+          },
+          "policyholder_name": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Policyholder Name"
+          },
+          "state": {
+            "$ref": "#/components/schemas/ClaimState"
+          },
+          "upload": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/UploadGrant"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          }
+        },
+        "required": [
+          "claim_id",
+          "claim_number",
+          "state",
+          "opened_by",
+          "opened_at",
+          "policyholder_name",
+          "upload"
+        ],
+        "title": "OpenedClaim",
+        "type": "object"
+      },
+      "PageBox": {
+        "description": "A place on the document, in fractions of the page (0 to 1) from the top left.",
+        "properties": {
+          "height": {
+            "title": "Height",
+            "type": "number"
+          },
+          "left": {
+            "title": "Left",
+            "type": "number"
+          },
+          "page": {
+            "title": "Page",
+            "type": "integer"
+          },
+          "top": {
+            "title": "Top",
+            "type": "number"
+          },
+          "width": {
+            "title": "Width",
+            "type": "number"
+          }
+        },
+        "required": [
+          "page",
+          "left",
+          "top",
+          "width",
+          "height"
+        ],
+        "title": "PageBox",
         "type": "object"
       },
       "Problem": {
@@ -250,6 +530,40 @@
           "VI"
         ],
         "type": "string"
+      },
+      "UploadGrant": {
+        "description": "Permission to send one PDF of at most 10 MB straight to storage.\n\nPOST a multipart form to `url`: every entry of `fields` as it is, then the\nfile as `file`, last.",
+        "properties": {
+          "expires_at": {
+            "format": "date-time",
+            "title": "Expires At",
+            "type": "string"
+          },
+          "fields": {
+            "additionalProperties": {
+              "type": "string"
+            },
+            "title": "Fields",
+            "type": "object"
+          },
+          "upload_id": {
+            "format": "uuid",
+            "title": "Upload Id",
+            "type": "string"
+          },
+          "url": {
+            "title": "Url",
+            "type": "string"
+          }
+        },
+        "required": [
+          "upload_id",
+          "url",
+          "fields",
+          "expires_at"
+        ],
+        "title": "UploadGrant",
+        "type": "object"
       }
     }
   },
@@ -381,7 +695,7 @@
           "content": {
             "application/json": {
               "schema": {
-                "$ref": "#/components/schemas/OpenClaimByFormRequest"
+                "$ref": "#/components/schemas/OpenClaimRequest"
               }
             }
           },
@@ -392,7 +706,7 @@
             "content": {
               "application/json": {
                 "schema": {
-                  "$ref": "#/components/schemas/ClaimSummary"
+                  "$ref": "#/components/schemas/OpenedClaim"
                 }
               }
             },
@@ -492,7 +806,7 @@
             "content": {
               "application/json": {
                 "schema": {
-                  "$ref": "#/components/schemas/ClaimSummary"
+                  "$ref": "#/components/schemas/ClaimDetail"
                 }
               }
             },
@@ -559,7 +873,7 @@
             "description": "Service Unavailable"
           }
         },
-        "summary": "One of the caller's own Claims"
+        "summary": "One of the caller's own Claims, with its fields"
       }
     }
   },

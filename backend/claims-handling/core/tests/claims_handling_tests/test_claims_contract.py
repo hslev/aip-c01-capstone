@@ -19,8 +19,26 @@ from claims_handling.application import (
     ClaimNotFoundError,
     ClaimsUnavailableError,
 )
+from claims_handling.domain import (
+    Box,
+    ClaimState,
+    FieldKey,
+    FieldOrigin,
+    FieldValue,
+    Upload,
+    UploadId,
+)
 
-from .builders import ADJUSTER, NOON, OTHER_ADJUSTER, new_claim
+from .builders import (
+    ADJUSTER,
+    NOON,
+    OTHER_ADJUSTER,
+    extraction,
+    new_claim,
+    new_claim_by_upload,
+    receipt,
+    upload_of,
+)
 
 if TYPE_CHECKING:
     from types_boto3_rds_data import RDSDataServiceClient
@@ -135,6 +153,124 @@ class ClaimsContract(ABC):
         rest = await claims.assigned_to(ADJUSTER, before=first[-1].id, limit=2)
 
         assert [*first, *rest] == mine[::-1]
+
+    async def test_a_claim_opened_by_upload_waits_for_one_document(
+        self, claims: Claims
+    ) -> None:
+        """A retry must lead to the same upload, or the first file would be lost."""
+        opened = await claims.open(new_claim_by_upload(idempotency_key="k"))
+        again = await claims.open(new_claim_by_upload(idempotency_key="k"))
+
+        assert opened.current_upload_id is not None
+        assert again == opened == await claims.get(opened.id)
+        assert await claims.field_values(opened.id) == ()
+
+    async def test_only_the_run_that_received_an_upload_goes_on(
+        self, claims: Claims
+    ) -> None:
+        """S3 and EventBridge may deliver one event twice; a run may also be retried."""
+        claim = await claims.open(new_claim_by_upload())
+        upload = upload_of(claim)
+
+        first = await claims.receive(receipt(upload, execution="run-1"))
+        other = await claims.receive(receipt(upload, execution="run-2"))
+        retried = await claims.receive(receipt(upload, execution="run-1"))
+
+        assert (first, other, retried) == (True, False, True)
+        assert (await claims.get(claim.id)).state is ClaimState.EXTRACTING
+
+    async def test_of_runs_that_race_for_an_upload_one_goes_on(
+        self, claims: Claims
+    ) -> None:
+        """Two runs would pay for two extractions of one page."""
+        upload = upload_of(await claims.open(new_claim_by_upload()))
+
+        went_on = await asyncio.gather(
+            *(claims.receive(receipt(upload, execution=f"run-{n}")) for n in range(4))
+        )
+
+        assert sorted(went_on) == [False, False, False, True]
+
+    async def test_an_upload_no_claim_waits_for_is_not_received(
+        self, claims: Claims
+    ) -> None:
+        """An object may outlive its Claim, or carry another Claim's id."""
+        waiting = upload_of(await claims.open(new_claim_by_upload()))
+        by_form = await claims.open(new_claim())
+
+        for upload in (
+            Upload(claim_id=by_form.id, id=waiting.id),
+            Upload(claim_id=waiting.claim_id, id=UploadId(uuid.uuid7())),
+            Upload(claim_id=ClaimId(uuid.uuid7()), id=waiting.id),
+        ):
+            assert not await claims.receive(receipt(upload))
+
+    async def test_recorded_fields_and_the_new_state_appear_together(
+        self, claims: Claims
+    ) -> None:
+        """Awaiting Review without its fields would be an empty review."""
+        claim = await claims.open(new_claim_by_upload())
+        upload = upload_of(claim)
+        await claims.receive(receipt(upload))
+        read = extraction(
+            upload, policyholder_name="Marisol Vance", date_of_loss="Tuesday"
+        )
+        box = Box(page=1, left=0.25, top=0.5, width=0.125, height=0.0625)
+        read = replace(
+            read,
+            fields=(
+                *(replace(f, boxes=(box,)) for f in read.fields[:2]),
+                *read.fields[2:],
+            ),
+        )
+
+        assert await claims.record(read)
+
+        after = await claims.get(claim.id)
+        assert after.state is ClaimState.AWAITING_REVIEW
+        assert after.policyholder_name == "Marisol Vance"
+        assert await claims.field_values(claim.id) == tuple(
+            FieldValue(
+                key=field.key,
+                origin=FieldOrigin.EXTRACTION,
+                raw=field.raw,
+                normalised=field.normalised,
+                confidence=field.confidence,
+                boxes=field.boxes,
+            )
+            for field in read.fields
+        )
+
+    async def test_fields_are_recorded_once_and_only_while_extracting(
+        self, claims: Claims
+    ) -> None:
+        """A task whose answer was lost runs again, and must change nothing."""
+        upload = upload_of(await claims.open(new_claim_by_upload()))
+        early = await claims.record(extraction(upload, phone="2395550100"))
+        await claims.receive(receipt(upload))
+
+        first = await claims.record(extraction(upload, phone="2395550142"))
+        again = await claims.record(extraction(upload, phone="2395550199"))
+
+        assert (early, first, again) == (False, True, False)
+        phones = [
+            value.normalised
+            for value in await claims.field_values(upload.claim_id)
+            if value.key is FieldKey.PHONE
+        ]
+        assert phones == ["2395550142"]
+
+    async def test_typed_values_are_fields_too(self, claims: Claims) -> None:
+        """Review will show them beside the document's."""
+        claim = await claims.open(new_claim())
+
+        values = await claims.field_values(claim.id)
+
+        assert [(v.key, v.origin, v.raw, v.normalised) for v in values] == [
+            ("policy_number", "form", "fl 12345678", "FL12345678"),
+            ("property_state", "form", "FL", "FL"),
+            ("date_of_loss", "form", "2026-04-30", "2026-04-30"),
+        ]
 
 
 async def _next_numbers(claims: Claims) -> list[str]:

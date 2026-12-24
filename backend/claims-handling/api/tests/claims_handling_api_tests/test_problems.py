@@ -26,7 +26,7 @@ NO_CLAIM = "/claims/0190163d-8694-739b-aea5-966c26f8ad91"
         ({"region": "XX"}, ("/region", "literal_error")),
         ({"date_of_loss": "30/04"}, ("/date_of_loss", "date_from_datetime_parsing")),
         ({"colour": "red"}, ("/colour", "extra_forbidden")),
-        ({"opened_by": "fax"}, ("/opened_by", "literal_error")),
+        ({"opened_by": "fax"}, ("/opened_by", "union_tag_invalid")),
     ],
 )  # fmt: skip
 def test_a_bad_detail_is_named_by_its_path(

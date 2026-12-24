@@ -4,6 +4,7 @@ It lives here, not among the tests, because every deployable's tests need it. On
 contract suite holds it to the same behaviour as the Postgres adapter.
 """
 
+from dataclasses import replace
 from typing import TYPE_CHECKING
 
 from claims_handling.application import (
@@ -11,10 +12,26 @@ from claims_handling.application import (
     ClaimNotFoundError,
     ClaimsUnavailableError,
 )
-from claims_handling.domain import ClaimNumber
+from claims_handling.domain import (
+    FORM_ORDER,
+    ClaimNumber,
+    ClaimState,
+    FieldKey,
+    FieldOrigin,
+    FieldValue,
+)
 
 if TYPE_CHECKING:
-    from claims_handling.domain import AdjusterId, Claim, ClaimId, NewClaim, OpeningKey
+    from claims_handling.domain import (
+        AdjusterId,
+        Claim,
+        ClaimId,
+        Extraction,
+        NewClaim,
+        OpeningKey,
+        Receipt,
+        UploadId,
+    )
 
 
 class InMemoryClaims:
@@ -31,6 +48,9 @@ class InMemoryClaims:
         self._claims: dict[ClaimId, Claim] = {}
         self._opened_by: dict[OpeningKey, ClaimId] = {}
         self._last_number: dict[int, int] = {}
+        self._entered: dict[ClaimId, tuple[FieldValue, ...]] = {}
+        self._extracted: dict[UploadId, tuple[FieldValue, ...]] = {}
+        self._received_by: dict[UploadId, str] = {}
 
     async def open(self, new_claim: NewClaim) -> Claim:
         """Store the Claim under the next number of its year."""
@@ -46,6 +66,15 @@ class InMemoryClaims:
         self._last_number[year] = sequence
         self._claims[claim.id] = claim
         self._opened_by[key] = claim.id
+        self._entered[claim.id] = tuple(
+            FieldValue(
+                key=entered.key,
+                origin=FieldOrigin.FORM,
+                raw=entered.raw,
+                normalised=entered.normalised,
+            )
+            for entered in sorted(new_claim.entered, key=lambda e: FORM_ORDER[e.key])
+        )
         if self.lose_next_answer:
             self.lose_next_answer = False
             raise ClaimsUnavailableError(dependency="memory")
@@ -70,6 +99,62 @@ class InMemoryClaims:
             if claim.assignee == adjuster and (before is None or claim.id < before)
         ]
         return tuple(sorted(theirs, key=lambda c: c.id, reverse=True)[:limit])
+
+    async def field_values(self, claim_id: ClaimId) -> tuple[FieldValue, ...]:
+        """The current upload's values, then the typed ones."""
+        self._check_available()
+        claim = self._claims.get(claim_id)
+        if claim is None:
+            return ()
+        extracted = (
+            ()
+            if claim.current_upload_id is None
+            else self._extracted.get(claim.current_upload_id, ())
+        )
+        return extracted + self._entered[claim_id]
+
+    async def receive(self, receipt: Receipt) -> bool:
+        """Opened becomes Extracting for the first run that asks."""
+        self._check_available()
+        upload = receipt.upload
+        claim = self._claims.get(upload.claim_id)
+        if claim is None or claim.current_upload_id != upload.id:
+            return False
+        if upload.id not in self._received_by and claim.state is ClaimState.OPENED:
+            self._received_by[upload.id] = receipt.execution_arn
+            self._claims[claim.id] = replace(claim, state=ClaimState.EXTRACTING)
+        return self._received_by.get(upload.id) == receipt.execution_arn
+
+    async def record(self, extraction: Extraction) -> bool:
+        """Extracting becomes Awaiting Review, once."""
+        self._check_available()
+        upload = extraction.upload
+        claim = self._claims.get(upload.claim_id)
+        if (
+            claim is None
+            or claim.current_upload_id != upload.id
+            or claim.state is not ClaimState.EXTRACTING
+        ):
+            return False
+        values = tuple(
+            FieldValue(
+                key=field.key,
+                origin=FieldOrigin.EXTRACTION,
+                raw=field.raw,
+                normalised=field.normalised,
+                confidence=field.confidence,
+                boxes=field.boxes,
+            )
+            for field in extraction.fields
+        )
+        self._extracted[upload.id] = values
+        names = {value.key: value.normalised for value in values}
+        self._claims[claim.id] = replace(
+            claim,
+            state=ClaimState.AWAITING_REVIEW,
+            policyholder_name=names.get(FieldKey.POLICYHOLDER_NAME),
+        )
+        return True
 
     def _check_available(self) -> None:
         if self.unavailable is not None:

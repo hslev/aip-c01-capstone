@@ -69,6 +69,10 @@ _CATEGORIES: dict[type, ProblemType] = {
 _KEY_REUSED = ProblemError(path="/header/Idempotency-Key", code="reused")
 # Inputs that travel outside the body; every other field is a body property.
 _QUERY_FIELDS = frozenset({"cursor"})
+# How `opened_by` tells the two bodies apart. Pydantic puts the chosen one into the
+# location of its fields' errors, and names no field when it can't choose.
+_BODY_KINDS = frozenset({"form", "upload"})
+_NO_KIND = ("union_tag_invalid", "union_tag_not_found")
 
 
 def problem(
@@ -122,7 +126,10 @@ def _errors_of(error: Exception) -> list[ProblemError]:
             ]
         case RequestUnsupportedContentType() | RequestValidationError():
             return [
-                ProblemError(path=_pointer(e["loc"]), code=e["type"])
+                ProblemError(
+                    path="/opened_by" if e["type"] in _NO_KIND else _pointer(e["loc"]),
+                    code=e["type"],
+                )
                 for e in error.errors()
             ]
         case IdempotencyValidationError():
@@ -138,5 +145,7 @@ def _path_of(field: str) -> str:
 def _pointer(loc: tuple[str | int, ...]) -> str:
     # The body is what a pointer points into, so only other places are named.
     source, *rest = loc
+    if source == "body" and rest and rest[0] in _BODY_KINDS:
+        rest = rest[1:]
     parts = rest if source == "body" else loc
     return "/" + "/".join(str(part) for part in parts)

@@ -10,7 +10,14 @@ from capstone_platform import HandlerRunner
 from capstone_platform.named_queries import load_queries
 from claims_handling.adapters import SystemClock, Uuid7Ids
 from claims_handling.adapters.postgres import QUERIES, PostgresClaims, connect
-from claims_handling.application import GetClaim, ListClaims, OpenClaim
+from claims_handling.adapters.s3 import S3UploadGrants, connect_to_s3
+from claims_handling.application import (
+    GetClaim,
+    GetClaimDetail,
+    GrantUpload,
+    ListClaims,
+    OpenClaim,
+)
 from claims_handling_api.app import UseCases, create_app
 from claims_handling_api.open_once import OpenOnce
 
@@ -45,7 +52,15 @@ def compose(settings: Settings) -> APIGatewayRestResolver:
     return create_app(
         use_cases=UseCases(
             open_claim=OpenClaim(claims=claims, clock=SystemClock(), ids=Uuid7Ids()),
+            grant_upload=GrantUpload(
+                grants=S3UploadGrants(
+                    client=connect_to_s3(region=settings.region),
+                    bucket=settings.intake_bucket,
+                ),
+                clock=SystemClock(),
+            ),
             get_claim=GetClaim(claims=claims),
+            get_claim_detail=GetClaimDetail(claims=claims),
             list_claims=ListClaims(claims=claims),
         ),
         open_once=OpenOnce(store=idempotency_table),

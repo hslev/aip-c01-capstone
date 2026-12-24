@@ -124,6 +124,7 @@ def function_arn(aurora_database: AuroraDatabase, resource_name: str) -> Generat
                 "CLAIMS_HANDLING_DATABASE_SECRET_ARN": aurora_database.secret_arn,
                 "CLAIMS_HANDLING_DATABASE_NAME": aurora_database.name,
                 "CLAIMS_HANDLING_IDEMPOTENCY_TABLE": resource_name,
+                "CLAIMS_HANDLING_INTAKE_BUCKET": resource_name,
             }
         },
     )
