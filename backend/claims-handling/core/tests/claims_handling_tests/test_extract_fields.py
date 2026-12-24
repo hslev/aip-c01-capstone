@@ -93,6 +93,7 @@ class Jobs:
         """What it was made with."""
         return self.readings
 
+
 @pytest.fixture
 def claims() -> InMemoryClaims:
     """No Claims yet."""

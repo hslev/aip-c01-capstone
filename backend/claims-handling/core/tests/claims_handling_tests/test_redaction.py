@@ -93,7 +93,9 @@ def test_overlapping_values_become_one_named_after_the_longest(
 
 def test_a_value_split_across_lines_goes_whole() -> None:
     """A form's boxes wrap an address and a policy number alike."""
-    text = "Address: 66156 Mullins Land\nPeterside, FL\nPolicy: PN 3831\n1873\nAmount: 5"
+    text = (
+        "Address: 66156 Mullins Land\nPeterside, FL\nPolicy: PN 3831\n1873\nAmount: 5"
+    )
 
     redacted = mask_pii(
         text, [_span(text, "66156 Mullins Land\nPeterside, FL", "ADDRESS")]
@@ -106,7 +108,8 @@ def test_a_value_split_across_lines_goes_whole() -> None:
 
 
 @pytest.mark.parametrize(
-    "written", ["PN38311873", "pn38311873", "PN 3831-1873", "P-N 38 31 18 73", "PN\n38311873"]
+    "written",
+    ["PN38311873", "pn38311873", "PN 3831-1873", "P-N 38 31 18 73", "PN\n38311873"],
 )
 def test_a_policy_number_is_found_however_it_is_written(written: str) -> None:
     """Comprehend has no such entity, so this one is ours to find."""
@@ -147,9 +150,7 @@ def test_nothing_of_any_value_is_left(data: st.DataObject, text: str) -> None:
     """Whatever the spans, what remains is exactly the text outside them all."""
     bounds = st.integers(min_value=0, max_value=len(text) - 1)
     pairs = data.draw(st.lists(st.tuples(bounds, bounds), max_size=6))
-    spans = [
-        PiiSpan(kind="X", start=min(pair), end=max(pair) + 1) for pair in pairs
-    ]
+    spans = [PiiSpan(kind="X", start=min(pair), end=max(pair) + 1) for pair in pairs]
     kept = "".join(
         character
         for place, character in enumerate(text)

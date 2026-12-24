@@ -89,9 +89,7 @@ async def test_the_redacted_copy_is_stored_and_only_counts_come_back(
     """What comes back is kept in the run's history and in the database."""
     detector = Detector({"Leslie Guerrero": "NAME", "09/26/2024": "DATE_TIME"})
     copies = Copies()
-    redact = RedactDocument(
-        texts=Document(TEXT), detector=detector, copies=copies
-    )
+    redact = RedactDocument(texts=Document(TEXT), detector=detector, copies=copies)
 
     result = await redact(RedactionRequest(upload=upload, results_key="extraction/x"))
 
@@ -112,9 +110,7 @@ async def test_no_copy_is_left_when_the_details_could_not_be_found(
     copies = Copies()
     redact = RedactDocument(
         texts=Document(TEXT),
-        detector=Detector(
-            failure=PiiDetectorFailedError(dependency="memory")
-        ),
+        detector=Detector(failure=PiiDetectorFailedError(dependency="memory")),
         copies=copies,
     )
 
@@ -144,9 +140,7 @@ async def test_storage_that_is_down_for_now_says_so(upload: Upload) -> None:
     redact = RedactDocument(
         texts=Document(TEXT),
         detector=Detector(),
-        copies=Copies(
-            failure=DocumentsUnavailableError(dependency="memory")
-        ),
+        copies=Copies(failure=DocumentsUnavailableError(dependency="memory")),
     )
 
     with pytest.raises(DocumentsUnavailableError):

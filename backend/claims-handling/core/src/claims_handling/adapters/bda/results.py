@@ -1,9 +1,10 @@
 """The files a BDA job writes, read as the field definition's readings.
 
 ``job_metadata.json`` says per document whether the blueprint matched, and where its
-custom output is. That one holds the values in ``inference_result`` and, in the same
+outputs are. The custom one holds the values in ``inference_result`` and, in the same
 nesting, how sure BDA is and where on the page it looked in ``explainability_info``.
-A malformed file raises whatever Python does; ``BdaExtractor`` translates it.
+The standard one holds the text. A malformed file raises whatever Python does;
+``BdaExtractor`` translates it.
 """
 
 from decimal import Decimal
@@ -22,8 +23,8 @@ if TYPE_CHECKING:
     from claims_handling.domain import FieldKey
 
 
-def find_custom_output(metadata: Mapping[str, Any]) -> str:
-    """The URI of the document's custom output.
+def find_outputs(metadata: Mapping[str, Any]) -> Mapping[str, Any]:
+    """The entry that says where the document's outputs are.
 
     Raises:
         NotAProofOfLossError: the blueprint doesn't fit the document.
@@ -31,7 +32,7 @@ def find_custom_output(metadata: Mapping[str, Any]) -> str:
     for asset in metadata["output_metadata"]:
         for segment in asset["segment_metadata"]:
             if segment.get("custom_output_status") == "MATCH":
-                return str(segment["custom_output_path"])
+                return segment
     raise NotAProofOfLossError
 
 
@@ -53,6 +54,13 @@ def read_custom_output(output: Mapping[str, Any]) -> dict[FieldKey, Reading]:
             boxes=tuple(_box(place) for place in info.get("geometry") or ()),
         )
     return readings
+
+
+def read_standard_output(output: Mapping[str, Any]) -> str:
+    """The text of every page, in page order; blank when there is none."""
+    pages = sorted(output["pages"], key=lambda page: page["page_index"])
+    texts: list[str] = [page["representation"]["markdown"] for page in pages]
+    return "\n".join(texts)
 
 
 def _at(tree: Mapping[str, Any], path: Sequence[str]) -> Any:  # noqa: ANN401 -- a leaf of someone else's JSON (expires 2027-12-31)
