@@ -2,3 +2,5 @@
 
 Black-box: everything but the Redacted Copies is reached through the public API.
 """
+
+__all__: list[str] = []
