@@ -19,15 +19,34 @@ resource "aws_iam_role" "api_gateway_logs" {
   assume_role_policy = data.aws_iam_policy_document.api_gateway_assume.json
 }
 
-# AWS's own policy for this: API Gateway checks the role for these rights on every
-# log group when it is set.
-resource "aws_iam_role_policy_attachment" "api_gateway_logs" {
-  role       = aws_iam_role.api_gateway_logs.name
-  policy_arn = "arn:aws:iam::aws:policy/service-role/AmazonAPIGatewayPushToCloudWatchLogs"
+# The rights of AWS's own AmazonAPIGatewayPushToCloudWatchLogs, which is the only set its
+# documentation names. API Gateway checks the role for them when it is set. `*`, because
+# the role serves every API of the account, and it also makes log groups of its own.
+data "aws_iam_policy_document" "api_gateway_logs" {
+  statement {
+    sid    = "WriteAccessLogs"
+    effect = "Allow"
+    actions = [
+      "logs:CreateLogGroup",
+      "logs:CreateLogStream",
+      "logs:DescribeLogGroups",
+      "logs:DescribeLogStreams",
+      "logs:FilterLogEvents",
+      "logs:GetLogEvents",
+      "logs:PutLogEvents",
+    ]
+    resources = ["*"]
+  }
+}
+
+resource "aws_iam_role_policy" "api_gateway_logs" {
+  name   = "write-access-logs"
+  role   = aws_iam_role.api_gateway_logs.name
+  policy = data.aws_iam_policy_document.api_gateway_logs.json
 }
 
 resource "aws_api_gateway_account" "this" {
   cloudwatch_role_arn = aws_iam_role.api_gateway_logs.arn
 
-  depends_on = [aws_iam_role_policy_attachment.api_gateway_logs]
+  depends_on = [aws_iam_role_policy.api_gateway_logs]
 }

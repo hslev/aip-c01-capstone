@@ -233,12 +233,11 @@ run "ci_rights_are_narrow_where_the_service_allows_it" {
           for c in s.condition :
           c.variable == "iam:PolicyARN" && toset(c.values) == toset([
             "arn:aws:iam::123456789012:policy/aip-c01-capstone-dev-ci-*",
-            "arn:aws:iam::aws:policy/service-role/AmazonAPIGatewayPushToCloudWatchLogs",
           ])
         ]) if contains(s.actions, "iam:AttachRolePolicy")
       ]
     ]))
-    error_message = "CI may attach its own policies and API Gateway's logging policy only."
+    error_message = "CI may attach its own policies only, and none of AWS's (#32)."
   }
 }
 

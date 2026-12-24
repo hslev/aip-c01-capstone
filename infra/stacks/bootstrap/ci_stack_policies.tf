@@ -9,8 +9,6 @@
 
 locals {
   ci_policy_arn_prefix = "arn:aws:iam::${var.aws_account_id}:policy/${local.name_prefix}-ci-"
-  # The one AWS-managed policy a role of ours has (foundation, api_gateway.tf).
-  api_gateway_logs_policy_arn = "arn:aws:iam::aws:policy/service-role/AmazonAPIGatewayPushToCloudWatchLogs"
 
   parameter_arn_prefix = "arn:aws:ssm:${local.account_arn_part}:parameter/${var.project}/${var.environment}"
   # Not all of the environment's: evals/ holds passwords.
@@ -246,7 +244,7 @@ locals {
 
   ci_manage_policies = {
     # CI keeps its own rights up to date from here on, but only policies named
-    # <project>-<env>-ci-* and the one of AWS's; cost-guard's Deny isn't among them.
+    # <project>-<env>-ci-*; cost-guard's Deny isn't among them.
     manage-iam = {
       CiPoliciesManage = {
         resources = ["${local.ci_policy_arn_prefix}*"]
@@ -265,7 +263,7 @@ locals {
         conditions = [{
           test     = "ArnLike"
           variable = "iam:PolicyARN"
-          values   = ["${local.ci_policy_arn_prefix}*", local.api_gateway_logs_policy_arn]
+          values   = ["${local.ci_policy_arn_prefix}*"]
         }]
       }
       PassProjectRolesToServices = {
