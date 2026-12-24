@@ -27,6 +27,7 @@ def test_what_the_use_cases_count_reaches_cloudwatch_by_name(
     counters.extraction_failed()
     counters.review_waited(timedelta(hours=2))
     counters.review_signal_failed()
+    counters.send_failed()
     counters.run_superseded()
     counters.redaction_failed()
 
@@ -35,6 +36,7 @@ def test_what_the_use_cases_count_reaches_cloudwatch_by_name(
         lines[0]["ExtractionsFailed"],
         lines[1]["ReviewWaitSeconds"],
         lines[2]["ReviewSignalsFailed"],
-        lines[3]["SupersededRuns"],
-        lines[4]["RedactionsFailed"],
-    ] == [[1.0], [7200.0], [1.0], [1.0], [1.0]]
+        lines[3]["NotifierSendsFailed"],
+        lines[4]["SupersededRuns"],
+        lines[5]["RedactionsFailed"],
+    ] == [[1.0], [7200.0], [1.0], [1.0], [1.0], [1.0]]

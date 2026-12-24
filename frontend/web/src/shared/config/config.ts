@@ -9,6 +9,8 @@ import { z } from "zod";
 const AppConfigSchema = z.object({
   environment: z.enum(["local", "dev", "prod"]),
   apiUrl: z.url({ protocol: /^https$/ }),
+  // The WebSocket for live updates.
+  liveUrl: z.url({ protocol: /^wss$/ }),
   cognito: z.object({
     userPoolId: z.string().min(1),
     userPoolClientId: z.string().min(1),

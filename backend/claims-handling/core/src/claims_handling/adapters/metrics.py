@@ -28,6 +28,8 @@ class Metric(StrEnum):
     REVIEW_WAIT_SECONDS = "ReviewWaitSeconds"
     # A run still waits: it couldn't be told of a Review, or of a new document.
     REVIEW_SIGNALS_FAILED = "ReviewSignalsFailed"
+    # An open page didn't hear that its Claim changed; it asks again by itself.
+    NOTIFIER_SENDS_FAILED = "NotifierSendsFailed"
     # A run stopped waiting for a Review, because its document was replaced.
     SUPERSEDED_RUNS = "SupersededRuns"
     # A Claim reached Awaiting Review with its fields but without a Redacted Copy.
@@ -35,7 +37,7 @@ class Metric(StrEnum):
 
 
 class IngestCounters:
-    """Implements ``IngestMetrics`` with the metrics of one deployable."""
+    """Implements ``IngestMetrics`` and ``SocketMetrics`` for one deployable."""
 
     def __init__(self, metrics: Metrics) -> None:
         """Write to ``metrics``."""
@@ -52,6 +54,10 @@ class IngestCounters:
     def review_signal_failed(self) -> None:
         """Count it."""
         self._metrics.count(Metric.REVIEW_SIGNALS_FAILED)
+
+    def send_failed(self) -> None:
+        """Count it."""
+        self._metrics.count(Metric.NOTIFIER_SENDS_FAILED)
 
     def run_superseded(self) -> None:
         """Count it."""

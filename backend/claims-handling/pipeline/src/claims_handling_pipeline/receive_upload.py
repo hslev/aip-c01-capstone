@@ -26,7 +26,9 @@ async def receive_upload(use_cases: UseCases, event: Payload) -> dict[str, objec
             execution_arn=event["execution_arn"],
         )
     )
-    if not received.is_current:
+    if received.is_current:
+        await use_cases.announce_state(received.upload.claim_id)
+    else:
         metrics.count(Metric.STALE_RUNS)
     return {
         "claim_id": str(received.upload.claim_id),

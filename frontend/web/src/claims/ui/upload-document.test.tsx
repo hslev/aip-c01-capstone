@@ -25,7 +25,7 @@ async function choose(dialog: HTMLElement, document: File): Promise<void> {
 
 // The slice's main path: from a file to its fields without another click.
 test("an Adjuster uploads a Proof of Loss and lands on its fields", async () => {
-  const router = renderClaims(createFakeClaimsApi({ readsUntilExtracted: 3 }));
+  const router = renderClaims(createFakeClaimsApi({ readMs: 50 }));
 
   await choose(await openUploadTab(), pdf());
 
@@ -89,7 +89,7 @@ test("trying again continues the same Claim, another file opens another", async 
 
 // If only the answer to the upload got lost, sending it again would be for nothing.
 test("a document that has already arrived isn't sent twice", async () => {
-  const fake = createFakeClaimsApi({ readsUntilExtracted: 1000 });
+  const fake = createFakeClaimsApi({ readMs: 60_000 });
   let uploads = 0;
   renderClaims({
     ...fake,

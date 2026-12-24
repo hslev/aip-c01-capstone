@@ -36,7 +36,9 @@ dev = [
     # PyPI pin once a release > 0.0.9 ships.
     "tf-policy-validator @ git+https://github.com/awslabs/terraform-iam-policy-validator@0872b5d4a9d1ecb8bc2207e64ff4dd2409a78352",
     "ty==1.4.0",
-    "types-boto3[athena,bedrock-data-automation-runtime,cognito-idp,comprehend,dynamodb,events,glue,iam,lambda,rds,rds-data,s3,sqs,ssm,stepfunctions,sts]==1.44.23",
+    "types-boto3[apigatewaymanagementapi,athena,bedrock-data-automation-runtime,cognito-idp,comprehend,dynamodb,events,glue,iam,lambda,rds,rds-data,s3,sqs,ssm,stepfunctions,sts]==1.44.23",
+    # The browser's part in the tests of the live updates (#119).
+    "websockets==17.4",
 ]
 
 [tool.uv]
@@ -106,6 +108,8 @@ root_packages = [
   "claims_handling_tests",
   "claims_handling_api",
   "claims_handling_api_tests",
+  "claims_handling_live",
+  "claims_handling_live_tests",
   "claims_handling_pipeline",
   "claims_handling_pipeline_tests",
   "portfolio_analytics",
@@ -152,6 +156,7 @@ ancestors = [
   "contracts",
   "claims_handling",
   "claims_handling_api",
+  "claims_handling_live",
   "claims_handling_pipeline",
   "portfolio_analytics",
   "portfolio_analytics_admin",
@@ -212,6 +217,7 @@ source_modules = ["capstone_platform", "contracts"]
 forbidden_modules = [
   "claims_handling",
   "claims_handling_api",
+  "claims_handling_live",
   "claims_handling_pipeline",
   "portfolio_analytics",
   "portfolio_analytics_admin",
@@ -253,7 +259,7 @@ unmatched_ignore_imports_alerting = "error"
 [[tool.importlinter.contracts]]
 name = "Claims Handling deployables sit above core"
 type = "layers"
-layers = ["claims_handling_api | claims_handling_pipeline", "claims_handling"]
+layers = ["claims_handling_api | claims_handling_live | claims_handling_pipeline", "claims_handling"]
 unmatched_ignore_imports_alerting = "error"
 
 [[tool.importlinter.contracts]]
@@ -262,6 +268,7 @@ type = "forbidden"
 source_modules = [
   "cost_guard.entrypoints",
   "claims_handling_api",
+  "claims_handling_live",
   "claims_handling_pipeline",
   "portfolio_analytics_admin",
 ]
@@ -282,6 +289,7 @@ source_modules = ["evals", "claimgen", "cost_guard", "staff_users"]
 forbidden_modules = [
   "claims_handling",
   "claims_handling_api",
+  "claims_handling_live",
   "claims_handling_pipeline",
   "portfolio_analytics",
   "portfolio_analytics_admin",
@@ -294,6 +302,7 @@ type = "forbidden"
 source_modules = [
   "claims_handling",
   "claims_handling_api",
+  "claims_handling_live",
   "claims_handling_pipeline",
   "portfolio_analytics",
   "portfolio_analytics_admin",

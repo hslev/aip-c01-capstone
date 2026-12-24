@@ -179,7 +179,7 @@ export function parseClaimDetails(
   return { ok: false, problems };
 }
 
-// Every method rejects only with an ApiError.
+// Every method that asks for something rejects only with an ApiError.
 export type ClaimsApi = {
   // The caller's own Claims, newest first; null asks for the first page.
   readonly listClaims: (cursor: string | null) => Promise<ClaimPage>;
@@ -209,6 +209,9 @@ export type ClaimsApi = {
   // Rejects with InvalidInput and `/fields/<field>` for each field in the way, and
   // with Conflict if the Claim doesn't await a Review of that document (any more).
   readonly submitReview: (id: ClaimId, review: ReviewSubmission) => Promise<ClaimSummary>;
+  // Calls back whenever one of the caller's Claims may have changed, until the function
+  // it returns is called. It doesn't say what changed: ask for that.
+  readonly onClaimsChanged: (onNews: () => void) => () => void;
 };
 
 export const { ApiProvider: ClaimsApiProvider, useApi: useClaimsApi } =

@@ -38,8 +38,13 @@ const claimsApi = isDemo
           policyholderName: "Demo Policyholder",
         },
       ],
+      readMs: 1500,
     })
-  : createHttpClaimsApi({ baseUrl: config.apiUrl, idToken: authApi.idToken });
+  : createHttpClaimsApi({
+      baseUrl: config.apiUrl,
+      liveUrl: config.liveUrl,
+      idToken: authApi.idToken,
+    });
 const queryClient = createQueryClient();
 
 createRoot(rootElement).render(

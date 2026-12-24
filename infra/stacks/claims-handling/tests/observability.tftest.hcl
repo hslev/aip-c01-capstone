@@ -45,6 +45,12 @@ mock_provider "aws" {
       url = "https://sqs.us-east-1.amazonaws.com/123456789012/mock"
     }
   }
+  mock_resource "aws_apigatewayv2_api" {
+    defaults = {
+      id            = "mocklive"
+      execution_arn = "arn:aws:execute-api:us-east-1:123456789012:mocklive"
+    }
+  }
   mock_resource "aws_api_gateway_rest_api" {
     defaults = {
       id            = "mockapi"
@@ -106,6 +112,7 @@ run "the_agreed_alarms_exist_and_say_what_to_do_first" {
       pipeline-run-failed      = "Fix the cause"
       upload-event-undelivered = "Fix why delivery failed"
       review-signal-failed     = "Stop the orphaned run"
+      live-update-undelivered  = "Check the notifier's logs for 'notifier failed'"
       unexpected-api-error     = "Search the API's logs for error_category about"
       api-failing              = "Check Aurora"
     }
@@ -131,6 +138,7 @@ run "the_agreed_alarms_exist_and_say_what_to_do_first" {
       } == {
       pipeline-run-failed      = { metrics = toset(["AWS/States/ExecutionsFailed", "AWS/States/ExecutionsTimedOut"]), at = 1, periods = 1 }
       upload-event-undelivered = { metrics = toset(["AWS/SQS/ApproximateNumberOfMessagesVisible"]), at = 1, periods = 1 }
+      live-update-undelivered  = { metrics = toset(["AWS/SQS/ApproximateNumberOfMessagesVisible"]), at = 1, periods = 1 }
       review-signal-failed     = { metrics = toset(["ClaimsHandling/ReviewSignalsFailed"]), at = 1, periods = 1 }
       unexpected-api-error     = { metrics = toset(["ClaimsHandling/UnexpectedErrors"]), at = 1, periods = 1 }
       api-failing              = { metrics = toset(["AWS/ApiGateway/5XXError"]), at = 5, periods = 2 }
@@ -144,7 +152,7 @@ run "every_function_and_the_state_machine_are_traced" {
 
   assert {
     condition = alltrue([
-      for mode in concat([module.api.tracing_mode, module.migrator.tracing_mode, module.sweeper.tracing_mode], [for step in module.step : step.tracing_mode]) :
+      for mode in concat([module.api.tracing_mode, module.migrator.tracing_mode, module.sweeper.tracing_mode], [for step in module.step : step.tracing_mode], [for function in module.live : function.tracing_mode]) :
       mode == "Active"
     ])
     error_message = "Only cost-guard may opt out of tracing."
@@ -186,6 +194,7 @@ run "alarms_and_dashboard_use_the_names_the_code_writes" {
       strcontains(file("../../../backend/claims-handling/core/src/claims_handling/adapters/metrics.py"), "UNEXPECTED_ERRORS = \"UnexpectedErrors\"")
       && strcontains(file("../../../backend/claims-handling/api/src/claims_handling_api/telemetry.py"), "SERVICE = \"claims-handling-api\"")
       && strcontains(file("../../../backend/claims-handling/pipeline/src/claims_handling_pipeline/telemetry.py"), "SERVICE = \"claims-handling-pipeline\"")
+      && strcontains(file("../../../backend/claims-handling/live/src/claims_handling_live/telemetry.py"), "SERVICE = \"claims-handling-live\"")
       && strcontains(file("../../../backend/claims-handling/core/src/claims_handling/adapters/metrics.py"), "REVIEW_SIGNALS_FAILED = \"ReviewSignalsFailed\"")
       && one(one(aws_cloudwatch_metric_alarm.this["review-signal-failed"].metric_query).metric).dimensions == tomap({ service = "claims-handling-api" })
       && one(one(aws_cloudwatch_metric_alarm.this["unexpected-api-error"].metric_query).metric).dimensions == tomap({ service = "claims-handling-api" })
@@ -201,7 +210,7 @@ run "the_dashboard_has_every_row_and_stays_free" {
     condition = [
       for widget in jsondecode(aws_cloudwatch_dashboard.this.dashboard_body).widgets : widget.properties.markdown
       if widget.type == "text" && widget.height == 1
-    ] == ["## Health", "## Pipeline", "## Review and redaction", "## Cost", "## API"]
+    ] == ["## Health", "## Pipeline", "## Review and redaction", "## Cost", "## API and WebSocket"]
     error_message = "The five rows must be there, also those a later slice fills."
   }
 

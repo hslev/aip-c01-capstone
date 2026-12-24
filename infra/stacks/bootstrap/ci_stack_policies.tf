@@ -23,10 +23,11 @@ locals {
   # and it mustn't hold the account id. S3 allows a prefix of 37 characters, too few for
   # claims_handling_prefix and `intake`. The pattern also matches the bucket's objects, so no
   # object action may go with it (`bootstrap` `tofu test`).
-  intake_bucket   = "arn:aws:s3:::${local.name_prefix}-claims-intake-*"
-  lake_buckets    = [for kind in ["lake", "athena"] : "arn:aws:s3:::${local.name_prefix}-portfolio-${kind}-${var.aws_account_id}"]
-  site_bucket     = "arn:aws:s3:::${local.name_prefix}-web-site-${var.aws_account_id}"
-  rest_api_arns   = ["arn:aws:apigateway:${var.region}::/restapis", "arn:aws:apigateway:${var.region}::/restapis/*", "arn:aws:apigateway:${var.region}::/tags/*"]
+  intake_bucket = "arn:aws:s3:::${local.name_prefix}-claims-intake-*"
+  lake_buckets  = [for kind in ["lake", "athena"] : "arn:aws:s3:::${local.name_prefix}-portfolio-${kind}-${var.aws_account_id}"]
+  site_bucket   = "arn:aws:s3:::${local.name_prefix}-web-site-${var.aws_account_id}"
+  # REST APIs, and WebSocket APIs (`apis`).
+  api_arns        = [for path in ["restapis", "restapis/*", "apis", "apis/*", "tags/*"] : "arn:aws:apigateway:${var.region}::/${path}"]
   api_account_arn = "arn:aws:apigateway:${var.region}::/account"
 
   rds_arn_prefix = "arn:aws:rds:${local.account_arn_part}"
@@ -121,7 +122,7 @@ locals {
       }
       ApiGatewayRead = {
         # An API's id is random, so its name can't narrow this.
-        resources = concat([local.api_account_arn], local.rest_api_arns)
+        resources = concat([local.api_account_arn], local.api_arns)
         actions   = ["apigateway:GET"]
       }
       CiPoliciesRead = {
@@ -130,7 +131,7 @@ locals {
       }
       FunctionSettingsRead = {
         resources = [local.project_function_arns]
-        actions   = ["lambda:GetFunctionConcurrency", "lambda:GetFunctionConfiguration"]
+        actions   = ["lambda:GetFunctionConcurrency", "lambda:GetFunctionConfiguration", "lambda:GetFunctionEventInvokeConfig"]
       }
       SiteBucketRead = {
         resources = [local.site_bucket]
@@ -378,9 +379,9 @@ locals {
           "dynamodb:UpdateTimeToLive",
         ]
       }
-      RestApisManage = {
+      ApisManage = {
         # An API's id is random, so its name can't narrow this.
-        resources = local.rest_api_arns
+        resources = local.api_arns
         actions   = ["apigateway:DELETE", "apigateway:PATCH", "apigateway:POST", "apigateway:PUT"]
       }
       ServiceLogGroupsManage = {
@@ -426,6 +427,15 @@ locals {
           "sqs:SetQueueAttributes",
           "sqs:TagQueue",
           "sqs:UntagQueue",
+        ]
+      }
+      # What becomes of an event that a function failed on.
+      AsyncInvokesManage = {
+        resources = [local.project_function_arns]
+        actions = [
+          "lambda:DeleteFunctionEventInvokeConfig",
+          "lambda:PutFunctionEventInvokeConfig",
+          "lambda:UpdateFunctionEventInvokeConfig",
         ]
       }
       BlueprintCreate = {

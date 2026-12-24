@@ -45,6 +45,12 @@ mock_provider "aws" {
       url = "https://sqs.us-east-1.amazonaws.com/123456789012/mock"
     }
   }
+  mock_resource "aws_apigatewayv2_api" {
+    defaults = {
+      id            = "mocklive"
+      execution_arn = "arn:aws:execute-api:us-east-1:123456789012:mocklive"
+    }
+  }
   mock_resource "aws_api_gateway_rest_api" {
     defaults = {
       id            = "mockapi"
@@ -196,8 +202,10 @@ run "publishes_where_the_api_is" {
 
   assert {
     condition = { for p in aws_ssm_parameter.contract : p.name => p.insecure_value } == {
-      "/aip-c01-capstone/dev/claims-handling/api-domain" = "mockapi.execute-api.us-east-1.amazonaws.com"
-      "/aip-c01-capstone/dev/claims-handling/api-stage"  = "api"
+      "/aip-c01-capstone/dev/claims-handling/api-domain"    = "mockapi.execute-api.us-east-1.amazonaws.com"
+      "/aip-c01-capstone/dev/claims-handling/api-stage"     = "api"
+      "/aip-c01-capstone/dev/claims-handling/socket-domain" = "mocklive.execute-api.us-east-1.amazonaws.com"
+      "/aip-c01-capstone/dev/claims-handling/socket-stage"  = "ws"
       # The address a signed upload grant holds (claims_handling.adapters.s3).
       "/aip-c01-capstone/dev/claims-handling/upload-origin" = "https://mock-intake.s3.us-east-1.amazonaws.com"
     }

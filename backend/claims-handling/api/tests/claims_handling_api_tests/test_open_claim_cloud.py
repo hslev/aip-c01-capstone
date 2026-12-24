@@ -32,8 +32,10 @@ from .http_journey import (
     HttpClient,
     attach_document,
     open_a_claim_and_find_it,
+    open_by_upload,
     refuses_a_request_without_a_token,
     review_by_hand,
+    send_document,
     submit_review,
 )
 
@@ -65,19 +67,6 @@ def _wait_until_extracted(client: HttpClient, claim_id: str) -> Answer:
         if answer.json.get("state") == "awaiting_review" or time.monotonic() > deadline:
             return answer
         time.sleep(5)
-
-
-def _open_by_upload(client: HttpClient, content: bytes) -> str:
-    opened = client.open_claim(key=str(uuid.uuid4()), body={"opened_by": "upload"})
-    assert opened.status == HTTPStatus.CREATED, opened.json
-    _send(opened.json["upload"], content)
-    return str(opened.json["claim_id"])
-
-
-def _send(grant: dict[str, Any], content: bytes) -> None:
-    form = {**grant["fields"], "file": ("claim.pdf", content, "application/pdf")}
-    sent = urllib3.request("POST", grant["url"], fields=form)
-    assert sent.status == HTTPStatus.NO_CONTENT, sent.data
 
 
 def _run_ends(claim_id: str, *, about: str = "") -> str:
@@ -135,7 +124,7 @@ def test_an_uploaded_proof_of_loss_is_read_as_its_source_record_says_and_reviewe
         " `git lfs pull --include='backend/tooling/evals/golden/**'`"
     )
 
-    claim_id = _open_by_upload(client, pdf)
+    claim_id = open_by_upload(client, pdf)
     claim = _wait_until_extracted(client, claim_id)
 
     assert claim.json["state"] == "awaiting_review"
@@ -170,7 +159,7 @@ def test_an_uploaded_proof_of_loss_is_read_as_its_source_record_says_and_reviewe
 
 def test_a_file_nobody_can_read_is_reviewed_by_hand(client: HttpClient) -> None:
     """Costs no extraction: the check before it refuses the file."""
-    claim_id = _open_by_upload(client, b"not a pdf")
+    claim_id = open_by_upload(client, b"not a pdf")
     _wait_until_extracted(client, claim_id)
 
     review_by_hand(client, claim_id, failure="not_a_pdf")
@@ -182,7 +171,7 @@ def test_a_document_is_attached_to_a_form_and_replaced(client: HttpClient) -> No
     """Costs no extraction either. The first run must end, not fail."""
     claim_id = client.open_claim(key=str(uuid.uuid4())).json["claim_id"]
     first = attach_document(client, claim_id)
-    _send(first, b"not a pdf")
+    send_document(first, b"not a pdf")
     unread = _wait_until_extracted(client, claim_id).json
     assert (unread["state"], unread["upload_id"]) == (
         "awaiting_review",
@@ -192,7 +181,7 @@ def test_a_document_is_attached_to_a_form_and_replaced(client: HttpClient) -> No
     second = attach_document(client, claim_id)
 
     assert _run_ends(claim_id, about=first["upload_id"]) == "SUCCEEDED"
-    _send(second, b"not a pdf either")
+    send_document(second, b"not a pdf either")
     _wait_until_extracted(client, claim_id)
     typed = {"policyholder_name": "Marisol Vance", "net_amount_claimed": "1.00"}
     submitted = submit_review(client, claim_id, typed)

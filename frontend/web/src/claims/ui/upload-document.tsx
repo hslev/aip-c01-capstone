@@ -10,7 +10,7 @@ import {
   problemOf,
   useUploadClaim,
 } from "../hooks/use-send-document";
-import { failureText, OVERDUE_TEXT, WAKING_TEXT } from "./failure-text";
+import { failureText, WAKING_TEXT } from "./failure-text";
 
 const PROBLEM_TEXT: Record<DocumentProblem, string> = {
   not_a_pdf: "This isn't a PDF. Choose the Proof of Loss as a PDF file.",
@@ -145,13 +145,11 @@ export function SendDocument({
 function ExtractionProgress({
   opened: { id, claimNumber },
   onExtracted,
-  pollMs,
 }: {
   opened: ClaimSummary;
   onExtracted: (id: ClaimId) => void;
-  pollMs: number | undefined;
 }) {
-  const { claim, failure, isOverdue } = useClaim(id, { pollMs });
+  const { claim, failure } = useClaim(id);
   const isExtracted = claim?.state === "awaiting_review";
 
   useEffect(() => {
@@ -162,9 +160,7 @@ function ExtractionProgress({
 
   return (
     <div className="flex flex-col gap-2 text-sm">
-      <output className="font-medium">
-        {claimNumber} is open. {isOverdue ? OVERDUE_TEXT : "Extracting…"}
-      </output>
+      <output className="font-medium">{claimNumber} is open. Extracting…</output>
       {failure !== null && (
         <p role="alert" className="text-destructive">
           {failureText(failure)}
@@ -180,15 +176,14 @@ function ExtractionProgress({
 export type UploadDocumentProps = {
   // The fields are ready to read.
   onExtracted: (id: ClaimId) => void;
-  pollMs?: number | undefined;
 };
 
 // Opens a Claim by its Proof of Loss: choose, send, wait for the fields.
-export function UploadDocument({ onExtracted, pollMs }: UploadDocumentProps) {
+export function UploadDocument({ onExtracted }: UploadDocumentProps) {
   const { target: opened, ...sending } = useUploadClaim();
   return opened === null ? (
     <SendDocument sending={sending} />
   ) : (
-    <ExtractionProgress opened={opened} onExtracted={onExtracted} pollMs={pollMs} />
+    <ExtractionProgress opened={opened} onExtracted={onExtracted} />
   );
 }

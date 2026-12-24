@@ -123,6 +123,19 @@ resource "aws_cloudfront_distribution" "site" {
     }
   }
 
+  # The WebSocket for live updates. No origin path, for the same reason.
+  origin {
+    origin_id   = "claims-live"
+    domain_name = module.claims_handling.socket_domain
+
+    custom_origin_config {
+      http_port              = 80
+      https_port             = 443
+      origin_protocol_policy = "https-only"
+      origin_ssl_protocols   = ["TLSv1.2"]
+    }
+  }
+
   # The API on the site's own origin, so it needs no CORS. Every answer belongs to
   # one caller, so nothing is cached.
   ordered_cache_behavior {
@@ -135,6 +148,20 @@ resource "aws_cloudfront_distribution" "site" {
     cache_policy_id            = data.aws_cloudfront_cache_policy.caching_disabled.id
     origin_request_policy_id   = aws_cloudfront_origin_request_policy.api.id
     response_headers_policy_id = aws_cloudfront_response_headers_policy.site.id
+  }
+
+  # The WebSocket on the site's own origin. A handshake is a GET whose headers say the
+  # rest; `Sec-WebSocket-Protocol`, which holds the token, is one of them, and CloudFront
+  # writes no header of it anywhere: this distribution has no logging.
+  ordered_cache_behavior {
+    path_pattern             = "/${module.claims_handling.socket_stage}"
+    target_origin_id         = "claims-live"
+    allowed_methods          = ["GET", "HEAD"]
+    cached_methods           = ["GET", "HEAD"]
+    viewer_protocol_policy   = "https-only"
+    compress                 = false
+    cache_policy_id          = data.aws_cloudfront_cache_policy.caching_disabled.id
+    origin_request_policy_id = aws_cloudfront_origin_request_policy.api.id
   }
 
   # CloudFront keeps an origin's error for 10 s even where caching is off, and
