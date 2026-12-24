@@ -1,5 +1,8 @@
 import type { FieldKey } from "../hooks/use-claim";
 
+// Said wherever a policy number is typed: in the form and in the Review.
+export const POLICY_NUMBER_HELP = "Enter two letters and eight digits, for example FL12345678.";
+
 // As the Proof of Loss form asks for them.
 export const FIELD_NAMES: Record<FieldKey, string> = {
   policy_number: "Policy number",

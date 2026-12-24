@@ -1,5 +1,6 @@
 import type { ClaimWarning, ExtractionFailure, FieldKey } from "../hooks/use-claim";
 import type { AttentionReason } from "../hooks/use-review";
+import { POLICY_NUMBER_HELP } from "./field-names";
 
 export const REASON_TEXT: Record<AttentionReason, string> = {
   unparsable: "Can't be read",
@@ -35,7 +36,7 @@ const AMOUNT_HELP = "Enter an amount, for example 12,480.00.";
 const DATE_HELP = "Enter a date, for example 04/29/2026.";
 
 const UNPARSABLE_HELP: { readonly [field in FieldKey]?: string } = {
-  policy_number: "Enter two letters and eight digits, for example FL12345678.",
+  policy_number: POLICY_NUMBER_HELP,
   property_zip: "Enter five digits, for example 33901.",
   phone: "Enter ten digits, for example (239) 555-0101.",
   email: "Enter an e-mail address, for example name@example.com.",

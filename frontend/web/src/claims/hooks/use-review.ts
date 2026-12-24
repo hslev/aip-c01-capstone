@@ -1,4 +1,6 @@
-import type { ClaimDetail, ClaimField, FieldKey, PageBox } from "../api/claims-api";
+import type { PageArea } from "@/shared/pdf";
+
+import type { ClaimDetail, ClaimField, FieldKey } from "../api/claims-api";
 import { FIELD_KEYS } from "../api/claims-api";
 
 export { FIELD_KEYS } from "../api/claims-api";
@@ -28,7 +30,7 @@ export type ReviewRow = {
   // What accepting the field settles on; null leaves it blank.
   readonly value: string | null;
   readonly confidence: number | null;
-  readonly boxes: readonly PageBox[];
+  readonly boxes: readonly PageArea[];
   readonly isRequired: boolean;
   // Why it needs attention; empty if it doesn't.
   readonly reasons: readonly AttentionReason[];

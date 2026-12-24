@@ -8,19 +8,20 @@ import { NativeSelect, NativeSelectOption } from "@/shared/ui/native-select";
 import type { ClaimSummary, FieldProblem } from "../hooks/use-claims";
 import { parseClaimDetails, REGIONS, useOpenClaim } from "../hooks/use-open-claim";
 import { failureText, WAKING_TEXT } from "./failure-text";
+import { POLICY_NUMBER_HELP } from "./field-names";
 import { REGION_NAMES } from "./region-names";
 
 // Named as in the API's request, so its error paths find their field.
 const FIELD_HELP = {
-  policy_number: "Enter two letters and eight digits, for example FL12345678.",
+  policy_number: POLICY_NUMBER_HELP,
   date_of_loss: "Enter the day the flood damage happened.",
   region: "Choose where the insured property is.",
 } as const;
 type FieldName = keyof typeof FIELD_HELP;
-const FIELD_NAMES = ["policy_number", "date_of_loss", "region"] as const;
+const DETAIL_FIELDS = ["policy_number", "date_of_loss", "region"] as const;
 
 function fieldsOf(problems: readonly FieldProblem[]): readonly FieldName[] {
-  return FIELD_NAMES.filter((name) => problems.some(({ path }) => path === `/${name}`));
+  return DETAIL_FIELDS.filter((name) => problems.some(({ path }) => path === `/${name}`));
 }
 
 type ControlProps = {

@@ -11,7 +11,7 @@ import {
 import { z } from "zod";
 
 import { createApiContext, type FieldProblem } from "@/shared/api";
-import type { Pdf } from "@/shared/pdf";
+import type { PageArea, Pdf } from "@/shared/pdf";
 
 // The typed interface the claims feature reads and changes server data through.
 // The HTTP implementation serves the deployed site; the in-memory fake backs
@@ -66,17 +66,7 @@ export type ClaimField = {
   // From 0 to 1; null if nothing had to be read.
   readonly confidence: number | null;
   // Where it stands in the document; more than one if it is spread out.
-  readonly boxes: readonly PageBox[];
-};
-
-// A place in a document, in fractions of the page (0 to 1) from the top left.
-export type PageBox = {
-  // From 1, as a reader counts pages.
-  readonly page: number;
-  readonly left: number;
-  readonly top: number;
-  readonly width: number;
-  readonly height: number;
+  readonly boxes: readonly PageArea[];
 };
 
 // What the Review said about one field.
