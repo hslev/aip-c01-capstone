@@ -1,0 +1,112 @@
+"""``staff-users``: create staff users, and the user evals sign in as.
+
+Run it as ``mise run //infra:users:create`` or ``//infra:users:evals-adjuster``.
+Needs the applied foundation stack and credentials that may manage the user pool
+(the owner's SSO role).
+"""
+
+import argparse
+import secrets
+import sys
+from typing import TYPE_CHECKING
+
+import boto3
+from botocore.exceptions import BotoCoreError, ClientError
+
+from staff_users.directory import ROLES, StaffDirectory, StaffUser
+from staff_users.regions import REGIONS
+
+if TYPE_CHECKING:
+    from types_boto3_ssm import SSMClient
+
+_EVALS_ADJUSTER = StaffUser(
+    username="evals-adjuster", name="Evals Adjuster", role="adjuster", region="FL"
+)
+
+
+def _arguments(argv: list[str] | None) -> argparse.Namespace:
+    parser = argparse.ArgumentParser(prog="staff-users", description=__doc__)
+    parser.add_argument("--project", default="aip-c01-capstone")
+    parser.add_argument("--environment", default="dev")
+    commands = parser.add_subparsers(dest="command", required=True)
+
+    create = commands.add_parser(
+        "create", help="create a staff user, or change an existing one's role or Region"
+    )
+    create.add_argument("--username", required=True)
+    create.add_argument("--email", required=True, help="where the invitation goes")
+    create.add_argument("--name", required=True, help="shown in the app")
+    create.add_argument("--role", required=True, choices=ROLES)
+    create.add_argument(
+        "--region",
+        required=True,
+        choices=sorted(REGIONS),
+        metavar="CODE",
+        help="two-letter code of a US state, DC or a US territory",
+    )
+
+    commands.add_parser(
+        "evals-adjuster",
+        help="create the evals user, or give it a new password",
+    )
+    return parser.parse_args(argv)
+
+
+def _new_password() -> str:
+    # The suffix covers every character class the pool's password policy asks for.
+    return f"{secrets.token_urlsafe(32)}aA1-"
+
+
+def _run(arguments: argparse.Namespace, ssm: SSMClient, users: StaffDirectory) -> str:
+    if arguments.command == "create":
+        user = StaffUser(
+            username=arguments.username,
+            email=arguments.email,
+            name=arguments.name,
+            role=arguments.role,
+            region=arguments.region,
+        )
+        if users.save(user):
+            return f"created {user.username}; Cognito emailed a temporary password"
+        return f"updated {user.username}: {user.role}, {user.region}"
+
+    users.save(_EVALS_ADJUSTER)
+    password = _new_password()
+    users.set_password(_EVALS_ADJUSTER.username, password)
+    parameter = f"/{arguments.project}/{arguments.environment}/evals/adjuster-password"
+    ssm.put_parameter(
+        Name=parameter,
+        Value=password,
+        Type="SecureString",
+        Overwrite=True,
+        Description="Written by mise run //infra:users:evals-adjuster",
+    )
+    return f"{_EVALS_ADJUSTER.username} is ready; its password is in {parameter}"
+
+
+def main(argv: list[str] | None = None) -> int:
+    """Run one task and print what changed; 1 if AWS refused it."""
+    arguments = _arguments(argv)
+    session = boto3.session.Session()
+    pool_parameter = (
+        f"/{arguments.project}/{arguments.environment}/foundation/user-pool-id"
+    )
+    try:
+        ssm = session.client("ssm")
+        try:
+            pool = ssm.get_parameter(Name=pool_parameter)["Parameter"]
+        except ssm.exceptions.ParameterNotFound:
+            print(  # noqa: T201 -- CLI output (expires 2027-12-31)
+                f"{pool_parameter} doesn't exist: apply the foundation stack first",
+                file=sys.stderr,
+            )
+            return 1
+        users = StaffDirectory(
+            cognito=session.client("cognito-idp"), user_pool_id=pool.get("Value", "")
+        )
+        done = _run(arguments, ssm, users)
+    except (BotoCoreError, ClientError) as error:
+        print(error, file=sys.stderr)  # noqa: T201 -- CLI output (expires 2027-12-31)
+        return 1
+    print(done)  # noqa: T201 -- CLI output (expires 2027-12-31)
+    return 0
