@@ -71,7 +71,8 @@ class CaseScore(_Model):
     unfinished: str | None = None
     # Empty for the decoy, which has no field to read.
     fields: dict[FieldKey, Outcome] = {}
-    # The fields the web client would point the Adjuster to.
+    # Blank, or read with low confidence, as #104 defines the two signals below. The web
+    # client marks fewer of them: a blank only if it is required or was unparsable.
     flagged: tuple[FieldKey, ...] = ()
     warnings: int = 0
     handling_failure: str | None = None
@@ -99,9 +100,10 @@ class Score(_Model):
     submissions: Tally
     # On the cases with nothing wrong on them.
     false_warnings: int
-    # Of the fields read wrongly, those the Adjuster is pointed to.
+    # Of the fields read wrongly, those that are flagged.
     flag_recall: Tally
-    # Of the fields read rightly, those the Adjuster is pointed to for nothing.
+    # Of the values read rightly, those that are flagged for nothing. Without the
+    # rightly blank ones, which say nothing about the confidence threshold.
     false_flags: Tally
     cases: tuple[CaseScore, ...]
 
@@ -134,7 +136,7 @@ def score_run(golden: GoldenSet, run: RecordedRun) -> Score:
     cells = tuple(dict.fromkeys(_cell(score) for score in scores))
     by_field = {key: [o for _, k, o in read if k == key] for key in keys}
     by_cell = {cell: [o for s, _, o in read if _cell(s) == cell] for cell in cells}
-    is_flagged = [(o.is_right, key in s.flagged) for s, key, o in read]
+    is_flagged = [(outcome, key in s.flagged) for s, key, outcome in read]
     return Score(
         run_id=run.info.run_id,
         manifest_sha256=run.info.manifest_sha256,
@@ -164,8 +166,8 @@ def score_run(golden: GoldenSet, run: RecordedRun) -> Score:
             s.unfinished is None and s.submission_failure is None for s in scores
         ),
         false_warnings=sum(s.warnings for s in finished if s.defect is None),
-        flag_recall=_tally(flagged for right, flagged in is_flagged if not right),
-        false_flags=_tally(flagged for right, flagged in is_flagged if right),
+        flag_recall=_tally(flagged for o, flagged in is_flagged if not o.is_right),
+        false_flags=_tally(flagged for o, flagged in is_flagged if o is Outcome.CORRECT),
         cases=scores,
     )
 
