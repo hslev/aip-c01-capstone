@@ -2,7 +2,8 @@
 
 The real zip, the real state machine definition and S3's own event. Only Bedrock Data
 Automation and Comprehend are a stand-in, reached through the SDK's standard endpoint
-setting.
+setting. One long module, because every test here needs the whole pipeline that it
+sets up.
 """
 
 import asyncio

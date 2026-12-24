@@ -1,4 +1,7 @@
-"""The ``Claims`` port behaves the same in memory and on Postgres."""
+"""The ``Claims`` port behaves the same in memory and on Postgres.
+
+One long module, because a port has one contract suite, and this is the largest port.
+"""
 
 import asyncio
 import uuid

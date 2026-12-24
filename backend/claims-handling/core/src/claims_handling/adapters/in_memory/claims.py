@@ -1,11 +1,7 @@
-"""The ports in memory, for tests of use cases and of entrypoints.
-
-They live here, not among the tests, because every deployable's tests need them. One
-contract suite holds each to the same behaviour as the real adapter.
-"""
+"""The store of Claims in memory."""
 
 from dataclasses import replace
-from datetime import date, timedelta
+from datetime import date
 from typing import TYPE_CHECKING
 
 from claims_handling.application import (
@@ -13,8 +9,6 @@ from claims_handling.application import (
     ClaimAlreadyOpenedError,
     ClaimNotFoundError,
     ClaimsUnavailableError,
-    DocumentLink,
-    ReviewSignalFailedError,
 )
 from claims_handling.domain import (
     FORM_ORDER,
@@ -30,10 +24,9 @@ from claims_handling.domain import (
 )
 
 if TYPE_CHECKING:
-    from collections.abc import Collection, Iterable, Mapping
+    from collections.abc import Iterable
     from datetime import datetime
 
-    from claims_handling.application import ClaimStateChanged, ConnectionId
     from claims_handling.domain import (
         AdjusterId,
         Claim,
@@ -45,13 +38,12 @@ if TYPE_CHECKING:
         Replacement,
         Review,
         ReviewedField,
-        Upload,
         UploadId,
     )
 
-
 # Policy number and date of loss: what a Likely Duplicate is found by.
 type _Loss = tuple[str | None, date | None]
+
 
 _REPLACEABLE = frozenset({ClaimState.OPENED, ClaimState.AWAITING_REVIEW})
 
@@ -377,166 +369,3 @@ class InMemoryClaims:
     def _check_available(self) -> None:
         if self.unavailable is not None:
             raise self.unavailable
-
-
-class InMemoryReviewSignals:
-    """Implements ``ReviewSignals`` for runs that wait with the tokens it is given."""
-
-    def __init__(self, *, failure: Exception | None = None) -> None:
-        """Fail every signal with ``failure``, if there is one."""
-        self.failure = failure
-        self.sent: list[tuple[ClaimId, str]] = []
-        self.superseded_runs: list[tuple[ClaimId, str]] = []
-
-    async def reviewed(self, claim_id: ClaimId, *, task_token: str) -> None:
-        """Remember who was told; a token works once."""
-        self._use(task_token)
-        self.sent.append((claim_id, task_token))
-
-    async def superseded(self, claim_id: ClaimId, *, task_token: str) -> None:
-        """Remember whose run ended; a token works once."""
-        self._use(task_token)
-        self.superseded_runs.append((claim_id, task_token))
-
-    def _use(self, task_token: str) -> None:
-        if self.failure is not None:
-            raise self.failure
-        if any(used == task_token for _, used in self.sent + self.superseded_runs):
-            raise ReviewSignalFailedError(dependency="memory")
-
-
-class InMemoryPipelineRuns:
-    """Implements ``PipelineRuns`` and shows which were stopped."""
-
-    def __init__(self) -> None:
-        """Stop whatever is asked, until a test sets ``failure``."""
-        self.failure: Exception | None = None
-        self.stopped: list[str] = []
-
-    async def stop(self, execution_arn: str) -> None:
-        """Remember it."""
-        if self.failure is not None:
-            raise self.failure
-        self.stopped.append(execution_arn)
-
-
-class InMemoryMetrics:
-    """Implements ``IngestMetrics`` and ``SocketMetrics``; shows what was counted."""
-
-    def __init__(self) -> None:
-        """Start at nothing."""
-        self.failed_extractions = 0
-        self.failed_redactions = 0
-        self.failed_signals = 0
-        self.failed_sends = 0
-        self.superseded_runs = 0
-        self.review_waits: list[timedelta] = []
-
-    def extraction_failed(self) -> None:
-        """Count it."""
-        self.failed_extractions += 1
-
-    def review_waited(self, wait: timedelta) -> None:
-        """Keep it."""
-        self.review_waits.append(wait)
-
-    def review_signal_failed(self) -> None:
-        """Count it."""
-        self.failed_signals += 1
-
-    def send_failed(self) -> None:
-        """Count it."""
-        self.failed_sends += 1
-
-    def run_superseded(self) -> None:
-        """Count it."""
-        self.superseded_runs += 1
-
-    def redaction_failed(self) -> None:
-        """Count it."""
-        self.failed_redactions += 1
-
-
-class InMemoryDocumentLinks:
-    """Implements ``DocumentLinks`` with addresses nobody can open."""
-
-    async def link(
-        self, upload: Upload, *, version_id: str, now: datetime
-    ) -> DocumentLink:
-        """Name the upload and its version in the address."""
-        return DocumentLink(
-            url=f"https://intake.invalid/{upload.key}?versionId={version_id}",
-            expires_at=now + timedelta(minutes=5),
-        )
-
-
-class InMemoryClaimEvents:
-    """Implements ``ClaimEvents`` for nobody but the test."""
-
-    def __init__(self, *, failure: Exception | None = None) -> None:
-        """Fail every event with ``failure``, if there is one."""
-        self.failure = failure
-        self.published: list[ClaimStateChanged] = []
-
-    async def publish(self, event: ClaimStateChanged) -> None:
-        """Remember it."""
-        if self.failure is not None:
-            raise self.failure
-        self.published.append(event)
-
-
-class InMemoryConnections:
-    """Implements ``Connections``; ``expiries`` shows when each is forgotten."""
-
-    def __init__(self, *, failure: Exception | None = None) -> None:
-        """Start without any; fail every call with ``failure``, if there is one."""
-        self.failure = failure
-        self.expiries: dict[ConnectionId, datetime] = {}
-        self._adjusters: dict[ConnectionId, AdjusterId] = {}
-
-    async def add(
-        self, connection: ConnectionId, *, adjuster: AdjusterId, expires_at: datetime
-    ) -> None:
-        """Remember it."""
-        self._check_available()
-        self._adjusters[connection] = adjuster
-        self.expiries[connection] = expires_at
-
-    async def remove(self, connection: ConnectionId) -> None:
-        """Forget it."""
-        self._check_available()
-        self._adjusters.pop(connection, None)
-        self.expiries.pop(connection, None)
-
-    async def of(self, adjuster: AdjusterId) -> tuple[ConnectionId, ...]:
-        """In the order they were added."""
-        self._check_available()
-        return tuple(c for c, whose in self._adjusters.items() if whose == adjuster)
-
-    def _check_available(self) -> None:
-        if self.failure is not None:
-            raise self.failure
-
-
-class InMemorySockets:
-    """Implements ``Sockets``: those in ``gone`` were closed, ``failures`` break."""
-
-    def __init__(
-        self,
-        *,
-        gone: Collection[ConnectionId] = (),
-        failures: Mapping[ConnectionId, Exception] | None = None,
-    ) -> None:
-        """Everyone else gets their message."""
-        self._gone = gone
-        self._failures = failures or {}
-        self.sent: list[tuple[ConnectionId, ClaimStateChanged]] = []
-
-    async def send(self, connection: ConnectionId, event: ClaimStateChanged) -> bool:
-        """Remember who was told what."""
-        if connection in self._failures:
-            raise self._failures[connection]
-        if connection in self._gone:
-            return False
-        self.sent.append((connection, event))
-        return True

@@ -1,4 +1,8 @@
-"""The ``Claims`` port over the Data API."""
+"""The ``Claims`` port over the Data API.
+
+One long module, because it is one adapter: its methods share the queries, the
+translation of errors and the mapping of rows.
+"""
 
 from contextlib import contextmanager
 from dataclasses import asdict
