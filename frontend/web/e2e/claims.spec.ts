@@ -1,5 +1,6 @@
 import type { Page, Request } from "@playwright/test";
 
+import { openUploadTab, PROOF_OF_LOSS, signIn } from "./claims-steps";
 import { serveFakeClaims } from "./fake-claims-server";
 import { useFakeCognito } from "./fake-cognito";
 import { expect, test } from "./fixtures";
@@ -11,23 +12,6 @@ async function openByForm(page: Page): Promise<void> {
   await dialog.getByLabel("Date of loss").fill("2026-04-30");
   await dialog.getByLabel("Region").selectOption("Florida");
   await dialog.getByRole("button", { name: "Open Claim" }).click();
-}
-
-const PROOF_OF_LOSS = {
-  name: "proof-of-loss.pdf",
-  mimeType: "application/pdf",
-  buffer: Buffer.from("%PDF-1.7"),
-};
-
-async function openUploadTab(page: Page): Promise<void> {
-  await page.getByRole("button", { name: "New Claim" }).click();
-  await page.getByRole("tab", { name: "Upload a Proof of Loss" }).click();
-}
-
-async function signIn(page: Page): Promise<void> {
-  await page.goto("/");
-  await page.getByRole("button", { name: "Sign in" }).click();
-  await page.getByRole("link", { name: "Continue" }).click();
 }
 
 // Demo mode: the production build, served with the production CSP and the local
@@ -108,7 +92,7 @@ test("an adjuster uploads a Proof of Loss and reads its fields", async ({
   await expect(page.getByText("Extracting…")).toBeVisible();
   await expect(page.getByRole("heading", { name: /^CLM-\d{4}-000002$/u })).toBeVisible();
   await expect(page).toHaveURL(/\?open=/u);
-  await expect(page.getByRole("row", { name: /^Policyholder/u })).toContainText("Marisol Vance");
+  await expect(page.getByLabel("Email", { exact: true })).toHaveValue("marisol.vance@example.com");
   await expectNoSeriousA11yViolations();
   await page.reload();
   // Demo mode forgets its Claims, which makes this a link to an unknown one.
@@ -127,7 +111,7 @@ test("a deployed site sends the document to storage under its grant", async ({ p
 
   await page.getByLabel("Choose a Proof of Loss").setInputFiles(PROOF_OF_LOSS);
 
-  await expect(page.getByRole("row", { name: /^Policyholder/u })).toContainText("Pat Holder");
+  await expect(page.getByLabel("Policyholder", { exact: true })).toHaveValue("Pat Holder");
   expect(server.uploads).toHaveLength(1);
   expect(server.uploads[0]).toMatch(/name="policy"[\s\S]+name="file"[\s\S]+%PDF-1\.7/u);
 });

@@ -1,14 +1,17 @@
 // Before any schema is built, in whichever chunk this module lands: see zod-setup.ts.
 import "@/zod-setup";
 import {
+  type ClaimDetail as ClaimDetailAnswer,
   type ClaimState,
-  type FieldKey,
+  type FieldDecision,
+  FieldKey,
   OpenClaimByFormRequest,
   Region,
 } from "@capstone/api-client";
 import { z } from "zod";
 
 import { createApiContext, type FieldProblem } from "@/shared/api";
+import type { Pdf } from "@/shared/pdf";
 
 // The typed interface the claims feature reads and changes server data through.
 // The HTTP implementation serves the deployed site; the in-memory fake backs
@@ -23,7 +26,10 @@ export function claimId(raw: string): ClaimId {
   return ClaimIdSchema.parse(raw);
 }
 
-export type { ClaimState, FieldKey, Region };
+export type { ClaimState, FieldDecision, FieldKey, Region };
+
+// Every field of the Proof of Loss, in the order of the form.
+export const FIELD_KEYS: readonly FieldKey[] = FieldKey.options;
 
 // Every Region a Claim can be in, as the API lists them.
 export const REGIONS: readonly Region[] = Region.options;
@@ -46,12 +52,52 @@ export type ClaimField = {
   readonly normalised: string | null;
   // From 0 to 1; null if nothing had to be read.
   readonly confidence: number | null;
+  // Where it stands in the document; more than one if it is spread out.
+  readonly boxes: readonly PageBox[];
 };
+
+// A place in a document, in fractions of the page (0 to 1) from the top left.
+export type PageBox = {
+  // From 1, as a reader counts pages.
+  readonly page: number;
+  readonly left: number;
+  readonly top: number;
+  readonly width: number;
+  readonly height: number;
+};
+
+// What the Review said about one field.
+export type ReviewedField = {
+  readonly field: FieldKey;
+  readonly decision: "accept" | "correct";
+  // null for a field that is meant to be blank.
+  readonly value: string | null;
+};
+
+// Fields that contradict each other. A hint; it keeps nobody from submitting.
+export type ClaimWarning = {
+  readonly check: ClaimDetailAnswer["warnings"][number]["check"];
+  readonly fields: readonly FieldKey[];
+};
+
+export type ExtractionFailure = NonNullable<ClaimDetailAnswer["extraction_failure"]>;
+
+// The Adjuster's word on each field. One left out is still undecided.
+export type ReviewDecisions = { readonly [field in FieldKey]?: FieldDecision | undefined };
 
 export type ClaimDetail = ClaimSummary & {
   readonly openedBy: "form" | "upload";
   // Every field known so far, in the order of the form.
   readonly fields: readonly ClaimField[];
+  // Empty until the Claim is Reviewed.
+  readonly reviewed: readonly ReviewedField[];
+  // The ones no Claim can go on without, by the API's own rules.
+  readonly requiredFields: readonly FieldKey[];
+  readonly warnings: readonly ClaimWarning[];
+  // Why the document couldn't be read, if it couldn't.
+  readonly extractionFailure: ExtractionFailure | null;
+  // Whether `getDocument` has something to show.
+  readonly hasDocument: boolean;
 };
 
 // Permission to send one document straight to storage.
@@ -127,6 +173,11 @@ export type ClaimsApi = {
     onProgress: (sent: number) => void,
   ) => Promise<void>;
   readonly getClaim: (id: ClaimId) => Promise<ClaimDetail>;
+  // The Claim's Proof of Loss, ready to show places of it.
+  readonly getDocument: (id: ClaimId) => Promise<Pdf>;
+  // Rejects with InvalidInput and `/fields/<field>` for each field in the way, and
+  // with Conflict if the Claim doesn't await a Review (any more).
+  readonly submitReview: (id: ClaimId, decisions: ReviewDecisions) => Promise<ClaimSummary>;
 };
 
 export const { ApiProvider: ClaimsApiProvider, useApi: useClaimsApi } =

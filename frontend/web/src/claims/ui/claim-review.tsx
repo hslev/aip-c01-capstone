@@ -1,0 +1,270 @@
+import { cn } from "cn";
+import { useEffect, useRef, useState } from "react";
+
+import { Button } from "@/shared/ui/button";
+
+import type { ClaimDetail, FieldKey } from "../hooks/use-claim";
+import type { ClaimSummary } from "../hooks/use-claims";
+import {
+  type ReviewDecisions,
+  type ReviewRow,
+  reviewRows,
+  useReviewDraft,
+} from "../hooks/use-review";
+import { useSubmitReview } from "../hooks/use-submit-review";
+import { DocumentView } from "./document-view";
+import { failureText, WAKING_TEXT } from "./failure-text";
+import { EXTRACTION_FAILURE_TEXT, warningText } from "./review-text";
+import { ReviewTable } from "./review-table";
+
+type Filter = "attention" | "all";
+
+// Why there is nothing to accept, and what doesn't fit together.
+function Hints({ claim: { extractionFailure, warnings } }: { claim: ClaimDetail }) {
+  return (
+    <>
+      {extractionFailure !== null && (
+        <p className="rounded-md border border-destructive p-3 text-sm">
+          <strong>No fields could be read.</strong> {EXTRACTION_FAILURE_TEXT[extractionFailure]}{" "}
+          Fill in what you know and submit the Review.
+        </p>
+      )}
+      {warnings.length > 0 && (
+        <ul aria-label="Check these" className="flex flex-col gap-1 rounded-md border p-3 text-sm">
+          {warnings.map((warning) => (
+            <li key={`${warning.check} ${warning.fields.join(" ")}`}>{warningText(warning)}</li>
+          ))}
+        </ul>
+      )}
+    </>
+  );
+}
+
+function FilterButton({
+  isOn,
+  onClick,
+  children,
+}: {
+  isOn: boolean;
+  onClick: () => void;
+  children: string;
+}) {
+  return (
+    <Button size="sm" variant={isOn ? "default" : "outline"} aria-pressed={isOn} onClick={onClick}>
+      {children}
+    </Button>
+  );
+}
+
+function Filters({
+  rows,
+  filter,
+  onFilter,
+}: {
+  rows: readonly ReviewRow[];
+  filter: Filter;
+  onFilter: (filter: Filter) => void;
+}) {
+  const flaggedCount = rows.filter(({ reasons }) => reasons.length > 0).length;
+  return (
+    <>
+      <FilterButton
+        isOn={filter === "attention"}
+        onClick={() => {
+          onFilter("attention");
+        }}
+      >
+        {`Needs attention (${flaggedCount})`}
+      </FilterButton>
+      <FilterButton
+        isOn={filter === "all"}
+        onClick={() => {
+          onFilter("all");
+        }}
+      >
+        {`All (${rows.length})`}
+      </FilterButton>
+    </>
+  );
+}
+
+// One click for everything that needs no look. Gone when there is nothing left to accept.
+function AcceptUnflagged({
+  rows,
+  decisions,
+  isLocked,
+  onAccept,
+}: {
+  rows: readonly ReviewRow[];
+  decisions: ReviewDecisions;
+  isLocked: boolean;
+  onAccept: (fields: readonly FieldKey[]) => void;
+}) {
+  const unflagged = rows
+    .filter(({ field, reasons }) => reasons.length === 0 && decisions[field] === undefined)
+    .map(({ field }) => field);
+  return (
+    unflagged.length > 0 && (
+      <Button
+        size="sm"
+        variant="outline"
+        className="ml-auto"
+        disabled={isLocked}
+        onClick={(event) => {
+          // This button is about to go, so the focus moves to the one beside it.
+          event.currentTarget.parentElement?.querySelector("button")?.focus();
+          onAccept(unflagged);
+        }}
+      >
+        Accept {unflagged.length} unflagged
+      </Button>
+    )
+  );
+}
+
+function progressText(rows: readonly ReviewRow[], decisions: ReviewDecisions): string {
+  const open = rows.filter(({ field }) => decisions[field] === undefined);
+  const flagged = open.filter(({ reasons }) => reasons.length > 0).length;
+  const progress = `${rows.length - open.length} of ${rows.length} reviewed`;
+  return flagged === 0 ? progress : `${progress} · ${flagged} flagged left`;
+}
+
+type Submission = ReturnType<typeof useSubmitReview>;
+
+// Stays in view, however long the table is.
+function SubmitBar({
+  progress,
+  submission: { failure, isSubmitting, isWaiting },
+  refusalCount,
+  onSubmit,
+}: {
+  progress: string;
+  submission: Submission;
+  refusalCount: number;
+  onSubmit: () => void;
+}) {
+  return (
+    <div className="sticky bottom-0 flex flex-wrap items-center justify-end gap-4 border-t bg-background py-3 text-sm">
+      {failure !== null && (
+        <p role="alert" className="text-destructive">
+          {failure.kind === "Conflict"
+            ? "This Claim isn't awaiting a Review any more. Reload the page to see it as it is."
+            : failureText(failure)}
+        </p>
+      )}
+      {refusalCount > 0 && (
+        <p role="alert" className="text-destructive">
+          {refusalCount === 1 ? "1 field needs" : `${refusalCount} fields need`} another look.
+        </p>
+      )}
+      {/* Always there, so a screen reader announces each change of its text. */}
+      <output>{isWaiting ? WAKING_TEXT : progress}</output>
+      <Button disabled={isSubmitting} onClick={onSubmit}>
+        Submit review
+      </Button>
+    </div>
+  );
+}
+
+// Puts the cursor where the first change is needed, once per refusal.
+function useFocusOnRefusal(refusedAt: number) {
+  const ref = useRef<HTMLDivElement>(null);
+  useEffect(() => {
+    if (refusedAt > 0) {
+      ref.current?.querySelector<HTMLElement>('[aria-invalid="true"]')?.focus();
+    }
+  }, [refusedAt]);
+  return ref;
+}
+
+// The table, and beside it the place in the document that somebody asked for.
+function FieldsAndDocument({
+  claim,
+  rows,
+  draft,
+  submission,
+}: {
+  claim: ClaimDetail;
+  rows: readonly ReviewRow[];
+  draft: ReturnType<typeof useReviewDraft>;
+  submission: Submission;
+}) {
+  const [shownField, setShownField] = useState<FieldKey | null>(null);
+  const tableRef = useFocusOnRefusal(submission.refusedAt);
+  const shownRow = claim.hasDocument ? rows.find(({ field }) => field === shownField) : undefined;
+  return (
+    <div
+      className={cn("grid gap-6", shownRow !== undefined && "lg:grid-cols-[minmax(0,1fr)_24rem]")}
+    >
+      <div ref={tableRef}>
+        <ReviewTable
+          rows={rows}
+          decisions={draft.decisions}
+          refusals={submission.refusalsFor(draft.decisions)}
+          shownField={shownField}
+          isLocked={submission.isSubmitting}
+          onDecide={draft.decide}
+          onShow={setShownField}
+        />
+      </div>
+      {shownRow !== undefined && (
+        <DocumentView
+          id={claim.id}
+          row={shownRow}
+          onClose={() => {
+            // The button that had the focus is about to go: back to the field's own.
+            tableRef.current?.querySelector<HTMLElement>('[aria-pressed="true"]')?.focus();
+            setShownField(null);
+          }}
+        />
+      )}
+    </div>
+  );
+}
+
+// A Claim that awaits its Review: decide every field, then submit them all at once.
+export function ClaimReview({
+  claim,
+  onReviewed,
+}: {
+  claim: ClaimDetail;
+  onReviewed: (claim: ClaimSummary) => void;
+}) {
+  const rows = reviewRows(claim);
+  const draft = useReviewDraft(claim.id);
+  const [filter, setFilter] = useState<Filter>("attention");
+  const submission = useSubmitReview(claim.id, {
+    onReviewed: (reviewed) => {
+      draft.discard();
+      onReviewed(reviewed);
+    },
+  });
+  // A refused field is in view, whatever the filter says, and stays while it is changed.
+  const visible = rows.filter(
+    ({ field, reasons }) =>
+      filter === "all" || reasons.length > 0 || submission.refusedFields.includes(field),
+  );
+  return (
+    <div className="flex flex-col gap-4">
+      <Hints claim={claim} />
+      <div className="flex flex-wrap items-center gap-2">
+        <Filters rows={rows} filter={filter} onFilter={setFilter} />
+        <AcceptUnflagged
+          rows={rows}
+          decisions={draft.decisions}
+          isLocked={submission.isSubmitting}
+          onAccept={draft.acceptAll}
+        />
+      </div>
+      <FieldsAndDocument claim={claim} rows={visible} draft={draft} submission={submission} />
+      <SubmitBar
+        progress={progressText(rows, draft.decisions)}
+        submission={submission}
+        refusalCount={submission.refusalsFor(draft.decisions).length}
+        onSubmit={() => {
+          submission.submit(draft.decisions);
+        }}
+      />
+    </div>
+  );
+}

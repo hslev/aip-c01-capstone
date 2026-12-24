@@ -48,7 +48,7 @@ export function ClaimsPage({ openClaim, ...list }: ClaimsPageProps) {
     <MyClaims {...list} />
   ) : (
     // The key drops everything of the Claim that was open before.
-    <ClaimPage key={openClaim} id={openClaim} pollMs={list.pollMs} />
+    <ClaimPage key={openClaim} id={openClaim} onReviewed={() => {}} pollMs={list.pollMs} />
   );
 }
 

@@ -32,9 +32,7 @@ test("an Adjuster uploads a Proof of Loss and lands on its fields", async () => 
   expect(await screen.findByText(/CLM-\d{4}-000001 is open\. Extracting…/u)).toBeDefined();
   expect(await screen.findByRole("heading", { name: /CLM-\d{4}-000001/u })).toBeDefined();
   expect(router.state.location.search).toHaveProperty("open");
-  expect(screen.getByRole("row", { name: /^Policyholder/u }).textContent).toContain(
-    "Marisol Vance",
-  );
+  expect(screen.getByLabelText("Email")).toHaveProperty("value", "marisol.vance@example.com");
   expect(screen.queryByRole("dialog")).toBeNull();
 });
 

@@ -3,9 +3,11 @@ import { Link } from "@tanstack/react-router";
 import { Badge } from "@/shared/ui/badge";
 
 import { type ClaimDetail, useClaim } from "../hooks/use-claim";
-import type { ApiFailure, ClaimId } from "../hooks/use-claims";
+import type { ApiFailure, ClaimId, ClaimSummary } from "../hooks/use-claims";
 import { ClaimFieldsTable } from "./claim-fields-table";
+import { ClaimReview } from "./claim-review";
 import { failureText, OVERDUE_TEXT, WAKING_TEXT } from "./failure-text";
+import { ReviewedFieldsTable } from "./reviewed-fields-table";
 import { STATE_NAMES } from "./state-names";
 
 // The id comes from the address bar, so a malformed one is as wrong as an unknown one.
@@ -40,8 +42,33 @@ function progressText({ state }: ClaimDetail): string {
     : "Extracting the fields from the Proof of Loss… This page updates by itself.";
 }
 
-// One Claim: its state and every field known so far, to read only.
-export function ClaimPage({ id, pollMs }: { id: ClaimId; pollMs?: number | undefined }) {
+type OnReviewed = (claim: ClaimSummary) => void;
+
+// What there is to see or do depends on how far the Claim has come.
+function ClaimContent({ claim, onReviewed }: { claim: ClaimDetail; onReviewed: OnReviewed }) {
+  switch (claim.state) {
+    case "awaiting_review":
+      return <ClaimReview claim={claim} onReviewed={onReviewed} />;
+    case "reviewed":
+      return <ReviewedFieldsTable claim={claim} />;
+    case "opened":
+    case "extracting":
+      return claim.fields.length > 0 && <ClaimFieldsTable fields={claim.fields} />;
+    default:
+      return claim.state satisfies never;
+  }
+}
+
+// One Claim: its state, and its fields to read or to review.
+export function ClaimPage({
+  id,
+  onReviewed,
+  pollMs,
+}: {
+  id: ClaimId;
+  onReviewed: OnReviewed;
+  pollMs?: number | undefined;
+}) {
   const { claim, failure, isLoading, isWaiting, isBeingRead, isOverdue } = useClaim(id, { pollMs });
 
   return (
@@ -61,7 +88,7 @@ export function ClaimPage({ id, pollMs }: { id: ClaimId; pollMs?: number | undef
           {openingFailureText(failure)}
         </p>
       )}
-      {claim !== undefined && claim.fields.length > 0 && <ClaimFieldsTable fields={claim.fields} />}
+      {claim !== undefined && <ClaimContent claim={claim} onReviewed={onReviewed} />}
     </section>
   );
 }

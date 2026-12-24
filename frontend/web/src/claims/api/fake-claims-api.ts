@@ -9,6 +9,8 @@ import {
   type ClaimSummary,
   type FieldKey,
 } from "./claims-api";
+import { boxOnLine, createFakeDocument } from "./fake-document";
+import { reviewFields } from "./fake-review";
 
 const DEFAULT_PAGE_SIZE = 50;
 
@@ -38,12 +40,13 @@ const READ_FIELDS: readonly (readonly [FieldKey, string | null, string | null, n
 ];
 
 const EXTRACTED_FIELDS: readonly ClaimField[] = READ_FIELDS.map(
-  ([field, raw, normalised, confidence]) => ({
+  ([field, raw, normalised, confidence], line) => ({
     field,
     origin: "extraction",
     raw,
     normalised,
     confidence,
+    boxes: raw === null ? [] : [boxOnLine(line)],
   }),
 );
 
@@ -51,19 +54,42 @@ const EXTRACTED: Partial<ClaimDetail> = {
   state: "awaiting_review",
   policyholderName: "Marisol Vance",
   fields: EXTRACTED_FIELDS,
+  hasDocument: true,
 };
 
+const NOTHING_KNOWN = {
+  openedBy: "form",
+  fields: [],
+  reviewed: [],
+  requiredFields: [
+    "policy_number",
+    "policyholder_name",
+    "property_state",
+    "date_of_loss",
+    "net_amount_claimed",
+  ],
+  warnings: [],
+  extractionFailure: null,
+  hasDocument: false,
+} as const satisfies Partial<ClaimDetail>;
+
+// A Claim beyond extraction has the fields of the made-up document, unless given.
 export type FakeClaim = Omit<ClaimSummary, "id"> &
-  Partial<Pick<ClaimDetail, "openedBy" | "fields">> & { id: string };
+  Partial<Omit<ClaimDetail, keyof ClaimSummary>> & { id: string };
+
+function detailOf({ id, ...claim }: FakeClaim): ClaimDetail {
+  const isRead = claim.state === "awaiting_review" || claim.state === "reviewed";
+  return {
+    ...NOTHING_KNOWN,
+    ...(isRead && { openedBy: "upload", fields: EXTRACTED_FIELDS, hasDocument: true }),
+    ...claim,
+    id: claimId(id),
+  };
+}
 
 // The Claims themselves, newest first.
 function createStore(claims: readonly FakeClaim[]) {
-  let all: readonly ClaimDetail[] = claims.map((claim) => ({
-    openedBy: "form",
-    fields: [],
-    ...claim,
-    id: claimId(claim.id),
-  }));
+  let all: readonly ClaimDetail[] = claims.map(detailOf);
   const idsByKey = new Map<string, ClaimId>();
 
   function find(id: ClaimId): ClaimDetail {
@@ -87,16 +113,36 @@ function createStore(claims: readonly FakeClaim[]) {
       }
       const sequence = String(all.length + 1).padStart(6, "0");
       const opened: ClaimDetail = {
+        ...NOTHING_KNOWN,
         id: claimId(crypto.randomUUID()),
         claimNumber: `CLM-${new Date().getUTCFullYear()}-${sequence}`,
         state: "opened",
         policyholderName: null,
         openedBy,
-        fields: [],
       };
       idsByKey.set(idempotencyKey, opened.id);
       all = [opened, ...all];
       return toSummary(opened);
+    },
+  };
+}
+
+// Reads uploaded documents: each one is done after a number of looks at its Claim.
+function createReader(store: ReturnType<typeof createStore>, readsUntilExtracted: number) {
+  const readsLeft = new Map<ClaimId, number>();
+  return {
+    receive: (id: ClaimId): void => {
+      store.change(id, { state: "extracting" });
+      readsLeft.set(id, readsUntilExtracted);
+    },
+    readOn: (id: ClaimId): void => {
+      const left = readsLeft.get(id);
+      if (left === 0) {
+        readsLeft.delete(id);
+        store.change(id, EXTRACTED);
+      } else if (left !== undefined) {
+        readsLeft.set(id, left - 1);
+      }
     },
   };
 }
@@ -115,7 +161,7 @@ export function createFakeClaimsApi({
   readsUntilExtracted?: number;
 } = {}): ClaimsApi {
   const store = createStore(claims);
-  const readsLeft = new Map<ClaimId, number>();
+  const documents = createReader(store, readsUntilExtracted);
 
   return {
     listClaims: (cursor) => {
@@ -137,20 +183,19 @@ export function createFakeClaimsApi({
     uploadDocument: (grant, _document, onProgress) => {
       const id = claimId(grant.url);
       onProgress(1);
-      store.change(id, { state: "extracting" });
-      readsLeft.set(id, readsUntilExtracted);
+      documents.receive(id);
       return Promise.resolve();
     },
     // Async, so an unknown id rejects instead of throwing.
     getClaim: async (id) => {
-      const left = readsLeft.get(id);
-      if (left === 0) {
-        readsLeft.delete(id);
-        store.change(id, EXTRACTED);
-      } else if (left !== undefined) {
-        readsLeft.set(id, left - 1);
-      }
+      documents.readOn(id);
       return Promise.resolve(store.find(id));
+    },
+    getDocument: async (id) => Promise.resolve(createFakeDocument(store.find(id).fields)),
+    submitReview: async (id, decisions) => {
+      const reviewed = reviewFields(store.find(id), decisions);
+      store.change(id, { state: "reviewed", reviewed });
+      return Promise.resolve(toSummary(store.find(id)));
     },
   };
 }

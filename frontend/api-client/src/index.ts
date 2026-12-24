@@ -9,6 +9,7 @@ export {
   ClaimPage,
   ClaimState,
   ClaimSummary,
+  FieldDecision,
   FieldKey,
   OpenClaimByFormRequest,
   OpenedClaim,

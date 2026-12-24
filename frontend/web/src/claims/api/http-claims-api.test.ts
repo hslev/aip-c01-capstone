@@ -106,23 +106,105 @@ test.each([
   expect(await uploading.catch((error: unknown) => error)).toHaveProperty("failure.kind", kind);
 });
 
-// The page's own names stay clear of the wire's, and a field keeps its blanks.
-test("a Claim's detail comes with its fields", async () => {
-  const field = { field: "phone", origin: "extraction", raw: null, normalised: null } as const;
-  const { api, requests } = apiAnswering({
-    ...SUMMARY,
-    state: "awaiting_review",
-    opened_by: "upload",
-    fields: [{ ...field, confidence: 0.31, boxes: [] }],
-  });
+const BOX = { page: 2, left: 0.1, top: 0.2, width: 0.3, height: 0.01 } as const;
+const PHONE = { field: "phone", origin: "extraction", raw: null, normalised: null } as const;
+const LINK = "https://bucket.example/claims/1/2?signature=s";
+const DETAIL = {
+  ...SUMMARY,
+  state: "awaiting_review",
+  opened_by: "upload",
+  fields: [{ ...PHONE, confidence: 0.31, boxes: [BOX] }],
+  reviewed: [{ field: "phone", decision: "correct", value: "2395550101" }],
+  required_fields: ["policy_number"],
+  warnings: [{ check: "net_amount_mismatch", fields: ["net_amount_claimed"] }],
+  extraction_failure: "too_many_pages",
+  document: { url: LINK, expires_at: "2026-05-01T09:15:00Z" },
+};
 
-  expect(await api.getClaim(CLAIM.id)).toEqual({
+// The page's own names stay clear of the wire's, and a field keeps its blanks. The
+// link stays inside: it opens the document to whoever holds it, and soon runs out.
+test("a Claim's detail comes with everything its Review needs", async () => {
+  const { api, requests } = apiAnswering(DETAIL);
+
+  const claim = await api.getClaim(CLAIM.id);
+
+  expect(claim).toEqual({
     ...CLAIM,
     state: "awaiting_review",
     openedBy: "upload",
-    fields: [{ ...field, confidence: 0.31 }],
+    fields: [{ ...PHONE, confidence: 0.31, boxes: [BOX] }],
+    reviewed: [{ field: "phone", decision: "correct", value: "2395550101" }],
+    requiredFields: ["policy_number"],
+    warnings: [{ check: "net_amount_mismatch", fields: ["net_amount_claimed"] }],
+    extractionFailure: "too_many_pages",
+    hasDocument: true,
   });
+  expect(JSON.stringify(claim)).not.toContain("signature=");
   expect(requests[0]?.url).toBe(`https://site.example/api/claims/${SUMMARY.claim_id}`);
+});
+
+test("a Review is sent as one decision per field", async () => {
+  const { api, requests } = apiAnswering({ ...SUMMARY, state: "reviewed" });
+
+  const reviewed = await api.submitReview(CLAIM.id, {
+    policy_number: { decision: "accept" },
+    "coverage_b.amount_claimed": { decision: "correct", value: "12,480.00" },
+  });
+
+  expect(reviewed.state).toBe("reviewed");
+  expect(requests[0]?.method).toBe("POST");
+  expect(requests[0]?.url).toBe(`https://site.example/api/claims/${SUMMARY.claim_id}/review`);
+  expect(await requests[0]?.json()).toEqual({
+    fields: {
+      policy_number: { decision: "accept" },
+      "coverage_b.amount_claimed": { decision: "correct", value: "12,480.00" },
+    },
+  });
+});
+
+function apiWithStorage(document: () => Promise<Response>) {
+  const toStorage: Request[] = [];
+  const opened: ArrayBuffer[] = [];
+  const api = createHttpClaimsApi({
+    baseUrl: "https://site.example/api",
+    idToken: () => Promise.resolve("token-1"),
+    fetchFn: (request) => {
+      if (request.url.startsWith("https://site.example/")) {
+        return Promise.resolve(Response.json(DETAIL));
+      }
+      toStorage.push(request);
+      return document();
+    },
+    openPdfFn: (bytes) => {
+      opened.push(bytes);
+      return Promise.resolve({ pageCount: 3, draw: () => Promise.resolve() });
+    },
+  });
+  return { api, toStorage, opened };
+}
+
+// The link carries its own permission. The user's token belongs to the API only.
+test("the document is read from storage by a fresh link, without the user's token", async () => {
+  const { api, toStorage, opened } = apiWithStorage(() => Promise.resolve(new Response("%PDF-")));
+
+  const document = await api.getDocument(CLAIM.id);
+
+  expect(document.pageCount).toBe(3);
+  expect(toStorage.map((r) => r.url)).toEqual([LINK]);
+  expect(toStorage[0]?.headers.get("authorization")).toBeNull();
+  expect(new TextDecoder().decode(opened[0])).toBe("%PDF-");
+});
+
+test.each([
+  ["storage is away", () => Promise.reject(new TypeError("Failed to fetch")), "Unavailable"],
+  ["it answers 503", () => Promise.resolve(new Response("", { status: 503 })), "Unavailable"],
+  ["the link ran out", () => Promise.resolve(new Response("", { status: 403 })), "UpstreamFailed"],
+] as const)("a document that can't be had because %s", async (_why, answer, kind) => {
+  const { api } = apiWithStorage(answer);
+
+  const reading = api.getDocument(CLAIM.id);
+
+  expect(await reading.catch((error: unknown) => error)).toHaveProperty("failure.kind", kind);
 });
 
 // The fake stands in for the API in tests and demo mode, so it must keep the
@@ -139,4 +221,37 @@ test("the fake opens one Claim per key and lists the newest first, in pages", as
   const page = await api.listClaims(null);
   expect(page.claims).toEqual([third, second]);
   expect(await api.listClaims(page.nextCursor)).toEqual({ claims: [first], nextCursor: null });
+});
+
+// The screens learn from the fake what the API refuses, so it must refuse the same.
+test("the fake takes a complete Review once, and names each field that isn't", async () => {
+  const api = createFakeClaimsApi();
+  const { claim, grant } = await api.openClaimByUpload("key-1");
+  await api.uploadDocument(grant, FILE, () => {});
+  await api.getClaim(claim.id);
+  const { fields } = await api.getClaim(claim.id);
+  const decisions = Object.fromEntries(
+    fields.map(({ field }) => [field, { decision: "accept" } as const]),
+  );
+
+  const refused = await api
+    .submitReview(claim.id, {
+      ...decisions,
+      phone: undefined,
+      policy_number: { decision: "correct", value: " " },
+      date_of_loss: { decision: "correct", value: "last week" },
+    })
+    .catch((error: unknown) => error);
+
+  expect(refused).toHaveProperty("failure", {
+    kind: "InvalidInput",
+    errors: [
+      { path: "/fields/policy_number", code: "required" },
+      { path: "/fields/phone", code: "undecided" },
+      { path: "/fields/date_of_loss", code: "unparsable" },
+    ],
+  });
+  expect((await api.submitReview(claim.id, decisions)).state).toBe("reviewed");
+  const again = await api.submitReview(claim.id, decisions).catch((error: unknown) => error);
+  expect(again).toHaveProperty("failure.kind", "Conflict");
 });

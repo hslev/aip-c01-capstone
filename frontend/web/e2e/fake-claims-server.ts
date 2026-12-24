@@ -1,4 +1,6 @@
-import type { Page, Request } from "@playwright/test";
+import type { Page, Request, Route } from "@playwright/test";
+
+import { onePagePdf } from "./fake-pdf";
 
 // The Claims Handling API at the network edge, for journeys that run the real
 // HTTP code. Its answers follow the API's OpenAPI document, whose generated
@@ -8,11 +10,22 @@ export type FakeClaimsServer = {
   readonly requests: Request[];
   // The multipart bodies that reached the bucket.
   readonly uploads: string[];
+  // What was asked of the bucket under the API's link.
+  readonly downloads: Request[];
+  // The bodies of the Reviews.
+  readonly reviews: unknown[];
 };
 
 const CLAIM_ID = "0197a3b0-0000-7000-8000-000000000001";
 // vite.config.ts allows this origin in the CSP, as the web stack does the bucket's.
 const BUCKET_URL = "https://intake.invalid/";
+
+// Where the API's link leads, and what is there.
+const DOCUMENT_URL = `${BUCKET_URL}claims/document?X-Amz-Signature=signed`;
+const PAGE_POINTS = { width: 612, height: 792 } as const;
+const BASELINE = 600;
+const DOCUMENT = onePagePdf("POLICYHOLDER NAME: Pat Holder", BASELINE);
+const LINE = 14;
 
 const ALLOW_PAGE = { "access-control-allow-origin": "*", "cache-control": "no-store" };
 
@@ -36,10 +49,23 @@ const EXTRACTED_CLAIM = {
       origin: "extraction",
       raw: "Pat Holder",
       normalised: "Pat Holder",
-      confidence: 0.97,
-      boxes: [],
+      confidence: 0.67,
+      boxes: [
+        {
+          page: 1,
+          left: 72 / PAGE_POINTS.width,
+          top: (PAGE_POINTS.height - BASELINE - LINE) / PAGE_POINTS.height,
+          width: 200 / PAGE_POINTS.width,
+          height: (LINE + 4) / PAGE_POINTS.height,
+        },
+      ],
     },
   ],
+  reviewed: [],
+  required_fields: ["policyholder_name"],
+  warnings: [],
+  extraction_failure: null,
+  document: { url: DOCUMENT_URL, expires_at: "2026-05-01T09:15:00Z" },
 };
 
 // The bucket, and the Claim as it is once its document has been read.
@@ -48,11 +74,30 @@ async function serveUploads(page: Page, seen: FakeClaimsServer): Promise<void> {
     seen.uploads.push(route.request().postData() ?? "");
     return route.fulfill({ status: 204, headers: ALLOW_PAGE });
   });
+  await page.route(DOCUMENT_URL, (route) => {
+    seen.downloads.push(route.request());
+    return route.fulfill({ headers: ALLOW_PAGE, contentType: "application/pdf", body: DOCUMENT });
+  });
+  let claim: object = EXTRACTED_CLAIM;
   await page.route(`**/api/claims/${CLAIM_ID}`, (route) => {
     seen.requests.push(route.request());
+    return route.fulfill({ headers: ALLOW_PAGE, json: claim });
+  });
+  await page.route(`**/api/claims/${CLAIM_ID}/review`, (route: Route) => {
+    seen.requests.push(route.request());
+    seen.reviews.push(route.request().postDataJSON());
+    claim = { ...EXTRACTED_CLAIM, state: "reviewed" };
+    const { claim_id, claim_number, opened_by, opened_at, policyholder_name } = EXTRACTED_CLAIM;
     return route.fulfill({
       headers: ALLOW_PAGE,
-      json: EXTRACTED_CLAIM,
+      json: {
+        claim_id,
+        claim_number,
+        opened_by,
+        opened_at,
+        policyholder_name,
+        state: "reviewed",
+      },
     });
   });
 }
@@ -62,7 +107,7 @@ export async function serveFakeClaims(
   page: Page,
   { isForbidden = false }: { isForbidden?: boolean } = {},
 ): Promise<FakeClaimsServer> {
-  const seen: FakeClaimsServer = { requests: [], uploads: [] };
+  const seen: FakeClaimsServer = { requests: [], uploads: [], downloads: [], reviews: [] };
   const claims: object[] = [];
 
   await page.route("**/api/claims", (route) => {
