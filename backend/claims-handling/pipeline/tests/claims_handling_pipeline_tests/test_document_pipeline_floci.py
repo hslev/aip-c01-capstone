@@ -18,6 +18,7 @@ from urllib.parse import urlsplit
 import boto3
 import pytest
 import urllib3
+from pypdf import PdfWriter
 
 from capstone_platform.migrations import apply_migrations, load_migrations
 from capstone_platform.named_queries import load_queries
@@ -306,6 +307,15 @@ def _open_and_upload(claims: PostgresClaims, *, bucket: str, document: bytes) ->
     return upload
 
 
+def _one_page_pdf() -> bytes:
+    """Floci reads nothing on it, and the golden PDF may be a Git LFS pointer here."""
+    writer = PdfWriter()
+    writer.add_blank_page(width=612, height=792)
+    pdf = io.BytesIO()
+    writer.write(pdf)
+    return pdf.getvalue()
+
+
 def _detail(claims: PostgresClaims, claim_id: ClaimId) -> ClaimDetail:
     return asyncio.run(
         GetClaimDetail(claims=claims)(ClaimRequest(caller=_DANA, claim_id=claim_id))
@@ -319,7 +329,7 @@ def test_an_uploaded_proof_of_loss_becomes_fields_exactly_once(
     upload = _open_and_upload(
         claims,
         bucket=resource_name,
-        document=(_GOLDEN / "document.pdf").read_bytes(),
+        document=_one_page_pdf(),
     )
 
     # One run only: the extraction's own files are in the bucket by now.

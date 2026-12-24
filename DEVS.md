@@ -21,7 +21,7 @@ Every tool is pinned to an exact version, so your laptop, CI and your editor all
 | [OpenTofu](https://opentofu.org/docs/) | The open-source Terraform fork. Every AWS resource is defined in `infra/`. |
 | [prek](https://github.com/j178/prek) | Runs Git pre-commit hooks: the fast subset of the gates, on staged files only. |
 | [fnox](https://fnox.jdx.dev/) | Local secrets. It hands a secret to the one mise task that asks for it, and never puts it in a file or a shell export. |
-| [Git LFS](https://git-lfs.com/) | Keeps big files out of Git history: a commit holds a small pointer, and the file itself sits in GitHub's LFS storage. Today that's one file, the [NFIP data](#the-nfip-data). |
+| [Git LFS](https://git-lfs.com/) | Keeps big files out of Git history: a commit holds a small pointer, and the file itself sits in GitHub's LFS storage. The [Golden Set](#the-golden-set)'s PDFs are there. |
 | [Floci](https://floci.io/) | A local AWS emulator (like LocalStack), used by the `integration` test tier. |
 | [Ruff](https://docs.astral.sh/ruff/), [ty](https://docs.astral.sh/ty/) | Python lint/format and type checking. |
 | [Betterleaks](https://github.com/betterleaks/betterleaks), [zizmor](https://docs.zizmor.sh/), [Trivy](https://trivy.dev/), [tflint](https://github.com/terraform-linters/tflint), [osv-scanner](https://google.github.io/osv-scanner/) | Security and IaC gates: secrets, workflow injection, misconfigurations, Terraform lint, vulnerable dependencies. |
@@ -54,13 +54,13 @@ Activating mise matters. When mise is activated, its pinned tools come before an
 
 Don't run a plain `git lfs install` here. Git allows one file per hook, dotagents may already own `post-merge`, and LFS then refuses to add its own. `mise run lfs:setup` sets the LFS filter for this clone and appends LFS's line to each of its four hooks (`pre-push`, `post-checkout`, `post-commit`, `post-merge`), so both tools run. It's safe to run again, for example if another tool rewrites a hook.
 
-You need the setup before you change an LFS file or push one. No gate needs the file's content, so a clone that holds only the pointer passes `check`. To get the real 108 MB file:
+You need the setup before you change an LFS file or push one. No gate needs the file's content, so a clone that holds only the pointer passes `check`. To get the real golden documents, which the cloud tests and evals upload:
 
 ```sh
-git lfs pull
+git lfs pull --include="backend/tooling/evals/golden/**"
 ```
 
-If you had Git LFS installed before you cloned, the clone already downloaded it.
+If you had Git LFS installed before you cloned, the clone already downloaded them.
 
 For day-to-day work, run only what your change affects:
 
@@ -207,6 +207,17 @@ mise run nfip:sample    # rewrites the test sample from the tracked file
 ```
 
 Then update [DATA_SOURCES.md](DATA_SOURCES.md), commit it all in one PR, and run `nfip:load`. `nfip:bump` needs `mise run lfs:setup` first, or Git would commit the raw file.
+
+## The Golden Set
+
+[backend/tooling/evals/golden/proof-of-loss/](backend/tooling/evals/golden/proof-of-loss/) holds 36 synthetic Proofs of Loss, each with a Source Record of its true values. `manifest.json` lists them, with a smoke subset of nine. claimgen makes them, by hand and never in `check`:
+
+```sh
+mise run //backend/tooling/claimgen:generate   # records, documents and manifest, from anchors.json
+mise run //backend/tooling/claimgen:sample     # new anchors, from the NFIP file nfip:fetch leaves in .data/
+```
+
+Run `generate` after changing a template, a defect or a field, look at the pages, and commit the result. The same anchors and seed always give the same Source Records, which a test checks. The PDFs may differ by a few bytes between machines.
 
 ## Pipelines
 

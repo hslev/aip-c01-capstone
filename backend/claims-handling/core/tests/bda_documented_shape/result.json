@@ -13,31 +13,31 @@
     ]
   },
   "inference_result": {
-    "policy_number": "FL90417263",
-    "policyholder_name": "Marisol Vance",
-    "property_street": "1184 Mangrove Quay Lane",
-    "property_city": "Fort Myers",
+    "policy_number": "PN38311873",
+    "policyholder_name": "Leslie Guerrero",
+    "property_street": "66156 Mullins Land",
+    "property_city": "Peterside",
     "property_state": "FL",
-    "property_zip": "33901",
-    "phone": "(239) 555-0142",
-    "email": "marisol.vance@example.com",
-    "date_of_loss": "09/28/2026",
-    "cause_of_loss": "Overflow of inland or tidal waters",
+    "property_zip": "33707",
+    "phone": "(518) 555-0157",
+    "email": "leslie.guerrero@example.com",
+    "date_of_loss": "09/26/2024",
+    "cause_of_loss": "Unusual and rapid accumulation or runoff of surface waters from any source",
     "building_type": "Residential single-family dwelling",
     "occupancy": "Owner-occupied (principal residence)",
     "coverage_a": {
       "amount_of_coverage": "$250,000.00",
-      "deductible": "$1,250.00",
-      "amount_claimed": "$48,310.55"
+      "deductible": "$2,000.00",
+      "amount_claimed": "$199,879.55"
     },
     "coverage_b": {
-      "amount_of_coverage": "$100,000.00",
-      "deductible": "$1,250.00",
-      "amount_claimed": "$12,480.00"
+      "amount_of_coverage": "$88,000.00",
+      "deductible": "$2,000.00",
+      "amount_claimed": "$76,760.47"
     },
-    "net_amount_claimed": "$60,790.55",
+    "net_amount_claimed": "$276,640.02",
     "signature_present": true,
-    "date_signed": "10/19/2026"
+    "date_signed": "10/14/2024"
   },
   "explainability_info": [
     {
@@ -45,7 +45,7 @@
         "success": true,
         "confidence": 0.98,
         "type": "string",
-        "value": "FL90417263",
+        "value": "PN38311873",
         "geometry": [
           {
             "boundingBox": {
@@ -80,7 +80,7 @@
         "success": true,
         "confidence": 0.97,
         "type": "string",
-        "value": "Marisol Vance",
+        "value": "Leslie Guerrero",
         "geometry": [
           {
             "boundingBox": {
@@ -115,7 +115,7 @@
         "success": true,
         "confidence": 0.96,
         "type": "string",
-        "value": "1184 Mangrove Quay Lane",
+        "value": "66156 Mullins Land",
         "geometry": [
           {
             "boundingBox": {
@@ -150,7 +150,7 @@
         "success": true,
         "confidence": 0.95,
         "type": "string",
-        "value": "Fort Myers",
+        "value": "Peterside",
         "geometry": [
           {
             "boundingBox": {
@@ -220,7 +220,7 @@
         "success": true,
         "confidence": 0.93,
         "type": "string",
-        "value": "33901",
+        "value": "33707",
         "geometry": [
           {
             "boundingBox": {
@@ -255,7 +255,7 @@
         "success": true,
         "confidence": 0.92,
         "type": "string",
-        "value": "(239) 555-0142",
+        "value": "(518) 555-0157",
         "geometry": [
           {
             "boundingBox": {
@@ -290,7 +290,7 @@
         "success": true,
         "confidence": 0.91,
         "type": "string",
-        "value": "marisol.vance@example.com",
+        "value": "leslie.guerrero@example.com",
         "geometry": [
           {
             "boundingBox": {
@@ -325,7 +325,7 @@
         "success": true,
         "confidence": 0.9,
         "type": "string",
-        "value": "09/28/2026",
+        "value": "09/26/2024",
         "geometry": [
           {
             "boundingBox": {
@@ -360,7 +360,7 @@
         "success": true,
         "confidence": 0.89,
         "type": "string",
-        "value": "Overflow of inland or tidal waters",
+        "value": "Unusual and rapid accumulation or runoff of surface waters from any source",
         "geometry": [
           {
             "boundingBox": {
@@ -501,7 +501,7 @@
           "success": true,
           "confidence": 0.85,
           "type": "string",
-          "value": "$1,250.00",
+          "value": "$2,000.00",
           "geometry": [
             {
               "boundingBox": {
@@ -536,7 +536,7 @@
           "success": true,
           "confidence": 0.84,
           "type": "string",
-          "value": "$48,310.55",
+          "value": "$199,879.55",
           "geometry": [
             {
               "boundingBox": {
@@ -573,7 +573,7 @@
           "success": true,
           "confidence": 0.83,
           "type": "string",
-          "value": "$100,000.00",
+          "value": "$88,000.00",
           "geometry": [
             {
               "boundingBox": {
@@ -608,7 +608,7 @@
           "success": true,
           "confidence": 0.82,
           "type": "string",
-          "value": "$1,250.00",
+          "value": "$2,000.00",
           "geometry": [
             {
               "boundingBox": {
@@ -643,7 +643,7 @@
           "success": true,
           "confidence": 0.81,
           "type": "string",
-          "value": "$12,480.00",
+          "value": "$76,760.47",
           "geometry": [
             {
               "boundingBox": {
@@ -679,7 +679,7 @@
         "success": true,
         "confidence": 0.8,
         "type": "string",
-        "value": "$60,790.55",
+        "value": "$276,640.02",
         "geometry": [
           {
             "boundingBox": {
@@ -749,7 +749,7 @@
         "success": true,
         "confidence": 0.78,
         "type": "string",
-        "value": "10/19/2026",
+        "value": "10/14/2024",
         "geometry": [
           {
             "boundingBox": {

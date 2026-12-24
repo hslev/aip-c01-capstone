@@ -1,0 +1,115 @@
+{
+  "id": "pol-010",
+  "document_kind": "proof_of_loss",
+  "layout": "typed",
+  "noise": "heavy",
+  "defect": null,
+  "nfip_anchor_id": "11755871",
+  "fields": {
+    "policy_number": {
+      "value": "BR71495938",
+      "printed": "BR71495938",
+      "pii": "NFIP_POLICY_NUMBER"
+    },
+    "policyholder_name": {
+      "value": "Joshua Daugherty",
+      "printed": "Joshua Daugherty",
+      "pii": "NAME"
+    },
+    "property_street": {
+      "value": "636 Brian Spur",
+      "printed": "636 Brian Spur",
+      "pii": "ADDRESS"
+    },
+    "property_city": {
+      "value": "Clarkfurt",
+      "printed": "Clarkfurt",
+      "pii": "ADDRESS"
+    },
+    "property_state": {
+      "value": "FL",
+      "printed": "FL",
+      "pii": "ADDRESS"
+    },
+    "property_zip": {
+      "value": "34135",
+      "printed": "34135",
+      "pii": "ADDRESS"
+    },
+    "phone": {
+      "value": "4285550168",
+      "printed": "(428) 555-0168",
+      "pii": "PHONE"
+    },
+    "email": {
+      "value": "joshua.daugherty@example.net",
+      "printed": "joshua.daugherty@example.net",
+      "pii": "EMAIL"
+    },
+    "date_of_loss": {
+      "value": "2022-09-28",
+      "printed": "09/28/2022",
+      "pii": null
+    },
+    "cause_of_loss": {
+      "value": "surface_water_runoff",
+      "printed": "Unusual and rapid accumulation or runoff of surface waters from any source",
+      "pii": null
+    },
+    "building_type": {
+      "value": "single_family",
+      "printed": "Residential single-family dwelling",
+      "pii": null
+    },
+    "occupancy": {
+      "value": "seasonal_residence",
+      "printed": "Owner-occupied (seasonal residence)",
+      "pii": null
+    },
+    "coverage_a.amount_of_coverage": {
+      "value": "205000.00",
+      "printed": "$205,000.00",
+      "pii": null
+    },
+    "coverage_a.deductible": {
+      "value": "5000.00",
+      "printed": "$5,000.00",
+      "pii": null
+    },
+    "coverage_a.amount_claimed": {
+      "value": "77703.60",
+      "printed": "$77,703.60",
+      "pii": null
+    },
+    "coverage_b.amount_of_coverage": {
+      "value": "13000.00",
+      "printed": "$13,000.00",
+      "pii": null
+    },
+    "coverage_b.deductible": {
+      "value": "5000.00",
+      "printed": "$5,000.00",
+      "pii": null
+    },
+    "coverage_b.amount_claimed": {
+      "value": "13000.00",
+      "printed": "$13,000.00",
+      "pii": null
+    },
+    "net_amount_claimed": {
+      "value": "90703.60",
+      "printed": "$90,703.60",
+      "pii": null
+    },
+    "signature_present": {
+      "value": "true",
+      "printed": "Signed",
+      "pii": null
+    },
+    "date_signed": {
+      "value": "2022-10-03",
+      "printed": "10/03/2022",
+      "pii": null
+    }
+  }
+}

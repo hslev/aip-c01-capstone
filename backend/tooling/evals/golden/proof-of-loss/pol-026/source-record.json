@@ -1,0 +1,115 @@
+{
+  "id": "pol-026",
+  "document_kind": "proof_of_loss",
+  "layout": "shifted",
+  "noise": "none",
+  "defect": null,
+  "nfip_anchor_id": "11694782",
+  "fields": {
+    "policy_number": {
+      "value": "CC69314892",
+      "printed": "CC69314892",
+      "pii": "NFIP_POLICY_NUMBER"
+    },
+    "policyholder_name": {
+      "value": "Ian May",
+      "printed": "Ian May",
+      "pii": "NAME"
+    },
+    "property_street": {
+      "value": "42656 Carr Streets",
+      "printed": "42656 Carr Streets",
+      "pii": "ADDRESS"
+    },
+    "property_city": {
+      "value": "West James",
+      "printed": "West James",
+      "pii": "ADDRESS"
+    },
+    "property_state": {
+      "value": "LA",
+      "printed": "LA",
+      "pii": "ADDRESS"
+    },
+    "property_zip": {
+      "value": "70068",
+      "printed": "70068",
+      "pii": "ADDRESS"
+    },
+    "phone": {
+      "value": "2495550129",
+      "printed": "(249) 555-0129",
+      "pii": "PHONE"
+    },
+    "email": {
+      "value": "ian.may@example.com",
+      "printed": "ian.may@example.com",
+      "pii": "EMAIL"
+    },
+    "date_of_loss": {
+      "value": "2021-08-29",
+      "printed": "08/29/2021",
+      "pii": null
+    },
+    "cause_of_loss": {
+      "value": "surface_water_runoff",
+      "printed": "Unusual and rapid accumulation or runoff of surface waters from any source",
+      "pii": null
+    },
+    "building_type": {
+      "value": "single_family",
+      "printed": "Residential single-family dwelling",
+      "pii": null
+    },
+    "occupancy": {
+      "value": "principal_residence",
+      "printed": "Owner-occupied (principal residence)",
+      "pii": null
+    },
+    "coverage_a.amount_of_coverage": {
+      "value": "195000.00",
+      "printed": "$195,000.00",
+      "pii": null
+    },
+    "coverage_a.deductible": {
+      "value": "1250.00",
+      "printed": "$1,250.00",
+      "pii": null
+    },
+    "coverage_a.amount_claimed": {
+      "value": "72595.57",
+      "printed": "$72,595.57",
+      "pii": null
+    },
+    "coverage_b.amount_of_coverage": {
+      "value": "20000.00",
+      "printed": "$20,000.00",
+      "pii": null
+    },
+    "coverage_b.deductible": {
+      "value": "1250.00",
+      "printed": "$1,250.00",
+      "pii": null
+    },
+    "coverage_b.amount_claimed": {
+      "value": "10149.34",
+      "printed": "$10,149.34",
+      "pii": null
+    },
+    "net_amount_claimed": {
+      "value": "82744.91",
+      "printed": "$82,744.91",
+      "pii": null
+    },
+    "signature_present": {
+      "value": "true",
+      "printed": "Signed",
+      "pii": null
+    },
+    "date_signed": {
+      "value": "2021-10-02",
+      "printed": "10/02/2021",
+      "pii": null
+    }
+  }
+}

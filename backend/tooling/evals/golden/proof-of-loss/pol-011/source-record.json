@@ -1,0 +1,115 @@
+{
+  "id": "pol-011",
+  "document_kind": "proof_of_loss",
+  "layout": "typed",
+  "noise": "heavy",
+  "defect": null,
+  "nfip_anchor_id": "11866822",
+  "fields": {
+    "policy_number": {
+      "value": "BM60352560",
+      "printed": "BM60352560",
+      "pii": "NFIP_POLICY_NUMBER"
+    },
+    "policyholder_name": {
+      "value": "Sally Wise",
+      "printed": "Sally Wise",
+      "pii": "NAME"
+    },
+    "property_street": {
+      "value": "4834 Tammy Row",
+      "printed": "4834 Tammy Row",
+      "pii": "ADDRESS"
+    },
+    "property_city": {
+      "value": "Davidmouth",
+      "printed": "Davidmouth",
+      "pii": "ADDRESS"
+    },
+    "property_state": {
+      "value": "FL",
+      "printed": "FL",
+      "pii": "ADDRESS"
+    },
+    "property_zip": {
+      "value": "33706",
+      "printed": "33706",
+      "pii": "ADDRESS"
+    },
+    "phone": {
+      "value": "8465550111",
+      "printed": "(846) 555-0111",
+      "pii": "PHONE"
+    },
+    "email": {
+      "value": "sally.wise@example.net",
+      "printed": "sally.wise@example.net",
+      "pii": "EMAIL"
+    },
+    "date_of_loss": {
+      "value": "2024-09-26",
+      "printed": "09/26/2024",
+      "pii": null
+    },
+    "cause_of_loss": {
+      "value": "overflow_of_waters",
+      "printed": "Overflow of inland or tidal waters",
+      "pii": null
+    },
+    "building_type": {
+      "value": "single_family",
+      "printed": "Residential single-family dwelling",
+      "pii": null
+    },
+    "occupancy": {
+      "value": "principal_residence",
+      "printed": "Owner-occupied (principal residence)",
+      "pii": null
+    },
+    "coverage_a.amount_of_coverage": {
+      "value": "250000.00",
+      "printed": "$250,000.00",
+      "pii": null
+    },
+    "coverage_a.deductible": {
+      "value": "5000.00",
+      "printed": "$5,000.00",
+      "pii": null
+    },
+    "coverage_a.amount_claimed": {
+      "value": "228409.65",
+      "printed": "$228,409.65",
+      "pii": null
+    },
+    "coverage_b.amount_of_coverage": {
+      "value": "100000.00",
+      "printed": "$100,000.00",
+      "pii": null
+    },
+    "coverage_b.deductible": {
+      "value": "5000.00",
+      "printed": "$5,000.00",
+      "pii": null
+    },
+    "coverage_b.amount_claimed": {
+      "value": "25086.91",
+      "printed": "$25,086.91",
+      "pii": null
+    },
+    "net_amount_claimed": {
+      "value": "253496.56",
+      "printed": "$253,496.56",
+      "pii": null
+    },
+    "signature_present": {
+      "value": "true",
+      "printed": "Signed",
+      "pii": null
+    },
+    "date_signed": {
+      "value": "2024-10-08",
+      "printed": "10/08/2024",
+      "pii": null
+    }
+  }
+}

@@ -1,0 +1,115 @@
+{
+  "id": "pol-022",
+  "document_kind": "proof_of_loss",
+  "layout": "handwritten",
+  "noise": "heavy",
+  "defect": null,
+  "nfip_anchor_id": "11853925",
+  "fields": {
+    "policy_number": {
+      "value": "VT81730926",
+      "printed": "VT81730926",
+      "pii": "NFIP_POLICY_NUMBER"
+    },
+    "policyholder_name": {
+      "value": "Anna Olson",
+      "printed": "Anna Olson",
+      "pii": "NAME"
+    },
+    "property_street": {
+      "value": "5907 Hansen Summit",
+      "printed": "5907 Hansen Summit",
+      "pii": "ADDRESS"
+    },
+    "property_city": {
+      "value": "Harrisland",
+      "printed": "Harrisland",
+      "pii": "ADDRESS"
+    },
+    "property_state": {
+      "value": "FL",
+      "printed": "FL",
+      "pii": "ADDRESS"
+    },
+    "property_zip": {
+      "value": "33762",
+      "printed": "33762",
+      "pii": "ADDRESS"
+    },
+    "phone": {
+      "value": "7525550121",
+      "printed": "(752) 555-0121",
+      "pii": "PHONE"
+    },
+    "email": {
+      "value": "anna.olson@example.org",
+      "printed": "anna.olson@example.org",
+      "pii": "EMAIL"
+    },
+    "date_of_loss": {
+      "value": "2024-09-27",
+      "printed": "09/27/2024",
+      "pii": null
+    },
+    "cause_of_loss": {
+      "value": "overflow_of_waters",
+      "printed": "Overflow of inland or tidal waters",
+      "pii": null
+    },
+    "building_type": {
+      "value": "single_family",
+      "printed": "Residential single-family dwelling",
+      "pii": null
+    },
+    "occupancy": {
+      "value": "principal_residence",
+      "printed": "Owner-occupied (principal residence)",
+      "pii": null
+    },
+    "coverage_a.amount_of_coverage": {
+      "value": "250000.00",
+      "printed": "$250,000.00",
+      "pii": null
+    },
+    "coverage_a.deductible": {
+      "value": "2000.00",
+      "printed": "$2,000.00",
+      "pii": null
+    },
+    "coverage_a.amount_claimed": {
+      "value": "186170.27",
+      "printed": "$186,170.27",
+      "pii": null
+    },
+    "coverage_b.amount_of_coverage": {
+      "value": "19000.00",
+      "printed": "$19,000.00",
+      "pii": null
+    },
+    "coverage_b.deductible": {
+      "value": "2000.00",
+      "printed": "$2,000.00",
+      "pii": null
+    },
+    "coverage_b.amount_claimed": {
+      "value": "19000.00",
+      "printed": "$19,000.00",
+      "pii": null
+    },
+    "net_amount_claimed": {
+      "value": "205170.27",
+      "printed": "$205,170.27",
+      "pii": null
+    },
+    "signature_present": {
+      "value": "true",
+      "printed": "Signed",
+      "pii": null
+    },
+    "date_signed": {
+      "value": "2024-10-02",
+      "printed": "10/02/2024",
+      "pii": null
+    }
+  }
+}

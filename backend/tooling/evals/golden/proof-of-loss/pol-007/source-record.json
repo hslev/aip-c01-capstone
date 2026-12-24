@@ -1,0 +1,115 @@
+{
+  "id": "pol-007",
+  "document_kind": "proof_of_loss",
+  "layout": "typed",
+  "noise": "light",
+  "defect": null,
+  "nfip_anchor_id": "11732981",
+  "fields": {
+    "policy_number": {
+      "value": "EF68678718",
+      "printed": "EF68678718",
+      "pii": "NFIP_POLICY_NUMBER"
+    },
+    "policyholder_name": {
+      "value": "Nancy Ryan",
+      "printed": "Nancy Ryan",
+      "pii": "NAME"
+    },
+    "property_street": {
+      "value": "63683 Walter Ports",
+      "printed": "63683 Walter Ports",
+      "pii": "ADDRESS"
+    },
+    "property_city": {
+      "value": "North Theresa",
+      "printed": "North Theresa",
+      "pii": "ADDRESS"
+    },
+    "property_state": {
+      "value": "FL",
+      "printed": "FL",
+      "pii": "ADDRESS"
+    },
+    "property_zip": {
+      "value": "34104",
+      "printed": "34104",
+      "pii": "ADDRESS"
+    },
+    "phone": {
+      "value": "8385550196",
+      "printed": "(838) 555-0196",
+      "pii": "PHONE"
+    },
+    "email": {
+      "value": "nancy.ryan@example.com",
+      "printed": "nancy.ryan@example.com",
+      "pii": "EMAIL"
+    },
+    "date_of_loss": {
+      "value": "2022-09-28",
+      "printed": "09/28/2022",
+      "pii": null
+    },
+    "cause_of_loss": {
+      "value": "overflow_of_waters",
+      "printed": "Overflow of inland or tidal waters",
+      "pii": null
+    },
+    "building_type": {
+      "value": "multi_family",
+      "printed": "Residential multi-family (5-or-more) building",
+      "pii": null
+    },
+    "occupancy": {
+      "value": "tenant_occupied",
+      "printed": "Tenant-occupied",
+      "pii": null
+    },
+    "coverage_a.amount_of_coverage": {
+      "value": "500000.00",
+      "printed": "$500,000.00",
+      "pii": null
+    },
+    "coverage_a.deductible": {
+      "value": "1250.00",
+      "printed": "$1,250.00",
+      "pii": null
+    },
+    "coverage_a.amount_claimed": {
+      "value": "255693.92",
+      "printed": "$255,693.92",
+      "pii": null
+    },
+    "coverage_b.amount_of_coverage": {
+      "value": "8000.00",
+      "printed": "$8,000.00",
+      "pii": null
+    },
+    "coverage_b.deductible": {
+      "value": "1250.00",
+      "printed": "$1,250.00",
+      "pii": null
+    },
+    "coverage_b.amount_claimed": {
+      "value": "4314.07",
+      "printed": "$4,314.07",
+      "pii": null
+    },
+    "net_amount_claimed": {
+      "value": "260007.99",
+      "printed": "$260,007.99",
+      "pii": null
+    },
+    "signature_present": {
+      "value": "true",
+      "printed": "Signed",
+      "pii": null
+    },
+    "date_signed": {
+      "value": "2022-11-02",
+      "printed": "11/02/2022",
+      "pii": null
+    }
+  }
+}
