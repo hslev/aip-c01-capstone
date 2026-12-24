@@ -133,6 +133,7 @@ class FakeSite:
     def _case_of_upload(self, grant: UploadGrant) -> str:
         return next(
             case_id
-            for case_id in self._cases.values()
+            # A copy: other cases open their Claims on their own threads meanwhile.
+            for case_id in list(self._cases.values())
             if perfect_detail(case_of(case_id)).upload_id == grant.upload_id
         )

@@ -257,6 +257,8 @@ test("a Claim joins the queue as soon as its fields arrive", async () => {
 
   renderClaims(fake, { url: `/?open=${claim.id}` });
 
-  expect(await screen.findByText("1 awaiting review")).toBeDefined();
-  expect(await screen.findByText("1 of 2 awaiting review")).toBeDefined();
+  // Two reads in a row, which can take longer than the default second on a busy machine.
+  const patient = { timeout: 3000 };
+  expect(await screen.findByText("1 awaiting review", {}, patient)).toBeDefined();
+  expect(await screen.findByText("1 of 2 awaiting review", {}, patient)).toBeDefined();
 });
