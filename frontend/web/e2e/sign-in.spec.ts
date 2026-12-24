@@ -2,6 +2,7 @@ import { createHash } from "node:crypto";
 
 import type { Page } from "@playwright/test";
 
+import { serveFakeClaims } from "./fake-claims-server";
 import { useFakeCognito } from "./fake-cognito";
 import { expect, test } from "./fixtures";
 
@@ -9,6 +10,7 @@ import { expect, test } from "./fixtures";
 // build under the production CSP, against a fake Cognito.
 
 async function signIn(page: Page): Promise<void> {
+  await serveFakeClaims(page);
   await page.goto("/");
   await page.getByRole("button", { name: "Sign in" }).click();
   await page.getByRole("link", { name: "Continue" }).click();

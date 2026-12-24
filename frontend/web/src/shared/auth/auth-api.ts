@@ -9,6 +9,9 @@ export type StaffUser = { readonly displayName: string };
 export type AuthApi = {
   // null means signed out; a rejection means the session couldn't be checked.
   readonly currentUser: () => Promise<StaffUser | null>;
+  // Proves to the APIs who is calling; null means signed out. Ask for it on each
+  // call, because it is refreshed as it expires.
+  readonly idToken: () => Promise<string | null>;
   // On the deployed site both leave the page for Cognito and come back to "/".
   readonly signIn: () => Promise<void>;
   readonly signOut: () => Promise<void>;

@@ -2,13 +2,14 @@
 import "@/zod-setup";
 import "@/styles/app.css";
 
-import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
+import { QueryClientProvider } from "@tanstack/react-query";
 import { RouterProvider } from "@tanstack/react-router";
 import { StrictMode } from "react";
 import { createRoot } from "react-dom/client";
 
-import { ClaimsApiProvider, createFakeClaimsApi } from "@/claims";
+import { ClaimsApiProvider, createFakeClaimsApi, createHttpClaimsApi } from "@/claims";
 import { router } from "@/router";
+import { createQueryClient } from "@/shared/api";
 import { AuthApiProvider, AuthGate, createCognitoAuthApi, createFakeAuthApi } from "@/shared/auth";
 import { loadConfig } from "@/shared/config";
 import { DevPanelGate } from "@/shared/dev-panel";
@@ -27,14 +28,19 @@ const authApi = isDemo
   ? createFakeAuthApi({ user: { displayName: "Demo Adjuster" }, signedIn: true })
   : createCognitoAuthApi(config.cognito, globalThis.location.origin);
 
-// Only the fake api exists until the Claims API adds the HTTP one, so a deployed
-// site shows an empty My Claims.
-const claimsApi = createFakeClaimsApi({
-  claims: isDemo
-    ? [{ id: "demo-1", summary: "Demo claim: **water damage** to the ground floor." }]
-    : [],
-});
-const queryClient = new QueryClient();
+const claimsApi = isDemo
+  ? createFakeClaimsApi({
+      claims: [
+        {
+          id: "demo-1",
+          claimNumber: "CLM-2026-000001",
+          state: "awaiting_review",
+          policyholderName: "Demo Policyholder",
+        },
+      ],
+    })
+  : createHttpClaimsApi({ baseUrl: config.apiUrl, idToken: authApi.idToken });
+const queryClient = createQueryClient();
 
 createRoot(rootElement).render(
   <StrictMode>

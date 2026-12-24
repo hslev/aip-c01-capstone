@@ -32,13 +32,21 @@ function page(heading: string, link: URL): string {
   return `<!doctype html><title>${heading}</title><h1>${heading}</h1><a href="${href}">Continue</a>`;
 }
 
+// The deployed site's API shares its origin. Config takes only https URLs, and the
+// CSP's 'self' covers https on the page's own host and port.
+function siteApiUrl(request: Request): string {
+  return `https://${new URL(request.url()).host}/api`;
+}
+
 // Serves the config of a deployed environment, which selects the real sign-in,
 // and answers for Cognito. Call it before the first `page.goto`.
 export async function useFakeCognito(browserPage: Page): Promise<FakeCognito> {
   const seen: FakeCognito = { authorizeRequests: [], tokenRequests: [], revokeRequests: [] };
 
   await browserPage.route("**/config.json", (route) =>
-    route.fulfill({ json: { ...devConfig, environment: "dev" } }),
+    route.fulfill({
+      json: { ...devConfig, environment: "dev", apiUrl: siteApiUrl(route.request()) },
+    }),
   );
   await browserPage.route(`${AUTH_ORIGIN}/oauth2/authorize?*`, (route) => {
     const url = new URL(route.request().url());

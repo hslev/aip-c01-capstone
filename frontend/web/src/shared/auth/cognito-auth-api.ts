@@ -55,6 +55,11 @@ export function createCognitoAuthApi(
       const name = claims["name"] ?? claims["cognito:username"];
       return { displayName: typeof name === "string" ? name : "Signed in" };
     },
+    // The ID token, not the access token: only it carries the role and Region.
+    idToken: async () => {
+      const { tokens } = await fetchAuthSession();
+      return tokens?.idToken?.toString() ?? null;
+    },
     signIn: () => signInWithRedirect(),
     signOut: () => signOut(),
   };
