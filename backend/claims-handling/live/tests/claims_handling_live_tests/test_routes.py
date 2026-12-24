@@ -1,14 +1,16 @@
 """Opening and closing the WebSocket, as API Gateway sees it."""
 
 import json
+from contextlib import closing
 from typing import TYPE_CHECKING, Any
 
 import pytest
 
-from claims_handling.application import AdjusterId, ConnectionsUnavailableError
+from claims_handling.application import ConnectionsUnavailableError
 from claims_handling_live.connect import connect
 from claims_handling_live.disconnect import disconnect
 from claims_handling_live.route import RouteHandler
+from claims_handling_live.route import build as build_as_deployed
 
 if TYPE_CHECKING:
     import io
@@ -24,7 +26,6 @@ EVENT: dict[str, Any] = {
         "authorizer": {"principalId": "dana-sub", "sub": "dana-sub"},
     },
 }
-DANA = AdjusterId("dana-sub")
 
 
 def test_a_new_page_is_remembered_and_its_subprotocol_confirmed(
@@ -40,18 +41,14 @@ def test_a_new_page_is_remembered_and_its_subprotocol_confirmed(
     assert list(connections.expiries) == ["c-1"]
 
 
-async def _known(connections: InMemoryConnections) -> tuple[str, ...]:
-    return await connections.of(DANA)
-
-
 def test_a_closed_page_is_forgotten(
     build: Build, connections: InMemoryConnections
 ) -> None:
     """Its event has no token, and needs none."""
     RouteHandler("connect", connect, build=build)(EVENT, None)
-    closing = {"requestContext": {"connectionId": "c-1"}}
+    event = {"requestContext": {"connectionId": "c-1"}}
 
-    answer = RouteHandler("disconnect", disconnect, build=build)(closing, None)
+    answer = RouteHandler("disconnect", disconnect, build=build)(event, None)
 
     assert answer == {"statusCode": 200}
     assert connections.expiries == {}
@@ -84,7 +81,11 @@ def test_the_functions_wire_themselves_from_the_stacks_settings(
     monkeypatch.setenv("CLAIMS_HANDLING_CONNECTIONS_TABLE", "none")
     monkeypatch.setenv("CLAIMS_HANDLING_SOCKET_ENDPOINT", "https://api.invalid/ws")
 
-    answer = RouteHandler("connect", connect)(EVENT, None)
+    use_cases, runner = build_as_deployed()
+    with closing(runner):
+        answer = RouteHandler("connect", connect, build=lambda: (use_cases, runner))(
+            EVENT, None
+        )
 
     assert answer == {"statusCode": 500}
     assert json.loads(logs.getvalue().splitlines()[-1])["error_leaf"] == (
