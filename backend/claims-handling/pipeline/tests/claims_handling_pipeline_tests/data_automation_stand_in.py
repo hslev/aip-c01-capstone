@@ -62,6 +62,7 @@ def _status(request: dict[str, Any]) -> dict[str, object]:
     output = base64.urlsafe_b64decode(request["invocationArn"].removeprefix(_ARN))
     return {
         "status": "Success",
+        "jobDurationInSeconds": 7,
         "outputConfiguration": {"s3Uri": f"{output.decode()}/JOB_ID/job_metadata.json"},
     }
 
