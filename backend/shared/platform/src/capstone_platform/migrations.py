@@ -32,12 +32,12 @@ _LOCK_KEY = 7_303_014
 class MigrationError(Exception):
     """The migrations can't be trusted or applied. Never raised bare."""
 
+    file: str
+
 
 @dataclass(kw_only=True)
 class TamperedMigrationsError(MigrationError):
     """The folder doesn't match its ``atlas.sum``; nothing was applied."""
-
-    file: str
 
     @override
     def __str__(self) -> str:
@@ -48,8 +48,6 @@ class TamperedMigrationsError(MigrationError):
 class AppliedMigrationChangedError(MigrationError):
     """A file changed after this database applied it: write a new one instead."""
 
-    file: str
-
     @override
     def __str__(self) -> str:
         return f"{self.file} changed after it was applied"
@@ -58,8 +56,6 @@ class AppliedMigrationChangedError(MigrationError):
 @dataclass(kw_only=True)
 class MigrationOutOfOrderError(MigrationError):
     """A new file sorts before one already applied; rebase it with Atlas."""
-
-    file: str
 
     @override
     def __str__(self) -> str:

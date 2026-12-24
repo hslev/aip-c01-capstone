@@ -6,6 +6,8 @@ A fixture is a directory under ``backend/tooling/repo-checks/planted/<name>/``:
   ``//backend/claims-handling/core:lint``), ``rule`` (text the failure output
   must contain, e.g. a Ruff code) and ``why`` (one line). Optional ``hook``:
   a prek hook id that must also reject the violation when it is staged.
+  ``tier = "integration"`` marks a gate that needs Docker, so it runs with that
+  tier instead of with ``check``.
   Optional ``[env]`` table: environment variables for the run (e.g. planted
   credentials).
 - ``files/``: files laid out at their repo-relative paths. They are copied over a
@@ -15,8 +17,12 @@ A fixture is a directory under ``backend/tooling/repo-checks/planted/<name>/``:
 import tomllib
 from dataclasses import dataclass, field
 from pathlib import Path
+from typing import TYPE_CHECKING
 
 from repo_checks.scratch import RunResult, scratch_repo
+
+if TYPE_CHECKING:
+    from collections.abc import Mapping
 
 _PLANTED_DIR = Path(__file__).resolve().parents[2] / "planted"
 
@@ -31,13 +37,17 @@ class PlantedViolation:
     rule: str
     files: Path
     hook: str | None = None
+    tier: str | None = None
     env: dict[str, str] = field(default_factory=dict)
 
-    def run(self) -> RunResult:
-        """Run this fixture's gate against a scratch repo with the violation."""
+    def run(self, *, env: Mapping[str, str] | None = None) -> RunResult:
+        """Run this fixture's gate against a scratch repo with the violation.
+
+        ``env`` adds variables on top of the fixture's own.
+        """
         with scratch_repo() as repo:
             repo.overlay(self.files)
-            return repo.run(self.task, env=self.env)
+            return repo.run(self.task, env={**self.env, **(env or {})})
 
     def run_hook(self) -> RunResult:
         """Stage this fixture's files in a scratch git repo and run its prek hook."""
@@ -49,13 +59,14 @@ class PlantedViolation:
             return repo.run_hook(self.hook)
 
 
-def all_planted_violations() -> list[PlantedViolation]:
-    """Load every fixture under ``planted/``, sorted by name."""
-    return [
+def all_planted_violations(*, tier: str | None = None) -> list[PlantedViolation]:
+    """Load every fixture of ``tier`` (default: those ``check`` runs), by name."""
+    fixtures = [
         _load(fixture_dir)
         for fixture_dir in sorted(_PLANTED_DIR.iterdir())
         if fixture_dir.is_dir()
     ]
+    return [fixture for fixture in fixtures if fixture.tier == tier]
 
 
 def _load(fixture_dir: Path) -> PlantedViolation:
@@ -67,6 +78,7 @@ def _load(fixture_dir: Path) -> PlantedViolation:
         rule=config["rule"],
         files=fixture_dir / "files",
         hook=config.get("hook"),
+        tier=config.get("tier"),
         env=config.get("env", {}),
     )
 

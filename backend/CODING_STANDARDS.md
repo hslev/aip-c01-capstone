@@ -85,6 +85,21 @@ Each rule below is an import-linter contract in the root `pyproject.toml`, named
   - *Why:* callers and Step Functions match on the category names, which read as outcomes (`docs/adr/0003-per-context-error-categories-and-category-named-step-functions-errors.md`).
   - *Enforced:* Ruff `N818`, config guard · fixture `planted/ruff-select-weakened`
 
+## Database (Claims Handling)
+
+- **`migrations-signed`** · Atlas writes every migration from a `schema.sql` change (`mise run //backend/claims-handling/core:migration <name>`) and signs it in `atlas.sum`; nobody edits one by hand.
+  - *Why:* an edited migration no longer matches what other databases already ran (`docs/contexts/claims-handling/adr/0001-hand-written-sql-over-the-data-api.md`).
+  - *Enforced:* `migrations:validate` in `lint` and prek, and the migrator at deploy time · fixture `planted/migration-tampered`
+- **`schema-matches-migrations`** · `schema.sql` holds the whole schema, and the migrations add up to exactly it. The newest migration destroys nothing (expand-only within a release).
+  - *Why:* a schema change without a migration works nowhere but on paper, and the old code still runs while a migration lands.
+  - *Enforced:* `migrations:drift` before `test:integration` · fixture `planted/migration-missing`
+- **`named-queries-prepare`** · SQL lives in named queries (`queries/*.sql`, `-- name: <query>`), and each one prepares against the migrated schema.
+  - *Why:* to every other gate a query is only a string.
+  - *Enforced:* `queries:prepare`, part of `test:integration` · fixture `planted/named-query-missing-column`
+- **`sql-style`** · `schema.sql` and the named queries pass sqlfluff (Postgres dialect); generated migrations are exempt.
+  - *Why:* one style for the SQL people write.
+  - *Enforced:* `lint:sql` in `lint` and prek · fixture `planted/sqlfluff-lowercase-keyword`
+
 ## Testing (Python)
 
 - **`test-tiers`** · Unmarked tests are `unit` (1 s, loopback only); any other test carries exactly one of `integration`, `cloud`, `eval`. The root `mise run test` runs every project's default `test` (`unit` for Python, plus bun and `//infra:test`); `mise run test:integration` runs the `integration` tier (its own required CI job); `mise run test:cloud` runs the `cloud` tier.

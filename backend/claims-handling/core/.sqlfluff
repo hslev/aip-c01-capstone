@@ -1,0 +1,22 @@
+[sqlfluff]
+dialect = postgres
+templater = placeholder
+max_line_length = 88
+# RF02 takes a rendered :parameter for an unqualified column; RF04 bans plain
+# column names such as `version` and `year` that Postgres allows unquoted.
+exclude_rules = RF02, RF04
+
+# The Data API's :named parameters.
+[sqlfluff:templater:placeholder]
+param_style = colon
+# A parameter renders as its own name, which isn't valid after LIMIT.
+limit = 10
+
+[sqlfluff:rules:capitalisation.keywords]
+capitalisation_policy = upper
+[sqlfluff:rules:capitalisation.functions]
+extended_capitalisation_policy = lower
+[sqlfluff:rules:capitalisation.literals]
+capitalisation_policy = upper
+[sqlfluff:rules:capitalisation.types]
+extended_capitalisation_policy = lower

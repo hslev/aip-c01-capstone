@@ -20,6 +20,8 @@ dev = [
     "pyyaml==6.0.4",
     # Linter and type checker: pinned here only, bumped together (dependabot.yml).
     "ruff==0.17.7",
+    # Lints schema.sql and the named queries (Claims Handling, #103).
+    "sqlfluff==4.6.0",
     "testcontainers-floci==0.4.0",
     # IAM Access Analyzer validator on the plan JSON (//infra:validate-iam, #61).
     # Pinned to an upstream commit: 0.0.9 (the last PyPI release) crashes on the
@@ -92,6 +94,8 @@ root_packages = [
   "contracts_tests",
   "claims_handling",
   "claims_handling_tests",
+  "claims_handling_pipeline",
+  "claims_handling_pipeline_tests",
   "portfolio_analytics",
   "portfolio_analytics_tests",
   "evals",
@@ -132,6 +136,7 @@ ancestors = [
   "capstone_platform",
   "contracts",
   "claims_handling",
+  "claims_handling_pipeline",
   "portfolio_analytics",
   "evals",
   "claimgen",
@@ -189,6 +194,7 @@ type = "forbidden"
 source_modules = ["capstone_platform", "contracts"]
 forbidden_modules = [
   "claims_handling",
+  "claims_handling_pipeline",
   "portfolio_analytics",
   "evals",
   "claimgen",
@@ -219,10 +225,16 @@ exhaustive = true
 unmatched_ignore_imports_alerting = "error"
 
 [[tool.importlinter.contracts]]
+name = "Claims Handling deployables sit above core"
+type = "layers"
+layers = ["claims_handling_pipeline", "claims_handling"]
+unmatched_ignore_imports_alerting = "error"
+
+[[tool.importlinter.contracts]]
 name = "Deployables call application, never domain"
 type = "forbidden"
-source_modules = ["cost_guard.entrypoints"]
-forbidden_modules = ["cost_guard.domain"]
+source_modules = ["cost_guard.entrypoints", "claims_handling_pipeline"]
+forbidden_modules = ["cost_guard.domain", "claims_handling.domain"]
 # Reaching the domain through a use case is the point; only direct imports fail.
 allow_indirect_imports = true
 unmatched_ignore_imports_alerting = "error"
@@ -232,13 +244,21 @@ unmatched_ignore_imports_alerting = "error"
 name = "Tooling never imports a context or deployable"
 type = "forbidden"
 source_modules = ["evals", "claimgen", "cost_guard", "staff_users"]
-forbidden_modules = ["claims_handling", "portfolio_analytics"]
+forbidden_modules = [
+  "claims_handling",
+  "claims_handling_pipeline",
+  "portfolio_analytics",
+]
 unmatched_ignore_imports_alerting = "error"
 
 [[tool.importlinter.contracts]]
 name = "Contexts and deployables never import tooling"
 type = "forbidden"
-source_modules = ["claims_handling", "portfolio_analytics"]
+source_modules = [
+  "claims_handling",
+  "claims_handling_pipeline",
+  "portfolio_analytics",
+]
 forbidden_modules = ["evals", "claimgen", "cost_guard", "staff_users"]
 unmatched_ignore_imports_alerting = "error"
 

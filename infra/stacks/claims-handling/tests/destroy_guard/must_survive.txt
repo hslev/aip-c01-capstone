@@ -1,0 +1,3 @@
+# Resources that must have lifecycle { prevent_destroy = true }, one address
+# per line. Checked by infra/scripts/assert-prevent-destroy.sh.
+aws_rds_cluster.claims

@@ -1,0 +1,1 @@
+Stand-in for dist/cost-guard.zip in tofu tests: the provider is mocked, only the file hash is read.
