@@ -127,22 +127,24 @@ function createStore(claims: readonly FakeClaim[]) {
   };
 }
 
-// Reads uploaded documents: each one is done after a number of looks at its Claim.
-function createReader(store: ReturnType<typeof createStore>, readsUntilExtracted: number) {
-  const readsLeft = new Map<ClaimId, number>();
+// Reads each uploaded document for `readMs` and tells whoever listens when it is done.
+function createReader(store: ReturnType<typeof createStore>, readMs: number) {
+  const listeners = new Set<() => void>();
   return {
+    onDone: (listener: () => void) => {
+      listeners.add(listener);
+      return () => {
+        listeners.delete(listener);
+      };
+    },
     receive: (id: ClaimId): void => {
       store.change(id, { state: "extracting" });
-      readsLeft.set(id, readsUntilExtracted);
-    },
-    readOn: (id: ClaimId): void => {
-      const left = readsLeft.get(id);
-      if (left === 0) {
-        readsLeft.delete(id);
+      setTimeout(() => {
         store.change(id, EXTRACTED);
-      } else if (left !== undefined) {
-        readsLeft.set(id, left - 1);
-      }
+        for (const onNews of listeners) {
+          onNews();
+        }
+      }, readMs);
     },
   };
 }
@@ -150,18 +152,18 @@ function createReader(store: ReturnType<typeof createStore>, readsUntilExtracted
 // In-memory claims api for component tests, the faked Playwright journeys and
 // demo mode (#33): fakes instead of request interception, so no MSW. `claims`
 // are the Claims already there, newest first. An uploaded document has been read
-// when its Claim was asked for `readsUntilExtracted` times without its fields.
+// after `readMs`.
 export function createFakeClaimsApi({
   claims = [],
   pageSize = DEFAULT_PAGE_SIZE,
-  readsUntilExtracted = 1,
+  readMs = 10,
 }: {
   claims?: readonly FakeClaim[];
   pageSize?: number;
-  readsUntilExtracted?: number;
+  readMs?: number;
 } = {}): ClaimsApi {
   const store = createStore(claims);
-  const documents = createReader(store, readsUntilExtracted);
+  const documents = createReader(store, readMs);
 
   return {
     listClaims: (cursor) => {
@@ -187,16 +189,14 @@ export function createFakeClaimsApi({
       return Promise.resolve();
     },
     // Async, so an unknown id rejects instead of throwing.
-    getClaim: async (id) => {
-      documents.readOn(id);
-      return Promise.resolve(store.find(id));
-    },
+    getClaim: async (id) => Promise.resolve(store.find(id)),
     getDocument: async (id) => Promise.resolve(createFakeDocument(store.find(id).fields)),
     submitReview: async (id, decisions) => {
       const reviewed = reviewFields(store.find(id), decisions);
       store.change(id, { state: "reviewed", reviewed });
       return Promise.resolve(toSummary(store.find(id)));
     },
+    onClaimsChanged: documents.onDone,
   };
 }
 

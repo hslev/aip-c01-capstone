@@ -27,6 +27,8 @@ locals {
     environment = var.environment
     # Same origin as the site, so the API needs no CORS (cdn.tf).
     apiUrl = "${local.site_url}/${module.claims_handling.api_stage}"
+    # The WebSocket, for the same reason.
+    liveUrl = "wss://${aws_cloudfront_distribution.site.domain_name}/${module.claims_handling.socket_stage}"
     cognito = {
       userPoolId       = module.foundation.user_pool_id
       userPoolClientId = module.foundation.web_client_id

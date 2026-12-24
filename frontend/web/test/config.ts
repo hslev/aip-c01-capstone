@@ -6,6 +6,7 @@ export function testConfig(overrides: Partial<AppConfig> = {}): AppConfig {
   return {
     environment: "local",
     apiUrl: "https://api.example.com",
+    liveUrl: "wss://api.example.com/ws",
     cognito: {
       userPoolId: "eu-central-1_example",
       userPoolClientId: "example-client-id",

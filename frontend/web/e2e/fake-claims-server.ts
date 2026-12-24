@@ -14,9 +14,11 @@ export type FakeClaimsServer = {
   readonly downloads: Request[];
   // The bodies of the Reviews.
   readonly reviews: unknown[];
+  // From now on the Claim has its fields (`isExtracting`).
+  readonly finishExtraction: () => void;
 };
 
-const CLAIM_ID = "0197a3b0-0000-7000-8000-000000000001";
+export const CLAIM_ID = "0197a3b0-0000-7000-8000-000000000001";
 // vite.config.ts allows this origin in the CSP, as the web stack does the bucket's.
 const BUCKET_URL = "https://intake.invalid/";
 
@@ -69,7 +71,11 @@ const EXTRACTED_CLAIM = {
 };
 
 // The bucket, and the Claim as it is once its document has been read.
-async function serveUploads(page: Page, seen: FakeClaimsServer): Promise<void> {
+async function serveUploads(
+  page: Page,
+  seen: FakeClaimsServer,
+  currentClaim: { json: object },
+): Promise<void> {
   await page.route(BUCKET_URL, (route) => {
     seen.uploads.push(route.request().postData() ?? "");
     return route.fulfill({ status: 204, headers: ALLOW_PAGE });
@@ -78,15 +84,14 @@ async function serveUploads(page: Page, seen: FakeClaimsServer): Promise<void> {
     seen.downloads.push(route.request());
     return route.fulfill({ headers: ALLOW_PAGE, contentType: "application/pdf", body: DOCUMENT });
   });
-  let claim: object = EXTRACTED_CLAIM;
   await page.route(`**/api/claims/${CLAIM_ID}`, (route) => {
     seen.requests.push(route.request());
-    return route.fulfill({ headers: ALLOW_PAGE, json: claim });
+    return route.fulfill({ headers: ALLOW_PAGE, json: currentClaim.json });
   });
   await page.route(`**/api/claims/${CLAIM_ID}/review`, (route: Route) => {
     seen.requests.push(route.request());
     seen.reviews.push(route.request().postDataJSON());
-    claim = { ...EXTRACTED_CLAIM, state: "reviewed" };
+    currentClaim.json = { ...EXTRACTED_CLAIM, state: "reviewed" };
     const { claim_id, claim_number, opened_by, opened_at, policyholder_name } = EXTRACTED_CLAIM;
     return route.fulfill({
       headers: ALLOW_PAGE,
@@ -102,12 +107,36 @@ async function serveUploads(page: Page, seen: FakeClaimsServer): Promise<void> {
   });
 }
 
+function startServer(isExtracting: boolean): {
+  seen: FakeClaimsServer;
+  currentClaim: { json: object };
+} {
+  const currentClaim: { json: object } = {
+    json: isExtracting
+      ? { ...EXTRACTED_CLAIM, state: "extracting", policyholder_name: null, fields: [] }
+      : EXTRACTED_CLAIM,
+  };
+  const seen: FakeClaimsServer = {
+    requests: [],
+    uploads: [],
+    downloads: [],
+    reviews: [],
+    finishExtraction: () => {
+      currentClaim.json = EXTRACTED_CLAIM;
+    },
+  };
+  return { seen, currentClaim };
+}
+
 // Call it before the page asks for My Claims.
 export async function serveFakeClaims(
   page: Page,
-  { isForbidden = false }: { isForbidden?: boolean } = {},
+  {
+    isForbidden = false,
+    isExtracting = false,
+  }: { isForbidden?: boolean; isExtracting?: boolean } = {},
 ): Promise<FakeClaimsServer> {
-  const seen: FakeClaimsServer = { requests: [], uploads: [], downloads: [], reviews: [] };
+  const { seen, currentClaim } = startServer(isExtracting);
   const claims: object[] = [];
 
   await page.route("**/api/claims", (route) => {
@@ -146,6 +175,6 @@ export async function serveFakeClaims(
       json: { ...opened, upload: isUpload ? UPLOAD_GRANT : null },
     });
   });
-  await serveUploads(page, seen);
+  await serveUploads(page, seen, currentClaim);
   return seen;
 }

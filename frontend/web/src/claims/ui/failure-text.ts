@@ -2,10 +2,6 @@ import type { ApiFailure } from "../hooks/use-claims";
 
 export const WAKING_TEXT = "The system is waking up. This can take up to half a minute.";
 
-// A failed run doesn't show in the Claim's state, so this is all there is to say.
-export const OVERDUE_TEXT =
-  "Reading the Proof of Loss is taking longer than it should. Reload the page to look again.";
-
 // What went wrong and what the Adjuster can do about it.
 export function failureText({ kind }: ApiFailure): string {
   switch (kind) {

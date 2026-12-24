@@ -7,7 +7,7 @@ import { type ClaimDetail, useClaim } from "../hooks/use-claim";
 import type { ApiFailure, ClaimId, ClaimSummary } from "../hooks/use-claims";
 import { ClaimFieldsTable } from "./claim-fields-table";
 import { ClaimReview } from "./claim-review";
-import { failureText, OVERDUE_TEXT, WAKING_TEXT } from "./failure-text";
+import { failureText, WAKING_TEXT } from "./failure-text";
 import { ReviewedFieldsTable } from "./reviewed-fields-table";
 import { STATE_NAMES } from "./state-names";
 
@@ -74,14 +74,12 @@ export function ClaimPage({
   id,
   pager,
   onReviewed,
-  pollMs,
 }: {
   id: ClaimId;
   pager: ReactNode;
   onReviewed: OnReviewed;
-  pollMs?: number | undefined;
 }) {
-  const { claim, failure, isLoading, isWaiting, isBeingRead, isOverdue } = useClaim(id, { pollMs });
+  const { claim, failure, isLoading, isWaiting, isBeingRead } = useClaim(id);
 
   return (
     <section className="flex flex-col gap-4">
@@ -94,7 +92,6 @@ export function ClaimPage({
       <output className="text-sm empty:hidden">
         {isLoading && (isWaiting ? WAKING_TEXT : "Loading the Claim…")}
         {claim !== undefined && isBeingRead && progressText(claim)}
-        {isOverdue && OVERDUE_TEXT}
       </output>
       {failure !== null && (
         <p role="alert" className="text-destructive">

@@ -45,7 +45,7 @@ test("a Claim opened by form shows its typed details", async () => {
 
 // Nobody should have to reload to find out that the fields have arrived.
 test("the page of a Claim being extracted fills in by itself", async () => {
-  const api = createFakeClaimsApi({ readsUntilExtracted: 2 });
+  const api = createFakeClaimsApi({ readMs: 50 });
   const { claim, grant } = await api.openClaimByUpload("key-1");
   await api.uploadDocument(grant, new File(["%PDF-"], "claim.pdf"), () => {});
 
@@ -57,25 +57,68 @@ test("the page of a Claim being extracted fills in by itself", async () => {
   expect(screen.queryByText(/^Extracting the fields/u)).toBeNull();
 });
 
-// A run that failed leaves its Claim in Extracting. Asking for ever would keep the
-// database awake all night for a forgotten tab.
-test("a Claim that stays in Extracting is asked for less and less, then no more", async () => {
+// One Claim being extracted, whose api counts how often it is asked and lets the test
+// say that something changed.
+function watchedClaim() {
   const fake = createFakeClaimsApi({ claims: [{ ...CLAIM, state: "extracting", fields: [] }] });
-  let looks = 0;
-  const counting: ClaimsApi = {
+  const listeners = new Set<() => void>();
+  const seen = { looks: 0, listeners };
+  const api: ClaimsApi = {
     ...fake,
     getClaim: (id) => {
-      looks += 1;
+      seen.looks += 1;
       return fake.getClaim(id);
     },
+    onClaimsChanged: (onNews) => {
+      listeners.add(onNews);
+      return () => {
+        listeners.delete(onNews);
+      };
+    },
   };
+  return { api, seen };
+}
 
-  renderClaims(counting, { url: "/?open=claim-1" });
-
-  expect(await screen.findByText(/longer than it should/u, {}, { timeout: 4000 })).toBeDefined();
-  const looksWhenOverdue = looks;
+// Every look keeps the database awake, so a forgotten tab must not go on looking.
+test("a Claim is asked for again only when there is news", async () => {
+  const { api, seen } = watchedClaim();
+  renderClaims(api, { url: "/?open=claim-1" });
+  expect(await screen.findByText(/^Extracting the fields/u)).toBeDefined();
+  await waitFor(() => {
+    expect(seen.listeners.size).toBe(1);
+  });
   await Bun.sleep(50);
-  expect(looks).toBe(looksWhenOverdue);
+  expect(seen.looks).toBe(1);
+
+  for (const onNews of seen.listeners) {
+    onNews();
+  }
+
+  await waitFor(() => {
+    expect(seen.looks).toBe(2);
+  });
+});
+
+// A message can get lost, so whoever comes back to the tab sees the Claim as it is.
+test("a Claim is asked for again when somebody comes back to the tab", async () => {
+  const { api, seen } = watchedClaim();
+  renderClaims(api, { url: "/?open=claim-1" });
+  expect(await screen.findByText(/^Extracting the fields/u)).toBeDefined();
+
+  document.dispatchEvent(new Event("visibilitychange", { bubbles: true }));
+
+  await waitFor(() => {
+    expect(seen.looks).toBe(2);
+  });
+});
+
+// The server refuses other roles, and trying again wouldn't help them.
+test("a user who isn't an Adjuster doesn't listen for news", async () => {
+  const { api, seen } = watchedClaim();
+  renderClaims({ ...api, listClaims: failWith({ kind: "Forbidden" }) });
+
+  expect(await screen.findByRole("alert")).toBeDefined();
+  expect(seen.listeners.size).toBe(0);
 });
 
 // The API doesn't say whether a Claim is unknown or somebody else's, nor should
@@ -114,6 +157,8 @@ test("a Claim stays on the screen if looking again fails", async () => {
     { url: "/?open=claim-1" },
   );
 
+  await screen.findByRole("row", { name: /^Property state/u });
+  document.dispatchEvent(new Event("visibilitychange", { bubbles: true }));
   await waitFor(() => {
     expect(screen.getByRole("alert")).toBeDefined();
   });

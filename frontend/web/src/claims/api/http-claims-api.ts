@@ -26,6 +26,7 @@ import {
   type ClaimSummary,
   toOpenClaimRequest,
 } from "./claims-api";
+import { listenForChanges } from "./live-updates";
 
 function toSummary(answer: z.output<typeof ClaimSummarySchema>): ClaimSummary {
   return {
@@ -84,6 +85,8 @@ function uploadFailure(status: number): ApiFailure {
 type FetchFn = NonNullable<HttpClientOptions["fetchFn"]>;
 
 export type HttpClaimsApiOptions = HttpClientOptions & {
+  // The site's WebSocket.
+  readonly liveUrl: string;
   // Injectable so tests can take a document without a server.
   readonly postFormFn?: typeof postForm;
   // Injectable so tests can open one without a browser.
@@ -129,6 +132,7 @@ export function createHttpClaimsApi({
   postFormFn = postForm,
   openPdfFn = openPdf,
   fetchFn = (request) => fetch(request),
+  liveUrl,
   ...options
 }: HttpClaimsApiOptions): ClaimsApi {
   const http = createHttpClient({ ...options, fetchFn });
@@ -165,5 +169,7 @@ export function createHttpClaimsApi({
       }
     },
     ...reviewMethods(http, { fetchFn, openPdfFn }),
+    onClaimsChanged: (onNews) =>
+      listenForChanges(onNews, { url: liveUrl, idToken: options.idToken }),
   };
 }

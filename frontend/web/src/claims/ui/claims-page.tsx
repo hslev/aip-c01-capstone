@@ -3,6 +3,7 @@ import { type ComponentProps, useState } from "react";
 import { Button } from "@/shared/ui/button";
 
 import { type ClaimId, type ClaimSummary, useClaims } from "../hooks/use-claims";
+import { useLiveUpdates } from "../hooks/use-live-updates";
 import { type ReviewQueue, reviewQueue, useReviewKeys } from "../hooks/use-review-queue";
 import { ClaimPage } from "./claim-page";
 import { ClaimsTable } from "./claims-table";
@@ -47,8 +48,6 @@ export type ClaimsPageProps = {
   openClaim: ClaimId | undefined;
   onOpenClaim: (id: ClaimId) => void;
   onShowList: () => void;
-  // How often to look for a document's fields; tests don't wait as long.
-  pollMs?: number;
 };
 
 // The Claim that was open last, also while the list is on the screen.
@@ -88,8 +87,10 @@ function useFinishedReview(
 }
 
 // Where an Adjuster lands after signing in: their Claims, or the open one.
-export function ClaimsPage({ openClaim, onOpenClaim, onShowList, pollMs }: ClaimsPageProps) {
+export function ClaimsPage({ openClaim, onOpenClaim, onShowList }: ClaimsPageProps) {
   const { claims } = useClaims();
+  // The list arrives only for an Adjuster, and only they may listen.
+  useLiveUpdates({ isOn: claims !== undefined });
   const queue = reviewQueue(claims ?? [], openClaim);
   const lastOpened = useLastOpened(openClaim);
   const { message, finished, moveOn, dismiss } = useFinishedReview(queue, {
@@ -111,7 +112,6 @@ export function ClaimsPage({ openClaim, onOpenClaim, onShowList, pollMs }: Claim
           // Until another Claim is opened.
           finished={finished === lastOpened ? finished : undefined}
           onOpenClaim={onOpenClaim}
-          pollMs={pollMs}
         />
       ) : (
         <ClaimPage
@@ -120,7 +120,6 @@ export function ClaimsPage({ openClaim, onOpenClaim, onShowList, pollMs }: Claim
           id={openClaim}
           pager={<ReviewPager queue={queue} onOpen={open} />}
           onReviewed={moveOn}
-          pollMs={pollMs}
         />
       )}
       <ReviewToast message={message} onDismiss={dismiss} />
@@ -132,10 +131,9 @@ type MyClaimsProps = {
   lastOpened: ClaimId | undefined;
   finished: ClaimId | undefined;
   onOpenClaim: (id: ClaimId) => void;
-  pollMs: number | undefined;
 };
 
-function MyClaims({ onOpenClaim, pollMs, ...marks }: MyClaimsProps) {
+function MyClaims({ onOpenClaim, ...marks }: MyClaimsProps) {
   const list = useClaims();
   const [isDialogOpen, setIsDialogOpen] = useState(false);
   const [openedNumber, setOpenedNumber] = useState<string | null>(null);
@@ -170,7 +168,6 @@ function MyClaims({ onOpenClaim, pollMs, ...marks }: MyClaimsProps) {
             setOpenedNumber(claim.claimNumber);
           }}
           onExtracted={onOpenClaim}
-          pollMs={pollMs}
         />
       )}
     </section>

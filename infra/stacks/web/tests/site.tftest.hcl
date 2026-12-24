@@ -195,6 +195,7 @@ run "the_app_gets_this_environments_config" {
     condition = jsondecode(aws_s3_object.config.content) == {
       environment = "dev"
       apiUrl      = "https://dmock.cloudfront.net/api"
+      liveUrl     = "wss://dmock.cloudfront.net/ws"
       cognito = {
         userPoolId       = "us-east-1_mockpool"
         userPoolClientId = "mock-web-client"

@@ -5,7 +5,7 @@ import { Button } from "@/shared/ui/button";
 import { useClaim } from "../hooks/use-claim";
 import type { ApiFailure, ClaimId, ClaimSummary } from "../hooks/use-claims";
 import { type DocumentProblem, problemOf, useUploadClaim } from "../hooks/use-upload-claim";
-import { failureText, OVERDUE_TEXT, WAKING_TEXT } from "./failure-text";
+import { failureText, WAKING_TEXT } from "./failure-text";
 
 const PROBLEM_TEXT: Record<DocumentProblem, string> = {
   not_a_pdf: "This isn't a PDF. Choose the Proof of Loss as a PDF file.",
@@ -114,13 +114,11 @@ function UploadProgress({
 function ExtractionProgress({
   opened: { id, claimNumber },
   onExtracted,
-  pollMs,
 }: {
   opened: ClaimSummary;
   onExtracted: (id: ClaimId) => void;
-  pollMs: number | undefined;
 }) {
-  const { claim, failure, isOverdue } = useClaim(id, { pollMs });
+  const { claim, failure } = useClaim(id);
   const isExtracted = claim?.state === "awaiting_review";
 
   useEffect(() => {
@@ -131,9 +129,7 @@ function ExtractionProgress({
 
   return (
     <div className="flex flex-col gap-2 text-sm">
-      <output className="font-medium">
-        {claimNumber} is open. {isOverdue ? OVERDUE_TEXT : "Extracting…"}
-      </output>
+      <output className="font-medium">{claimNumber} is open. Extracting…</output>
       {failure !== null && (
         <p role="alert" className="text-destructive">
           {failureText(failure)}
@@ -149,16 +145,15 @@ function ExtractionProgress({
 export type UploadDocumentProps = {
   // The fields are ready to read.
   onExtracted: (id: ClaimId) => void;
-  pollMs?: number | undefined;
 };
 
 // Opens a Claim by its Proof of Loss: choose, send, wait for the fields.
-export function UploadDocument({ onExtracted, pollMs }: UploadDocumentProps) {
+export function UploadDocument({ onExtracted }: UploadDocumentProps) {
   const { upload, uploaded, failure, sent, isUploading, isWaiting } = useUploadClaim();
   const [document, setDocument] = useState<File | null>(null);
 
   if (uploaded !== null) {
-    return <ExtractionProgress opened={uploaded} onExtracted={onExtracted} pollMs={pollMs} />;
+    return <ExtractionProgress opened={uploaded} onExtracted={onExtracted} />;
   }
   if (isUploading) {
     return <UploadProgress name={document?.name} sent={sent} isWaiting={isWaiting} />;
