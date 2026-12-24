@@ -1,6 +1,6 @@
 """Workflow AWS-credential guard: PR CI can never reach the account (#29, #54).
 
-Three rules over ``.github/workflows/*.y(a)ml``:
+Four rules over ``.github/workflows/*.y(a)ml``:
 
 - ``workflow-static-aws-keys``: no long-lived key names anywhere in a
   workflow. CI gets AWS only through OIDC.
@@ -14,10 +14,14 @@ Three rules over ``.github/workflows/*.y(a)ml``:
   workflow that only a push to ``main`` triggers (#61). The environment's
   deployment-branch rule is the real gate; this keeps a workflow edit from
   ever pointing the apply role at branch code if that setting is loosened.
+- ``workflow-nfip-data``: nothing downloads the NFIP file or loads it (#116): no
+  ``lfs: true`` checkout, no ``git lfs pull``/``fetch`` without ``--include``
+  (either takes every LFS file, and LFS bandwidth is metered) and no ``nfip:*``
+  task, which are a developer's to run.
 
 Local composite actions (``uses: ./...`` or ``$/...``) count as part of the
 job that uses them, and ``.github/actions/*/action.y(a)ml`` are scanned for
-key names too.
+key names and NFIP data too.
 
 Each violation is one line ``<path>: <rule id>: <detail>``.
 """
@@ -34,6 +38,11 @@ if TYPE_CHECKING:
 _STATIC_KEYS = re.compile(
     r"AWS_ACCESS_KEY_ID|AWS_SECRET_ACCESS_KEY|AWS_SESSION_TOKEN"
     r"|aws-access-key-id|aws-secret-access-key|aws-session-token"
+)
+_NFIP_DATA = re.compile(
+    r"\blfs:[ \t]*['\"]?(?!['\"]?false\b)\S"
+    r"|\bgit[ \t]+lfs[ \t]+(?:pull|fetch)\b(?!.*--include)"
+    r"|\bnfip:\w+"
 )
 _ASSUME_ROLE_ACTION = "aws-actions/configure-aws-credentials@"
 _AWS_ENVIRONMENT = re.compile(r"^dev-[a-z]+$")
@@ -55,8 +64,14 @@ def workflow_violations(root: Path) -> list[str]:
     ] + [
         f"{path.relative_to(root)}: {problem}"
         for path in action_paths
-        for problem in _static_keys(path.read_text())
+        for problem in _text_problems(path.read_text())
     ]
+
+
+def _text_problems(text: str) -> Iterator[str]:
+    yield from _static_keys(text)
+    for found in sorted({match[0] for match in _NFIP_DATA.finditer(text)}):
+        yield f"workflow-nfip-data: `{found}`"
 
 
 def _static_keys(text: str) -> Iterator[str]:
@@ -65,7 +80,7 @@ def _static_keys(text: str) -> Iterator[str]:
 
 
 def _problems(root: Path, text: str) -> Iterator[str]:
-    yield from _static_keys(text)
+    yield from _text_problems(text)
     workflow = yaml.safe_load(text) or {}
     default_permissions = workflow.get("permissions")
     only_main_pushes = _only_main_pushes(workflow)

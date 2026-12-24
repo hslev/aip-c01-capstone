@@ -29,7 +29,7 @@ dev = [
     # PyPI pin once a release > 0.0.9 ships.
     "tf-policy-validator @ git+https://github.com/awslabs/terraform-iam-policy-validator@0872b5d4a9d1ecb8bc2207e64ff4dd2409a78352",
     "ty==1.4.0",
-    "types-boto3[cognito-idp,dynamodb,iam,lambda,rds,rds-data,ssm]==1.44.23",
+    "types-boto3[athena,cognito-idp,dynamodb,glue,iam,lambda,rds,rds-data,s3,ssm,sts]==1.44.23",
 ]
 
 [tool.uv]
@@ -100,6 +100,8 @@ root_packages = [
   "claims_handling_pipeline_tests",
   "portfolio_analytics",
   "portfolio_analytics_tests",
+  "portfolio_analytics_admin",
+  "portfolio_analytics_admin_tests",
   "evals",
   "claimgen",
   "repo_checks",
@@ -141,6 +143,7 @@ ancestors = [
   "claims_handling_api",
   "claims_handling_pipeline",
   "portfolio_analytics",
+  "portfolio_analytics_admin",
   "evals",
   "claimgen",
   "repo_checks",
@@ -200,6 +203,7 @@ forbidden_modules = [
   "claims_handling_api",
   "claims_handling_pipeline",
   "portfolio_analytics",
+  "portfolio_analytics_admin",
   "evals",
   "claimgen",
   "cost_guard",
@@ -228,6 +232,13 @@ layers = ["entrypoints", "adapters", "application", "domain"]
 exhaustive = true
 unmatched_ignore_imports_alerting = "error"
 
+# The admin CLI is never deployed, but it sits above its core the same way (#102).
+[[tool.importlinter.contracts]]
+name = "Portfolio Analytics deployables sit above core"
+type = "layers"
+layers = ["portfolio_analytics_admin", "portfolio_analytics"]
+unmatched_ignore_imports_alerting = "error"
+
 [[tool.importlinter.contracts]]
 name = "Claims Handling deployables sit above core"
 type = "layers"
@@ -241,8 +252,13 @@ source_modules = [
   "cost_guard.entrypoints",
   "claims_handling_api",
   "claims_handling_pipeline",
+  "portfolio_analytics_admin",
 ]
-forbidden_modules = ["cost_guard.domain", "claims_handling.domain"]
+forbidden_modules = [
+  "cost_guard.domain",
+  "claims_handling.domain",
+  "portfolio_analytics.domain",
+]
 # Reaching the domain through a use case is the point; only direct imports fail.
 allow_indirect_imports = true
 unmatched_ignore_imports_alerting = "error"
@@ -257,6 +273,7 @@ forbidden_modules = [
   "claims_handling_api",
   "claims_handling_pipeline",
   "portfolio_analytics",
+  "portfolio_analytics_admin",
 ]
 unmatched_ignore_imports_alerting = "error"
 
@@ -268,6 +285,7 @@ source_modules = [
   "claims_handling_api",
   "claims_handling_pipeline",
   "portfolio_analytics",
+  "portfolio_analytics_admin",
 ]
 forbidden_modules = ["evals", "claimgen", "cost_guard", "staff_users"]
 unmatched_ignore_imports_alerting = "error"

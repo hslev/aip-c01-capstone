@@ -1,0 +1,3 @@
+why = "the workflow guard fails a workflow that downloads every Git LFS file, the 108 MB NFIP file included"
+task = "//backend/tooling/repo-checks:guard"
+rule = "workflow-nfip-data"
