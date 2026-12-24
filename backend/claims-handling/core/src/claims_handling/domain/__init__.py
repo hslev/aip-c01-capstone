@@ -1,6 +1,6 @@
 """Claims Handling domain: pure value objects and rules, no I/O."""
 
-from claims_handling.domain.adjuster import Adjuster, AdjusterId
+from claims_handling.domain.adjuster import ADJUSTER_ROLE, Adjuster, AdjusterId
 from claims_handling.domain.claim import (
     Claim,
     ClaimId,
@@ -90,6 +90,7 @@ from claims_handling.domain.review import (
 )
 
 __all__ = [
+    "ADJUSTER_ROLE",
     "FIELD_DEFINITIONS",
     "FORM_ORDER",
     "REGION_CODES",

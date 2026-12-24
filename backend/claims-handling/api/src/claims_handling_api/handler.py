@@ -9,6 +9,7 @@ from typing import TYPE_CHECKING, Any
 from capstone_platform import configure_logging
 from capstone_platform.tracing import configure_tracing, trace_id
 from claims_handling.adapters import LOG_FIELDS
+from claims_handling.application import ADJUSTER_ROLE
 from claims_handling_api.compose import compose
 from claims_handling_api.problems import problem, problem_for
 from claims_handling_api.settings import Settings
@@ -22,7 +23,6 @@ if TYPE_CHECKING:
 
 _log = logging.getLogger(__name__)
 
-ROLE = "adjuster"
 # A REST API can't limit a body itself without WAF, which costs $5 a month.
 LARGEST_BODY = 64 * 1024
 _NO_STORE = {"Cache-Control": "no-store"}
@@ -85,7 +85,7 @@ class ApiHandler:
 
 def _refusal(event: Mapping[str, Any]) -> Response[str] | None:
     # Before the resolver, which would parse the body first.
-    if ROLE not in _groups(event):
+    if ADJUSTER_ROLE not in _groups(event):
         return problem("Forbidden", detail="Only Adjusters can work with Claims.")
     if _body_size(event) > LARGEST_BODY:
         return problem(

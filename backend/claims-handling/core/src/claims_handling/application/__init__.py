@@ -115,6 +115,7 @@ from claims_handling.application.sweep_test_claims import (
 # Re-exported: an entrypoint names these to call a use case or map its errors,
 # and it never imports the domain.
 from claims_handling.domain import (
+    ADJUSTER_ROLE,
     REQUIRED_FIELDS,
     AdjusterId,
     Claim,
@@ -144,6 +145,7 @@ from claims_handling.domain import (
 )
 
 __all__ = [
+    "ADJUSTER_ROLE",
     "REQUIRED_FIELDS",
     "AbandonedExtraction",
     "AdjusterId",
