@@ -91,6 +91,12 @@ The rules every change under `infra/` is held to. Rule format, IDs and the rules
 - **`iam-validator-pin`** · `tf-policy-validator` is pinned to an upstream commit (0.0.9 crashes on identity reference policies) and its config is vendored as `infra/policies/iam-validator.yaml` with its changes listed at the top. Move back to a PyPI pin with the first release after 0.0.9, and re-copy the config whenever the pin moves.
   - *Why:* the release on PyPI can't run our gate, and a stale config silently diverges from the tool.
   - *Enforced:* review
+- **`alarms-email-only`** · An alarm notifies the `ops-alarm` topic and nothing else, treats missing data as healthy, and its description starts with the first thing to do. No alarm may notify `budget-alarm`.
+  - *Why:* any message to `budget-alarm` fires the kill switch, which stops every function.
+  - *Enforced:* `bootstrap` `tofu test` `ops_alarm` (that topic lets no alarm publish); `claims-handling` `tofu test` `observability`
+- **`traced-by-default`** · `python-lambda` turns tracing on; only `cost-guard` sets `tracing = false`. State machines set `tracing_configuration`, API Gateway stages don't set `xray_tracing_enabled`.
+  - *Why:* a run is one trace only when all of it is traced; API Gateway's own segment would hold the real URL.
+  - *Enforced:* `tofu test` of `python-lambda`, `bootstrap` and `claims-handling`
 
 ## Cost
 

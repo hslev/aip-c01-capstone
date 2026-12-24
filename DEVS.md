@@ -180,9 +180,39 @@ After a deploy, check what no local test can:
 2. After a change to the blueprint or to `pol-001`, record the test responses again. Those in `backend/claims-handling/core/tests/bda_recorded/` come from a real run. Copy the `job_metadata.json` and the `custom_output` `result.json` of the new run from `extraction/<claim id>/<upload id>/` in the intake bucket, which deletes them after 30 days. Put back the placeholders the folder's `README.txt` lists, so that no account id or bucket name is committed, and run the unit and integration tests again.
 3. When the first bill arrives, compare BDA's price per page with the expected $0.04. The project asks for standard output as well as the blueprint's, which may add $0.01.
 
-A run that fails leaves its Claim in Extracting. The state machine's execution shows the step and the error category, and redriving it carries on from there. An upload event that couldn't start a run waits in the `undelivered-uploads` queue.
+A run that fails leaves its Claim in Extracting, and an alarm tells you: see the next section.
 
 The account runs under a $30/month budget. When actual spend reaches 100 %, the cost-guard Lambda attaches a deny-all policy to every project role. The only way back is the manual `MISE_ENV=dev mise run //infra:cost-guard:reset`.
+
+#### When an alarm arrives
+
+CloudWatch emails the alert address when something needs a person, and the email says what to do first. The dashboard `<project>-<env>-claims-handling` in the CloudWatch console shows the rest. All of this needs your SSO session.
+
+**Pipeline run failed.** Find the failed run in the Step Functions console and read which step failed and with which error. The step's log line `step failed` names the exception. Fix the cause, then redrive the run:
+
+```sh
+aws stepfunctions redrive-execution --execution-arn "<the run's ARN>"
+```
+
+It carries on from the step that failed, with the same input. Finished steps don't run again, so a document isn't paid for twice. Four things to know:
+
+- You have 14 days.
+- It keeps the state machine it started with. A fix in a Lambda takes effect; a fix in the `.asl.json` doesn't.
+- A run that ended in `ExtractionTimedOut` or `ExtractionUnavailable` just fails again: those are `Fail` states, not steps.
+- Don't start a second run for the same upload instead. The guard takes it for a repeated event and ends it as `Stale`.
+
+**Upload event undelivered.** S3 told EventBridge about an upload, but no run could be started, and the event went to the queue `<project>-<env>-claims-handling-undelivered-uploads`. No run knows of it, so there is nothing to redrive. The message's attributes `ERROR_CODE` and `ERROR_MESSAGE` say why. Fix that, then start the run by hand with the object's key, version id and etag from the message, and delete the message:
+
+```sh
+aws stepfunctions start-execution --state-machine-arn "<the proof-of-loss state machine>" \
+  --input '{"key": "<key>", "version_id": "<version id>", "etag": "<etag>"}'
+```
+
+**Unexpected API error.** It's a bug. Search the log group `/aws/lambda/<project>-<env>-claims-handling-api` in Logs Insights with `filter error_category = "about:blank"`. The line has the exception, the stack and the `trace_id`.
+
+**API failing.** Look at the Aurora cluster first (is it available, does it wake up?), then at the API function's log.
+
+**To follow one Claim**, open X-Ray traces in the CloudWatch console and search for `annotation[claim_id] = "<id>"`, or the same with `upload_id`. You get one trace per API request and one per pipeline run. A `trace_id` from a log line opens its trace directly.
 
 ### The NFIP data
 
@@ -297,7 +327,7 @@ mise run release          # the next version, worked out from the commits since 
 mise run release minor    # or force the bump: major, minor or patch
 ```
 
-[git-cliff](https://git-cliff.org/) reads the [conventional commit](https://www.conventionalcommits.org/) titles since the last `v*` tag (so PR titles matter: `feat:` bumps the minor, `fix:` the patch; before 1.0 a breaking change bumps the minor too). The task writes `VERSION`, sets it in every manifest, `uv.lock` and `bun.lock`, regenerates `CHANGELOG.md` from [cliff.toml](cliff.toml), and opens a PR from `release/v<version>`. That PR goes through CI like any other; merging it runs `release.yml`. At runtime the version is a `Version` tag on every AWS resource, the SPA's `appMetadata`, and `capstone_platform.service_version()`, the value for OTel `service.version` once a tracing setup sets it (none exists yet).
+[git-cliff](https://git-cliff.org/) reads the [conventional commit](https://www.conventionalcommits.org/) titles since the last `v*` tag (so PR titles matter: `feat:` bumps the minor, `fix:` the patch; before 1.0 a breaking change bumps the minor too). The task writes `VERSION`, sets it in every manifest, `uv.lock` and `bun.lock`, regenerates `CHANGELOG.md` from [cliff.toml](cliff.toml), and opens a PR from `release/v<version>`. That PR goes through CI like any other; merging it runs `release.yml`. At runtime the version is a `Version` tag on every AWS resource, the SPA's `appMetadata`, and `capstone_platform.service_version()`, which is also the `service.version` of every span.
 
 **Dependabot** ([.github/dependabot.yml](.github/dependabot.yml)) opens weekly PRs for uv, bun, GitHub Actions, the Docker Compose images and OpenTofu providers. Version updates wait 7 days after each release (security updates don't wait), matching the 7-day minimum release age that uv and bun enforce, so a bump it proposes is one the lockfiles will accept. Its PRs go through the same `ci` checks. `plan` is skipped for them, so for an infra bump the IAM gate first runs in `apply`, after the merge.
 
@@ -305,7 +335,7 @@ mise run release minor    # or force the bump: major, minor or patch
 
 These things can't be seen in the workflow YAML, but the workflows depend on them. `mise run //infra:bootstrap:dev` sets up all of them. To rebuild the setup in a fresh account, run it again.
 
-- **The [bootstrap stack](infra/stacks/bootstrap/)**: the S3 state bucket, the three OIDC CI roles (plan, apply, test runner) that each trust exactly one GitHub environment, the $30 budget, and the cost-guard kill switch.
+- **The [bootstrap stack](infra/stacks/bootstrap/)**: the S3 state bucket, the three OIDC CI roles (plan, apply, test runner) that each trust exactly one GitHub environment, the $30 budget, the cost-guard kill switch, and the topic that emails alarms.
 - **GitHub environments**: `dev-plan`, `dev-apply` (deployments from `main` only) and `dev-test`. Each holds its role ARN in the variable `AWS_ROLE_ARN`. `dev-plan` and `dev-apply` also hold the plan inputs: the secrets `AWS_ACCOUNT_ID` and `BUDGET_ALERT_EMAIL`, and the variables `SSO_PERMISSION_SET_NAME` and `ANOMALY_MONITOR_ARN`. `dev-test` accepts any branch; the `apply` workflow uses it after a deploy.
 - **The `main` ruleset**, uploaded from [.github/rulesets/main.json](.github/rulesets/main.json).
 - **The release-tag ruleset**, uploaded from [.github/rulesets/tags.json](.github/rulesets/tags.json): anyone with write access can create a `v*` tag, but nobody can move or delete one.
