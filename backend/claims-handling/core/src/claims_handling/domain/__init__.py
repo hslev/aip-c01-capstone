@@ -1,40 +1,62 @@
-"""Claims Handling domain: pure value objects and rules, no I/O.
+"""Claims Handling domain: pure value objects and rules, no I/O."""
 
-Skeleton placeholder (#43): #12 replaces it with real domain code.
-"""
+from claims_handling.domain.adjuster import Adjuster, AdjusterId
+from claims_handling.domain.claim import (
+    Claim,
+    ClaimId,
+    ClaimState,
+    EnteredValue,
+    FieldKey,
+    LossDetails,
+    NewClaim,
+    OpenedVia,
+)
+from claims_handling.domain.claim_number import ClaimNumber, MalformedClaimNumberError
+from claims_handling.domain.errors import (
+    ClaimsHandlingError,
+    Conflict,
+    FieldProblem,
+    Forbidden,
+    InvalidInput,
+    NotFound,
+    Unavailable,
+    UpstreamError,
+    UpstreamFailed,
+)
+from claims_handling.domain.opening import Opening, OpeningKey
+from claims_handling.domain.policy_number import (
+    MalformedPolicyNumberError,
+    PolicyNumber,
+)
+from claims_handling.domain.region import REGION_CODES, Region, UnknownRegionError
 
-from dataclasses import dataclass
-from typing import override
-
-
-class ClaimsHandlingError(Exception):
-    """Category root of every Claims Handling error (ADR 0003); never raised bare."""
-
-
-class InvalidInput(ClaimsHandlingError, ValueError):
-    """Category: the caller sent something the context can't accept (API 422)."""
-
-
-@dataclass(kw_only=True)
-class NegativeAmountError(InvalidInput):
-    """A Money amount below zero. The amount stays out of the message."""
-
-    @override
-    def __str__(self) -> str:
-        """Say what was wrong without echoing the value."""
-        return "Money cannot be negative"
-
-
-@dataclass(frozen=True, slots=True, kw_only=True, order=True)
-class Money:
-    """A non-negative amount in US cents; amounts compare by value."""
-
-    cents: int
-
-    def __post_init__(self) -> None:
-        """Reject negative amounts."""
-        if self.cents < 0:
-            raise NegativeAmountError
-
-
-__all__ = ["ClaimsHandlingError", "InvalidInput", "Money", "NegativeAmountError"]
+__all__ = [
+    "REGION_CODES",
+    "Adjuster",
+    "AdjusterId",
+    "Claim",
+    "ClaimId",
+    "ClaimNumber",
+    "ClaimState",
+    "ClaimsHandlingError",
+    "Conflict",
+    "EnteredValue",
+    "FieldKey",
+    "FieldProblem",
+    "Forbidden",
+    "InvalidInput",
+    "LossDetails",
+    "MalformedClaimNumberError",
+    "MalformedPolicyNumberError",
+    "NewClaim",
+    "NotFound",
+    "OpenedVia",
+    "Opening",
+    "OpeningKey",
+    "PolicyNumber",
+    "Region",
+    "Unavailable",
+    "UnknownRegionError",
+    "UpstreamError",
+    "UpstreamFailed",
+]

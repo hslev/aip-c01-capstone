@@ -1,4 +1,4 @@
-"""Integration event contracts shared between contexts."""
+"""Published languages: events between contexts, and each public HTTP API."""
 
 from typing import TYPE_CHECKING
 

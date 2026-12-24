@@ -1,0 +1,33 @@
+{
+  "openapi": "3.1.0",
+  "info": { "title": "Things", "version": "1" },
+  "paths": {
+    "/things": {
+      "get": {
+        "operationId": "listThings",
+        "parameters": [{ "in": "query", "name": "cursor", "schema": { "type": "string" } }],
+        "responses": { "200": { "description": "OK" } }
+      },
+      "post": {
+        "operationId": "openThing",
+        "parameters": [
+          { "in": "header", "name": "idempotency-key", "required": true, "schema": { "type": "string" } }
+        ],
+        "requestBody": {
+          "content": { "application/json": { "schema": { "const": "a 3.1 keyword" } } },
+          "required": true
+        },
+        "responses": { "201": { "description": "Created" } }
+      }
+    },
+    "/things/{thing_id}": {
+      "get": {
+        "operationId": "getThing",
+        "parameters": [
+          { "in": "path", "name": "thing_id", "required": true, "schema": { "type": "string" } }
+        ],
+        "responses": { "200": { "description": "OK" } }
+      }
+    }
+  }
+}

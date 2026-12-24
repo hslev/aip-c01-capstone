@@ -61,6 +61,30 @@ data "aws_cloudfront_cache_policy" "caching_optimized" {
   name = "Managed-CachingOptimized"
 }
 
+data "aws_cloudfront_cache_policy" "caching_disabled" {
+  name = "Managed-CachingDisabled"
+}
+
+# Everything but the Host, which API Gateway routes by, and the cookies: sign-in
+# keeps its tokens there, and the API needs only the Authorization header.
+resource "aws_cloudfront_origin_request_policy" "api" {
+  name    = "${local.name_prefix}-api"
+  comment = "What the API gets of a viewer's request"
+
+  cookies_config {
+    cookie_behavior = "none"
+  }
+  headers_config {
+    header_behavior = "allExcept"
+    headers {
+      items = ["Host"]
+    }
+  }
+  query_strings_config {
+    query_string_behavior = "all"
+  }
+}
+
 #trivy:ignore:AWS-0011 -- a WAF web ACL costs more per month than the rest of the site, and it serves only public files (expires 2027-12-31)
 resource "aws_cloudfront_distribution" "site" {
   comment             = "${local.name_prefix} web app"
@@ -77,9 +101,48 @@ resource "aws_cloudfront_distribution" "site" {
     origin_access_control_id = aws_cloudfront_origin_access_control.site.id
   }
 
-  # The site's own behaviour. The API gets another one (/api/*), without the
-  # rewrite: that is why the rewrite is here and not a custom error response,
-  # which would cover the whole distribution.
+  # The Claims Handling API. No origin path: its stage has the same name as the
+  # first path segment.
+  origin {
+    origin_id   = "claims-api"
+    domain_name = module.claims_handling.api_domain
+
+    custom_origin_config {
+      http_port              = 80
+      https_port             = 443
+      origin_protocol_policy = "https-only"
+      origin_ssl_protocols   = ["TLSv1.2"]
+    }
+  }
+
+  # The API on the site's own origin, so it needs no CORS. Every answer belongs to
+  # one caller, so nothing is cached.
+  ordered_cache_behavior {
+    path_pattern               = "/${module.claims_handling.api_stage}/*"
+    target_origin_id           = "claims-api"
+    allowed_methods            = ["GET", "HEAD", "OPTIONS", "PUT", "POST", "PATCH", "DELETE"]
+    cached_methods             = ["GET", "HEAD"]
+    viewer_protocol_policy     = "https-only"
+    compress                   = true
+    cache_policy_id            = data.aws_cloudfront_cache_policy.caching_disabled.id
+    origin_request_policy_id   = aws_cloudfront_origin_request_policy.api.id
+    response_headers_policy_id = aws_cloudfront_response_headers_policy.site.id
+  }
+
+  # CloudFront keeps an origin's error for 10 s even where caching is off, and
+  # would answer the next caller with this one's 403 or 404. No page is named, so
+  # the answer itself passes through.
+  dynamic "custom_error_response" {
+    for_each = [400, 403, 404, 405, 414, 500, 501, 502, 503, 504]
+
+    content {
+      error_code            = custom_error_response.value
+      error_caching_min_ttl = 0
+    }
+  }
+
+  # The site's own behaviour. The rewrite is here and not a custom error page,
+  # which would cover the API's answers too.
   default_cache_behavior {
     target_origin_id           = "site"
     allowed_methods            = ["GET", "HEAD"]

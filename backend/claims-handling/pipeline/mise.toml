@@ -1,0 +1,9 @@
+# Bodies come from [monorepo.task_defaults] in the root mise.toml.
+[tasks]
+fmt = {}
+lint = {}
+typecheck = {}
+# No `test`: pytest exits 5 without a unit test, and these run against Floci.
+"test:integration" = {}
+build = {}
+check = {}

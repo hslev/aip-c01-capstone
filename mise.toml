@@ -32,6 +32,9 @@ bun = "1.4.5"
 "npm:shadcn" = "4.24.1"
 # Agent skills from agents.toml: run `dotagents --project install`, never `npx` (unpinned).
 "npm:@sentry/dotagents" = "3.5.0"
+# Writes and checks the Claims Handling migrations (#103). The Community build:
+# Apache-licensed and never asks for a login.
+atlas-community = "1.4.0"
 # Release versioning (#75): next version and CHANGELOG.md from conventional commits.
 git-cliff = "2.14.2"
 
@@ -84,8 +87,10 @@ run = "uv run --frozen --all-packages pytest -m cloud || [ $? -eq 5 ]"
 description = "Run this package's `integration` tests against Floci (needs Docker, or FLOCI_ENDPOINT)"
 # Pulls first, so a cold image cache doesn't eat a test's 60 s budget.
 depends = ["//:floci:pull"]
+# Two workers, not one per core: each starts its own Floci and Postgres
+# containers, and a laptop's Docker VM has about 2 GB.
 # pytest exits 5 when the package has no `integration` tests yet; that is a pass.
-run = "uv run --frozen --all-packages pytest -m integration || [ $? -eq 5 ]"
+run = "uv run --frozen --all-packages pytest -m integration --numprocesses=2 || [ $? -eq 5 ]"
 
 [monorepo.task_defaults.coverage]
 description = "Gate: >= 95 % branch coverage of domain + application at the unit tier"
@@ -387,7 +392,7 @@ description = "Fail if a committed generated file differs from what `gen` produc
 # also catches an uncommitted hand edit (which `gen` would silently overwrite)
 # and doesn't fail on freshly regenerated files that aren't committed yet.
 # A new `gen` task adds its output paths to GEN_PATHS.
-env = { GEN_PATHS = "backend/shared/contracts/schemas frontend/api-client/src/generated" }
+env = { GEN_PATHS = "backend/shared/contracts/schemas backend/shared/contracts/openapi frontend/api-client/src/generated" }
 run = '''
 snapshot() { find $GEN_PATHS -type f 2>/dev/null | LC_ALL=C sort | xargs shasum; }
 before="$(snapshot)"
@@ -412,7 +417,7 @@ base="$(git merge-base HEAD "${COMPAT_BASE:-origin/main}")"
 tmp="$(mktemp -d)"
 trap 'rm -rf "$tmp"' EXIT
 status=0
-for head in backend/shared/contracts/schemas/*.json; do
+for head in backend/shared/contracts/schemas/*.json backend/shared/contracts/openapi/*.json; do
   [ -e "$head" ] || continue
   if ! git cat-file -e "$base:$head" 2>/dev/null; then
     echo "compat-check: $head is new since $base; skipped"
@@ -420,6 +425,10 @@ for head in backend/shared/contracts/schemas/*.json; do
   fi
   echo "compat-check: $head"
   git show "$base:$head" > "$tmp/base.schema.json"
+  case "$head" in */openapi/*)
+    oasdiff breaking "$tmp/base.schema.json" "$head" --fail-on WARN || status=1
+    continue ;;
+  esac
   # Event schemas become request bodies so oasdiff checks them at all.
   python -I backend/shared/contracts/scripts/wrap_as_openapi.py "$tmp/base.schema.json" "$tmp/base.json"
   python -I backend/shared/contracts/scripts/wrap_as_openapi.py "$head" "$tmp/head.json"

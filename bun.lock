@@ -8,6 +8,9 @@
     "frontend/api-client": {
       "name": "@capstone/api-client",
       "version": "0.1.0",
+      "dependencies": {
+        "zod": "catalog:",
+      },
       "devDependencies": {
         "orval": "catalog:",
         "oxfmt": "catalog:",

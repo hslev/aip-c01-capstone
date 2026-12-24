@@ -1,12 +1,13 @@
 // Before any schema is built, in whichever chunk this module lands: see zod-setup.ts.
 import "@/zod-setup";
+import { type ClaimState, OpenClaimByFormRequest, Region } from "@capstone/api-client";
 import { z } from "zod";
 
-import { createApiContext } from "@/shared/api";
+import { createApiContext, type FieldProblem } from "@/shared/api";
 
-// The typed interface the claims feature reads server data through. Today only
-// the in-memory fake implements it; #12 adds the HTTP implementation over the
-// generated client, which parses responses with Zod (never casts).
+// The typed interface the claims feature reads and changes server data through.
+// The HTTP implementation serves the deployed site; the in-memory fake backs
+// tests and demo mode.
 
 // A branded string: a PolicyId (or any plain string) can't be passed as a
 // ClaimId. Zod's brand makes parsing the only way to get one, never a cast.
@@ -17,14 +18,72 @@ export function claimId(raw: string): ClaimId {
   return ClaimIdSchema.parse(raw);
 }
 
+export type { ClaimState, Region };
+
+// Every Region a Claim can be in, as the API lists them.
+export const REGIONS: readonly Region[] = Region.options;
+
 export type ClaimSummary = {
   readonly id: ClaimId;
-  // Model-generated text: render it only through `ModelOutput`.
-  readonly summary: string;
+  readonly claimNumber: string;
+  readonly state: ClaimState;
+  // null until the Proof of Loss has been read.
+  readonly policyholderName: string | null;
 };
 
+export type ClaimPage = {
+  readonly claims: readonly ClaimSummary[];
+  // Pass it to `listClaims` for the next page; null on the last one.
+  readonly nextCursor: string | null;
+};
+
+// What an Adjuster types to open a Claim. Build one with `parseClaimDetails`.
+export type ClaimDetails = {
+  readonly policyNumber: string;
+  // YYYY-MM-DD: a calendar date, without a time zone to shift it.
+  readonly dateOfLoss: string;
+  readonly region: Region;
+};
+
+export function toOpenClaimRequest(details: {
+  policyNumber: string;
+  dateOfLoss: string;
+  region: string;
+}) {
+  return {
+    opened_by: "form",
+    policy_number: details.policyNumber,
+    date_of_loss: details.dateOfLoss,
+    region: details.region,
+  } as const;
+}
+
+// Checks typed details by the API's own schema, so the form and the server agree.
+// Problems have the shape of the server's, so one place turns both into messages.
+export function parseClaimDetails(
+  typed: Parameters<typeof toOpenClaimRequest>[0],
+): { ok: true; details: ClaimDetails } | { ok: false; problems: readonly FieldProblem[] } {
+  const parsed = OpenClaimByFormRequest.safeParse(toOpenClaimRequest(typed));
+  if (parsed.success) {
+    const { policy_number: policyNumber, date_of_loss: dateOfLoss, region } = parsed.data;
+    return { ok: true, details: { policyNumber, dateOfLoss, region } };
+  }
+  const problems = parsed.error.issues.map(({ path, code }) => ({
+    path: `/${path.join("/")}`,
+    code,
+  }));
+  return { ok: false, problems };
+}
+
+// Every method rejects only with an ApiError.
 export type ClaimsApi = {
-  readonly listClaims: () => Promise<readonly ClaimSummary[]>;
+  // The caller's own Claims, newest first; null asks for the first page.
+  readonly listClaims: (cursor: string | null) => Promise<ClaimPage>;
+  // Safe to repeat with the same key: it opens one Claim.
+  readonly openClaimByForm: (
+    details: ClaimDetails,
+    idempotencyKey: string,
+  ) => Promise<ClaimSummary>;
 };
 
 export const { ApiProvider: ClaimsApiProvider, useApi: useClaimsApi } =

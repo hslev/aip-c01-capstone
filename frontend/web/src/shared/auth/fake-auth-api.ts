@@ -12,6 +12,7 @@ export function createFakeAuthApi({
   let current = signedIn ? user : null;
   return {
     currentUser: () => Promise.resolve(current),
+    idToken: () => Promise.resolve(current === null ? null : "fake-id-token"),
     signIn: () => {
       current = user;
       return Promise.resolve();

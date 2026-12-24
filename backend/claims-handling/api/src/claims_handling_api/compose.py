@@ -1,0 +1,53 @@
+"""The one composition root: settings in, the wired resolver out."""
+
+from typing import TYPE_CHECKING
+
+import boto3
+from aws_lambda_powertools.utilities.idempotency import DynamoDBPersistenceLayer
+from botocore.config import Config
+
+from capstone_platform import HandlerRunner
+from capstone_platform.named_queries import load_queries
+from claims_handling.adapters import SystemClock, Uuid7Ids
+from claims_handling.adapters.postgres import QUERIES, PostgresClaims, connect
+from claims_handling.application import GetClaim, ListClaims, OpenClaim
+from claims_handling_api.app import UseCases, create_app
+from claims_handling_api.open_once import OpenOnce
+
+if TYPE_CHECKING:
+    from aws_lambda_powertools.event_handler import APIGatewayRestResolver
+
+    from claims_handling_api.settings import Settings
+
+
+def compose(settings: Settings) -> APIGatewayRestResolver:
+    """Build every client and use case once per cold start."""
+    claims = PostgresClaims(
+        database=connect(
+            cluster_arn=settings.database_cluster_arn,
+            secret_arn=settings.database_secret_arn,
+            database=settings.database_name,
+            concurrency=settings.concurrency,
+        ),
+        queries=load_queries(QUERIES),
+    )
+    idempotency_table = DynamoDBPersistenceLayer(
+        table_name=settings.idempotency_table,
+        boto3_client=boto3.session.Session().client(
+            "dynamodb",
+            config=Config(
+                connect_timeout=1,
+                read_timeout=2,
+                retries={"mode": "standard", "total_max_attempts": 3},
+            ),
+        ),
+    )
+    return create_app(
+        use_cases=UseCases(
+            open_claim=OpenClaim(claims=claims, clock=SystemClock(), ids=Uuid7Ids()),
+            get_claim=GetClaim(claims=claims),
+            list_claims=ListClaims(claims=claims),
+        ),
+        open_once=OpenOnce(store=idempotency_table),
+        runner=HandlerRunner(max_workers=settings.concurrency),
+    )

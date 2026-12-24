@@ -28,6 +28,15 @@ override_module {
   }
 }
 
+# What the claims-handling stack would publish.
+override_module {
+  target = module.claims_handling
+  outputs = {
+    api_domain = "mock.execute-api.us-east-1.amazonaws.com"
+    api_stage  = "api"
+  }
+}
+
 # Inputs: tests/terraform.tfvars (shared by every test file).
 
 run "the_bucket_is_private" {
@@ -105,14 +114,14 @@ run "browsers_are_moved_to_https" {
   }
 }
 
-# A custom error response covers the whole distribution, so it would also turn
-# the API's 403 and 404 answers into the app shell.
+# A custom error page covers the whole distribution, so it would also turn the
+# API's 403 and 404 answers into the app shell.
 run "app_routes_are_rewritten_on_the_sites_own_behaviour" {
   command = plan
 
   assert {
-    condition     = length(aws_cloudfront_distribution.site.custom_error_response) == 0
-    error_message = "The distribution must have no custom error response."
+    condition     = alltrue([for r in aws_cloudfront_distribution.site.custom_error_response : try(length(r.response_page_path), 0) == 0])
+    error_message = "The distribution must have no custom error page."
   }
 
   assert {
@@ -195,5 +204,59 @@ run "the_app_gets_this_environments_config" {
   assert {
     condition     = aws_s3_object.config.cache_control == "no-cache"
     error_message = "A cached config.json would keep browsers on old values after an apply."
+  }
+}
+
+run "the_api_is_served_from_the_sites_origin" {
+  command = plan
+
+  assert {
+    condition = (
+      one(aws_cloudfront_distribution.site.ordered_cache_behavior).path_pattern == "/api/*"
+      && one(aws_cloudfront_distribution.site.ordered_cache_behavior).target_origin_id == "claims-api"
+      && contains([
+        for o in aws_cloudfront_distribution.site.origin :
+        "${o.origin_id} ${o.domain_name}"
+      ], "claims-api mock.execute-api.us-east-1.amazonaws.com")
+    )
+    error_message = "/api/* must go to the Claims Handling API."
+  }
+
+  assert {
+    condition     = length(one(aws_cloudfront_distribution.site.ordered_cache_behavior).function_association) == 0
+    error_message = "The API's paths must not be rewritten to the app shell."
+  }
+}
+
+# One Adjuster's answer must never be served to another.
+run "nothing_of_the_api_is_cached" {
+  command = plan
+
+  assert {
+    condition = (
+      one(aws_cloudfront_distribution.site.ordered_cache_behavior).cache_policy_id == data.aws_cloudfront_cache_policy.caching_disabled.id
+      && data.aws_cloudfront_cache_policy.caching_disabled.name == "Managed-CachingDisabled"
+    )
+    error_message = "The API's behaviour must not cache."
+  }
+
+  assert {
+    condition = length(setsubtract([403, 404, 500, 502, 503, 504], [
+      for r in aws_cloudfront_distribution.site.custom_error_response : r.error_code if r.error_caching_min_ttl == 0
+    ])) == 0
+    error_message = "CloudFront must not keep the API's errors for its default 10 seconds."
+  }
+}
+
+run "the_api_gets_the_token_but_no_cookies" {
+  command = plan
+
+  assert {
+    condition = (
+      one(aws_cloudfront_origin_request_policy.api.headers_config).header_behavior == "allExcept"
+      && one(one(aws_cloudfront_origin_request_policy.api.headers_config).headers).items == toset(["Host"])
+      && one(aws_cloudfront_origin_request_policy.api.cookies_config).cookie_behavior == "none"
+    )
+    error_message = "The Authorization header must reach the API; the session cookies must not."
   }
 }

@@ -1,0 +1,120 @@
+# Offline: every run plans against a mocked AWS provider, so no credentials
+# and no AWS calls are needed.
+
+mock_provider "aws" {
+  mock_data "aws_iam_policy_document" {
+    defaults = { json = "{}" }
+  }
+  mock_resource "aws_iam_role" {
+    defaults = { arn = "arn:aws:iam::123456789012:role/mock" }
+  }
+  # A real plan doesn't know these yet; the mock would leave the secret out.
+  mock_resource "aws_rds_cluster" {
+    defaults = {
+      arn                = "arn:aws:rds:us-east-1:123456789012:cluster:claims"
+      master_user_secret = [{ secret_arn = "arn:aws:secretsmanager:us-east-1:123456789012:secret:claims", kms_key_id = "mock", secret_status = "active" }]
+    }
+  }
+  mock_resource "aws_dynamodb_table" {
+    defaults = { arn = "arn:aws:dynamodb:us-east-1:123456789012:table/idempotency" }
+  }
+  mock_resource "aws_cloudwatch_log_group" {
+    defaults = { arn = "arn:aws:logs:us-east-1:123456789012:log-group:mock" }
+  }
+  mock_resource "aws_api_gateway_rest_api" {
+    defaults = {
+      id            = "mockapi"
+      execution_arn = "arn:aws:execute-api:us-east-1:123456789012:mockapi"
+    }
+  }
+}
+
+# What the foundation stack would publish.
+override_module {
+  target = module.foundation
+  outputs = {
+    user_pool_id      = "us-east-1_mockpool"
+    web_client_id     = "mock-web-client"
+    machine_client_id = "mock-machine-client"
+    auth_domain       = "auth.example.com"
+    issuer            = "https://cognito-idp.us-east-1.amazonaws.com/us-east-1_mockpool"
+  }
+}
+
+# Inputs: tests/terraform.tfvars (shared by every test file).
+
+# Aurora is the dearest thing in the account when it never pauses.
+run "the_cluster_pauses_when_idle" {
+  command = plan
+
+  assert {
+    condition = (
+      one(aws_rds_cluster.claims.serverlessv2_scaling_configuration).min_capacity == 0
+      && one(aws_rds_cluster.claims.serverlessv2_scaling_configuration).seconds_until_auto_pause == 300
+      && one(aws_rds_cluster.claims.serverlessv2_scaling_configuration).max_capacity == 2
+    )
+    error_message = "The cluster must scale between 0 and 2 ACU and pause after 5 minutes."
+  }
+}
+
+run "the_cluster_is_reached_through_the_data_api_only" {
+  command = plan
+
+  assert {
+    condition     = aws_rds_cluster.claims.enable_http_endpoint
+    error_message = "Without the Data API nothing can reach the database (ADR 0005)."
+  }
+
+  assert {
+    condition     = aws_rds_cluster_instance.claims.publicly_accessible != true
+    error_message = "The database must have no public endpoint."
+  }
+}
+
+run "claims_survive_a_mistake" {
+  command = plan
+
+  assert {
+    condition = (
+      aws_rds_cluster.claims.deletion_protection
+      && !aws_rds_cluster.claims.skip_final_snapshot
+      && aws_rds_cluster.claims.backup_retention_period >= 1
+      && aws_rds_cluster.claims.storage_encrypted
+    )
+    error_message = "Deletion protection, a final snapshot, backups and encryption must be on."
+  }
+
+  assert {
+    condition     = aws_rds_cluster.claims.manage_master_user_password
+    error_message = "RDS must own the password, so it never reaches a variable or the state."
+  }
+}
+
+run "the_migrator_runs_when_a_migration_changes" {
+  command = plan
+
+  assert {
+    condition     = aws_lambda_invocation.migrate.triggers["migrations"] == filesha256("../../../backend/claims-handling/core/src/claims_handling/adapters/postgres/migrations/atlas.sum")
+    error_message = "The invocation must be keyed on atlas.sum, which covers every migration."
+  }
+
+  assert {
+    condition     = module.migrator.handler == "claims_handling_pipeline.migrator.handler"
+    error_message = "The migrator must run the pipeline deployable's handler."
+  }
+}
+
+# IAM is the only control on the shared database password.
+run "a_function_reaches_this_database_and_no_other" {
+  command = plan
+
+  assert {
+    condition = toset(flatten([
+      for s in data.aws_iam_policy_document.database_access.statement : s.resources
+      ])) == toset([
+      "arn:aws:rds:us-east-1:123456789012:cluster:claims",
+      "arn:aws:secretsmanager:us-east-1:123456789012:secret:claims",
+    ])
+    error_message = "Database rights must name one cluster and one secret."
+  }
+}

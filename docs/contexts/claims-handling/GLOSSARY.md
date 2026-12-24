@@ -38,8 +38,12 @@ _Avoid_: Territory, area, branch
 A **Claimant's** request for payment for one flood loss under their policy.
 _Avoid_: Case, ticket, file
 
+**Claim Number**:
+The human-readable identifier of a **Claim**, shown wherever a person reads it.
+_Avoid_: Claim id, reference, ticket number
+
 **Claim Lifecycle**:
-The sequence of states a **Claim** passes through, from its documents arriving to it becoming a **Settled Claim**.
+The sequence of states a **Claim** passes through, from being opened to becoming a **Settled Claim**. It begins **Opened** → **Extracting** → **Awaiting Review** → **Reviewed**.
 _Avoid_: Workflow, pipeline, status flow
 
 **Settlement Authority**:

@@ -1,0 +1,73 @@
+"""The API over in-memory Claims, with a real idempotency table on moto."""
+
+import io
+import logging
+from dataclasses import dataclass
+from typing import TYPE_CHECKING
+
+import boto3
+import pytest
+from aws_lambda_powertools.utilities.idempotency import DynamoDBPersistenceLayer
+
+from capstone_platform import HandlerRunner
+from claims_handling.adapters import InMemoryClaims, SystemClock, Uuid7Ids
+from claims_handling.application import GetClaim, ListClaims, OpenClaim
+from claims_handling_api.app import UseCases, create_app
+from claims_handling_api.handler import ApiHandler
+from claims_handling_api.open_once import OpenOnce
+
+if TYPE_CHECKING:
+    from collections.abc import Generator
+
+    from types_boto3_dynamodb import DynamoDBClient
+
+TABLE = "idempotency"
+
+
+@dataclass(frozen=True, slots=True, kw_only=True)
+class Api:
+    """The API under test, with what it stands on."""
+
+    handler: ApiHandler
+    claims: InMemoryClaims
+    dynamodb: DynamoDBClient
+
+
+@pytest.fixture
+def api(moto: str) -> Generator[Api]:
+    """An API without Claims."""
+    dynamodb = boto3.session.Session().client("dynamodb", endpoint_url=moto)
+    dynamodb.create_table(
+        TableName=TABLE,
+        AttributeDefinitions=[{"AttributeName": "id", "AttributeType": "S"}],
+        KeySchema=[{"AttributeName": "id", "KeyType": "HASH"}],
+        BillingMode="PAY_PER_REQUEST",
+    )
+    claims = InMemoryClaims()
+    runner = HandlerRunner(max_workers=1)
+    app = create_app(
+        use_cases=UseCases(
+            open_claim=OpenClaim(claims=claims, clock=SystemClock(), ids=Uuid7Ids()),
+            get_claim=GetClaim(claims=claims),
+            list_claims=ListClaims(claims=claims),
+        ),
+        open_once=OpenOnce(
+            store=DynamoDBPersistenceLayer(table_name=TABLE, boto3_client=dynamodb)
+        ),
+        runner=runner,
+    )
+    yield Api(handler=ApiHandler(build=lambda: app), claims=claims, dynamodb=dynamodb)
+    runner.close()
+
+
+@pytest.fixture
+def logs(monkeypatch: pytest.MonkeyPatch) -> io.StringIO:
+    """What the Lambda's own log handler writes; pytest adds others beside it."""
+    (ours,) = [
+        handler
+        for handler in logging.getLogger().handlers
+        if type(handler) is logging.StreamHandler
+    ]
+    written = io.StringIO()
+    monkeypatch.setattr(ours, "stream", written)
+    return written

@@ -1,0 +1,4 @@
+why = "a migration edited after Atlas signed it no longer matches what other databases ran"
+task = "//backend/claims-handling/core:migrations:validate"
+rule = "checksum mismatch"
+hook = "migrations-validate"
