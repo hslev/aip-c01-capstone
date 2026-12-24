@@ -21,7 +21,8 @@ if TYPE_CHECKING:
     from types_boto3_ssm import SSMClient
 
 # Each user a machine signs in as, and where its password is kept below
-# /<project>/<environment>/.
+# /<project>/<environment>/. The sweeper deletes the Claims of the users that
+# claims-handling's TEST_USERNAMES names: add a new one there too.
 _EVALS_ADJUSTER = (
     StaffUser(
         username="evals-adjuster", name="Evals Adjuster", role="adjuster", region="FL"
