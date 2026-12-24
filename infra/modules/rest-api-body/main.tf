@@ -42,6 +42,8 @@ locals {
 
   # What API Gateway answers on its own, before or instead of the function. Listed
   # one by one because the body repeats the status, and a template can't read it.
+  # INTEGRATION_FAILURE is Unavailable because it is also the answer when no Lambda
+  # concurrency is left, which waiting fixes.
   gateway_problems = {
     UNAUTHORIZED                   = { status = 401, title = "Unauthorized", type = "Forbidden", detail = "Sign in to use this API." }
     ACCESS_DENIED                  = { status = 403, title = "Forbidden", type = "Forbidden", detail = "Your role doesn't allow this." }
@@ -57,7 +59,7 @@ locals {
     UNSUPPORTED_MEDIA_TYPE         = { status = 415, title = "Unsupported Media Type", type = "InvalidInput", detail = "Send JSON." }
     THROTTLED                      = { status = 429, title = "Too Many Requests", type = "Unavailable", detail = "Too many requests at once. Try again in a few seconds." }
     QUOTA_EXCEEDED                 = { status = 429, title = "Too Many Requests", type = "Unavailable", detail = "Too many requests. Try again later." }
-    INTEGRATION_FAILURE            = { status = 502, title = "Bad Gateway", type = "UpstreamFailed", detail = "Something this service depends on failed." }
+    INTEGRATION_FAILURE            = { status = 503, title = "Service Unavailable", type = "Unavailable", detail = "The service is busy. Try again in a few seconds." }
     INTEGRATION_TIMEOUT            = { status = 504, title = "Gateway Timeout", type = "Unavailable", detail = "The service took too long. Try again in a few seconds." }
     API_CONFIGURATION_ERROR        = { status = 500, title = "Internal Server Error", type = "about:blank", detail = "Something went wrong." }
     AUTHORIZER_CONFIGURATION_ERROR = { status = 500, title = "Internal Server Error", type = "about:blank", detail = "Something went wrong." }

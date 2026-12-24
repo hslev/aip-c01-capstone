@@ -64,13 +64,14 @@ run "the_gateways_own_errors_are_problem_details" {
 
   assert {
     condition = {
-      for name in ["UNAUTHORIZED", "MISSING_AUTHENTICATION_TOKEN", "REQUEST_TOO_LARGE", "THROTTLED", "INTEGRATION_TIMEOUT"] :
+      for name in ["UNAUTHORIZED", "MISSING_AUTHENTICATION_TOKEN", "REQUEST_TOO_LARGE", "THROTTLED", "INTEGRATION_FAILURE", "INTEGRATION_TIMEOUT"] :
       name => "${jsondecode(output.json)["x-amazon-apigateway-gateway-responses"][name].statusCode} ${jsondecode(jsondecode(output.json)["x-amazon-apigateway-gateway-responses"][name].responseTemplates["application/problem+json"]).type}"
       } == {
       UNAUTHORIZED                 = "401 Forbidden"
       MISSING_AUTHENTICATION_TOKEN = "404 NotFound"
       REQUEST_TOO_LARGE            = "413 InvalidInput"
       THROTTLED                    = "429 Unavailable"
+      INTEGRATION_FAILURE          = "503 Unavailable"
       INTEGRATION_TIMEOUT          = "504 Unavailable"
     }
     error_message = "Each error must carry the category that tells a client what to do."
