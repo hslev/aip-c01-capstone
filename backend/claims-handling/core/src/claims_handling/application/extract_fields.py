@@ -4,11 +4,12 @@ Nothing here waits: the state machine does, and calls these in between. They pas
 each other ids and object keys only.
 """
 
-from dataclasses import dataclass
+from dataclasses import dataclass, field
 from typing import TYPE_CHECKING
 
 from claims_handling.domain import (
     Extraction,
+    FailedExtraction,
     NotAPdfError,
     Receipt,
     TooManyPagesError,
@@ -23,7 +24,9 @@ if TYPE_CHECKING:
         Clock,
         Documents,
         Extractor,
+        IngestMetrics,
         PageCounter,
+        ReviewSignals,
     )
 
 
@@ -121,10 +124,11 @@ class CheckExtraction:
 
 @dataclass(frozen=True, slots=True, kw_only=True)
 class FinishedExtraction:
-    """An upload and where its results are."""
+    """An upload, where its results are, and what ends the run that waits for Review."""
 
     upload: Upload
     results_key: str
+    task_token: str = field(repr=False)
 
 
 @dataclass(frozen=True, slots=True, kw_only=True)
@@ -133,19 +137,58 @@ class RecordExtraction:
 
     claims: Claims
     extractor: Extractor
+    signals: ReviewSignals
     clock: Clock
 
     async def __call__(self, cmd: FinishedExtraction) -> None:
         """Store every field and move the Claim to Awaiting Review.
 
-        Again is harmless, and so is an upload that was replaced meanwhile: then
-        nothing is stored.
+        Again is harmless. An upload that was replaced meanwhile stores nothing, and
+        its run is ended here, since no Review will.
         """
         readings = await self.extractor.read(cmd.results_key)
-        await self.claims.record(
+        waits = await self.claims.record(
             Extraction(
                 upload=cmd.upload,
                 fields=read_fields(readings),
                 extracted_at=self.clock.now(),
-            )
+            ),
+            task_token=cmd.task_token,
         )
+        if not waits:
+            await self.signals.reviewed(cmd.upload.claim_id, task_token=cmd.task_token)
+
+
+@dataclass(frozen=True, slots=True, kw_only=True)
+class AbandonedExtraction:
+    """An upload that nobody could read, and the name of the error that said so."""
+
+    upload: Upload
+    error: str
+    task_token: str = field(repr=False)
+
+
+@dataclass(frozen=True, slots=True, kw_only=True)
+class RecordFailedExtraction:
+    """Send a Claim to Review without fields: the Adjuster types what the paper says."""
+
+    claims: Claims
+    signals: ReviewSignals
+    metrics: IngestMetrics
+    clock: Clock
+
+    async def __call__(self, cmd: AbandonedExtraction) -> None:
+        """Store why there are no fields and move the Claim to Awaiting Review.
+
+        Again is harmless, as in ``RecordExtraction``.
+        """
+        waits = await self.claims.record(
+            FailedExtraction(
+                upload=cmd.upload, error=cmd.error, failed_at=self.clock.now()
+            ),
+            task_token=cmd.task_token,
+        )
+        if waits:
+            self.metrics.extraction_failed()
+        else:
+            await self.signals.reviewed(cmd.upload.claim_id, task_token=cmd.task_token)

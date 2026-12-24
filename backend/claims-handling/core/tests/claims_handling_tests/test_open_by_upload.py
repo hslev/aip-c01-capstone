@@ -4,7 +4,7 @@ import uuid
 
 import pytest
 
-from claims_handling.adapters import InMemoryClaims
+from claims_handling.adapters import InMemoryClaims, InMemoryDocumentLinks
 from claims_handling.application import (
     ClaimNotFoundError,
     ClaimRequest,
@@ -29,6 +29,7 @@ from .builders import (
     open_by_form,
     open_by_upload,
     receipt,
+    token,
     upload_of,
 )
 
@@ -63,8 +64,12 @@ async def test_the_detail_shows_the_fields_to_the_assigned_adjuster_only() -> No
     claims = InMemoryClaims()
     claim = await _open_claim(claims)(open_by_upload())
     await claims.receive(receipt(upload_of(claim)))
-    await claims.record(extraction(upload_of(claim), phone="(239) 555-0142"))
-    get_detail = GetClaimDetail(claims=claims)
+    await claims.record(
+        extraction(upload_of(claim), phone="(239) 555-0142"), task_token=token("t")
+    )
+    get_detail = GetClaimDetail(
+        claims=claims, links=InMemoryDocumentLinks(), clock=FixedClock()
+    )
 
     detail = await get_detail(ClaimRequest(caller=ADJUSTER, claim_id=claim.id))
 

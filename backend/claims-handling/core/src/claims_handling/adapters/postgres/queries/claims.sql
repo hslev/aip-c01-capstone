@@ -44,12 +44,19 @@ SELECT
     claims.assignee_sub,
     claims.opened_at,
     claims.current_proof_of_loss_id,
-    policyholder.normalised AS policyholder_name
+    documents.extraction_failure,
+    coalesce(reviewed.value, policyholder.normalised) AS policyholder_name
 FROM claims
+LEFT JOIN proof_of_loss_documents AS documents
+    ON claims.current_proof_of_loss_id = documents.id
 LEFT JOIN field_values AS policyholder
     ON
         claims.current_proof_of_loss_id = policyholder.proof_of_loss_id
         AND policyholder.field_key = 'policyholder_name'
+LEFT JOIN review_decisions AS reviewed
+    ON
+        claims.id = reviewed.claim_id
+        AND reviewed.field_key = 'policyholder_name'
 WHERE claims.id = :id;
 
 -- name: list_assigned_claims
@@ -61,12 +68,19 @@ SELECT
     claims.assignee_sub,
     claims.opened_at,
     claims.current_proof_of_loss_id,
-    policyholder.normalised AS policyholder_name
+    documents.extraction_failure,
+    coalesce(reviewed.value, policyholder.normalised) AS policyholder_name
 FROM claims
+LEFT JOIN proof_of_loss_documents AS documents
+    ON claims.current_proof_of_loss_id = documents.id
 LEFT JOIN field_values AS policyholder
     ON
         claims.current_proof_of_loss_id = policyholder.proof_of_loss_id
         AND policyholder.field_key = 'policyholder_name'
+LEFT JOIN review_decisions AS reviewed
+    ON
+        claims.id = reviewed.claim_id
+        AND reviewed.field_key = 'policyholder_name'
 WHERE
     claims.assignee_sub = :assignee_sub
     AND (:before::uuid IS NULL OR claims.id < :before::uuid)
@@ -133,8 +147,8 @@ WHERE
     AND documents.execution_arn = :execution_arn;
 
 -- name: record_extraction
--- Returns the fields it stored; none when the upload no longer counts or was
--- recorded before.
+-- One row when the Claim begins to wait for its Review; none when the upload no
+-- longer counts or was recorded before.
 WITH claim AS (
     UPDATE claims
     SET
@@ -149,44 +163,124 @@ WITH claim AS (
     RETURNING id, current_proof_of_loss_id
 ),
 
-document AS (
-    UPDATE proof_of_loss_documents
-    SET extracted_at = :at
+stored AS (
+    INSERT INTO
+        field_values (
+            claim_id,
+            origin,
+            proof_of_loss_id,
+            field_key,
+            raw,
+            normalised,
+            confidence,
+            boxes
+        )
+    SELECT
+        claim.id,
+        'extraction' AS origin,
+        claim.current_proof_of_loss_id,
+        field.field_key,
+        field.raw,
+        field.normalised,
+        field.confidence,
+        field.boxes
     FROM claim
-    WHERE proof_of_loss_documents.id = claim.current_proof_of_loss_id
+    CROSS JOIN
+        jsonb_to_recordset(:fields::jsonb)
+            AS field (
+                field_key text,
+                raw text,
+                normalised text,
+                confidence numeric,
+                boxes jsonb
+            )
 )
 
-INSERT INTO
-    field_values (
-        claim_id,
-        origin,
-        proof_of_loss_id,
-        field_key,
-        raw,
-        normalised,
-        confidence,
-        boxes
-    )
-SELECT
-    claim.id,
-    'extraction' AS origin,
-    claim.current_proof_of_loss_id,
-    field.field_key,
-    field.raw,
-    field.normalised,
-    field.confidence,
-    field.boxes
+UPDATE proof_of_loss_documents
+SET
+    extracted_at = :at,
+    extraction_failure = :extraction_failure,
+    task_token = :task_token
 FROM claim
-CROSS JOIN
-    jsonb_to_recordset(:fields::jsonb)
-        AS field (
-            field_key text,
-            raw text,
-            normalised text,
-            confidence numeric,
-            boxes jsonb
+WHERE proof_of_loss_documents.id = claim.current_proof_of_loss_id
+RETURNING proof_of_loss_documents.id;
+
+-- name: replace_task_token
+-- Each try of the waiting step has a token of its own, and only the last one works.
+UPDATE proof_of_loss_documents
+SET task_token = :task_token
+FROM claims
+WHERE
+    claims.id = :claim_id
+    AND claims.current_proof_of_loss_id = :upload_id
+    AND claims.state = 'awaiting_review'
+    AND proof_of_loss_documents.id = claims.current_proof_of_loss_id
+RETURNING proof_of_loss_documents.id;
+
+-- name: finish_review
+-- The run that waited, in one row; none when the Claim doesn't wait for this Review.
+-- The Claim is locked first, so of two Reviews at once the second finds nothing.
+WITH waiting AS (
+    SELECT
+        id,
+        current_proof_of_loss_id
+    FROM claims
+    WHERE
+        id = :claim_id
+        AND current_proof_of_loss_id IS NOT DISTINCT FROM :upload_id::uuid
+        AND state = 'awaiting_review'
+    FOR UPDATE
+),
+
+decided AS (
+    INSERT INTO
+        review_decisions (
+            claim_id, field_key, decision, value, value_origin, decided_at
         )
-RETURNING field_key;
+    SELECT
+        waiting.id,
+        field.field_key,
+        field.decision,
+        field.value,
+        field.value_origin,
+        :at AS decided_at
+    FROM waiting
+    CROSS JOIN
+        jsonb_to_recordset(:decisions::jsonb)
+            AS field (
+                field_key text,
+                decision text,
+                value text,
+                value_origin text
+            )
+)
+
+UPDATE claims
+SET
+    state = 'reviewed',
+    policy_number = :policy_number,
+    date_of_loss = :date_of_loss,
+    reviewed_at = :at,
+    updated_at = :at
+FROM waiting
+LEFT JOIN proof_of_loss_documents AS documents
+    ON waiting.current_proof_of_loss_id = documents.id
+WHERE claims.id = waiting.id
+RETURNING documents.task_token, documents.extracted_at;
+
+-- name: forget_task_token
+UPDATE proof_of_loss_documents
+SET task_token = NULL
+WHERE claim_id = :claim_id AND task_token = :task_token;
+
+-- name: list_review_decisions
+SELECT
+    field_key,
+    decision,
+    value,
+    value_origin
+FROM review_decisions
+WHERE claim_id = :claim_id;
 
 -- name: list_field_values
 SELECT

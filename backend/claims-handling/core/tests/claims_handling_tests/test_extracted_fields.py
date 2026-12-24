@@ -10,8 +10,11 @@ from claims_handling.domain import (
     FIELD_DEFINITIONS,
     Box,
     ExtractedField,
+    FieldDefinition,
     FieldKey,
+    FieldKind,
     Reading,
+    normalise,
     read_fields,
 )
 
@@ -117,3 +120,27 @@ def test_an_amount_keeps_every_cent(cents: int) -> None:
     assert (
         _read("net_amount_claimed", f"${dollars:,.2f}").normalised == f"{dollars:.2f}"
     )
+
+
+@pytest.mark.parametrize("definition", FIELD_DEFINITIONS, ids=lambda d: d.key)
+def test_canonical_text_reads_as_itself(definition: FieldDefinition) -> None:
+    """An Adjuster corrects what the screen shows, which is canonical already."""
+    canonical = {
+        FieldKind.TEXT: ["Marisol Vance"],
+        FieldKind.POLICY_NUMBER: ["FL12345678"],
+        FieldKind.REGION: ["FL"],
+        FieldKind.ZIP: ["33901"],
+        FieldKind.PHONE: ["2395550142"],
+        FieldKind.EMAIL: ["m.vance@example.com"],
+        FieldKind.DATE: ["2026-09-28"],
+        FieldKind.CHOICE: [choice.code for choice in definition.choices],
+        FieldKind.MONEY: ["48310.55"],
+        FieldKind.YES_NO: ["true", "false"],
+    }[definition.kind]
+
+    assert [normalise(definition, text) for text in canonical] == canonical
+
+
+def test_an_iso_date_that_does_not_exist_stays_unread() -> None:
+    """The same rule as for a date as the form writes it."""
+    assert _read("date_of_loss", "2026-02-30").normalised is None

@@ -149,6 +149,7 @@ class NewClaim:
             opened_at=self.opening.opened_at,
             policyholder_name=None,
             current_upload_id=self.upload_id,
+            extraction_error=None,
         )
 
 
@@ -162,7 +163,9 @@ class Claim:
     opened_via: OpenedVia
     assignee: AdjusterId
     opened_at: datetime
-    # Read from the current Proof of Loss, so None until one was extracted.
+    # As reviewed, else as read from the current Proof of Loss; None before that.
     policyholder_name: str | None
     # The upload that counts now, whether its document arrived yet or not.
     current_upload_id: UploadId | None
+    # The name of the error that kept the current upload from being read.
+    extraction_error: str | None

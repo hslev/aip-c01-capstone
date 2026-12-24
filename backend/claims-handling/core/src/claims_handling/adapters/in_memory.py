@@ -1,24 +1,30 @@
-"""The ``Claims`` port in memory, for tests of use cases and of entrypoints.
+"""The ports in memory, for tests of use cases and of entrypoints.
 
-It lives here, not among the tests, because every deployable's tests need it. One
-contract suite holds it to the same behaviour as the Postgres adapter.
+They live here, not among the tests, because every deployable's tests need them. One
+contract suite holds each to the same behaviour as the real adapter.
 """
 
 from dataclasses import replace
+from datetime import timedelta
 from typing import TYPE_CHECKING
 
 from claims_handling.application import (
+    AwaitedRun,
     ClaimAlreadyOpenedError,
     ClaimNotFoundError,
     ClaimsUnavailableError,
+    DocumentLink,
+    ReviewSignalFailedError,
 )
 from claims_handling.domain import (
     FORM_ORDER,
     ClaimNumber,
     ClaimState,
+    FailedExtraction,
     FieldKey,
     FieldOrigin,
     FieldValue,
+    NotAwaitingReviewError,
 )
 
 if TYPE_CHECKING:
@@ -32,6 +38,9 @@ if TYPE_CHECKING:
         NewClaim,
         OpeningKey,
         Receipt,
+        Review,
+        ReviewedField,
+        Upload,
         UploadId,
     )
 
@@ -53,6 +62,9 @@ class InMemoryClaims:
         self._entered: dict[ClaimId, tuple[FieldValue, ...]] = {}
         self._extracted: dict[UploadId, tuple[FieldValue, ...]] = {}
         self._received_by: dict[UploadId, str] = {}
+        self._task_tokens: dict[ClaimId, str] = {}
+        self._waiting_since: dict[ClaimId, datetime] = {}
+        self._reviewed: dict[ClaimId, tuple[ReviewedField, ...]] = {}
 
     async def open(self, new_claim: NewClaim) -> Claim:
         """Store the Claim under the next number of its year."""
@@ -127,17 +139,29 @@ class InMemoryClaims:
             self._claims[claim.id] = replace(claim, state=ClaimState.EXTRACTING)
         return self._received_by.get(upload.id) == receipt.execution_arn
 
-    async def record(self, extraction: Extraction) -> bool:
-        """Extracting becomes Awaiting Review, once."""
+    async def record(
+        self, outcome: Extraction | FailedExtraction, *, task_token: str
+    ) -> bool:
+        """Extracting becomes Awaiting Review, once; the newest token counts."""
         self._check_available()
-        upload = extraction.upload
+        upload = outcome.upload
         claim = self._claims.get(upload.claim_id)
-        if (
-            claim is None
-            or claim.current_upload_id != upload.id
-            or claim.state is not ClaimState.EXTRACTING
-        ):
+        if claim is None or claim.current_upload_id != upload.id:
             return False
+        if claim.state is ClaimState.EXTRACTING:
+            self._claims[claim.id] = self._extracted_claim(claim, outcome)
+        elif claim.state is not ClaimState.AWAITING_REVIEW:
+            return False
+        self._task_tokens[claim.id] = task_token
+        return True
+
+    def _extracted_claim(
+        self, claim: Claim, outcome: Extraction | FailedExtraction
+    ) -> Claim:
+        claim = replace(claim, state=ClaimState.AWAITING_REVIEW)
+        if isinstance(outcome, FailedExtraction):
+            self._waiting_since[claim.id] = outcome.failed_at
+            return replace(claim, extraction_error=outcome.error)
         values = tuple(
             FieldValue(
                 key=field.key,
@@ -147,16 +171,48 @@ class InMemoryClaims:
                 confidence=field.confidence,
                 boxes=field.boxes,
             )
-            for field in extraction.fields
+            for field in outcome.fields
         )
-        self._extracted[upload.id] = values
+        self._waiting_since[claim.id] = outcome.extracted_at
+        self._extracted[outcome.upload.id] = values
         names = {value.key: value.normalised for value in values}
+        return replace(claim, policyholder_name=names.get(FieldKey.POLICYHOLDER_NAME))
+
+    async def finish_review(self, review: Review) -> AwaitedRun:
+        """Awaiting Review becomes Reviewed, once."""
+        self._check_available()
+        claim = self._claims.get(review.claim_id)
+        if (
+            claim is None
+            or claim.state is not ClaimState.AWAITING_REVIEW
+            or claim.current_upload_id != review.upload_id
+        ):
+            raise NotAwaitingReviewError(claim_id=review.claim_id)
+        self._reviewed[claim.id] = review.fields
         self._claims[claim.id] = replace(
             claim,
-            state=ClaimState.AWAITING_REVIEW,
-            policyholder_name=names.get(FieldKey.POLICYHOLDER_NAME),
+            state=ClaimState.REVIEWED,
+            policyholder_name=review.value_of(FieldKey.POLICYHOLDER_NAME),
         )
-        return True
+        return AwaitedRun(
+            task_token=self._task_tokens.get(claim.id),
+            waiting_since=self._waiting_since.get(claim.id),
+        )
+
+    async def forget_task_token(self, claim_id: ClaimId, *, task_token: str) -> None:
+        """Drop it, unless another one took its place."""
+        self._check_available()
+        if self._task_tokens.get(claim_id) == task_token:
+            del self._task_tokens[claim_id]
+
+    async def reviewed_fields(self, claim_id: ClaimId) -> tuple[ReviewedField, ...]:
+        """The decisions, as they were stored."""
+        self._check_available()
+        return self._reviewed.get(claim_id, ())
+
+    def waits_for_signal(self, claim_id: ClaimId) -> bool:
+        """Whether a token is still stored, which only a test may ask."""
+        return claim_id in self._task_tokens
 
     async def opened_before(
         self, moment: datetime, *, adjuster: AdjusterId
@@ -184,6 +240,7 @@ class InMemoryClaims:
         ):
             return False
         del self._claims[claim_id]
+        self._reviewed.pop(claim_id, None)
         self._opened_by = {
             key: opened for key, opened in self._opened_by.items() if opened != claim_id
         }
@@ -192,3 +249,53 @@ class InMemoryClaims:
     def _check_available(self) -> None:
         if self.unavailable is not None:
             raise self.unavailable
+
+
+class InMemoryReviewSignals:
+    """Implements ``ReviewSignals`` for runs that wait with the tokens it is given."""
+
+    def __init__(self, *, failure: Exception | None = None) -> None:
+        """Fail every signal with ``failure``, if there is one."""
+        self.failure = failure
+        self.sent: list[tuple[ClaimId, str]] = []
+
+    async def reviewed(self, claim_id: ClaimId, *, task_token: str) -> None:
+        """Remember who was told; a token works once."""
+        if self.failure is not None:
+            raise self.failure
+        if any(used == task_token for _, used in self.sent):
+            raise ReviewSignalFailedError(dependency="memory")
+        self.sent.append((claim_id, task_token))
+
+
+class InMemoryMetrics:
+    """Implements ``IngestMetrics`` and shows what was counted."""
+
+    def __init__(self) -> None:
+        """Start at nothing."""
+        self.failed_extractions = 0
+        self.failed_signals = 0
+        self.review_waits: list[timedelta] = []
+
+    def extraction_failed(self) -> None:
+        """Count it."""
+        self.failed_extractions += 1
+
+    def review_waited(self, wait: timedelta) -> None:
+        """Keep it."""
+        self.review_waits.append(wait)
+
+    def review_signal_failed(self) -> None:
+        """Count it."""
+        self.failed_signals += 1
+
+
+class InMemoryDocumentLinks:
+    """Implements ``DocumentLinks`` with addresses nobody can open."""
+
+    async def link(self, upload: Upload, *, now: datetime) -> DocumentLink:
+        """Name the upload in the address."""
+        return DocumentLink(
+            url=f"https://intake.invalid/{upload.key}",
+            expires_at=now + timedelta(minutes=5),
+        )

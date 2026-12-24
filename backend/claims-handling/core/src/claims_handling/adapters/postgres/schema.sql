@@ -83,6 +83,7 @@ CREATE TABLE proof_of_loss_documents (
     redaction_failed boolean NOT NULL DEFAULT FALSE,
     granted_at timestamptz NOT NULL,
     received_at timestamptz,
+    -- When the extraction ended, well or not; the Review is waited for since then.
     extracted_at timestamptz,
     superseded_at timestamptz,
     CONSTRAINT proof_of_loss_documents_status_check

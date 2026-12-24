@@ -1,18 +1,26 @@
 """From an arrived document to a Claim that waits for review."""
 
+import uuid
 from decimal import Decimal
 from typing import TYPE_CHECKING
 
 import pytest
 
-from claims_handling.adapters import InMemoryClaims, Uuid7Ids
+from claims_handling.adapters import (
+    InMemoryClaims,
+    InMemoryMetrics,
+    InMemoryReviewSignals,
+    Uuid7Ids,
+)
 from claims_handling.application import (
+    AbandonedExtraction,
     ArrivedDocument,
     ExtractionRequest,
     FinishedExtraction,
     OpenClaim,
     ReceiveUpload,
     RecordExtraction,
+    RecordFailedExtraction,
     StartExtraction,
 )
 from claims_handling.domain import (
@@ -22,14 +30,16 @@ from claims_handling.domain import (
     Reading,
     TooManyPagesError,
     UnknownDocumentKeyError,
+    Upload,
+    UploadId,
 )
 
-from .builders import FixedClock, open_by_upload, upload_of
+from .builders import FixedClock, open_by_upload, token, upload_of
 
 if TYPE_CHECKING:
     from collections.abc import Mapping
 
-    from claims_handling.domain import Claim, Upload
+    from claims_handling.domain import Claim
 
 PDF = b"%PDF-1.7 and so on"
 
@@ -183,11 +193,17 @@ async def test_every_field_is_stored_as_the_claim_moves_on(
         FieldKey.POLICY_NUMBER: Reading(raw="FL 90417263", confidence=Decimal("0.9")),
         FieldKey.DATE_OF_LOSS: Reading(raw="last week", confidence=Decimal("0.4")),
     }
-    record = RecordExtraction(claims=claims, extractor=Jobs(said), clock=FixedClock())
-    finished = FinishedExtraction(upload=upload, results_key="extraction/x")
+    signals = InMemoryReviewSignals()
+    record = RecordExtraction(
+        claims=claims, extractor=Jobs(said), signals=signals, clock=FixedClock()
+    )
 
-    await record(finished)
-    await record(finished)
+    for run in ("t1", "t2"):
+        await record(
+            FinishedExtraction(
+                upload=upload, results_key="extraction/x", task_token=token(run)
+            )
+        )
 
     values = {v.key: v for v in await claims.field_values(claim.id)}
     assert len(values) == len(FieldKey)
@@ -195,3 +211,55 @@ async def test_every_field_is_stored_as_the_claim_moves_on(
     unreadable = values[FieldKey.DATE_OF_LOSS]
     assert (unreadable.raw, unreadable.normalised) == ("last week", None)
     assert (await claims.get(claim.id)).state is ClaimState.AWAITING_REVIEW
+    # The run waits now; only a Review may let it go on.
+    assert signals.sent == []
+
+
+async def test_an_extraction_nobody_waits_for_ends_its_own_run(
+    claims: InMemoryClaims, claim: Claim
+) -> None:
+    """Else the run would wait for a Review for a year."""
+    upload = Upload(claim_id=claim.id, id=UploadId(uuid.uuid7()))
+    signals, metrics, clock = InMemoryReviewSignals(), InMemoryMetrics(), FixedClock()
+
+    await RecordExtraction(
+        claims=claims, extractor=Jobs(), signals=signals, clock=clock
+    )(
+        FinishedExtraction(
+            upload=upload, results_key="extraction/x", task_token=token("t1")
+        )
+    )
+    await RecordFailedExtraction(
+        claims=claims, signals=signals, metrics=metrics, clock=clock
+    )(AbandonedExtraction(upload=upload, error="NotAPdfError", task_token=token("t2")))
+
+    assert signals.sent == [(claim.id, token("t1")), (claim.id, token("t2"))]
+    assert metrics.failed_extractions == 0
+
+
+async def test_a_failed_extraction_leads_to_review_and_is_counted(
+    claims: InMemoryClaims, claim: Claim
+) -> None:
+    """No Claim gets stuck in Extracting, whatever broke."""
+    upload = upload_of(claim)
+    await ReceiveUpload(claims=claims, clock=FixedClock())(_arrived(upload.key))
+    metrics = InMemoryMetrics()
+    record = RecordFailedExtraction(
+        claims=claims,
+        signals=InMemoryReviewSignals(),
+        metrics=metrics,
+        clock=FixedClock(),
+    )
+
+    await record(
+        AbandonedExtraction(
+            upload=upload, error="TooManyPagesError", task_token=token("t")
+        )
+    )
+
+    after = await claims.get(claim.id)
+    assert (after.state, after.extraction_error) == (
+        ClaimState.AWAITING_REVIEW,
+        "TooManyPagesError",
+    )
+    assert metrics.failed_extractions == 1

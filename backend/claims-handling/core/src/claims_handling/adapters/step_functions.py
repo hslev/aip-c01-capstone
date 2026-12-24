@@ -1,0 +1,58 @@
+"""Telling the Step Functions run that waits for a Review."""
+
+import asyncio
+import json
+from typing import TYPE_CHECKING
+
+import boto3
+from botocore.config import Config
+from botocore.exceptions import BotoCoreError, ClientError
+
+from claims_handling.adapters.aws_errors import is_transient
+from claims_handling.application import (
+    ReviewSignalFailedError,
+    ReviewSignalUnavailableError,
+)
+
+if TYPE_CHECKING:
+    from types_boto3_stepfunctions import SFNClient
+
+    from claims_handling.domain import ClaimId
+
+_DEPENDENCY = "step-functions"
+
+
+def connect_to_step_functions(*, region: str) -> SFNClient:
+    """Build the one Step Functions client of a cold start."""
+    return boto3.session.Session().client(
+        "stepfunctions",
+        region_name=region,
+        config=Config(
+            connect_timeout=1,
+            read_timeout=3,
+            retries={"mode": "standard", "total_max_attempts": 3},
+        ),
+    )
+
+
+class StepFunctionsReviewSignals:
+    """Implements ``ReviewSignals`` with the task token of the waiting state."""
+
+    def __init__(self, *, client: SFNClient) -> None:
+        """Take the client; a token names its run by itself."""
+        self._client = client
+
+    async def reviewed(self, claim_id: ClaimId, *, task_token: str) -> None:
+        """End the waiting state with the Claim's id, which its history may hold."""
+        try:
+            await asyncio.to_thread(
+                self._client.send_task_success,
+                taskToken=task_token,
+                output=json.dumps({"claim_id": str(claim_id)}),
+            )
+        except ClientError as error:
+            if is_transient(error):
+                raise ReviewSignalUnavailableError(dependency=_DEPENDENCY) from error
+            raise ReviewSignalFailedError(dependency=_DEPENDENCY) from error
+        except BotoCoreError as error:
+            raise ReviewSignalUnavailableError(dependency=_DEPENDENCY) from error

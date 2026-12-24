@@ -50,6 +50,10 @@ _Avoid_: Claim form, POL, FNOL
 One value read from a **Proof of Loss**, with how confident the reading is and where on the page it was found.
 _Avoid_: Extraction, data point, result
 
+**Review**:
+The assigned **Adjuster's** check of every **Extracted Field** on a **Claim**, accepting or correcting each, submitted once. Every **Claim** has one, whatever the confidence; a failed extraction reaches **Review** with its fields blank.
+_Avoid_: Verification, approval, QA
+
 **Claim Lifecycle**:
 The sequence of states a **Claim** passes through, from being opened to becoming a **Settled Claim**. It begins **Opened** → **Extracting** → **Awaiting Review** → **Reviewed**.
 _Avoid_: Workflow, pipeline, status flow

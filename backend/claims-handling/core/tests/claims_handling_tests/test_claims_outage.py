@@ -18,6 +18,8 @@ from .builders import (
     new_claim,
     new_claim_by_upload,
     receipt,
+    review,
+    token,
     upload_of,
 )
 
@@ -73,7 +75,10 @@ async def test_a_database_failure_says_whether_to_ask_again(
         claims.assigned_to(ADJUSTER, before=None, limit=1),
         claims.field_values(claim.id),
         claims.receive(receipt(upload)),
-        claims.record(extraction(upload)),
+        claims.record(extraction(upload), task_token=token("t")),
+        claims.finish_review(review(claim.id, upload_id=upload.id)),
+        claims.forget_task_token(claim.id, task_token=token("t")),
+        claims.reviewed_fields(claim.id),
         claims.opened_before(NOON, adjuster=ADJUSTER),
         claims.remove(claim.id, adjuster=ADJUSTER, opened_before=NOON),
     ):
