@@ -133,11 +133,12 @@ mise run test:cloud                         # cloud tests against the deployed d
 
 #### Deploy the site and sign in
 
-`plan` and `apply` take a stack name. The `foundation` stack (Cognito) and the `web` stack (CloudFront) each need something from the other: the site reads the user pool, and Cognito sends users back only to an origin it knows. So the first time, `foundation` is applied twice:
+`plan` and `apply` take a stack name. The order is `foundation` (Cognito), `claims-handling` (the database and the API), then `web` (CloudFront), because each reads what the ones before it published. `foundation` also needs something back from `web`: Cognito sends users back only to an origin it knows. So the first time, `foundation` is applied twice:
 
 ```sh
 export MISE_ENV=dev
 mise run //infra:plan foundation && mise run //infra:apply foundation
+mise run //infra:plan claims-handling && mise run //infra:validate-iam stacks/claims-handling/plan.json && mise run //infra:apply claims-handling
 mise run //infra:plan web && mise run //infra:validate-iam stacks/web/plan.json && mise run //infra:apply web
 mise run //infra:web:publish                 # builds the app, uploads it, prints the site's URL
 # Put that URL into web_origins in infra/stacks/foundation/envs/dev.tfvars and commit it, then:
@@ -146,12 +147,15 @@ mise run //infra:plan foundation && mise run //infra:apply foundation
 
 Read each plan before you apply it. Later, `web:publish` alone ships a frontend change, and a change to the security headers or the SPA rewrite (both live in `frontend/web/`) needs the `web` stack applied.
 
+`plan claims-handling` builds the Lambda zips first, and applying it runs the database migrations before the code that needs them. A migration that fails stops the apply, with the old code still serving. The database pauses when nobody uses it, so the first request after a break answers `503` for about 15 seconds; the web app retries by itself.
+
 Nobody can sign themselves up. Create users with a role and a Region (a two-letter code); running it again changes them:
 
 ```sh
 mise run //infra:users:create --username ada --email ada@example.com --name "Ada Adjuster" --role adjuster --region TX
 mise run //infra:users:evals-adjuster        # the user that cloud tests and evals sign in as
 mise run //backend/tooling/staff-users:test:cloud
+mise run //backend/claims-handling/api:test:cloud   # opens a Claim through the site, and leaves it there
 ```
 
 Cognito emails a new user a temporary password, which they replace the first time they sign in.
@@ -201,7 +205,7 @@ Triggers: every pull request that's ready for review, and every push to `main`. 
 | `Betterleaks (full history)` | Secret scan over every commit, not just the working tree | `mise run scan-secrets:history` |
 | `uv audit + bun audit` | Any known advisory in a lockfile fails | `mise run audit` |
 | `zizmor (online) + actions lockfile` | Workflow security audit with online checks; every action pinned in `actions.lock` | `mise run zizmor:online` (needs `GH_TOKEN`) |
-| `contract compat-check` | PRs only: breaking changes to the event schemas, compared with the merge base | `mise run compat-check` |
+| `contract compat-check` | PRs only: breaking changes to the event schemas and the API's OpenAPI document, compared with the merge base | `mise run compat-check` |
 
 ### [plan.yml](.github/workflows/plan.yml): the infra plan on PRs
 
