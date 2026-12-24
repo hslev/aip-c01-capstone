@@ -22,6 +22,7 @@ def macie(moto: str, monkeypatch: pytest.MonkeyPatch) -> Iterator[MacieApi]:
     assert moto
     with serve_macie() as api:
         monkeypatch.setenv("AWS_ENDPOINT_URL_MACIE2", api.url)
+        api.inventory = dict.fromkeys([INTAKE, *OTHERS])
         yield api
 
 
