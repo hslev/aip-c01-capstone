@@ -155,10 +155,22 @@ Nobody can sign themselves up. Create users with a role and a Region (a two-lett
 mise run //infra:users:create --username ada --email ada@example.com --name "Ada Adjuster" --role adjuster --region TX
 mise run //infra:users:evals-adjuster        # the user that cloud tests and evals sign in as
 mise run //backend/tooling/staff-users:test:cloud
-mise run //backend/claims-handling/api:test:cloud   # opens a Claim through the site, and leaves it there
+mise run //backend/claims-handling/api:test:cloud   # opens a Claim by form and one by upload through the site, and leaves them there
 ```
 
 Cognito emails a new user a temporary password, which they replace the first time they sign in.
+
+#### Deploy the document pipeline
+
+The pipeline that reads an uploaded Proof of Loss is part of `claims-handling`, so the steps above deploy it: the intake bucket, the Bedrock Data Automation (BDA) project and blueprint, the state machine and one Lambda per step. Apply `web` after it, because the site's CSP has to allow the bucket the browser uploads to.
+
+After the first deploy, check what no local test can:
+
+1. Run `mise run //backend/claims-handling/api:test:cloud`. It uploads a synthetic document and compares all 21 fields with what was printed on it. If `start-extraction` fails because the blueprint isn't usable, look at the blueprint's `LIVE` stage in the BDA console.
+2. Replace the test responses with real ones. Those in `backend/claims-handling/core/tests/bda_documented_shape/` were written from the AWS documentation. Copy the `job_metadata.json` and `result.json` of that run from `extraction/<claim id>/<upload id>/` in the intake bucket, which deletes them after 30 days. Put back the placeholders the folder's `README.txt` lists, so that no account id or bucket name is committed. Rename the folder to `bda_recorded`, together with the paths in the tests that read it, and run the unit and integration tests again.
+3. When the first bill arrives, compare BDA's price per page with the expected $0.04. The project asks for standard output as well as the blueprint's, which may add $0.01.
+
+A run that fails leaves its Claim in Extracting. The state machine's execution shows the step and the error category, and redriving it carries on from there. An upload event that couldn't start a run waits in the `undelivered-uploads` queue.
 
 The account runs under a $30/month budget. When actual spend reaches 100 %, the cost-guard Lambda attaches a deny-all policy to every project role. The only way back is the manual `MISE_ENV=dev mise run //infra:cost-guard:reset`.
 

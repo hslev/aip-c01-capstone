@@ -66,11 +66,11 @@ class HttpClient:
                 json=json.loads(response.read()),
             )
 
-    def open_claim(self, *, key: str) -> Answer:
-        """Open a Claim by form, retrying with the same key while Aurora wakes."""
+    def open_claim(self, *, key: str, body: object = DETAILS) -> Answer:
+        """Open a Claim, retrying with the same key while Aurora wakes."""
         deadline = time.monotonic() + _WAKING_S
         while True:
-            answer = self.send(HTTPMethod.POST, "/claims", body=DETAILS, key=key)
+            answer = self.send(HTTPMethod.POST, "/claims", body=body, key=key)
             is_waking = answer.status == HTTPStatus.SERVICE_UNAVAILABLE
             if not is_waking or time.monotonic() > deadline:
                 return answer

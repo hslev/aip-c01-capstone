@@ -124,7 +124,7 @@ def test_the_site_serves_the_app_on_every_route(site_url: str, path: str) -> Non
     assert '<div id="root">' in answer.body
     policy = answer.headers["Content-Security-Policy"]
     assert "default-src 'none'" in policy
-    assert "AUTH_ORIGINS" not in policy
+    assert "_ORIGIN" not in policy
     assert answer.headers["X-Content-Type-Options"] == "nosniff"
     assert "max-age=" in answer.headers["Strict-Transport-Security"]
 
