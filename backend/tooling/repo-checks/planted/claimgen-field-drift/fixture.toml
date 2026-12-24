@@ -1,0 +1,3 @@
+task = "//:check-claimgen-fields"
+rule = "claimgen-fields"
+why = "the blueprint's insured_name is a field no Source Record has, so an eval would never score it"
