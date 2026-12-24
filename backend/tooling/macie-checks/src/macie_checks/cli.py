@@ -19,6 +19,15 @@ _PAUSED = (
     "Macie is paused, so nothing was {verb}. cost-guard does that at the budget cap; "
     "after mise run //infra:cost-guard:reset, run this again."
 )
+_UNSEEN_OTHERS = (
+    "other buckets that Macie can't see: {count}. It doesn't read them, and can't be "
+    "told to leave them out. A new one shows up within minutes: then run this again."
+)
+_UNSEEN_INTAKE = (
+    "Macie can't see the intake bucket, so nothing in it is being checked. That is "
+    "normal for some minutes after Macie is turned on or the bucket is made: run this "
+    "again later. If it stays so, look at the bucket's policy."
+)
 
 
 def _arguments(argv: list[str] | None) -> argparse.Namespace:
@@ -59,13 +68,18 @@ def _configure(arguments: argparse.Namespace, session: boto3.session.Session) ->
         bucket=arguments.bucket,
         policy_number_identifier=arguments.policy_number_identifier,
     )
-    differences = settings.drift() if arguments.check else settings.apply()
-    if not differences:
-        _say("Macie's automated discovery is as it should be.")
-        return 0
-    for difference in differences:
+    found = settings.drift() if arguments.check else settings.apply()
+    for difference in found.differences:
         _say(f"{'drift' if arguments.check else 'changed'}: {difference}")
-    return 1 if arguments.check else 0
+    if found.unseen_others:
+        _say(_UNSEEN_OTHERS.format(count=found.unseen_others))
+    if not found.is_intake_seen:
+        _say(_UNSEEN_INTAKE, error=True)
+    is_right = not found.differences and found.is_intake_seen
+    if is_right:
+        _say("Macie's automated discovery is as it should be.")
+    # A deploy goes on: right after Macie is turned on, its list is still empty.
+    return 1 if arguments.check and not is_right else 0
 
 
 def _verify(arguments: argparse.Namespace, session: boto3.session.Session) -> int:

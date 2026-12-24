@@ -2,13 +2,18 @@
 
 from typing import TYPE_CHECKING
 
+import boto3
 import pytest
+from botocore.exceptions import ClientError
 
 from macie_checks.cli import main
 
 from .conftest import INTAKE, OTHERS
+from .macie_api import SCOPE_ID
 
 if TYPE_CHECKING:
+    from collections.abc import Callable
+
     from types_boto3_s3 import S3Client
 
     from .macie_api import MacieApi
@@ -69,12 +74,87 @@ def test_a_bucket_created_later_is_excluded_by_the_next_run(
     """Macie includes every new bucket by itself, and bills for reading it."""
     _configure()
     s3.create_bucket(Bucket="test-new")
+    macie.inventory["test-new"] = None
 
     assert _configure("--check") == 1
     assert _configure() == 0
 
     assert "test-new" in macie.excluded
     assert _configure("--check") == 0
+
+
+def _hide(macie: MacieApi, bucket: str) -> None:
+    del macie.inventory[bucket]
+
+
+def _refuse_access(macie: MacieApi, bucket: str) -> None:
+    macie.inventory[bucket] = "ACCESS_DENIED"
+
+
+def test_macie_refuses_to_leave_out_a_bucket_it_does_not_know(macie: MacieApi) -> None:
+    """The first deploy failed on this, so the stand-in must do it too."""
+    _hide(macie, "test-state")
+
+    with pytest.raises(ClientError, match="couldn't retrieve metadata") as caught:
+        boto3.session.Session().client("macie2").update_classification_scope(
+            id=SCOPE_ID,
+            s3={"excludes": {"bucketNames": ["test-state"], "operation": "REPLACE"}},
+        )
+
+    assert caught.value.response["Error"]["Code"] == "ValidationException"
+
+
+@pytest.mark.parametrize("unseen", [_hide, _refuse_access])
+def test_a_bucket_macie_cannot_see_is_counted_and_is_no_drift(
+    macie: MacieApi,
+    capsys: pytest.CaptureFixture[str],
+    unseen: Callable[[MacieApi, str], None],
+) -> None:
+    """The state bucket's policy keeps Macie out for good, and that is as we want it."""
+    unseen(macie, "test-state")
+
+    assert _configure() == 0
+    assert sorted(macie.excluded) == ["test-lake", "test-site"]
+    capsys.readouterr()
+    assert _configure("--check") == 0
+
+    printed = capsys.readouterr()
+    assert "can't see: 1" in printed.out
+    assert "drift" not in printed.out
+    assert "test-state" not in printed.out + printed.err
+
+
+@pytest.mark.parametrize("unseen", [_hide, _refuse_access])
+def test_an_intake_bucket_macie_cannot_see_is_said_and_only_the_check_fails(
+    macie: MacieApi,
+    capsys: pytest.CaptureFixture[str],
+    unseen: Callable[[MacieApi, str], None],
+) -> None:
+    """Normal minutes after Macie is turned on, but nobody may take it for covered."""
+    unseen(macie, INTAKE)
+
+    assert _configure() == 0
+    assert sorted(macie.excluded) == OTHERS
+    configured = capsys.readouterr()
+    assert _configure("--check") == 1
+    checked = capsys.readouterr()
+
+    for printed in (configured, checked):
+        assert "can't see the intake bucket" in printed.err
+        assert "as it should be" not in printed.out
+
+
+def test_a_refused_list_is_reported_without_the_buckets_name(
+    macie: MacieApi, capsys: pytest.CaptureFixture[str]
+) -> None:
+    """Macie's own message names it, and CI's log is public."""
+    macie.deleted.add("test-site")
+
+    assert _configure() == 1
+
+    printed = capsys.readouterr()
+    assert "run this again" in printed.err
+    assert "test-site" not in printed.out + printed.err
 
 
 def _turn_off(macie: MacieApi) -> None:

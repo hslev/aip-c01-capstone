@@ -196,6 +196,7 @@ run "ci_rights_are_narrow_where_the_service_allows_it" {
         "cloudfront:ListCachePolicies",
         "cognito-idp:CreateUserPool",
         "cognito-idp:DescribeUserPoolDomain",
+        "macie2:DescribeBuckets",
         "macie2:EnableMacie",
         "macie2:GetAutomatedDiscoveryConfiguration",
         "macie2:GetClassificationScope",
@@ -324,6 +325,17 @@ run "ci_can_set_macie_up_but_never_undo_a_pause" {
       ])) == toset(["arn:aws:macie2:us-east-1:123456789012:custom-data-identifier/*"])
     ])
     error_message = "CI must manage the identifier for our policy numbers, and no other kind of Macie resource."
+  }
+
+  # Macie refuses to leave out a bucket it doesn't know, so configuring asks it first.
+  assert {
+    condition = alltrue(flatten([
+      for doc in values(data.aws_iam_policy_document.ci_stack) : [
+        for s in doc.statement : contains(s.actions, "macie2:DescribeBuckets")
+        if contains(s.actions, "macie2:UpdateClassificationScope")
+      ]
+    ]))
+    error_message = "Apply must be able to read which buckets Macie knows."
   }
 
   # Turning Macie on for the first time creates its service-linked role.

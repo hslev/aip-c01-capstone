@@ -496,6 +496,7 @@ locals {
         # None of these supports resource-level permissions.
         resources = ["*"]
         actions = [
+          "macie2:DescribeBuckets",
           "macie2:GetAutomatedDiscoveryConfiguration",
           "macie2:GetClassificationScope",
           "macie2:GetSensitivityInspectionTemplate",

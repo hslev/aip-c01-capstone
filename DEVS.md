@@ -177,16 +177,15 @@ The pipeline that reads an uploaded Proof of Loss is part of `claims-handling`, 
 After a deploy, check what no local test can:
 
 1. Run `mise run //backend/claims-handling/api:test:cloud`. It uploads a synthetic document and compares all 21 fields with what was printed on it. If `start-extraction` fails because the blueprint isn't usable, look at the blueprint's `LIVE` stage in the BDA console.
-2. After a change to the blueprint or to `pol-001`, record the test responses again. Those in `backend/claims-handling/core/tests/bda_recorded/` come from a real run. Copy the `job_metadata.json` and the `custom_output` `result.json` of the new run from `extraction/<claim id>/<upload id>/` in the intake bucket. They stay there until the Claim is deleted. Put back the placeholders the folder's `README.txt` lists, so that no account id or bucket name is committed, and run the unit and integration tests again.
-3. After the first deploy, replace the two hand-written answers in `backend/claims-handling/core/tests/from_aws_docs/` with recorded ones. They were made up from the AWS documentation, so until then no offline test shows what the services really say. Take the `standard_output` `result.json` of a `pol-001` run from the same place as in step 2, and send exactly its page text to Comprehend:
+2. After a change to the blueprint or to `pol-001`, record the test responses again. Those in `backend/claims-handling/core/tests/bda_recorded/` come from real runs. Copy the `job_metadata.json`, the `custom_output` `result.json` and the `standard_output` `result.json` (as `standard_output.json`) of the new run from `extraction/<claim id>/<upload id>/` in the intake bucket. They stay there until the Claim is deleted. Then send exactly the page text to Comprehend:
 
    ```sh
    jq '{LanguageCode: "en", Text: .pages[0].representation.markdown}' standard_output.json > request.json
    aws comprehend detect-pii-entities --cli-input-json file://request.json > detect_pii_entities.json
    ```
 
-   Move both to `bda_recorded/` or a folder of their own, update its `README.txt`, and run the unit and integration tests again. Delete `request.json`.
-4. When the first bill arrives, compare BDA's price per page with the expected $0.04. The project asks for standard output as well as the blueprint's, which may add $0.01.
+   Delete `request.json`, put back the placeholders the folder's `README.txt` lists, so that no account id, bucket name or Claim id is committed, and run the unit and integration tests again.
+3. When the first bill arrives, compare BDA's price per page with the expected $0.04. The project asks for standard output as well as the blueprint's, which may add $0.01.
 
 Every document that was read gets a Redacted Copy: its text with the personal details masked, under `redacted/` in the intake bucket. Finding them takes one Comprehend call per document, at $0.0001 per 100 characters. A one-page Proof of Loss costs about $0.003, and the longest text Comprehend takes (100 KB) about $0.10. If this step fails, the Claim still reaches Review with its fields, the page has a note, and there is no copy. No alarm goes off. The dashboard counts these as `RedactionsFailed`, and the step's log line `step failed` names the exception.
 
@@ -209,6 +208,7 @@ MISE_ENV=dev mise run //infra:macie:verify-redacted     # reads every redacted c
 - **First deploy:** apply `bootstrap` by hand first, for the new rights, then let CI deploy the rest. If Macie was ever turned on in the account by hand, creating it fails: run `MISE_ENV=dev mise x -- tofu import aws_macie2_account.this <account id>` in `infra/stacks/foundation` once.
 - **What it costs:** applying `foundation` starts a free trial of 30 days. After it, Macie costs $0.10 per bucket in the Region a month, whether it reads the bucket or not, plus $1 per GB read, with the first GB each month free. For this account that is about $0.60 a month.
 - **A new bucket** is read until the next run of `macie:configure`.
+- **Buckets Macie can't see:** Macie refuses to leave out a bucket that isn't in its own list, so the task leaves it off and prints how many there are. That is no drift. One is there to stay: the state bucket, whose policy keeps out Macie too. Any other should be gone when you run the task again some minutes later, because Macie's list lags behind after Macie is turned on or a bucket is made. If the intake bucket itself is missing, the task says so and a deploy goes on, but `--check` exits 1 until Macie sees it. After the first deploy, run `--check` once more.
 - **While Macie is paused**, a deploy leaves it paused and `macie:configure` changes nothing. After the reset, run the task again if anything was deployed meanwhile. A pause also cancels every Macie job that is running.
 
 **`macie:verify-redacted` checks redaction on all copies at once.** Run it by hand after a full Eval Run has finished, which leaves about 35 copies. Finish before two things delete them: the daily sweep at 07:00 UTC, which takes Claims older than 24 hours, and the next Eval Run, which starts by deleting all of them. Run no `cloud` tests meanwhile, and above all not cost-guard's, which pauses Macie. The task fails rather than passes if copies vanished, if there were none, or if the job didn't finish. It needs your SSO session and costs less than a cent. Two limits: Macie recognises a Social Security number only near a word like "SSN", and a single file it couldn't read shows up only in the log group `/aws/macie/classificationjobs`.
@@ -265,6 +265,8 @@ A stopped run counts as aborted, not as failed, so no other alarm goes off. If m
 **The intake bucket may have become less private.** Macie saw a setting change: public access, sharing with another account, or encryption. The finding in the Macie console names the setting and who changed it. Run `MISE_ENV=dev mise run //infra:plan claims-handling`: the plan shows the change, and applying it puts the setting back.
 
 **To follow one Claim**, open X-Ray traces in the CloudWatch console and search for `annotation[claim_id] = "<id>"`, or the same with `upload_id`. You get one trace per API request and one per pipeline run. A `trace_id` from a log line opens its trace directly.
+
+**From a line in the access log** `/aws/apigateway/<project>-<env>-claims-handling-api` to its trace: that log has no `trace_id`, because API Gateway itself isn't traced. Search the log group `/aws/lambda/<project>-<env>-claims-handling-api` for the line's `request_id`, with `filter request_id = "<id>"`. That line of ours has the `trace_id`. If there is none, because the function crashed or ran out of time, take the line's `function_request_id` and search for `filter record.requestId = "<id>"`: Lambda's own lines name the trace too, after `Root=`. A `function_request_id` of `-` means that the request never reached the function, and `gateway_error` says why.
 
 ### The NFIP data
 

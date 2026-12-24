@@ -1,0 +1,48 @@
+{
+  "metadata": {
+    "asset_id": "0",
+    "logical_subdocument_id": "0",
+    "semantic_modality": "DOCUMENT",
+    "s3_bucket": "BUCKET",
+    "s3_key": "INPUT_KEY",
+    "number_of_pages": 1,
+    "start_page_index": 0,
+    "end_page_index": 0,
+    "file_type": "PDF"
+  },
+  "document": {
+    "statistics": {}
+  },
+  "pages": [
+    {
+      "id": "PAGE_ID",
+      "page_index": 0,
+      "representation": {
+        "markdown": "# DEPARTMENT OF HOMELAND SECURITY Federal Emergency Management Agency National Flood Insurance Program\n\n# Policyholder-Prepared\n\n# PROOF OF LOSS\n\n# BUILDING AND CONTENTS\n\n**SYNTHETIC SPECIMEN - NOT A** **FEMA FORM**\n\n**Submission:**\n[X]\nInitial\n[ ]\nAmended\n\n## POLICYHOLDER\n\n**POLICYHOLDER:** Leslie Guerrero\n**POLICY NO.:** PN38311873\n\n**PROPERTY ADDRESS:** 66156 Mullins Land\n**CLAIM/FILE NO.:**\n\n**CITY:** Peterside\n**STATE:** FL\n**ZIP:** 33707\n**DATE OF LOSS:** 09/26/2024\n **MAILING ADDRESS:** Same as property address\n**TIME OF LOSS:**\n **EMAIL #1:** [ leslie.guerrero@example.com ](leslie.guerrero@example.com)\n**PHONE NO.:** (518) 555-0157\n\n**EMAIL #2:**\n\n**How flood loss happened:**\n Unusual and rapid accumulation or runoff of surface waters from any source\n Overflow of inland or tidal waters\n Mudflow from loss of brush cover and excessive rain\n Water containment system break, backup or release (e.g., dam, reservoir, levee, water supply or sewer system)\n Land collapse/subsidence along a shore from erosion/undermining caused by waves/currents > anticip. levels\n No flood damage (Loss Avoidance Measures only)\n\n**Building type:**\n\n**Ownership/use:**\n\n[X] Residential single-family dwelling\t[ ] Residential 2-4 family building\n[ ] Residential multi-family (5-or-more) building\t[ ] Residential multi-family (mixed-use) building\n[ ] Residential condominium building\t[ ] Non-residential building (business)\n[ ] Non-residential building (other than a business)\n\n[X] Owner-occupied (principal residence)\t[ ] Owner-occupied (seasonal residence)\n[ ] Owner-occupied (commercial use)\t[ ] Owner-occupied (municipal use)\n[ ] Owner-unoccupied\t[ ] Tenant-occupied\n\n[X]\n\n[ ]\n\n[ ]\n\n[ ]\n\n[ ]\n\n[ ]\n\n## AMOUNTS\n\n| COVERAGE I BENEFIT TYPE        | AMOUNT OF COVERAGE   | DEDUCTIBLE   | AMOUNT CLAIMED   |\n|--------------------------------|----------------------|--------------|------------------|\n| COVERAGE A- BUILDING PROPERTY  | $250,000.00          | $2,000.00    | $199,879.55      |\n| COVERAGE B - PERSONAL PROPERTY | $88,000.00           | $2,000.00    | $76,760.47       |\n| NET AMOUNT CLAIMED:            |                      |              | $276,640.02      |\n\nI state under oath that the loss did not come from any act or design of mine, that nothing was done to break the terms of the policy, that everything named here belonged to the property at the time of the loss, and that no attempt was made to deceive the insurer.\n\n**POLICYHOLDER SIGNATURE:** mm\n[SIGNATURE]\n**DATE SIGNED:** 10/14/2024\n\n**OWNER NAME:** Leslie Guerrero\n**OWNER TITLE:** Policyholder\n\nFictional data. Layout after FEMA form FF-206-FY-21-108. Source Record pol-001"
+      },
+      "statistics": {},
+      "asset_metadata": {
+        "rectified_image_width_pixels": 2550,
+        "rectified_image_height_pixels": 3300,
+        "corners": [
+          [
+            1.5041544376050724e-06,
+            -9.307960104761701e-06
+          ],
+          [
+            1.0000093826593137,
+            -3.6655022113612205e-08
+          ],
+          [
+            1.0,
+            1.0000045868844698
+          ],
+          [
+            2.4815272612898957e-06,
+            1.0000001479640153
+          ]
+        ]
+      }
+    }
+  ]
+}

@@ -1,7 +1,8 @@
 """A local Macie API that remembers the settings and jobs it is given.
 
 moto has no automated discovery and no classification jobs. Paths, field names, the
-error type header and the "not enabled" message follow Macie's API reference.
+error type header and the "not enabled" message follow Macie's API reference. The
+refusal of a bucket Macie doesn't know is what the real one answered on 2026-12-24.
 """
 
 import http.server
@@ -29,6 +30,10 @@ class Finding:
     job_id: str = JOB_ID
 
 
+class RefusedError(Exception):
+    """A request that Macie answers with a ``ValidationException``."""
+
+
 @dataclass(slots=True)
 class MacieApi:
     """One account's Macie in one Region. A test arranges and reads the fields."""
@@ -38,6 +43,10 @@ class MacieApi:
     # Whether the ids exist before discovery was ever on: AWS doesn't say.
     settings_exist: bool = True
     excluded: list[str] = field(default_factory=list)
+    # The buckets Macie lists, each with its `errorCode`, if any.
+    inventory: dict[str, str | None] = field(default_factory=dict)
+    # Listed, but deleted by the time Macie is told to leave it out.
+    deleted: set[str] = field(default_factory=set)
     template: dict[str, Any] = field(default_factory=dict)
     # Each look at the job takes the next one; the last one stays.
     job_statuses: list[str] = field(default_factory=lambda: ["RUNNING", "COMPLETE"])
@@ -61,6 +70,7 @@ class MacieApi:
             f"/templates/sensitivity-inspections/{TEMPLATE_ID}": (
                 lambda: self._template(method, body)
             ),
+            "/datasources/s3": lambda: self._describe_buckets(body),
             "/jobs": lambda: self._create_job(body),
             f"/jobs/{JOB_ID}": self._job,
             "/findings": lambda: self._list_findings(body),
@@ -100,10 +110,33 @@ class MacieApi:
     def _scope(self, method: str, body: dict[str, Any]) -> dict[str, Any]:
         if method == "PATCH":
             excludes = body["s3"]["excludes"]
+            for name in excludes["bucketNames"]:
+                self._refuse_unknown(name)
             kept = [] if excludes["operation"] == "REPLACE" else self.excluded
             self.excluded = [*kept, *excludes["bucketNames"]]
             return {}
         return {"id": SCOPE_ID, "s3": {"excludes": {"bucketNames": self.excluded}}}
+
+    def _refuse_unknown(self, name: str) -> None:
+        # Nobody has seen what Macie says to a bucket it lists with an error. Its
+        # message fits that case too, so this takes the strict reading.
+        if self.inventory.get(name, "UNKNOWN") is not None or name in self.deleted:
+            message = (
+                "Macie couldn't retrieve metadata for the specified bucket: " + name
+            )
+            raise RefusedError(message)
+
+    def _describe_buckets(self, body: dict[str, Any]) -> dict[str, Any]:
+        """Two to a page, like the findings."""
+        entries = [
+            {"bucketName": name} | ({} if error is None else {"errorCode": error})
+            for name, error in self.inventory.items()
+        ]
+        start = int(body.get("nextToken", 0))
+        page: dict[str, Any] = {"buckets": entries[start : start + 2]}
+        if start + 2 < len(entries):
+            page["nextToken"] = str(start + 2)
+        return page
 
     def _list_findings(self, body: dict[str, Any]) -> dict[str, Any]:
         """Two to a page, so that a caller who reads one page misses some."""
@@ -161,7 +194,11 @@ class _Handler(http.server.BaseHTTPRequestHandler):
                 403, {"message": "Macie is not enabled"}, "AccessDeniedException"
             )
             return
-        answer = self.api.answer(self.command, self.path, json.loads(text or b"{}"))
+        try:
+            answer = self.api.answer(self.command, self.path, json.loads(text or b"{}"))
+        except RefusedError as refusal:
+            self._send(400, {"message": str(refusal)}, "ValidationException")
+            return
         if answer is None:
             self._send(404, {"message": "no such path"}, "ResourceNotFoundException")
         else:

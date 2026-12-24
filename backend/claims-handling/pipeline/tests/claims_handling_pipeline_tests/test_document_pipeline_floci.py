@@ -267,11 +267,7 @@ def _stand_in_zip() -> bytes:
     module = Path(__file__).with_name("data_automation_stand_in.py")
     buffer = io.BytesIO()
     with zipfile.ZipFile(buffer, "w") as archive:
-        answers = [
-            *(_CORE_TESTS / "bda_recorded").glob("*.json"),
-            *(_CORE_TESTS / "from_aws_docs").glob("*.json"),
-        ]
-        for file in (module, *answers):
+        for file in (module, *(_CORE_TESTS / "bda_recorded").glob("*.json")):
             archive.write(file, file.name)
     return buffer.getvalue()
 
