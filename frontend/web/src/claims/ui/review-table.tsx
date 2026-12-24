@@ -7,7 +7,7 @@ import type { FieldKey } from "../hooks/use-claim";
 import type { FieldDecision, ReviewDecisions, ReviewRow } from "../hooks/use-review";
 import type { FieldRefusal } from "../hooks/use-submit-review";
 import { FIELD_NAMES } from "./field-names";
-import { displayValue, Missing, percent } from "./field-value";
+import { AsWritten, displayValue, Missing, percent } from "./field-value";
 import { REASON_TEXT, refusalText } from "./review-text";
 import { ValueEditor } from "./value-editor";
 
@@ -15,6 +15,8 @@ type RowProps = {
   row: ReviewRow;
   decision: FieldDecision | undefined;
   refusal: FieldRefusal | undefined;
+  // Whether the document could be read at all.
+  wasRead: boolean;
   // Its place in the document is on the screen.
   isShown: boolean;
   isLocked: boolean;
@@ -25,17 +27,13 @@ type RowProps = {
 // What the document says, as it says it, and what was typed when the Claim was opened.
 function Source({
   row: { field, written, typed, typedInstead },
+  wasRead,
   isLocked,
   onDecide,
-}: Pick<RowProps, "row" | "isLocked" | "onDecide">) {
+}: Pick<RowProps, "row" | "wasRead" | "isLocked" | "onDecide">) {
   return (
     <td className="max-w-56 py-1.5 pr-4 break-words">
-      {written === null ? (
-        <Missing>Not on the page</Missing>
-      ) : (
-        // A code that only the blueprint wrote, such as `true`, reads better by its name.
-        displayValue(field, written)
-      )}
+      <AsWritten field={field} written={written} wasRead={wasRead} />
       {typed !== null && (
         <div className="text-xs text-muted-foreground">Typed: {displayValue(field, typed)}</div>
       )}
@@ -136,13 +134,13 @@ function Value({ row, decision, refusal, isLocked, onDecide }: RowProps) {
 const DECISION_NAMES = { accept: "✓ Accepted", correct: "✓ Corrected" } as const;
 
 function Row(props: RowProps) {
-  const { row, decision, isShown, isLocked, onDecide, onShow } = props;
+  const { row, wasRead, decision, isShown, isLocked, onDecide, onShow } = props;
   const { confidence } = row;
   return (
     // An outline, not a background: the small grey text would lose its contrast on one.
     <tr className={cn("border-b align-top", isShown && "outline-2 outline-offset-1 outline-ring")}>
       <FieldName row={row} isShown={isShown} onShow={onShow} />
-      <Source row={row} isLocked={isLocked} onDecide={onDecide} />
+      <Source row={row} wasRead={wasRead} isLocked={isLocked} onDecide={onDecide} />
       <td className="py-1.5 pr-4 whitespace-nowrap tabular-nums">
         {confidence === null ? <Missing>Unknown</Missing> : percent(confidence)}
       </td>
@@ -167,7 +165,7 @@ export function ReviewTable({
   refusals,
   shownField,
   ...handlers
-}: Pick<RowProps, "isLocked" | "onDecide" | "onShow"> & {
+}: Pick<RowProps, "wasRead" | "isLocked" | "onDecide" | "onShow"> & {
   rows: readonly ReviewRow[];
   decisions: ReviewDecisions;
   refusals: readonly FieldRefusal[];

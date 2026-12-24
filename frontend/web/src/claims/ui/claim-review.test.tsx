@@ -69,6 +69,24 @@ test("a Review opens on the fields that need attention, and says why they do", a
   expect(screen.getByLabelText("Date of loss")).toHaveProperty("value", "2026-09-28");
 });
 
+// The second cell of a field's row.
+function asWritten(field: string): string | null | undefined {
+  const row = screen.getByRole("row", { name: new RegExp(`^${field}`, "u") });
+  return within(row).getAllByRole("cell")[0]?.textContent;
+}
+
+// It is there to be compared with the page, so our own name for a code would mislead.
+// A signature has no text: its `true` is the reader's answer, not the page's.
+test("As written gives the text of the document, and a signature in words", async () => {
+  await openReview();
+  click("All (21)");
+
+  expect(asWritten("Property state")).toBe("FL");
+  expect(asWritten("Building type")).toBe("Residential single-family dwelling");
+  expect(asWritten("Phone")).toBe("Not on the page");
+  expect(asWritten("Signature present")).toBe("Yes");
+});
+
 const CERTAIN = { origin: "extraction", confidence: 0.8, boxes: [] } as const;
 
 // The rules for Needs attention, one field each, with one just good enough.
@@ -185,9 +203,15 @@ test("a refused Review explains itself at exactly the fields in the way", async 
 // Everything the document would have given has to come from the Adjuster, who must
 // know why, and can still submit.
 test("a Claim whose document couldn't be read says why, and is reviewed by hand", async () => {
-  await openReview({ ...CLAIM, fields: [], extractionFailure: "too_many_pages" });
+  const { router } = await openReview({
+    ...CLAIM,
+    fields: [],
+    extractionFailure: "too_many_pages",
+  });
 
   expect(screen.getByText(/more than 5 pages/u)).toBeDefined();
+  // Nobody looked at the page, so nobody can say what isn't on it.
+  expect(asWritten("Policy number")).toBe("Not read");
   expect(rowNames()).toEqual([
     "Policy number",
     "Policyholder",
@@ -204,6 +228,9 @@ test("a Claim whose document couldn't be read says why, and is reviewed by hand"
   click("Submit review");
 
   expect(await screen.findByText("Reviewed")).toBeDefined();
+  await router.navigate({ to: "/", search: { open: claimId("claim-1") } });
+  expect(await screen.findAllByText("Not read")).toHaveLength(21);
+  expect(screen.queryByText("Not on the page")).toBeNull();
 });
 
 // The Adjuster can't mend it and needn't, so it asks for nothing and blocks nothing.

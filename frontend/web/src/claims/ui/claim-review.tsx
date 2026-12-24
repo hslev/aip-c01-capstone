@@ -259,6 +259,7 @@ function FieldsAndDocument({
           rows={rows}
           decisions={draft.decisions}
           refusals={submission.refusalsFor(draft.decisions)}
+          wasRead={claim.extractionFailure === null}
           shownField={shownField}
           isLocked={submission.isSubmitting}
           onDecide={draft.decide}

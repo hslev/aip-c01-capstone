@@ -1,15 +1,17 @@
 import type { ClaimDetail, ReviewedField } from "../hooks/use-claim";
 import { FIELD_NAMES } from "./field-names";
-import { displayValue, Missing } from "./field-value";
+import { AsWritten, displayValue, Missing } from "./field-value";
 
 const HEADINGS = ["Field", "Value", "Decision", "As written"] as const;
 
 function Row({
   reviewed: { field, value, decision },
   written,
+  wasRead,
 }: {
   reviewed: ReviewedField;
   written: string | null;
+  wasRead: boolean;
 }) {
   return (
     <tr className="border-b">
@@ -21,7 +23,7 @@ function Row({
       </td>
       <td className="py-1.5 pr-4">{decision === "accept" ? "Accepted" : "Corrected"}</td>
       <td className="py-1.5 break-words">
-        {written === null ? <Missing>Not on the page</Missing> : displayValue(field, written)}
+        <AsWritten field={field} written={written} wasRead={wasRead} />
       </td>
     </tr>
   );
@@ -29,7 +31,11 @@ function Row({
 
 // A Claim after its Review: the value of each field that counts from now on, beside
 // what the document says.
-export function ReviewedFieldsTable({ claim: { reviewed, fields } }: { claim: ClaimDetail }) {
+export function ReviewedFieldsTable({
+  claim: { reviewed, fields, extractionFailure },
+}: {
+  claim: ClaimDetail;
+}) {
   const written = (field: ReviewedField["field"]) =>
     fields.find((value) => value.field === field && value.origin === "extraction")?.raw ?? null;
   return (
@@ -45,7 +51,12 @@ export function ReviewedFieldsTable({ claim: { reviewed, fields } }: { claim: Cl
       </thead>
       <tbody>
         {reviewed.map((value) => (
-          <Row key={value.field} reviewed={value} written={written(value.field)} />
+          <Row
+            key={value.field}
+            reviewed={value}
+            written={written(value.field)}
+            wasRead={extractionFailure === null}
+          />
         ))}
       </tbody>
     </table>
