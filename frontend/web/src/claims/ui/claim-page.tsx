@@ -5,6 +5,7 @@ import { Badge } from "@/shared/ui/badge";
 
 import { type ClaimDetail, useClaim } from "../hooks/use-claim";
 import type { ApiFailure, ClaimId, ClaimSummary } from "../hooks/use-claims";
+import { AttachDocument } from "./attach-document";
 import { ClaimFieldsTable } from "./claim-fields-table";
 import { ClaimReview } from "./claim-review";
 import { failureText, OVERDUE_TEXT, WAKING_TEXT } from "./failure-text";
@@ -48,7 +49,7 @@ function Breadcrumb({ claimNumber }: { claimNumber: string | undefined }) {
 
 function progressText({ state }: ClaimDetail): string {
   return state === "opened"
-    ? "Waiting for the Proof of Loss to arrive…"
+    ? "Waiting for the Proof of Loss to arrive… If it was never sent, replace it."
     : "Extracting the fields from the Proof of Loss… This page updates by itself.";
 }
 
@@ -58,7 +59,8 @@ type OnReviewed = (claim: ClaimSummary) => void;
 function ClaimContent({ claim, onReviewed }: { claim: ClaimDetail; onReviewed: OnReviewed }) {
   switch (claim.state) {
     case "awaiting_review":
-      return <ClaimReview claim={claim} onReviewed={onReviewed} />;
+      // A Review of another document starts from the beginning.
+      return <ClaimReview key={claim.uploadId} claim={claim} onReviewed={onReviewed} />;
     case "reviewed":
       return <ReviewedFieldsTable claim={claim} />;
     case "opened":
@@ -67,6 +69,11 @@ function ClaimContent({ claim, onReviewed }: { claim: ClaimDetail; onReviewed: O
     default:
       return claim.state satisfies never;
   }
+}
+
+// The API takes a document only in these states.
+function takesDocument({ state }: ClaimDetail): boolean {
+  return state === "opened" || state === "awaiting_review";
 }
 
 // One Claim: its state, and its fields to read or to review.
@@ -88,6 +95,9 @@ export function ClaimPage({
       <div className="flex flex-wrap items-center gap-4">
         <Breadcrumb claimNumber={claim?.claimNumber} />
         <div className="ml-auto">{pager}</div>
+        {claim !== undefined && takesDocument(claim) && (
+          <AttachDocument key={claim.id} claim={claim} />
+        )}
         {claim !== undefined && <Badge variant="secondary">{STATE_NAMES[claim.state]}</Badge>}
       </div>
       {/* Always there, so a screen reader announces each change of its text. */}

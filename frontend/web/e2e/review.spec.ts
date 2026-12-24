@@ -54,6 +54,56 @@ test("a deployed site shows a field in the PDF, and sends the Review", async ({
   });
 });
 
+// The wire's names, the checkbox and the dialog, against the real API code: a Likely
+// Duplicate holds the Review back until it is ticked.
+test("a deployed site has a Likely Duplicate acknowledged before the Review is sent", async ({
+  page,
+  expectNoSeriousA11yViolations,
+}) => {
+  await useFakeCognito(page);
+  const server = await serveFakeClaims(page, {
+    likelyDuplicate: { claim_number: "CLM-2026-000003", opener: "Robin Reyes" },
+  });
+  await signIn(page);
+  await openUploadTab(page);
+  await page.getByLabel("Choose a Proof of Loss").setInputFiles(PROOF_OF_LOSS);
+
+  await expect(page.getByText(/CLM-2026-000003, opened by Robin Reyes/u)).toBeVisible();
+  const submit = page.getByRole("button", { name: "Submit review" });
+  await expect(submit).toBeDisabled();
+  await expectNoSeriousA11yViolations();
+  await page.getByRole("checkbox", { name: /isn't a duplicate/u }).press("Space");
+  await submit.click();
+
+  await expect(page.getByText("Reviewed", { exact: true }).first()).toBeVisible();
+  expect(server.reviews[0]).toHaveProperty("duplicate_acknowledged", true);
+});
+
+test("a deployed site replaces a document, and reviews the new one", async ({
+  page,
+  expectNoSeriousA11yViolations,
+}) => {
+  await useFakeCognito(page);
+  const server = await serveFakeClaims(page);
+  await signIn(page);
+  await openUploadTab(page);
+  await page.getByLabel("Choose a Proof of Loss").setInputFiles(PROOF_OF_LOSS);
+
+  await page.getByRole("button", { name: "Replace the Proof of Loss" }).press("Enter");
+  const dialog = page.getByRole("dialog", { name: "Replace the Proof of Loss" });
+  await expect(dialog.getByText(/is lost/u)).toBeVisible();
+  await expectNoSeriousA11yViolations();
+  await dialog.getByLabel("Choose a Proof of Loss").setInputFiles(PROOF_OF_LOSS);
+  await expect(dialog).toBeHidden();
+  await page.getByRole("button", { name: "Submit review" }).click();
+
+  await expect(page.getByText("Reviewed", { exact: true }).first()).toBeVisible();
+  expect(server.uploads).toHaveLength(2);
+  const attached = server.requests.find((request) => request.url().endsWith("/proof-of-loss"));
+  expect(attached?.headers()["idempotency-key"]).toMatch(/.{16,}/u);
+  expect(server.reviews[0]).toHaveProperty("upload_id", "0197a3b0-0000-7000-8000-000000000003");
+});
+
 // Decides what is left of the fake's made-up document with the keyboard alone, and
 // submits it. The focus is on the Claim's heading, as whoever opens one finds it.
 async function reviewByKeyboard(page: Page): Promise<void> {
