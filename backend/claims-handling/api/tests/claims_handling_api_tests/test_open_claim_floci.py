@@ -19,12 +19,20 @@ import boto3
 import pytest
 
 from capstone_platform.migrations import apply_migrations, load_migrations
-from claims_handling.adapters.postgres import MIGRATIONS, connect
+from capstone_platform.named_queries import load_queries
+from claims_handling.adapters.postgres import (
+    MIGRATIONS,
+    QUERIES,
+    PostgresClaims,
+    connect,
+)
 
+from .extraction import let_extraction_fail
 from .http_journey import (
     HttpClient,
     open_a_claim_and_find_it,
     refuses_a_request_without_a_token,
+    review_by_hand,
 )
 
 if TYPE_CHECKING:
@@ -89,8 +97,8 @@ def pool(floci: str, resource_name: str) -> _Pool:  # noqa: ARG001 -- points bot
 
 
 @pytest.fixture
-def function_arn(aurora_database: AuroraDatabase, resource_name: str) -> Generator[str]:
-    """The API Lambda from the built zip, on its own migrated database."""
+def claims(aurora_database: AuroraDatabase) -> PostgresClaims:
+    """The Claims of a migrated, empty database, as the pipeline reaches them."""
     database = connect(
         cluster_arn=aurora_database.cluster_arn,
         secret_arn=aurora_database.secret_arn,
@@ -102,6 +110,16 @@ def function_arn(aurora_database: AuroraDatabase, resource_name: str) -> Generat
             database, load_migrations(MIGRATIONS), now=lambda: datetime.now(UTC)
         )
     )
+    return PostgresClaims(database=database, queries=load_queries(QUERIES))
+
+
+@pytest.fixture
+def function_arn(
+    aurora_database: AuroraDatabase,
+    claims: PostgresClaims,  # noqa: ARG001 -- migrates the database (expires 2027-12-31)
+    resource_name: str,
+) -> Generator[str]:
+    """The API Lambda from the built zip."""
     session = boto3.session.Session()
     session.client("dynamodb").create_table(
         TableName=resource_name,
@@ -175,6 +193,20 @@ def test_an_adjuster_opens_a_claim_and_finds_it(base_url: str, pool: _Pool) -> N
     dana = HttpClient(base_url=base_url, token=pool.sign_in_as("dana", role="adjuster"))
 
     open_a_claim_and_find_it(dana)
+
+
+def test_an_adjuster_reviews_a_claim_by_hand(
+    base_url: str, pool: _Pool, claims: PostgresClaims
+) -> None:
+    """Its token is of no run, so this also shows that the Review stands without one.
+
+    The pipeline's own test covers a run that is told.
+    """
+    dana = HttpClient(base_url=base_url, token=pool.sign_in_as("dana", role="adjuster"))
+    opened = dana.open_claim(key=str(uuid.uuid4()), body={"opened_by": "upload"})
+    let_extraction_fail(claims, opened.json, error="NotAPdfError")
+
+    review_by_hand(dana, opened.json["claim_id"], failure="not_a_pdf")
 
 
 def test_the_gateway_and_the_function_refuse_in_the_same_shape(

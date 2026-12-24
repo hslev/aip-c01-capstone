@@ -7,6 +7,25 @@
  */
 import * as zod from "zod";
 
+export const AcceptField = zod
+  .object({
+    decision: zod.enum(["accept"]),
+  })
+  .describe("The field is right as it was read, or as it was typed when nothing was read.");
+
+export type AcceptField = zod.input<typeof AcceptField>;
+export type AcceptFieldOutput = zod.output<typeof AcceptField>;
+
+export const DocumentLink = zod
+  .object({
+    expires_at: zod.iso.datetime({ offset: true }),
+    url: zod.string(),
+  })
+  .describe("Where to read the uploaded PDF, for a few minutes and without a token.");
+
+export type DocumentLink = zod.input<typeof DocumentLink>;
+export type DocumentLinkOutput = zod.output<typeof DocumentLink>;
+
 export const PageBox = zod
   .object({
     height: zod.number(),
@@ -61,20 +80,49 @@ export const ClaimField = zod
 export type ClaimField = zod.input<typeof ClaimField>;
 export type ClaimFieldOutput = zod.output<typeof ClaimField>;
 
+export const ReviewedField = zod
+  .object({
+    decision: zod.enum(["accept", "correct"]),
+    field: FieldKey,
+    value: zod.union([zod.string(), zod.null()]),
+  })
+  .describe("What the Adjuster's Review says about one field.");
+
+export type ReviewedField = zod.input<typeof ReviewedField>;
+export type ReviewedFieldOutput = zod.output<typeof ReviewedField>;
+
 export const ClaimState = zod.enum(["opened", "extracting", "awaiting_review", "reviewed"]);
 
 export type ClaimState = zod.input<typeof ClaimState>;
 export type ClaimStateOutput = zod.output<typeof ClaimState>;
 
+export const ClaimWarning = zod
+  .object({
+    check: zod.enum(["net_amount_mismatch", "claimed_above_coverage", "signed_before_loss"]),
+    fields: zod.array(FieldKey),
+  })
+  .describe("Fields that don't fit together. A hint for the Adjuster; it blocks nothing.");
+
+export type ClaimWarning = zod.input<typeof ClaimWarning>;
+export type ClaimWarningOutput = zod.output<typeof ClaimWarning>;
+
 export const ClaimDetail = zod
   .object({
     claim_id: zod.uuid(),
     claim_number: zod.string(),
+    document: zod.union([DocumentLink, zod.null()]),
+    extraction_failure: zod.union([
+      zod.enum(["not_a_pdf", "too_many_pages", "not_a_proof_of_loss", "failed"]),
+      zod.null(),
+    ]),
     fields: zod.array(ClaimField),
     opened_at: zod.iso.datetime({ offset: true }),
     opened_by: zod.enum(["form", "upload"]),
     policyholder_name: zod.union([zod.string(), zod.null()]),
+    required_fields: zod.array(FieldKey),
+    reviewed: zod.array(ReviewedField),
     state: ClaimState,
+    warnings: zod.array(ClaimWarning),
   })
   .describe("A Claim with every field known so far, in the order of the form.");
 
@@ -104,6 +152,23 @@ export const ClaimPage = zod
 
 export type ClaimPage = zod.input<typeof ClaimPage>;
 export type ClaimPageOutput = zod.output<typeof ClaimPage>;
+
+export const correctFieldValueMax = 500;
+
+export const CorrectField = zod
+  .object({
+    decision: zod.enum(["correct"]),
+    value: zod.string().max(correctFieldValueMax),
+  })
+  .describe("The field is something else.");
+
+export type CorrectField = zod.input<typeof CorrectField>;
+export type CorrectFieldOutput = zod.output<typeof CorrectField>;
+
+export const FieldDecision = zod.union([AcceptField, CorrectField]);
+
+export type FieldDecision = zod.input<typeof FieldDecision>;
+export type FieldDecisionOutput = zod.output<typeof FieldDecision>;
 
 export const Region = zod.enum([
   "AL",
@@ -268,6 +333,17 @@ export const Problem = zod
 
 export type Problem = zod.input<typeof Problem>;
 export type ProblemOutput = zod.output<typeof Problem>;
+
+export const SubmitReviewRequest = zod
+  .object({
+    fields: zod.record(zod.string(), FieldDecision),
+  })
+  .describe(
+    "The Adjuster's decision on every field.\n\nA field left out is answered as `undecided`, like every other field that keeps the\nReview from being submitted: `/fields/<field>` with `undecided`, `required` or\n`unparsable`.",
+  );
+
+export type SubmitReviewRequest = zod.input<typeof SubmitReviewRequest>;
+export type SubmitReviewRequestOutput = zod.output<typeof SubmitReviewRequest>;
 /**
  * @summary The caller's own Claims, newest first
  */
@@ -317,3 +393,14 @@ export const GetClaimParams = zod.object({
 });
 
 export const GetClaimResponse = ClaimDetail;
+
+/**
+ * @summary Submit the Review of a Claim that awaits it
+ */
+export const SubmitReviewParams = zod.object({
+  claim_id: zod.uuid(),
+});
+
+export const SubmitReviewBody = SubmitReviewRequest;
+
+export const SubmitReviewResponse = ClaimSummary;

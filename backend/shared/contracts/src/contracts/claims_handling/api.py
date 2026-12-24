@@ -161,10 +161,88 @@ class ClaimField(BaseModel):
     boxes: list[PageBox]
 
 
+class ReviewedField(BaseModel):
+    """What the Adjuster's Review says about one field."""
+
+    model_config = ConfigDict(frozen=True, extra="ignore")
+
+    field: FieldKey
+    decision: Literal["accept", "correct"]
+    # Canonical text, as in `ClaimField.normalised`; null when the field stays blank.
+    value: str | None
+
+
+class ClaimWarning(BaseModel):
+    """Fields that don't fit together. A hint for the Adjuster; it blocks nothing."""
+
+    model_config = ConfigDict(frozen=True, extra="ignore")
+
+    check: Literal[
+        "net_amount_mismatch", "claimed_above_coverage", "signed_before_loss"
+    ]
+    fields: list[FieldKey]
+
+
+class DocumentLink(BaseModel):
+    """Where to read the uploaded PDF, for a few minutes and without a token."""
+
+    model_config = ConfigDict(frozen=True, extra="ignore")
+
+    url: str
+    expires_at: datetime
+
+
 class ClaimDetail(ClaimSummary):
     """A Claim with every field known so far, in the order of the form."""
 
     fields: list[ClaimField]
+    # Every field once the Claim is Reviewed, empty before.
+    reviewed: list[ReviewedField]
+    # A Review can't be submitted while one of these has no value.
+    required_fields: list[FieldKey]
+    warnings: list[ClaimWarning]
+    # Why the document gave no fields; null when it did, or isn't read yet.
+    extraction_failure: (
+        Literal["not_a_pdf", "too_many_pages", "not_a_proof_of_loss", "failed"] | None
+    )
+    # Null until a document has arrived.
+    document: DocumentLink | None
+
+
+class AcceptField(BaseModel):
+    """The field is right as it was read, or as it was typed when nothing was read."""
+
+    model_config = ConfigDict(frozen=True, extra="forbid")
+
+    decision: Literal["accept"]
+
+
+class CorrectField(BaseModel):
+    """The field is something else."""
+
+    model_config = ConfigDict(frozen=True, extra="forbid")
+
+    decision: Literal["correct"]
+    # As a person would write it, or canonical. Empty means the document has none.
+    value: Annotated[str, Field(max_length=500)]
+
+
+type FieldDecision = Annotated[
+    AcceptField | CorrectField, Field(discriminator="decision")
+]
+
+
+class SubmitReviewRequest(BaseModel):
+    """The Adjuster's decision on every field.
+
+    A field left out is answered as `undecided`, like every other field that keeps the
+    Review from being submitted: `/fields/<field>` with `undecided`, `required` or
+    `unparsable`.
+    """
+
+    model_config = ConfigDict(frozen=True, extra="forbid")
+
+    fields: dict[FieldKey, FieldDecision]
 
 
 class ClaimPage(BaseModel):
@@ -200,11 +278,16 @@ class Problem(BaseModel):
 
 
 __all__ = [
+    "AcceptField",
     "ClaimDetail",
     "ClaimField",
     "ClaimPage",
     "ClaimState",
     "ClaimSummary",
+    "ClaimWarning",
+    "CorrectField",
+    "DocumentLink",
+    "FieldDecision",
     "FieldKey",
     "OpenClaimByFormRequest",
     "OpenClaimByUploadRequest",
@@ -215,5 +298,7 @@ __all__ = [
     "ProblemError",
     "ProblemType",
     "Region",
+    "ReviewedField",
+    "SubmitReviewRequest",
     "UploadGrant",
 ]

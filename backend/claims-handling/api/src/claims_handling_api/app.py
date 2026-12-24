@@ -1,5 +1,6 @@
 """The routes: HTTP in, one use case, HTTP out. The OpenAPI document is their mirror."""
 
+import logging
 from dataclasses import dataclass
 from http import HTTPStatus
 from typing import TYPE_CHECKING, Annotated, Any
@@ -9,26 +10,35 @@ from aws_lambda_powertools.event_handler import APIGatewayRestResolver, Response
 from aws_lambda_powertools.event_handler.openapi.params import Body, Header, Path, Query
 
 from claims_handling.application import (
+    REQUIRED_FIELDS,
     AdjusterId,
     ClaimId,
     ClaimPageRequest,
     ClaimRequest,
+    FieldDecision,
+    FieldKey,
     OpenClaimByForm,
     OpenClaimByUpload,
+    ReviewSubmission,
     Upload,
 )
-from claims_handling_api.problems import PROBLEM_JSON, problem_for
+from claims_handling_api.problems import PROBLEM_JSON, category_of, problem_for
 from contracts.claims_handling.api import (
     ClaimDetail,
     ClaimField,
     ClaimPage,
     ClaimSummary,
+    ClaimWarning,
+    CorrectField,
+    DocumentLink,
     OpenClaimByFormRequest,
     OpenClaimByUploadRequest,
     OpenClaimRequest,
     OpenedClaim,
     PageBox,
     Problem,
+    ReviewedField,
+    SubmitReviewRequest,
     UploadGrant,
 )
 
@@ -46,13 +56,18 @@ if TYPE_CHECKING:
         GrantUpload,
         ListClaims,
         OpenClaim,
+        SubmitReview,
+        SubmittedReview,
     )
+    from claims_handling.application import ClaimDetail as KnownClaim
     from claims_handling_api.open_once import OpenOnce
 
 _PAGE_SIZE = 50
 _LARGEST_PAGE = 100
 # The failures every route can answer with.
 _ANY_ROUTE = (403, 500, 502, 503)
+
+_log = logging.getLogger(__name__)
 
 
 @dataclass(frozen=True, slots=True, kw_only=True)
@@ -64,6 +79,7 @@ class UseCases:
     get_claim: GetClaim
     get_claim_detail: GetClaimDetail
     list_claims: ListClaims
+    submit_review: SubmitReview
 
 
 @dataclass(frozen=True, slots=True, kw_only=True)
@@ -180,10 +196,29 @@ def create_app(
                 ClaimRequest(caller=caller().id, claim_id=ClaimId(claim_id))
             )
         )
-        return ClaimDetail(
-            **_summary_of(detail.claim).model_dump(),
-            fields=[_to_field(value) for value in detail.fields],
+        return _to_detail(detail)
+
+    @app.post(
+        "/claims/<claim_id>/review",
+        operation_id="submitReview",
+        summary="Submit the Review of a Claim that awaits it",
+        responses=_responses(ok=ClaimSummary, problems=[404, 409, 413, 422]),
+    )
+    def submit_review(
+        claim_id: Annotated[UUID, Path()],
+        request: Annotated[SubmitReviewRequest, Body()],
+    ) -> ClaimSummary:
+        submitted = runner.run(
+            use_cases.submit_review(
+                ReviewSubmission(
+                    caller=caller().id,
+                    claim_id=ClaimId(claim_id),
+                    decisions=_to_decisions(request),
+                )
+            )
         )
+        _report(submitted)
+        return _summary_of(submitted.claim)
 
     def _get(me: Caller, claim_id: UUID) -> Claim:
         return runner.run(
@@ -233,6 +268,54 @@ def _to_command(
             )
 
 
+def _to_decisions(request: SubmitReviewRequest) -> tuple[FieldDecision, ...]:
+    return tuple(
+        FieldDecision(
+            key=FieldKey(key),
+            correction=decision.value if isinstance(decision, CorrectField) else None,
+        )
+        for key, decision in request.fields.items()
+    )
+
+
+def _report(submitted: SubmittedReview) -> None:
+    if submitted.signal_failure is None:
+        return
+    # Names only: what Step Functions says about a token may quote it.
+    _log.error(
+        "review signal failed",
+        extra={
+            "claim_id": str(submitted.claim.id),
+            "error_category": category_of(submitted.signal_failure),
+            "error_leaf": type(submitted.signal_failure).__name__,
+        },
+    )
+
+
+def _to_detail(known: KnownClaim) -> ClaimDetail:
+    return ClaimDetail(
+        **_summary_of(known.claim).model_dump(),
+        fields=[_to_field(value) for value in known.fields],
+        reviewed=[
+            ReviewedField(
+                field=field.key.value, decision=field.decision.value, value=field.value
+            )
+            for field in known.reviewed
+        ],
+        required_fields=[key.value for key in FieldKey if key in REQUIRED_FIELDS],
+        warnings=[
+            ClaimWarning(
+                check=warning.check.value, fields=[key.value for key in warning.fields]
+            )
+            for warning in known.warnings
+        ],
+        extraction_failure=None if known.failure is None else known.failure.value,
+        document=None
+        if known.document is None
+        else DocumentLink(url=known.document.url, expires_at=known.document.expires_at),
+    )
+
+
 def _to_field(value: FieldValue) -> ClaimField:
     return ClaimField(
         field=value.key.value,
@@ -267,7 +350,7 @@ def _summary_of(claim: Claim) -> ClaimSummary:
 def _responses(
     *,
     problems: list[int],
-    ok: type[ClaimPage | ClaimDetail] | None = None,
+    ok: type[ClaimPage | ClaimDetail | ClaimSummary] | None = None,
     created: type[OpenedClaim] | None = None,
 ) -> dict[int, OpenAPIResponse]:
     success: dict[int, OpenAPIResponse] = {

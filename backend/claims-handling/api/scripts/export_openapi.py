@@ -14,7 +14,14 @@ import boto3
 from aws_lambda_powertools.utilities.idempotency import DynamoDBPersistenceLayer
 
 from capstone_platform import HandlerRunner
-from claims_handling.adapters import InMemoryClaims, SystemClock, Uuid7Ids
+from claims_handling.adapters import (
+    InMemoryClaims,
+    InMemoryDocumentLinks,
+    InMemoryMetrics,
+    InMemoryReviewSignals,
+    SystemClock,
+    Uuid7Ids,
+)
 from claims_handling.adapters.s3 import S3UploadGrants
 from claims_handling.application import (
     GetClaim,
@@ -22,6 +29,7 @@ from claims_handling.application import (
     GrantUpload,
     ListClaims,
     OpenClaim,
+    SubmitReview,
 )
 from claims_handling_api.app import UseCases, create_app
 from claims_handling_api.open_once import OpenOnce
@@ -50,8 +58,16 @@ def main() -> None:
                 clock=SystemClock(),
             ),
             get_claim=GetClaim(claims=claims),
-            get_claim_detail=GetClaimDetail(claims=claims),
+            get_claim_detail=GetClaimDetail(
+                claims=claims, links=InMemoryDocumentLinks(), clock=SystemClock()
+            ),
             list_claims=ListClaims(claims=claims),
+            submit_review=SubmitReview(
+                claims=claims,
+                signals=InMemoryReviewSignals(),
+                metrics=InMemoryMetrics(),
+                clock=SystemClock(),
+            ),
         ),
         open_once=OpenOnce(
             store=DynamoDBPersistenceLayer(

@@ -19,6 +19,7 @@ from aws_lambda_powertools.utilities.idempotency.exceptions import (
 from claims_handling.application import (
     Conflict,
     Forbidden,
+    IncompleteReviewError,
     InvalidInput,
     NotFound,
     Unavailable,
@@ -96,12 +97,17 @@ def problem(
     )
 
 
-def problem_for(error: Exception) -> Response[str]:
-    """Answer with the error's category; its leaf goes to the log only."""
-    category = next(
+def category_of(error: Exception) -> ProblemType:
+    """The one of the six it belongs to, or none of them."""
+    return next(
         (_CATEGORIES[cls] for cls in type(error).__mro__ if cls in _CATEGORIES),
         "about:blank",
     )
+
+
+def problem_for(error: Exception) -> Response[str]:
+    """Answer with the error's category; its leaf goes to the log only."""
+    category = category_of(error)
     response = problem(category, errors=_errors_of(error))
     unexpected = response.status_code >= HTTPStatus.INTERNAL_SERVER_ERROR
     _log.log(
@@ -119,6 +125,11 @@ def problem_for(error: Exception) -> Response[str]:
 
 def _errors_of(error: Exception) -> list[ProblemError]:
     match error:
+        case IncompleteReviewError():
+            return [
+                ProblemError(path=f"/fields/{p.field}", code=p.code)
+                for p in error.field_problems()
+            ]
         case InvalidInput():
             return [
                 ProblemError(path=_path_of(p.field), code=p.code)
@@ -126,10 +137,7 @@ def _errors_of(error: Exception) -> list[ProblemError]:
             ]
         case RequestUnsupportedContentType() | RequestValidationError():
             return [
-                ProblemError(
-                    path="/opened_by" if e["type"] in _NO_KIND else _pointer(e["loc"]),
-                    code=e["type"],
-                )
+                ProblemError(path=_pointer(e["loc"], code=e["type"]), code=e["type"])
                 for e in error.errors()
             ]
         case IdempotencyValidationError():
@@ -142,10 +150,18 @@ def _path_of(field: str) -> str:
     return f"/query/{field}" if field in _QUERY_FIELDS else f"/{field}"
 
 
-def _pointer(loc: tuple[str | int, ...]) -> str:
+def _pointer(loc: tuple[str | int, ...], *, code: str) -> str:
     # The body is what a pointer points into, so only other places are named.
-    source, *rest = loc
-    if source == "body" and rest and rest[0] in _BODY_KINDS:
-        rest = rest[1:]
-    parts = rest if source == "body" else loc
+    match loc:
+        case ("body", "fields", key, *_):
+            # A decision is marked as a whole, whichever part of it is wrong.
+            return f"/fields/{key}"
+        case ("body", *_) if code in _NO_KIND:
+            return "/opened_by"
+        case ("body", kind, *rest) if kind in _BODY_KINDS:
+            parts = rest
+        case ("body", *rest):
+            parts = rest
+        case _:
+            parts = loc
     return "/" + "/".join(str(part) for part in parts)

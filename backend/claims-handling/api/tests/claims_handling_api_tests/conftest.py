@@ -10,7 +10,14 @@ import pytest
 from aws_lambda_powertools.utilities.idempotency import DynamoDBPersistenceLayer
 
 from capstone_platform import HandlerRunner
-from claims_handling.adapters import InMemoryClaims, SystemClock, Uuid7Ids
+from claims_handling.adapters import (
+    InMemoryClaims,
+    InMemoryDocumentLinks,
+    InMemoryMetrics,
+    InMemoryReviewSignals,
+    SystemClock,
+    Uuid7Ids,
+)
 from claims_handling.adapters.s3 import S3UploadGrants, connect_to_s3
 from claims_handling.application import (
     GetClaim,
@@ -18,6 +25,7 @@ from claims_handling.application import (
     GrantUpload,
     ListClaims,
     OpenClaim,
+    SubmitReview,
 )
 from claims_handling_api.app import UseCases, create_app
 from claims_handling_api.handler import ApiHandler
@@ -37,6 +45,8 @@ class Api:
 
     handler: ApiHandler
     claims: InMemoryClaims
+    signals: InMemoryReviewSignals
+    metrics: InMemoryMetrics
     dynamodb: DynamoDBClient
 
 
@@ -50,7 +60,8 @@ def api(moto: str) -> Generator[Api]:
         KeySchema=[{"AttributeName": "id", "KeyType": "HASH"}],
         BillingMode="PAY_PER_REQUEST",
     )
-    claims = InMemoryClaims()
+    claims, signals = InMemoryClaims(), InMemoryReviewSignals()
+    metrics = InMemoryMetrics()
     runner = HandlerRunner(max_workers=1)
     app = create_app(
         use_cases=UseCases(
@@ -62,15 +73,26 @@ def api(moto: str) -> Generator[Api]:
                 clock=SystemClock(),
             ),
             get_claim=GetClaim(claims=claims),
-            get_claim_detail=GetClaimDetail(claims=claims),
+            get_claim_detail=GetClaimDetail(
+                claims=claims, links=InMemoryDocumentLinks(), clock=SystemClock()
+            ),
             list_claims=ListClaims(claims=claims),
+            submit_review=SubmitReview(
+                claims=claims, signals=signals, metrics=metrics, clock=SystemClock()
+            ),
         ),
         open_once=OpenOnce(
             store=DynamoDBPersistenceLayer(table_name=TABLE, boto3_client=dynamodb)
         ),
         runner=runner,
     )
-    yield Api(handler=ApiHandler(build=lambda: app), claims=claims, dynamodb=dynamodb)
+    yield Api(
+        handler=ApiHandler(build=lambda: app),
+        claims=claims,
+        signals=signals,
+        metrics=metrics,
+        dynamodb=dynamodb,
+    )
     runner.close()
 
 

@@ -1,54 +1,18 @@
 """Opening a Claim by upload over HTTP, and reading what the document says."""
 
-import asyncio
-from datetime import UTC, datetime
 from decimal import Decimal
 from http import HTTPStatus
 from typing import TYPE_CHECKING, get_args
-from uuid import UUID
 
-from claims_handling.domain import (
-    Box,
-    ClaimId,
-    Extraction,
-    Reading,
-    Receipt,
-    Upload,
-    UploadId,
-    read_fields,
-)
-from claims_handling.domain import FieldKey as DomainFieldKey
+from claims_handling.domain import Box, Reading
 from contracts.claims_handling.api import FieldKey
 
 from .conftest import TABLE
-from .requests import SAM, call, new_key
+from .extraction import let_extraction_finish
+from .requests import BY_UPLOAD, SAM, call, new_key
 
 if TYPE_CHECKING:
     from .conftest import Api
-    from .requests import Reply
-
-BY_UPLOAD = {"opened_by": "upload"}
-
-
-def _extract(api: Api, opened: Reply, readings: dict[str, Reading]) -> None:
-    # What the pipeline does between the upload and the next poll.
-    upload = Upload(
-        claim_id=ClaimId(UUID(opened.json["claim_id"])),
-        id=UploadId(UUID(opened.json["upload"]["upload_id"])),
-    )
-    now = datetime.now(UTC)
-    receipt = Receipt(
-        upload=upload, version_id="v", etag="e", execution_arn="run", received_at=now
-    )
-    fields = read_fields({DomainFieldKey(k): r for k, r in readings.items()})
-
-    async def run() -> None:
-        assert await api.claims.receive(receipt)
-        assert await api.claims.record(
-            Extraction(upload=upload, fields=fields, extracted_at=now)
-        )
-
-    asyncio.run(run())
 
 
 def test_opening_by_upload_answers_with_the_claim_and_a_grant(api: Api) -> None:
@@ -109,9 +73,9 @@ def test_the_detail_shows_every_field_as_read(api: Api) -> None:
     path = f"/claims/{opened.json['claim_id']}"
     before = call(api.handler, "GET", path).json
     box = Box(page=1, left=0.1, top=0.2, width=0.3, height=0.01)
-    _extract(
-        api,
-        opened,
+    let_extraction_finish(
+        api.claims,
+        opened.json,
         {
             "date_of_loss": Reading(
                 raw="09/28/2026", confidence=Decimal("0.97"), boxes=(box,)
