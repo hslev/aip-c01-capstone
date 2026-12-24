@@ -207,6 +207,7 @@ def pipeline(
         "CLAIMS_HANDLING_INTAKE_BUCKET": resource_name,
         "CLAIMS_HANDLING_DATA_AUTOMATION_PROJECT_ARN": "arn:project",
         "CLAIMS_HANDLING_DATA_AUTOMATION_PROFILE_ARN": "arn:profile",
+        "CLAIMS_HANDLING_USER_POOL_ID": "unused",
         "AWS_ENDPOINT_URL_BEDROCK_DATA_AUTOMATION_RUNTIME": functions.url_inside_floci(
             stand_in
         ),

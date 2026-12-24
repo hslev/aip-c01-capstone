@@ -30,6 +30,7 @@ from claims_handling.application.open_claim import (
 )
 from claims_handling.application.ports import (
     ClaimAlreadyOpenedError,
+    ClaimFiles,
     ClaimNotFoundError,
     Claims,
     ClaimsStoreFailedError,
@@ -46,10 +47,14 @@ from claims_handling.application.ports import (
     ExtractorUnavailableError,
     IdGenerator,
     PageCounter,
+    StaffUsers,
+    StaffUsersFailedError,
+    StaffUsersUnavailableError,
     UnreadableResultsError,
     UploadGrant,
     UploadGrants,
 )
+from claims_handling.application.sweep_test_claims import SweepTestClaims
 
 # Re-exported: an entrypoint names these to call a use case or map its errors,
 # and it never imports the domain.
@@ -77,6 +82,7 @@ __all__ = [
     "Claim",
     "ClaimAlreadyOpenedError",
     "ClaimDetail",
+    "ClaimFiles",
     "ClaimId",
     "ClaimNotFoundError",
     "ClaimPage",
@@ -117,7 +123,11 @@ __all__ = [
     "ReceiveUpload",
     "ReceivedUpload",
     "RecordExtraction",
+    "StaffUsers",
+    "StaffUsersFailedError",
+    "StaffUsersUnavailableError",
     "StartExtraction",
+    "SweepTestClaims",
     "Unavailable",
     "UnreadableResultsError",
     "Upload",

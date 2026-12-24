@@ -50,6 +50,17 @@ const appMetadata = {
   buildTime: new Date().toISOString(),
 };
 
+// The commit in the HTML itself, so that a deployed site can be asked what it
+// serves without running the app.
+function commitTag(): Plugin {
+  return {
+    name: "commit-tag",
+    transformIndexHtml: () => [
+      { tag: "meta", attrs: { name: "commit", content: appMetadata.commitSha }, injectTo: "head" },
+    ],
+  };
+}
+
 // security-headers.json is also the source for CloudFront's headers, so what
 // differs per environment is a placeholder: AUTH_ORIGINS, the two Cognito
 // origins sign-in calls, and UPLOAD_ORIGIN, the bucket documents are sent to.
@@ -77,6 +88,7 @@ export default defineConfig({
     babel({ presets: [reactCompilerPreset()] }),
     tailwindcss(),
     fakeRuntimeConfig(),
+    commitTag(),
   ],
   // Replaces the identifier in app code with this literal at build time.
   define: { APP_BUILD_METADATA: JSON.stringify(appMetadata) },

@@ -223,15 +223,16 @@ run "every_function_of_the_deployable_starts" {
   # One Settings class reads all of them, so a function without one fails at init.
   assert {
     condition = alltrue([
-      for environment in concat([module.migrator.environment_variables], [for step in module.step : step.environment_variables]) :
+      for environment in concat([module.migrator.environment_variables, module.sweeper.environment_variables], [for step in module.step : step.environment_variables]) :
       length(setsubtract([
         "CLAIMS_HANDLING_INTAKE_BUCKET",
         "CLAIMS_HANDLING_DATA_AUTOMATION_PROJECT_ARN",
         "CLAIMS_HANDLING_DATA_AUTOMATION_PROFILE_ARN",
         "CLAIMS_HANDLING_PAGE_LIMIT",
+        "CLAIMS_HANDLING_USER_POOL_ID",
       ], keys(environment))) == 0
     ])
-    error_message = "The migrator and every step must get every pipeline setting."
+    error_message = "The migrator, the sweeper and every step must get every pipeline setting."
   }
 
   assert {

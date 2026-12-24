@@ -52,6 +52,7 @@ def build(
         "INTAKE_BUCKET",
         "DATA_AUTOMATION_PROJECT_ARN",
         "DATA_AUTOMATION_PROFILE_ARN",
+        "USER_POOL_ID",
     ):
         monkeypatch.setenv(f"CLAIMS_HANDLING_{name}", "test")
     runner = HandlerRunner(max_workers=1)

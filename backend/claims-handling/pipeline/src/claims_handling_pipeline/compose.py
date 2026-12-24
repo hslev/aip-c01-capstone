@@ -1,33 +1,41 @@
 """The one composition root: settings in, the wired use cases out."""
 
 from dataclasses import dataclass
+from functools import partial
 from typing import TYPE_CHECKING
 
+from capstone_platform.data_api import wait_until_awake
 from capstone_platform.named_queries import load_queries
 from claims_handling.adapters import SystemClock
 from claims_handling.adapters.bda import BdaExtractor, connect_to_data_automation
+from claims_handling.adapters.cognito import CognitoStaffUsers, connect_to_cognito
 from claims_handling.adapters.postgres import QUERIES, PostgresClaims, connect
-from claims_handling.adapters.s3 import S3Documents, connect_to_s3
+from claims_handling.adapters.s3 import S3ClaimFiles, S3Documents, connect_to_s3
 from claims_handling.application import (
     CheckExtraction,
     ReceiveUpload,
     RecordExtraction,
     StartExtraction,
+    SweepTestClaims,
 )
 from claims_handling_pipeline.pages import PdfPages
 
 if TYPE_CHECKING:
+    from collections.abc import Awaitable, Callable
+
     from claims_handling_pipeline.settings import Settings
 
 
 @dataclass(frozen=True, slots=True, kw_only=True)
 class UseCases:
-    """What the steps of the document pipeline do."""
+    """What the steps of the document pipeline and the sweeper do."""
 
     receive_upload: ReceiveUpload
     start_extraction: StartExtraction
     check_extraction: CheckExtraction
     record_extraction: RecordExtraction
+    sweep_test_claims: SweepTestClaims
+    wake_database: Callable[[], Awaitable[None]]
 
 
 def compose(settings: Settings) -> UseCases:
@@ -40,15 +48,13 @@ def compose(settings: Settings) -> UseCases:
         project_arn=settings.data_automation_project_arn,
         profile_arn=settings.data_automation_profile_arn,
     )
-    claims = PostgresClaims(
-        database=connect(
-            cluster_arn=settings.database_cluster_arn,
-            secret_arn=settings.database_secret_arn,
-            database=settings.database_name,
-            concurrency=settings.concurrency,
-        ),
-        queries=load_queries(QUERIES),
+    database = connect(
+        cluster_arn=settings.database_cluster_arn,
+        secret_arn=settings.database_secret_arn,
+        database=settings.database_name,
+        concurrency=settings.concurrency,
     )
+    claims = PostgresClaims(database=database, queries=load_queries(QUERIES))
     clock = SystemClock()
     return UseCases(
         receive_upload=ReceiveUpload(claims=claims, clock=clock),
@@ -61,5 +67,17 @@ def compose(settings: Settings) -> UseCases:
         check_extraction=CheckExtraction(extractor=extractor),
         record_extraction=RecordExtraction(
             claims=claims, extractor=extractor, clock=clock
+        ),
+        sweep_test_claims=SweepTestClaims(
+            staff=CognitoStaffUsers(
+                client=connect_to_cognito(region=settings.region),
+                user_pool_id=settings.user_pool_id,
+            ),
+            claims=claims,
+            files=S3ClaimFiles(client=s3, bucket=settings.intake_bucket),
+            clock=clock,
+        ),
+        wake_database=partial(
+            wait_until_awake, database, timeout_s=settings.wake_timeout_s
         ),
     )
