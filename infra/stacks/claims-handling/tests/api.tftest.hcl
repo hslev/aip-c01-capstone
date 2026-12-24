@@ -166,7 +166,7 @@ run "the_function_reaches_its_own_data_only" {
   assert {
     condition = toset(flatten([
       for s in data.aws_iam_policy_document.api.statement : s.actions if !contains(s.resources, "arn:aws:dynamodb:us-east-1:123456789012:table/idempotency")
-    ])) == toset(["s3:GetObject", "s3:PutObject", "states:SendTaskSuccess"])
+    ])) == toset(["s3:GetObject", "s3:PutObject", "states:SendTaskFailure", "states:SendTaskSuccess"])
     error_message = "The API may grant uploads, link to documents and signal a Review, and nothing else."
   }
 

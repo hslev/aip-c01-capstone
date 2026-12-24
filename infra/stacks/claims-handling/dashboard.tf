@@ -33,7 +33,11 @@ locals {
             metrics = concat(
               [for name in ["ExecutionsStarted", "ExecutionsSucceeded", "ExecutionsFailed", "ExecutionsTimedOut"] :
               ["AWS/States", name, "StateMachineArn", aws_sfn_state_machine.proof_of_loss.arn]],
-              [[local.metric_namespace, "StaleRuns", "service", local.pipeline_service]],
+              [
+                [local.metric_namespace, "StaleRuns", "service", local.pipeline_service],
+                # The API writes it: it ends those runs.
+                [local.metric_namespace, "SupersededRuns", "service", "claims-handling-api"],
+              ],
             )
           }
         },

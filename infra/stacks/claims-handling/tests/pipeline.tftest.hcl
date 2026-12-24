@@ -207,6 +207,25 @@ run "each_step_has_its_own_function_and_role" {
   }
 }
 
+run "a_superseded_run_ends_well" {
+  command = plan
+
+  # The API fails the waiting state with this error, whichever of the two it is.
+  assert {
+    condition = alltrue([
+      for name in ["RecordExtraction", "RecordFailure"] :
+      jsondecode(aws_sfn_state_machine.proof_of_loss.definition).States[name].Catch[0].ErrorEquals == ["Conflict"]
+      && jsondecode(aws_sfn_state_machine.proof_of_loss.definition).States[name].Catch[0].Next == "Superseded"
+    ])
+    error_message = "A replaced document must not count as a failed run, or be recorded as one that couldn't be read."
+  }
+
+  assert {
+    condition     = jsondecode(aws_sfn_state_machine.proof_of_loss.definition).States.Superseded.Type == "Succeed"
+    error_message = "Replacing a document is a success."
+  }
+}
+
 run "every_failed_extraction_reaches_review" {
   command = plan
 

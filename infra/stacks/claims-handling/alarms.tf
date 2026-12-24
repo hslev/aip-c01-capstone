@@ -31,7 +31,7 @@ locals {
       }
     }
     review-signal-failed = {
-      description = "Stop the orphaned run: the Review stands and nothing is lost, but the run that waited for it was never told and waits on. The API's log line 'review signal failed' names the Claim."
+      description = "Stop the orphaned run: the Review or the new document stands and nothing is lost, but the run that waited was never told and waits on. The API's log line 'review signal failed' names the Claim."
       metrics = {
         signals = {
           namespace = local.metric_namespace
