@@ -13,9 +13,13 @@ if TYPE_CHECKING:
     )
     from claims_handling.domain import ClaimId
 
-# Only `mise run //infra:users:evals-adjuster` makes this user. Never a setting: a
-# wrong value would delete a real Adjuster's Claims.
-_TEST_USERNAMES = ("evals-adjuster",)
+# Every user whose Claims are test data, by exact Cognito username. Add one here when
+# a task creates another test user. Never a setting or a rule such as an email domain:
+# a wrong value or guess would delete a real Adjuster's Claims.
+TEST_USERNAMES = (
+    # `mise run //infra:users:evals-adjuster`
+    "evals-adjuster",
+)
 _KEPT_FOR = timedelta(hours=24)
 
 
@@ -36,7 +40,7 @@ class SweepTestClaims:
         """
         opened_before = self.clock.now() - _KEPT_FOR
         swept: list[ClaimId] = []
-        for username in _TEST_USERNAMES:
+        for username in TEST_USERNAMES:
             adjuster = await self.staff.find(username)
             if adjuster is None:
                 continue

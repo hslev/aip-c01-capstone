@@ -12,6 +12,7 @@ from claims_handling.application import (
     DocumentsFailedError,
     SweepTestClaims,
 )
+from claims_handling.application.sweep_test_claims import TEST_USERNAMES
 
 from .builders import NOON, OTHER_ADJUSTER, FixedClock, new_claim
 
@@ -86,6 +87,25 @@ async def test_a_test_users_claim_goes_once_it_is_older_than_24_hours(
     assert files.deleted == [old.id]
     left = await claims.assigned_to(EVALS_ADJUSTER, before=None, limit=9)
     assert {claim.id for claim in left} == {of_a_day.id, fresh.id}
+
+
+@pytest.mark.parametrize("username", TEST_USERNAMES)
+async def test_every_listed_test_user_is_swept(
+    claims: InMemoryClaims, files: _Files, username: str
+) -> None:
+    """Also when the users listed before it don't exist in this environment."""
+    test_user = AdjusterId(f"sub-of-{username}")
+    lookalike = AdjusterId("sub-of-a-lookalike")
+    long_ago = NOON - timedelta(days=2)
+    theirs = await claims.open(new_claim(opener=test_user, opened_at=long_ago))
+    kept = await claims.open(new_claim(opener=lookalike, opened_at=long_ago))
+    staff = _Staff(**{username: test_user, f"{username}-2024": lookalike})
+    sweep = SweepTestClaims(
+        staff=staff, claims=claims, files=files, clock=FixedClock(NOON)
+    )
+
+    assert await sweep() == (theirs.id,)
+    assert await claims.get(kept.id) == kept
 
 
 async def test_nobody_elses_claim_is_touched_however_old(

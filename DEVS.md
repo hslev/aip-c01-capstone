@@ -164,7 +164,7 @@ mise run //backend/claims-handling/api:test:cloud   # opens a Claim by form and 
 
 Cognito emails a new user a temporary password, which they replace the first time they sign in. Until `evals-adjuster` exists, the `cloud` tests that follow each deploy fail; create it once per account.
 
-Test Claims don't pile up: every day at 07:00 UTC the sweeper Lambda deletes the Claims that `evals-adjuster` opened more than 24 hours ago, with their rows and files. It never touches anyone else's.
+Test Claims don't pile up: every day at 07:00 UTC the sweeper Lambda deletes the Claims that test users such as `evals-adjuster` opened more than 24 hours ago, with their rows and files. Test users are the ones named in `TEST_USERNAMES` in [sweep_test_claims.py](backend/claims-handling/core/src/claims_handling/application/sweep_test_claims.py); a new one has to be added there. It never touches anyone else's.
 
 #### Deploy the document pipeline
 
