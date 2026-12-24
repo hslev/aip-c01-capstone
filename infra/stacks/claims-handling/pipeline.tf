@@ -8,6 +8,7 @@ locals {
     CLAIMS_HANDLING_DATA_AUTOMATION_PROJECT_ARN = aws_bedrockdataautomation_project.proof_of_loss.arn
     CLAIMS_HANDLING_DATA_AUTOMATION_PROFILE_ARN = local.data_automation_profile_arn
     CLAIMS_HANDLING_PAGE_LIMIT                  = tostring(var.page_limit)
+    CLAIMS_HANDLING_USER_POOL_ID                = module.foundation.user_pool_id
   })
 
   # Nothing reads the last one: it makes a step wait for the migrations (see api.tf).
