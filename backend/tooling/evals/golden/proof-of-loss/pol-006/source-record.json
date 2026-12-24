@@ -1,0 +1,115 @@
+{
+  "id": "pol-006",
+  "document_kind": "proof_of_loss",
+  "layout": "typed",
+  "noise": "light",
+  "defect": null,
+  "nfip_anchor_id": "11883988",
+  "fields": {
+    "policy_number": {
+      "value": "AU28987207",
+      "printed": "AU28987207",
+      "pii": "NFIP_POLICY_NUMBER"
+    },
+    "policyholder_name": {
+      "value": "Bonnie Thompson",
+      "printed": "Bonnie Thompson",
+      "pii": "NAME"
+    },
+    "property_street": {
+      "value": "2284 Cervantes Lock",
+      "printed": "2284 Cervantes Lock",
+      "pii": "ADDRESS"
+    },
+    "property_city": {
+      "value": "Brianview",
+      "printed": "Brianview",
+      "pii": "ADDRESS"
+    },
+    "property_state": {
+      "value": "FL",
+      "printed": "FL",
+      "pii": "ADDRESS"
+    },
+    "property_zip": {
+      "value": "34223",
+      "printed": "34223",
+      "pii": "ADDRESS"
+    },
+    "phone": {
+      "value": "4655550187",
+      "printed": "(465) 555-0187",
+      "pii": "PHONE"
+    },
+    "email": {
+      "value": "bonnie.thompson@example.net",
+      "printed": "bonnie.thompson@example.net",
+      "pii": "EMAIL"
+    },
+    "date_of_loss": {
+      "value": "2024-10-09",
+      "printed": "10/09/2024",
+      "pii": null
+    },
+    "cause_of_loss": {
+      "value": "surface_water_runoff",
+      "printed": "Unusual and rapid accumulation or runoff of surface waters from any source",
+      "pii": null
+    },
+    "building_type": {
+      "value": "single_family",
+      "printed": "Residential single-family dwelling",
+      "pii": null
+    },
+    "occupancy": {
+      "value": "tenant_occupied",
+      "printed": "Tenant-occupied",
+      "pii": null
+    },
+    "coverage_a.amount_of_coverage": {
+      "value": "250000.00",
+      "printed": "$250,000.00",
+      "pii": null
+    },
+    "coverage_a.deductible": {
+      "value": "10000.00",
+      "printed": "$10,000.00",
+      "pii": null
+    },
+    "coverage_a.amount_claimed": {
+      "value": "87676.94",
+      "printed": "$87,676.94",
+      "pii": null
+    },
+    "coverage_b.amount_of_coverage": {
+      "value": "30000.00",
+      "printed": "$30,000.00",
+      "pii": null
+    },
+    "coverage_b.deductible": {
+      "value": "5000.00",
+      "printed": "$5,000.00",
+      "pii": null
+    },
+    "coverage_b.amount_claimed": {
+      "value": "29418.04",
+      "printed": "$29,418.04",
+      "pii": null
+    },
+    "net_amount_claimed": {
+      "value": "117094.98",
+      "printed": "$117,094.98",
+      "pii": null
+    },
+    "signature_present": {
+      "value": "true",
+      "printed": "Signed",
+      "pii": null
+    },
+    "date_signed": {
+      "value": "2024-11-05",
+      "printed": "11/05/2024",
+      "pii": null
+    }
+  }
+}

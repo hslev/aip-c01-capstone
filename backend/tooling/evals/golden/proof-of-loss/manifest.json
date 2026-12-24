@@ -1,0 +1,330 @@
+{
+  "claimgen_version": "0.1.0",
+  "seed": 117,
+  "nfip_refreshed_on": "2026-11-16",
+  "cases": [
+    {
+      "id": "pol-001",
+      "layout": "typed",
+      "noise": "none",
+      "defect": null,
+      "document_sha256": "b64e9e943b64c890a161b2212857dd51c315aace3fb2f7fa387bd8b6cc7002de"
+    },
+    {
+      "id": "pol-002",
+      "layout": "typed",
+      "noise": "none",
+      "defect": null,
+      "document_sha256": "84d411b905683bbaf54a79e60ddd8d5642db335e5d4634b9e6fc9a36e8c6d29f"
+    },
+    {
+      "id": "pol-003",
+      "layout": "typed",
+      "noise": "none",
+      "defect": null,
+      "document_sha256": "128ab73b6fe038d72c37dadde17eb4c0e6136744a23df6752f397c6378eff873"
+    },
+    {
+      "id": "pol-004",
+      "layout": "typed",
+      "noise": "none",
+      "defect": {
+        "kind": "decoy",
+        "fields": [],
+        "duplicate_of": null
+      },
+      "document_sha256": "fda5c1647466767268f48e326dd2258039c36b823baa85c3b3a7769427cfb01b"
+    },
+    {
+      "id": "pol-005",
+      "layout": "typed",
+      "noise": "light",
+      "defect": {
+        "kind": "net_mismatch",
+        "fields": [
+          "net_amount_claimed"
+        ],
+        "duplicate_of": null
+      },
+      "document_sha256": "127f50aa0f0ee998109528cb50a0d8b3e3b8f591e082d3ffd7a7c677510e8ae7"
+    },
+    {
+      "id": "pol-006",
+      "layout": "typed",
+      "noise": "light",
+      "defect": null,
+      "document_sha256": "879f5011ebeb0bef65420a046d24f8607999eb3464cb63a807135b0f5ad41414"
+    },
+    {
+      "id": "pol-007",
+      "layout": "typed",
+      "noise": "light",
+      "defect": null,
+      "document_sha256": "c790c0edc155ec385737e10032877392b517f06ef635e810750433c4f1b3f54a"
+    },
+    {
+      "id": "pol-008",
+      "layout": "typed",
+      "noise": "light",
+      "defect": {
+        "kind": "unparsable",
+        "fields": [
+          "date_of_loss"
+        ],
+        "duplicate_of": null
+      },
+      "document_sha256": "99e9670c5f5a6e9511089793c811e61f3e30c0d54b5a7ab80bfc14c668639381"
+    },
+    {
+      "id": "pol-009",
+      "layout": "typed",
+      "noise": "heavy",
+      "defect": {
+        "kind": "missing",
+        "fields": [
+          "net_amount_claimed"
+        ],
+        "duplicate_of": null
+      },
+      "document_sha256": "3e69c01b418426bacbac625f482a1e7dff91d6b292a491021df2a9157b05c46f"
+    },
+    {
+      "id": "pol-010",
+      "layout": "typed",
+      "noise": "heavy",
+      "defect": null,
+      "document_sha256": "2e5bb7fb35edb54888a79c0fe684bd8ac2392669b414d9d61b4d9572be760aba"
+    },
+    {
+      "id": "pol-011",
+      "layout": "typed",
+      "noise": "heavy",
+      "defect": null,
+      "document_sha256": "c34a9a70c26fd42923da6b0df3594e774cfa2f950e7a596d1a0dbeafb04dbe60"
+    },
+    {
+      "id": "pol-012",
+      "layout": "typed",
+      "noise": "heavy",
+      "defect": null,
+      "document_sha256": "2872e3ac40fe5deba2fd344ccbd5dbb02770691064b531697aa8919c1d874fe8"
+    },
+    {
+      "id": "pol-013",
+      "layout": "handwritten",
+      "noise": "none",
+      "defect": {
+        "kind": "unparsable",
+        "fields": [
+          "coverage_b.amount_claimed"
+        ],
+        "duplicate_of": null
+      },
+      "document_sha256": "e4ac3d0a2eb3309f1c4a333771050a9bb27cccd945907c26d4d939b4e5b3484c"
+    },
+    {
+      "id": "pol-014",
+      "layout": "handwritten",
+      "noise": "none",
+      "defect": {
+        "kind": "signed_before_loss",
+        "fields": [
+          "date_signed"
+        ],
+        "duplicate_of": null
+      },
+      "document_sha256": "e22034b786f429b73a681003350145475d88844b1352dd5ab71d523c88d25b10"
+    },
+    {
+      "id": "pol-015",
+      "layout": "handwritten",
+      "noise": "none",
+      "defect": null,
+      "document_sha256": "ba36196f0ecb59429492033e23a8daf6b03622635bc57521ded38242171f4bf8"
+    },
+    {
+      "id": "pol-016",
+      "layout": "handwritten",
+      "noise": "none",
+      "defect": null,
+      "document_sha256": "86d7379857b7c4e6d778fea949d12ed7ae00bf08f88d5e5659d8a07f43cccba9"
+    },
+    {
+      "id": "pol-017",
+      "layout": "handwritten",
+      "noise": "light",
+      "defect": null,
+      "document_sha256": "54f4609049758c81607d77622016f3c5fc5fb758af2fa06d210562425c55c410"
+    },
+    {
+      "id": "pol-018",
+      "layout": "handwritten",
+      "noise": "light",
+      "defect": {
+        "kind": "over_coverage",
+        "fields": [
+          "coverage_a.amount_claimed"
+        ],
+        "duplicate_of": null
+      },
+      "document_sha256": "3c99edfe8cc5576444f96e1d33b7ca3f37e3339c588c209d9f952d011f771618"
+    },
+    {
+      "id": "pol-019",
+      "layout": "handwritten",
+      "noise": "light",
+      "defect": null,
+      "document_sha256": "1fa7cab1b84489f85593d15a22546bbd26de4076376a32365b4dc46438276a56"
+    },
+    {
+      "id": "pol-020",
+      "layout": "handwritten",
+      "noise": "light",
+      "defect": null,
+      "document_sha256": "6a6af4d97c62904e4810e59b101b4d15bbaeb49d6b00fb6f6a5ffb30357c6182"
+    },
+    {
+      "id": "pol-021",
+      "layout": "handwritten",
+      "noise": "heavy",
+      "defect": null,
+      "document_sha256": "ae9329565b215c896577a1046330fe971d9d6e473fbcbc9fe6ddd3346ea2e442"
+    },
+    {
+      "id": "pol-022",
+      "layout": "handwritten",
+      "noise": "heavy",
+      "defect": null,
+      "document_sha256": "576271ebe10aa2dc66f819613c2d131cf8f0c0e4f220216f2e4540a75cafb6db"
+    },
+    {
+      "id": "pol-023",
+      "layout": "handwritten",
+      "noise": "heavy",
+      "defect": null,
+      "document_sha256": "9e700af033f0b82582d2ae18e51d00f998f9a45eea2b53c47528cd44567bb377"
+    },
+    {
+      "id": "pol-024",
+      "layout": "handwritten",
+      "noise": "heavy",
+      "defect": null,
+      "document_sha256": "b108cd565554e3beebe075e14bae126d9145647f69bd4e312c9d8b3dd8248c68"
+    },
+    {
+      "id": "pol-025",
+      "layout": "shifted",
+      "noise": "none",
+      "defect": {
+        "kind": "unsigned",
+        "fields": [
+          "signature_present"
+        ],
+        "duplicate_of": null
+      },
+      "document_sha256": "27feb3fa7776563db9ec77112c72dc45c7aae495bdd2bd0c4484d4a097653d4d"
+    },
+    {
+      "id": "pol-026",
+      "layout": "shifted",
+      "noise": "none",
+      "defect": null,
+      "document_sha256": "5c362a3d1bf616dc5ffc826d43c1432ea779cd7ed91eabf5f7eb6199df43208c"
+    },
+    {
+      "id": "pol-027",
+      "layout": "shifted",
+      "noise": "none",
+      "defect": null,
+      "document_sha256": "abd57a92f666302994e7a457924b0ada26b8bbf9e08872d3b82104774f82a857"
+    },
+    {
+      "id": "pol-028",
+      "layout": "shifted",
+      "noise": "none",
+      "defect": {
+        "kind": "missing",
+        "fields": [
+          "policy_number"
+        ],
+        "duplicate_of": null
+      },
+      "document_sha256": "92a0f0774260116c37c80b6be336912374288f18d2c7ee6f00fd76f58fdd00ab"
+    },
+    {
+      "id": "pol-029",
+      "layout": "shifted",
+      "noise": "light",
+      "defect": {
+        "kind": "likely_duplicate",
+        "fields": [],
+        "duplicate_of": "pol-017"
+      },
+      "document_sha256": "e8bf0e5bf61cfea980515ff7774fa5cc6c3e19db777b22a52d725fc08efdc19a"
+    },
+    {
+      "id": "pol-030",
+      "layout": "shifted",
+      "noise": "light",
+      "defect": null,
+      "document_sha256": "18a35a1b58d3238459b3772dfcd07c8fd09047e897e36e9e618a4f3853eb9526"
+    },
+    {
+      "id": "pol-031",
+      "layout": "shifted",
+      "noise": "light",
+      "defect": null,
+      "document_sha256": "ed34e2f0e656fac24ac8805c0ab947eb87ebd9681d866ef1b1148190d0ce7efe"
+    },
+    {
+      "id": "pol-032",
+      "layout": "shifted",
+      "noise": "light",
+      "defect": null,
+      "document_sha256": "ffb985be044c76d3a1c6e069f2edc77b4801c3ceb671c7365d28953a82551b9b"
+    },
+    {
+      "id": "pol-033",
+      "layout": "shifted",
+      "noise": "heavy",
+      "defect": null,
+      "document_sha256": "fe8646115d6cb9ed85a14d05006a3857e5770af0102491daed35defd8868a934"
+    },
+    {
+      "id": "pol-034",
+      "layout": "shifted",
+      "noise": "heavy",
+      "defect": null,
+      "document_sha256": "f63c6ec5203eb2cbdc903a4b82417db7721dca08359eb5b4872055a6562e60a8"
+    },
+    {
+      "id": "pol-035",
+      "layout": "shifted",
+      "noise": "heavy",
+      "defect": null,
+      "document_sha256": "64662babcb9e3a573f256e1a127195df66e7f50e7bcec13c4f6a7d2b5739d85e"
+    },
+    {
+      "id": "pol-036",
+      "layout": "shifted",
+      "noise": "heavy",
+      "defect": {
+        "kind": "likely_duplicate",
+        "fields": [],
+        "duplicate_of": "pol-002"
+      },
+      "document_sha256": "0da2036a18acea3753a8509382dfcf7abf124cc03a869f5d393bcd172b2ea203"
+    }
+  ],
+  "smoke": [
+    "pol-004",
+    "pol-005",
+    "pol-009",
+    "pol-013",
+    "pol-017",
+    "pol-021",
+    "pol-025",
+    "pol-029",
+    "pol-033"
+  ]
+}

@@ -1,0 +1,115 @@
+{
+  "id": "pol-024",
+  "document_kind": "proof_of_loss",
+  "layout": "handwritten",
+  "noise": "heavy",
+  "defect": null,
+  "nfip_anchor_id": "11813754",
+  "fields": {
+    "policy_number": {
+      "value": "NP93421780",
+      "printed": "NP93421780",
+      "pii": "NFIP_POLICY_NUMBER"
+    },
+    "policyholder_name": {
+      "value": "Kristin Evans",
+      "printed": "Kristin Evans",
+      "pii": "NAME"
+    },
+    "property_street": {
+      "value": "84879 Warren Light",
+      "printed": "84879 Warren Light",
+      "pii": "ADDRESS"
+    },
+    "property_city": {
+      "value": "North Duanestad",
+      "printed": "North Duanestad",
+      "pii": "ADDRESS"
+    },
+    "property_state": {
+      "value": "TX",
+      "printed": "TX",
+      "pii": "ADDRESS"
+    },
+    "property_zip": {
+      "value": "77550",
+      "printed": "77550",
+      "pii": "ADDRESS"
+    },
+    "phone": {
+      "value": "8525550160",
+      "printed": "(852) 555-0160",
+      "pii": "PHONE"
+    },
+    "email": {
+      "value": "kristin.evans@example.com",
+      "printed": "kristin.evans@example.com",
+      "pii": "EMAIL"
+    },
+    "date_of_loss": {
+      "value": "2024-07-08",
+      "printed": "07/08/2024",
+      "pii": null
+    },
+    "cause_of_loss": {
+      "value": "overflow_of_waters",
+      "printed": "Overflow of inland or tidal waters",
+      "pii": null
+    },
+    "building_type": {
+      "value": "non_residential",
+      "printed": "Non-residential building (business)",
+      "pii": null
+    },
+    "occupancy": {
+      "value": "owner_commercial",
+      "printed": "Owner-occupied (commercial use)",
+      "pii": null
+    },
+    "coverage_a.amount_of_coverage": {
+      "value": "404000.00",
+      "printed": "$404,000.00",
+      "pii": null
+    },
+    "coverage_a.deductible": {
+      "value": "2000.00",
+      "printed": "$2,000.00",
+      "pii": null
+    },
+    "coverage_a.amount_claimed": {
+      "value": "120264.02",
+      "printed": "$120,264.02",
+      "pii": null
+    },
+    "coverage_b.amount_of_coverage": {
+      "value": "105000.00",
+      "printed": "$105,000.00",
+      "pii": null
+    },
+    "coverage_b.deductible": {
+      "value": "2000.00",
+      "printed": "$2,000.00",
+      "pii": null
+    },
+    "coverage_b.amount_claimed": {
+      "value": "105000.00",
+      "printed": "$105,000.00",
+      "pii": null
+    },
+    "net_amount_claimed": {
+      "value": "225264.02",
+      "printed": "$225,264.02",
+      "pii": null
+    },
+    "signature_present": {
+      "value": "true",
+      "printed": "Signed",
+      "pii": null
+    },
+    "date_signed": {
+      "value": "2024-07-29",
+      "printed": "07/29/2024",
+      "pii": null
+    }
+  }
+}

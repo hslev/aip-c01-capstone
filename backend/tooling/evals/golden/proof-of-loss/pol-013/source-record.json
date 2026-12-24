@@ -1,0 +1,121 @@
+{
+  "id": "pol-013",
+  "document_kind": "proof_of_loss",
+  "layout": "handwritten",
+  "noise": "none",
+  "defect": {
+    "kind": "unparsable",
+    "fields": [
+      "coverage_b.amount_claimed"
+    ],
+    "duplicate_of": null
+  },
+  "nfip_anchor_id": "11728870",
+  "fields": {
+    "policy_number": {
+      "value": "CK09971186",
+      "printed": "CK09971186",
+      "pii": "NFIP_POLICY_NUMBER"
+    },
+    "policyholder_name": {
+      "value": "Brittney King",
+      "printed": "Brittney King",
+      "pii": "NAME"
+    },
+    "property_street": {
+      "value": "814 Timothy Walks Suite 761",
+      "printed": "814 Timothy Walks Suite 761",
+      "pii": "ADDRESS"
+    },
+    "property_city": {
+      "value": "Bethhaven",
+      "printed": "Bethhaven",
+      "pii": "ADDRESS"
+    },
+    "property_state": {
+      "value": "FL",
+      "printed": "FL",
+      "pii": "ADDRESS"
+    },
+    "property_zip": {
+      "value": "34103",
+      "printed": "34103",
+      "pii": "ADDRESS"
+    },
+    "phone": {
+      "value": "2745550154",
+      "printed": "(274) 555-0154",
+      "pii": "PHONE"
+    },
+    "email": {
+      "value": "brittney.king@example.net",
+      "printed": "brittney.king@example.net",
+      "pii": "EMAIL"
+    },
+    "date_of_loss": {
+      "value": "2022-09-28",
+      "printed": "09/28/2022",
+      "pii": null
+    },
+    "cause_of_loss": {
+      "value": "overflow_of_waters",
+      "printed": "Overflow of inland or tidal waters",
+      "pii": null
+    },
+    "building_type": {
+      "value": "single_family",
+      "printed": "Residential single-family dwelling",
+      "pii": null
+    },
+    "occupancy": {
+      "value": "seasonal_residence",
+      "printed": "Owner-occupied (seasonal residence)",
+      "pii": null
+    },
+    "coverage_a.amount_of_coverage": {
+      "value": "250000.00",
+      "printed": "$250,000.00",
+      "pii": null
+    },
+    "coverage_a.deductible": {
+      "value": "1500.00",
+      "printed": "$1,500.00",
+      "pii": null
+    },
+    "coverage_a.amount_claimed": {
+      "value": "250000.00",
+      "printed": "$250,000.00",
+      "pii": null
+    },
+    "coverage_b.amount_of_coverage": {
+      "value": "100000.00",
+      "printed": "$100,000.00",
+      "pii": null
+    },
+    "coverage_b.deductible": {
+      "value": "1500.00",
+      "printed": "$1,500.00",
+      "pii": null
+    },
+    "coverage_b.amount_claimed": {
+      "value": null,
+      "printed": "$18,48?.67",
+      "pii": null
+    },
+    "net_amount_claimed": {
+      "value": "268481.67",
+      "printed": "$268,481.67",
+      "pii": null
+    },
+    "signature_present": {
+      "value": "true",
+      "printed": "Signed",
+      "pii": null
+    },
+    "date_signed": {
+      "value": "2022-11-20",
+      "printed": "11/20/2022",
+      "pii": null
+    }
+  }
+}

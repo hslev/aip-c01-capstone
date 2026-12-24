@@ -1,0 +1,115 @@
+{
+  "id": "pol-034",
+  "document_kind": "proof_of_loss",
+  "layout": "shifted",
+  "noise": "heavy",
+  "defect": null,
+  "nfip_anchor_id": "11774536",
+  "fields": {
+    "policy_number": {
+      "value": "WT15858704",
+      "printed": "WT15858704",
+      "pii": "NFIP_POLICY_NUMBER"
+    },
+    "policyholder_name": {
+      "value": "Robert Choi",
+      "printed": "Robert Choi",
+      "pii": "NAME"
+    },
+    "property_street": {
+      "value": "1546 Orozco Heights Apt. 783",
+      "printed": "1546 Orozco Heights Apt. 783",
+      "pii": "ADDRESS"
+    },
+    "property_city": {
+      "value": "South Jared",
+      "printed": "South Jared",
+      "pii": "ADDRESS"
+    },
+    "property_state": {
+      "value": "PR",
+      "printed": "PR",
+      "pii": "ADDRESS"
+    },
+    "property_zip": {
+      "value": "00656",
+      "printed": "00656",
+      "pii": "ADDRESS"
+    },
+    "phone": {
+      "value": "3885550177",
+      "printed": "(388) 555-0177",
+      "pii": "PHONE"
+    },
+    "email": {
+      "value": "robert.choi@example.org",
+      "printed": "robert.choi@example.org",
+      "pii": "EMAIL"
+    },
+    "date_of_loss": {
+      "value": "2022-09-17",
+      "printed": "09/17/2022",
+      "pii": null
+    },
+    "cause_of_loss": {
+      "value": "overflow_of_waters",
+      "printed": "Overflow of inland or tidal waters",
+      "pii": null
+    },
+    "building_type": {
+      "value": "single_family",
+      "printed": "Residential single-family dwelling",
+      "pii": null
+    },
+    "occupancy": {
+      "value": "principal_residence",
+      "printed": "Owner-occupied (principal residence)",
+      "pii": null
+    },
+    "coverage_a.amount_of_coverage": {
+      "value": "18300.00",
+      "printed": "$18,300.00",
+      "pii": null
+    },
+    "coverage_a.deductible": {
+      "value": "1500.00",
+      "printed": "$1,500.00",
+      "pii": null
+    },
+    "coverage_a.amount_claimed": {
+      "value": "18300.00",
+      "printed": "$18,300.00",
+      "pii": null
+    },
+    "coverage_b.amount_of_coverage": {
+      "value": "3200.00",
+      "printed": "$3,200.00",
+      "pii": null
+    },
+    "coverage_b.deductible": {
+      "value": "1500.00",
+      "printed": "$1,500.00",
+      "pii": null
+    },
+    "coverage_b.amount_claimed": {
+      "value": "3200.00",
+      "printed": "$3,200.00",
+      "pii": null
+    },
+    "net_amount_claimed": {
+      "value": "21500.00",
+      "printed": "$21,500.00",
+      "pii": null
+    },
+    "signature_present": {
+      "value": "true",
+      "printed": "Signed",
+      "pii": null
+    },
+    "date_signed": {
+      "value": "2022-10-25",
+      "printed": "10/25/2022",
+      "pii": null
+    }
+  }
+}

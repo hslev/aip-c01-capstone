@@ -16,3 +16,9 @@
 # resources = ["module.x.aws_iam_role_policy.y"] # exact policyName (plan address)
 # reason = "..."
 # expires = 2027-03-31
+
+[[ignore]]
+id = "GHSA-rr9w-vmjp-9cg9"
+tool = "uv"
+reason = "pillow: no fixed release exists; locked only through claimgen's optional `noise` extra, which nothing deployable installs; the crash needs an ImageMath integer division on a crafted TIFF, and the tool only processes pages it renders itself"
+expires = 2027-02-15

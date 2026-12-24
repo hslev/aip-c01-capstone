@@ -1,0 +1,115 @@
+{
+  "id": "pol-021",
+  "document_kind": "proof_of_loss",
+  "layout": "handwritten",
+  "noise": "heavy",
+  "defect": null,
+  "nfip_anchor_id": "11766135",
+  "fields": {
+    "policy_number": {
+      "value": "SU98901172",
+      "printed": "SU98901172",
+      "pii": "NFIP_POLICY_NUMBER"
+    },
+    "policyholder_name": {
+      "value": "Jamie Bauer",
+      "printed": "Jamie Bauer",
+      "pii": "NAME"
+    },
+    "property_street": {
+      "value": "803 Ricardo Lane Apt. 493",
+      "printed": "803 Ricardo Lane Apt. 493",
+      "pii": "ADDRESS"
+    },
+    "property_city": {
+      "value": "Smithborough",
+      "printed": "Smithborough",
+      "pii": "ADDRESS"
+    },
+    "property_state": {
+      "value": "FL",
+      "printed": "FL",
+      "pii": "ADDRESS"
+    },
+    "property_zip": {
+      "value": "32825",
+      "printed": "32825",
+      "pii": "ADDRESS"
+    },
+    "phone": {
+      "value": "7805550122",
+      "printed": "(780) 555-0122",
+      "pii": "PHONE"
+    },
+    "email": {
+      "value": "jamie.bauer@example.net",
+      "printed": "jamie.bauer@example.net",
+      "pii": "EMAIL"
+    },
+    "date_of_loss": {
+      "value": "2022-09-29",
+      "printed": "09/29/2022",
+      "pii": null
+    },
+    "cause_of_loss": {
+      "value": "surface_water_runoff",
+      "printed": "Unusual and rapid accumulation or runoff of surface waters from any source",
+      "pii": null
+    },
+    "building_type": {
+      "value": "single_family",
+      "printed": "Residential single-family dwelling",
+      "pii": null
+    },
+    "occupancy": {
+      "value": "principal_residence",
+      "printed": "Owner-occupied (principal residence)",
+      "pii": null
+    },
+    "coverage_a.amount_of_coverage": {
+      "value": "202000.00",
+      "printed": "$202,000.00",
+      "pii": null
+    },
+    "coverage_a.deductible": {
+      "value": "1250.00",
+      "printed": "$1,250.00",
+      "pii": null
+    },
+    "coverage_a.amount_claimed": {
+      "value": "123572.88",
+      "printed": "$123,572.88",
+      "pii": null
+    },
+    "coverage_b.amount_of_coverage": {
+      "value": "100000.00",
+      "printed": "$100,000.00",
+      "pii": null
+    },
+    "coverage_b.deductible": {
+      "value": "1000.00",
+      "printed": "$1,000.00",
+      "pii": null
+    },
+    "coverage_b.amount_claimed": {
+      "value": "100000.00",
+      "printed": "$100,000.00",
+      "pii": null
+    },
+    "net_amount_claimed": {
+      "value": "223572.88",
+      "printed": "$223,572.88",
+      "pii": null
+    },
+    "signature_present": {
+      "value": "true",
+      "printed": "Signed",
+      "pii": null
+    },
+    "date_signed": {
+      "value": "2022-10-25",
+      "printed": "10/25/2022",
+      "pii": null
+    }
+  }
+}

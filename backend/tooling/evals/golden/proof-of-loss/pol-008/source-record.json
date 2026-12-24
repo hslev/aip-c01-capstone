@@ -1,0 +1,121 @@
+{
+  "id": "pol-008",
+  "document_kind": "proof_of_loss",
+  "layout": "typed",
+  "noise": "light",
+  "defect": {
+    "kind": "unparsable",
+    "fields": [
+      "date_of_loss"
+    ],
+    "duplicate_of": null
+  },
+  "nfip_anchor_id": "11730810",
+  "fields": {
+    "policy_number": {
+      "value": "BT48041184",
+      "printed": "BT48041184",
+      "pii": "NFIP_POLICY_NUMBER"
+    },
+    "policyholder_name": {
+      "value": "Joel Williams",
+      "printed": "Joel Williams",
+      "pii": "NAME"
+    },
+    "property_street": {
+      "value": "897 Andrew Rapid Apt. 479",
+      "printed": "897 Andrew Rapid Apt. 479",
+      "pii": "ADDRESS"
+    },
+    "property_city": {
+      "value": "New Jasonchester",
+      "printed": "New Jasonchester",
+      "pii": "ADDRESS"
+    },
+    "property_state": {
+      "value": "FL",
+      "printed": "FL",
+      "pii": "ADDRESS"
+    },
+    "property_zip": {
+      "value": "34102",
+      "printed": "34102",
+      "pii": "ADDRESS"
+    },
+    "phone": {
+      "value": "7445550186",
+      "printed": "(744) 555-0186",
+      "pii": "PHONE"
+    },
+    "email": {
+      "value": "joel.williams@example.net",
+      "printed": "joel.williams@example.net",
+      "pii": "EMAIL"
+    },
+    "date_of_loss": {
+      "value": null,
+      "printed": "September 28th",
+      "pii": null
+    },
+    "cause_of_loss": {
+      "value": "surface_water_runoff",
+      "printed": "Unusual and rapid accumulation or runoff of surface waters from any source",
+      "pii": null
+    },
+    "building_type": {
+      "value": "two_to_four_family",
+      "printed": "Residential 2-4 family building",
+      "pii": null
+    },
+    "occupancy": {
+      "value": "seasonal_residence",
+      "printed": "Owner-occupied (seasonal residence)",
+      "pii": null
+    },
+    "coverage_a.amount_of_coverage": {
+      "value": "250000.00",
+      "printed": "$250,000.00",
+      "pii": null
+    },
+    "coverage_a.deductible": {
+      "value": "5000.00",
+      "printed": "$5,000.00",
+      "pii": null
+    },
+    "coverage_a.amount_claimed": {
+      "value": "60227.06",
+      "printed": "$60,227.06",
+      "pii": null
+    },
+    "coverage_b.amount_of_coverage": {
+      "value": "17000.00",
+      "printed": "$17,000.00",
+      "pii": null
+    },
+    "coverage_b.deductible": {
+      "value": "2000.00",
+      "printed": "$2,000.00",
+      "pii": null
+    },
+    "coverage_b.amount_claimed": {
+      "value": "5104.07",
+      "printed": "$5,104.07",
+      "pii": null
+    },
+    "net_amount_claimed": {
+      "value": "65331.13",
+      "printed": "$65,331.13",
+      "pii": null
+    },
+    "signature_present": {
+      "value": "true",
+      "printed": "Signed",
+      "pii": null
+    },
+    "date_signed": {
+      "value": "2022-11-20",
+      "printed": "11/20/2022",
+      "pii": null
+    }
+  }
+}
