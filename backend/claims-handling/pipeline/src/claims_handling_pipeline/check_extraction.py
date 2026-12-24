@@ -3,7 +3,8 @@
 from typing import TYPE_CHECKING
 
 from claims_handling.adapters import Metric
-from claims_handling_pipeline.task import TaskHandler, metrics
+from claims_handling_pipeline.task import TaskHandler
+from claims_handling_pipeline.telemetry import metrics
 
 if TYPE_CHECKING:
     from claims_handling_pipeline.compose import UseCases

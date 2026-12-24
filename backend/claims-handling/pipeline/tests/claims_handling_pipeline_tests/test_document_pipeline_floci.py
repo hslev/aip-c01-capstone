@@ -1,4 +1,4 @@
-"""The pipeline as deployed, on Floci: from an upload to the Claim's fields.
+"""The pipeline as deployed, on Floci: from an upload to the submitted Review.
 
 The real zip, the real state machine definition and S3's own event. Only Bedrock Data
 Automation is a stand-in, reached through the SDK's standard endpoint setting.
@@ -22,7 +22,12 @@ from pypdf import PdfWriter
 
 from capstone_platform.migrations import apply_migrations, load_migrations
 from capstone_platform.named_queries import load_queries
-from claims_handling.adapters import SystemClock, Uuid7Ids
+from claims_handling.adapters import (
+    InMemoryDocumentLinks,
+    InMemoryMetrics,
+    SystemClock,
+    Uuid7Ids,
+)
 from claims_handling.adapters.postgres import (
     MIGRATIONS,
     QUERIES,
@@ -30,20 +35,29 @@ from claims_handling.adapters.postgres import (
     connect,
 )
 from claims_handling.adapters.s3 import S3UploadGrants, connect_to_s3
+from claims_handling.adapters.step_functions import (
+    StepFunctionsReviewSignals,
+    connect_to_step_functions,
+)
 from claims_handling.application import (
     AdjusterId,
     ClaimDetail,
     ClaimId,
     ClaimRequest,
+    FieldDecision,
+    FieldKey,
     GetClaimDetail,
     GrantUpload,
     OpenClaim,
     OpenClaimByUpload,
+    ReviewSubmission,
+    SubmitReview,
+    SubmittedReview,
     Upload,
 )
 
 if TYPE_CHECKING:
-    from collections.abc import Generator
+    from collections.abc import Generator, Mapping
 
     from conftest import AuroraDatabase
 
@@ -139,6 +153,10 @@ class _Pipeline:
 
     def finished_runs(self, *, expected: int) -> list[str]:
         """The last state of every run, oldest first, once ``expected`` have ended."""
+        return [states[-1] for states in self.ended_runs(expected=expected)]
+
+    def ended_runs(self, *, expected: int) -> list[list[str]]:
+        """The states every run went through, oldest first."""
         deadline = time.monotonic() + 90
         while True:
             runs = self._runs.list_executions(stateMachineArn=self._state_machine_arn)[
@@ -147,18 +165,17 @@ class _Pipeline:
             ended = [run for run in runs if run["status"] != "RUNNING"]
             if len(ended) == len(runs) >= expected:
                 ended.sort(key=lambda run: run["startDate"])
-                return [self._last_state(run["executionArn"]) for run in ended]
+                return [self._states(run["executionArn"]) for run in ended]
             assert time.monotonic() < deadline, [run["status"] for run in runs]
             time.sleep(0.5)
 
-    def _last_state(self, execution_arn: str) -> str:
+    def _states(self, execution_arn: str) -> list[str]:
         events = self._runs.get_execution_history(executionArn=execution_arn)["events"]
-        entered = [
+        return [
             details["name"]
             for event in events
             if (details := event.get("stateEnteredEventDetails"))
         ]
-        return entered[-1]
 
 
 @pytest.fixture
@@ -285,12 +302,14 @@ def _start_runs_from(bucket: str, *, state_machine_arn: str) -> None:
     )
 
 
-def _open_and_upload(claims: PostgresClaims, *, bucket: str, document: bytes) -> Upload:
+def _open_and_upload(
+    claims: PostgresClaims, *, bucket: str, document: bytes, key: str = "upload-1"
+) -> Upload:
     clock = SystemClock()
     claim = asyncio.run(
         OpenClaim(claims=claims, clock=clock, ids=Uuid7Ids())(
             OpenClaimByUpload(
-                caller=_DANA, caller_name="Dana Reyes", idempotency_key="upload-1"
+                caller=_DANA, caller_name="Dana Reyes", idempotency_key=key
             )
         )
     )
@@ -307,9 +326,10 @@ def _open_and_upload(claims: PostgresClaims, *, bucket: str, document: bytes) ->
     return upload
 
 
-def _one_page_pdf() -> bytes:
+def _one_page_pdf(*, title: str = "") -> bytes:
     """Floci reads nothing on it, and the golden PDF may be a Git LFS pointer here."""
     writer = PdfWriter()
+    writer.add_metadata({"/Title": title})
     writer.add_blank_page(width=612, height=792)
     pdf = io.BytesIO()
     writer.write(pdf)
@@ -317,31 +337,97 @@ def _one_page_pdf() -> bytes:
 
 
 def _detail(claims: PostgresClaims, claim_id: ClaimId) -> ClaimDetail:
+    get_detail = GetClaimDetail(
+        claims=claims, links=InMemoryDocumentLinks(), clock=SystemClock()
+    )
+    return asyncio.run(get_detail(ClaimRequest(caller=_DANA, claim_id=claim_id)))
+
+
+def _once_awaiting_review(claims: PostgresClaims, claim_id: ClaimId) -> ClaimDetail:
+    deadline = time.monotonic() + 90
+    while (detail := _detail(claims, claim_id)).claim.state != "awaiting_review":
+        assert time.monotonic() < deadline, detail.claim.state
+        time.sleep(0.5)
+    return detail
+
+
+def _submit(
+    claims: PostgresClaims, claim_id: ClaimId, corrections: Mapping[str, str]
+) -> SubmittedReview:
+    submit = SubmitReview(
+        claims=claims,
+        signals=StepFunctionsReviewSignals(
+            client=connect_to_step_functions(region="us-east-1")
+        ),
+        metrics=InMemoryMetrics(),
+        clock=SystemClock(),
+    )
+    decisions = tuple(
+        FieldDecision(key=key, correction=corrections.get(key.value))
+        for key in FieldKey
+    )
     return asyncio.run(
-        GetClaimDetail(claims=claims)(ClaimRequest(caller=_DANA, claim_id=claim_id))
+        submit(ReviewSubmission(caller=_DANA, claim_id=claim_id, decisions=decisions))
     )
 
 
-def test_an_uploaded_proof_of_loss_becomes_fields_exactly_once(
+def test_an_uploaded_proof_of_loss_is_read_once_and_reviewed(
     pipeline: _Pipeline, claims: PostgresClaims, resource_name: str
 ) -> None:
-    """The slice's one journey; EventBridge may deliver the same event twice."""
+    """The journey of nearly every Claim; EventBridge may deliver an event twice."""
     upload = _open_and_upload(
         claims,
         bucket=resource_name,
         document=_one_page_pdf(),
     )
 
-    # One run only: the extraction's own files are in the bucket by now.
-    assert pipeline.finished_runs(expected=1) == ["RecordExtraction"]
-    extracted = _detail(claims, upload.claim_id)
+    extracted = _once_awaiting_review(claims, upload.claim_id)
     record = json.loads((_GOLDEN / "source-record.json").read_text())
-    assert extracted.claim.state == "awaiting_review"
     assert {value.key: value.normalised for value in extracted.fields} == {
         key: field["value"] for key, field in record["fields"].items()
     }
 
+    submitted = _submit(claims, upload.claim_id, {"phone": "(239) 555-0199"})
+
+    assert submitted.signal_failure is None
+    # One run only: the extraction's own files are in the bucket by now.
+    assert pipeline.finished_runs(expected=1) == ["Reviewed"]
+    reviewed = _detail(claims, upload.claim_id)
+    assert reviewed.claim.state == "reviewed"
+    assert reviewed.fields == extracted.fields
+    assert {f.key: f.value for f in reviewed.reviewed}[FieldKey.PHONE] == "2395550199"
+
     pipeline.deliver_again(upload)
 
-    assert pipeline.finished_runs(expected=2) == ["RecordExtraction", "Stale"]
-    assert _detail(claims, upload.claim_id) == extracted
+    assert pipeline.finished_runs(expected=2) == ["Reviewed", "Stale"]
+    assert _detail(claims, upload.claim_id).reviewed == reviewed.reviewed
+
+
+def test_a_proof_of_loss_nobody_can_read_is_reviewed_by_hand(
+    pipeline: _Pipeline, claims: PostgresClaims, resource_name: str
+) -> None:
+    """No failure leaves a Claim in Extracting."""
+    typed = {
+        "policy_number": "TX87654321",
+        "policyholder_name": "Marisol Vance",
+        "property_state": "TX",
+        "date_of_loss": "2026-04-29",
+        "net_amount_claimed": "60790.55",
+    }
+    outcomes = []
+    for number, document in enumerate(
+        (b"not a pdf", _one_page_pdf(title="PlantedFailure")), start=1
+    ):
+        upload = _open_and_upload(
+            claims, bucket=resource_name, document=document, key=f"upload-{number}"
+        )
+        failed = _once_awaiting_review(claims, upload.claim_id)
+        assert failed.fields == ()
+        assert _submit(claims, upload.claim_id, typed).signal_failure is None
+        states = pipeline.ended_runs(expected=number)[-1]
+        assert states[-2:] == ["RecordFailure", "Reviewed"]
+        assert _detail(claims, upload.claim_id).claim.state == "reviewed"
+        outcomes.append((failed.failure, states.count("StartExtraction")))
+
+    # The second one's job was given another chance, once.
+    assert outcomes == [("not_a_pdf", 1), ("failed", 2)]

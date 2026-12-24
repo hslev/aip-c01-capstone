@@ -5,7 +5,8 @@ from typing import TYPE_CHECKING
 from capstone_platform.tracing import annotate
 from claims_handling.adapters import Metric
 from claims_handling.application import ArrivedDocument, Upload
-from claims_handling_pipeline.task import TaskHandler, metrics
+from claims_handling_pipeline.task import TaskHandler
+from claims_handling_pipeline.telemetry import metrics
 
 if TYPE_CHECKING:
     from claims_handling_pipeline.compose import UseCases

@@ -67,13 +67,37 @@ locals {
     },
     {
       title = "Review and redaction"
-      widgets = [{
-        width = 24
-        type  = "text"
-        properties = {
-          markdown = "Filled in by the slices that build them: waiting time and lost signals with the review (#113), failed redactions with the redaction."
-        }
-      }]
+      widgets = [
+        {
+          width = 8
+          type  = "metric"
+          properties = {
+            title = "Time in Awaiting Review (s)"
+            metrics = [for stat in ["p50", "p90"] :
+              [local.metric_namespace, "ReviewWaitSeconds", "service", "claims-handling-api", { stat = stat, label = stat }]
+            ]
+          }
+        },
+        {
+          width = 8
+          type  = "metric"
+          properties = {
+            title = "Documents that couldn't be read, and lost review signals"
+            stat  = "Sum"
+            metrics = [
+              [local.metric_namespace, "ExtractionsFailed", "service", local.pipeline_service],
+              [local.metric_namespace, "ReviewSignalsFailed", "service", "claims-handling-api"],
+            ]
+          }
+        },
+        {
+          width = 8
+          type  = "text"
+          properties = {
+            markdown = "Failed redactions: filled in by the redaction slice."
+          }
+        },
+      ]
     },
     {
       title = "Cost"

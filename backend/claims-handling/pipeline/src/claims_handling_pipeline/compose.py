@@ -6,19 +6,25 @@ from typing import TYPE_CHECKING
 
 from capstone_platform.data_api import wait_until_awake
 from capstone_platform.named_queries import load_queries
-from claims_handling.adapters import SystemClock
+from claims_handling.adapters import IngestCounters, SystemClock
 from claims_handling.adapters.bda import BdaExtractor, connect_to_data_automation
 from claims_handling.adapters.cognito import CognitoStaffUsers, connect_to_cognito
 from claims_handling.adapters.postgres import QUERIES, PostgresClaims, connect
 from claims_handling.adapters.s3 import S3ClaimFiles, S3Documents, connect_to_s3
+from claims_handling.adapters.step_functions import (
+    StepFunctionsReviewSignals,
+    connect_to_step_functions,
+)
 from claims_handling.application import (
     CheckExtraction,
     ReceiveUpload,
     RecordExtraction,
+    RecordFailedExtraction,
     StartExtraction,
     SweepTestClaims,
 )
 from claims_handling_pipeline.pages import PdfPages
+from claims_handling_pipeline.telemetry import metrics
 
 if TYPE_CHECKING:
     from collections.abc import Awaitable, Callable
@@ -34,6 +40,7 @@ class UseCases:
     start_extraction: StartExtraction
     check_extraction: CheckExtraction
     record_extraction: RecordExtraction
+    record_failed_extraction: RecordFailedExtraction
     sweep_test_claims: SweepTestClaims
     wake_database: Callable[[], Awaitable[None]]
 
@@ -56,6 +63,9 @@ def compose(settings: Settings) -> UseCases:
     )
     claims = PostgresClaims(database=database, queries=load_queries(QUERIES))
     clock = SystemClock()
+    signals = StepFunctionsReviewSignals(
+        client=connect_to_step_functions(region=settings.region)
+    )
     return UseCases(
         receive_upload=ReceiveUpload(claims=claims, clock=clock),
         start_extraction=StartExtraction(
@@ -66,7 +76,10 @@ def compose(settings: Settings) -> UseCases:
         ),
         check_extraction=CheckExtraction(extractor=extractor),
         record_extraction=RecordExtraction(
-            claims=claims, extractor=extractor, clock=clock
+            claims=claims, extractor=extractor, signals=signals, clock=clock
+        ),
+        record_failed_extraction=RecordFailedExtraction(
+            claims=claims, signals=signals, metrics=IngestCounters(metrics), clock=clock
         ),
         sweep_test_claims=SweepTestClaims(
             staff=CognitoStaffUsers(

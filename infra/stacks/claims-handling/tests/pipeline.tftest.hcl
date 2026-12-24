@@ -193,20 +193,53 @@ run "each_step_has_its_own_function_and_role" {
   }
 
   assert {
-    condition = (
-      one(data.aws_iam_policy_document.record_extraction.statement).actions == toset(["s3:GetObject"])
-      && one(data.aws_iam_policy_document.record_extraction.statement).resources == toset(["arn:aws:s3:::intake/extraction/*"])
-    )
-    error_message = "Besides the database, recording may read the extraction output only."
+    condition = { for s in data.aws_iam_policy_document.record_extraction.statement : one(s.actions) => one(s.resources) } == {
+      "s3:GetObject"           = "arn:aws:s3:::intake/extraction/*"
+      "states:SendTaskSuccess" = "arn:aws:states:us-east-1:123456789012:stateMachine:aip-c01-capstone-dev-claims-handling-proof-of-loss"
+    }
+    error_message = "Besides the database, recording may read the extraction output and end its own run."
+  }
+
+  # The roles name it by hand.
+  assert {
+    condition     = endswith(local.state_machine_arn, ":${aws_sfn_state_machine.proof_of_loss.name}")
+    error_message = "The hand-made ARN must be the state machine's."
   }
 }
 
-run "a_run_waits_for_minutes_and_logs_no_data" {
+run "every_failed_extraction_reaches_review" {
+  command = plan
+
+  assert {
+    condition = alltrue([
+      for name in ["StartExtraction", "CheckExtraction", "RecordExtraction"] :
+      contains([
+        for rule in jsondecode(aws_sfn_state_machine.proof_of_loss.definition).States[name].Catch : rule.Next if rule.ErrorEquals == ["States.ALL"]
+      ], "RecordFailure")
+    ])
+    error_message = "Whatever goes wrong while a document is read, the Claim must reach its Review."
+  }
+
+  assert {
+    condition     = !contains(keys(jsondecode(aws_sfn_state_machine.proof_of_loss.definition)), "TimeoutSeconds")
+    error_message = "A run waits for a person, so it must have no time limit of its own."
+  }
+
+  assert {
+    condition = alltrue([
+      for name in ["RecordExtraction", "RecordFailure"] :
+      endswith(jsondecode(aws_sfn_state_machine.proof_of_loss.definition).States[name].Resource, ".waitForTaskToken")
+    ])
+    error_message = "Both ways into Awaiting Review must wait for the Review."
+  }
+}
+
+run "a_run_waits_for_a_person_and_logs_no_data" {
   command = plan
 
   assert {
     condition     = aws_sfn_state_machine.proof_of_loss.type == "STANDARD"
-    error_message = "A run must happen once and can take minutes: Standard, not Express."
+    error_message = "A run must happen once and can take months: Standard, not Express."
   }
 
   assert {

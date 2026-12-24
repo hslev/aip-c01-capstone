@@ -180,7 +180,7 @@ After a deploy, check what no local test can:
 2. After a change to the blueprint or to `pol-001`, record the test responses again. Those in `backend/claims-handling/core/tests/bda_recorded/` come from a real run. Copy the `job_metadata.json` and the `custom_output` `result.json` of the new run from `extraction/<claim id>/<upload id>/` in the intake bucket, which deletes them after 30 days. Put back the placeholders the folder's `README.txt` lists, so that no account id or bucket name is committed, and run the unit and integration tests again.
 3. When the first bill arrives, compare BDA's price per page with the expected $0.04. The project asks for standard output as well as the blueprint's, which may add $0.01.
 
-A run that fails leaves its Claim in Extracting, and an alarm tells you: see the next section.
+A document that can't be read is no failed run. Its Claim reaches Awaiting Review with blank fields and the reason, and the Adjuster types in what the paper says. The run then waits, like any other, until the Review is submitted, however long that takes. A run that does fail is one that couldn't even store that: an alarm tells you, see the next section.
 
 The account runs under a $30/month budget. When actual spend reaches 100 %, the cost-guard Lambda attaches a deny-all policy to every project role. The only way back is the manual `MISE_ENV=dev mise run //infra:cost-guard:reset`.
 
@@ -188,7 +188,7 @@ The account runs under a $30/month budget. When actual spend reaches 100 %, the 
 
 CloudWatch emails the alert address when something needs a person, and the email says what to do first. The dashboard `<project>-<env>-claims-handling` in the CloudWatch console shows the rest. All of this needs your SSO session.
 
-**Pipeline run failed.** Find the failed run in the Step Functions console and read which step failed and with which error. The step's log line `step failed` names the exception. Fix the cause, then redrive the run:
+**Pipeline run failed.** Find the failed run in the Step Functions console and read which step failed and with which error. It can only be `ReceiveUpload` or `RecordFailure`: every failure in between, a timeout included, goes to `RecordFailure`, which sends the Claim to Review without fields. The step's log line `step failed` names the exception. Fix the cause, then redrive the run:
 
 ```sh
 aws stepfunctions redrive-execution --execution-arn "<the run's ARN>"
@@ -198,7 +198,7 @@ It carries on from the step that failed, with the same input. Finished steps don
 
 - You have 14 days.
 - It keeps the state machine it started with. A fix in a Lambda takes effect; a fix in the `.asl.json` doesn't.
-- A run that ended in `ExtractionTimedOut` or `ExtractionUnavailable` just fails again: those are `Fail` states, not steps.
+- A run that ended in Awaiting Review after a failed extraction isn't a failed run, so there is nothing to redrive: the Adjuster finishes the Claim by hand. The dashboard counts these as `ExtractionsFailed`. A run from before the Review existed that ended in `ExtractionTimedOut` or `ExtractionUnavailable` can't be saved either: those were `Fail` states, not steps.
 - Don't start a second run for the same upload instead. The guard takes it for a repeated event and ends it as `Stale`.
 
 **Upload event undelivered.** S3 told EventBridge about an upload, but no run could be started, and the event went to the queue `<project>-<env>-claims-handling-undelivered-uploads`. No run knows of it, so there is nothing to redrive. The message's attributes `ERROR_CODE` and `ERROR_MESSAGE` say why. Fix that, then start the run by hand with the object's key, version id and etag from the message, and delete the message:
@@ -207,6 +207,14 @@ It carries on from the step that failed, with the same input. Finished steps don
 aws stepfunctions start-execution --state-machine-arn "<the proof-of-loss state machine>" \
   --input '{"key": "<key>", "version_id": "<version id>", "etag": "<etag>"}'
 ```
+
+**Review signal failed.** A Review was submitted and stands, and the Adjuster sees a Reviewed Claim. Only the pipeline run that waited for it was never told, and would wait for up to a year. Find the API's log line `review signal failed`, which names the Claim, then find its run: search X-Ray for `annotation[claim_id] = "<id>"`, or look for the oldest running executions. Stop it:
+
+```sh
+aws stepfunctions stop-execution --execution-arn "<the run's ARN>" --cause "review signal failed"
+```
+
+A stopped run counts as aborted, not as failed, so no other alarm goes off. If many signals fail at once, look at the API function's right to `states:SendTaskSuccess` first.
 
 **Unexpected API error.** It's a bug. Search the log group `/aws/lambda/<project>-<env>-claims-handling-api` in Logs Insights with `filter error_category = "about:blank"`. The line has the exception, the stack and the `trace_id`.
 

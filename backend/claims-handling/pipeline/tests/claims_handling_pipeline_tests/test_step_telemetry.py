@@ -12,6 +12,7 @@ from capstone_platform import HandlerRunner
 from claims_handling.adapters import InMemoryClaims, SystemClock, Uuid7Ids
 from claims_handling.application import (
     AdjusterId,
+    ArrivedDocument,
     CheckExtraction,
     FinishedJob,
     OpenClaim,
@@ -23,6 +24,7 @@ from claims_handling.application import (
 from claims_handling_pipeline.check_extraction import check_extraction
 from claims_handling_pipeline.compose import UseCases, compose
 from claims_handling_pipeline.receive_upload import receive_upload
+from claims_handling_pipeline.record_extraction import record_extraction
 from claims_handling_pipeline.settings import Settings
 from claims_handling_pipeline.task import TaskHandler
 
@@ -149,6 +151,45 @@ def test_a_stale_run_is_counted_and_every_run_is_found_by_its_ids(
     assert attributes["aws.xray.annotations"] == ("claim_id", "upload_id")
     assert attributes["claim_id"] == str(claim.id)
     assert attributes["upload_id"] == str(upload.id)
+
+
+def test_an_extraction_that_failed_is_counted(
+    use_cases: UseCases, runner: HandlerRunner, capsys: pytest.CaptureFixture[str]
+) -> None:
+    """The run itself succeeds, so nothing else would say so."""
+    claims = InMemoryClaims()
+    claim = runner.run(
+        OpenClaim(claims=claims, clock=SystemClock(), ids=Uuid7Ids())(
+            OpenClaimByUpload(
+                caller=AdjusterId("sub"), caller_name="Dana", idempotency_key="k" * 16
+            )
+        )
+    )
+    assert claim.current_upload_id is not None
+    upload = Upload(claim_id=claim.id, id=UploadId(claim.current_upload_id))
+    received = ReceiveUpload(claims=claims, clock=SystemClock())
+    runner.run(
+        received(
+            ArrivedDocument(
+                key=upload.key, version_id="v1", etag="e1", execution_arn="run-1"
+            )
+        )
+    )
+    failed = replace(use_cases.record_failed_extraction, claims=claims)
+    wired = replace(use_cases, record_failed_extraction=failed)
+    step = TaskHandler("step", record_extraction, build=lambda: (wired, runner))
+
+    step(
+        {
+            "claim_id": str(claim.id),
+            "upload_id": str(upload.id),
+            "task_token": "made-up",
+            "failure": {"error": "UpstreamFailed", "cause": "ExtractionTimedOut"},
+        },
+        None,
+    )
+
+    assert _counted(capsys) == {"ExtractionsFailed": [1.0]}
 
 
 def test_a_later_step_is_found_by_the_ids_in_its_event(

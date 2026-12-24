@@ -14,6 +14,7 @@ from capstone_platform.named_queries import load_queries
 from claims_handling.adapters import InMemoryClaims
 from claims_handling.adapters.postgres import QUERIES, PostgresClaims
 from claims_handling.application import (
+    AwaitedRun,
     ClaimAlreadyOpenedError,
     ClaimId,
     ClaimNotFoundError,
@@ -25,6 +26,7 @@ from claims_handling.domain import (
     FieldKey,
     FieldOrigin,
     FieldValue,
+    NotAwaitingReviewError,
     Upload,
     UploadId,
 )
@@ -34,9 +36,12 @@ from .builders import (
     NOON,
     OTHER_ADJUSTER,
     extraction,
+    failed_extraction,
     new_claim,
     new_claim_by_upload,
     receipt,
+    review,
+    token,
     upload_of,
 )
 
@@ -224,7 +229,7 @@ class ClaimsContract(ABC):
             ),
         )
 
-        assert await claims.record(read)
+        assert await claims.record(read, task_token=token("t"))
 
         after = await claims.get(claim.id)
         assert after.state is ClaimState.AWAITING_REVIEW
@@ -241,24 +246,119 @@ class ClaimsContract(ABC):
             for field in read.fields
         )
 
-    async def test_fields_are_recorded_once_and_only_while_extracting(
+    async def test_fields_are_recorded_once_and_the_last_token_counts(
         self, claims: Claims
     ) -> None:
-        """A task whose answer was lost runs again, and must change nothing."""
+        """A task whose answer was lost runs again, with another token."""
         upload = upload_of(await claims.open(new_claim_by_upload()))
-        early = await claims.record(extraction(upload, phone="2395550100"))
+        early = await claims.record(
+            extraction(upload, phone="2395550100"), task_token=token("t0")
+        )
         await claims.receive(receipt(upload))
 
-        first = await claims.record(extraction(upload, phone="2395550142"))
-        again = await claims.record(extraction(upload, phone="2395550199"))
+        first = await claims.record(
+            extraction(upload, phone="2395550142"), task_token=token("t1")
+        )
+        again = await claims.record(
+            extraction(upload, phone="2395550199"), task_token=token("t2")
+        )
+        gave_up = await claims.record(failed_extraction(upload), task_token=token("t3"))
 
-        assert (early, first, again) == (False, True, False)
+        assert (early, first, again, gave_up) == (False, True, True, True)
         phones = [
             value.normalised
             for value in await claims.field_values(upload.claim_id)
             if value.key is FieldKey.PHONE
         ]
         assert phones == ["2395550142"]
+        assert (await claims.get(upload.claim_id)).extraction_error is None
+        run = await claims.finish_review(review(upload.claim_id, upload_id=upload.id))
+        assert run.task_token == token("t3")
+
+    async def test_a_failed_extraction_awaits_review_without_fields(
+        self, claims: Claims
+    ) -> None:
+        """The Adjuster types what the paper says, and sees why they have to."""
+        claim = await claims.open(new_claim_by_upload())
+        upload = upload_of(claim)
+        await claims.receive(receipt(upload))
+
+        assert await claims.record(failed_extraction(upload), task_token=token("t"))
+
+        after = await claims.get(claim.id)
+        assert after.state is ClaimState.AWAITING_REVIEW
+        assert after.extraction_error == "NotAPdfError"
+        assert await claims.field_values(claim.id) == ()
+
+    async def test_a_finished_review_is_what_the_claim_says_from_then_on(
+        self, claims: Claims
+    ) -> None:
+        """The extracted values stay beside it, to see what was changed."""
+        claim = await claims.open(new_claim_by_upload())
+        upload = upload_of(claim)
+        await _await_review(claims, upload, policyholder_name="Mansol Vance")
+        read = await claims.field_values(claim.id)
+        finished = review(claim.id, upload_id=upload.id, at=NOON + timedelta(hours=1))
+
+        run = await claims.finish_review(finished)
+
+        assert run == AwaitedRun(task_token=token("t"), waiting_since=NOON)
+        assert token("t") not in repr(run)
+        after = await claims.get(claim.id)
+        assert after.state is ClaimState.REVIEWED
+        assert after.policyholder_name == "Marisol Vance"
+        assert await claims.assigned_to(ADJUSTER, before=None, limit=9) == (after,)
+        assert await claims.reviewed_fields(claim.id) == finished.fields
+        assert await claims.field_values(claim.id) == read
+
+    async def test_of_reviews_that_race_one_is_stored(self, claims: Claims) -> None:
+        """Two tabs, or a double click: the loser learns that it is over."""
+        upload = upload_of(await claims.open(new_claim_by_upload()))
+        await _await_review(claims, upload)
+
+        outcomes = await asyncio.gather(
+            *(
+                claims.finish_review(review(upload.claim_id, upload_id=upload.id))
+                for _ in range(4)
+            ),
+            return_exceptions=True,
+        )
+
+        assert sorted(type(outcome).__name__ for outcome in outcomes) == [
+            "AwaitedRun",
+            *["NotAwaitingReviewError"] * 3,
+        ]
+        late = await claims.record(extraction(upload), task_token=token("t9"))
+        assert not late
+
+    async def test_only_the_fields_somebody_saw_can_be_reviewed(
+        self, claims: Claims
+    ) -> None:
+        """Not before they are there, and not those of another upload."""
+        upload = upload_of(await claims.open(new_claim_by_upload()))
+        early = review(upload.claim_id, upload_id=upload.id)
+        with pytest.raises(NotAwaitingReviewError):
+            await claims.finish_review(early)
+        await _await_review(claims, upload)
+
+        with pytest.raises(NotAwaitingReviewError):
+            await claims.finish_review(
+                review(upload.claim_id, upload_id=UploadId(uuid.uuid7()))
+            )
+
+    async def test_forgetting_a_token_is_harmless_to_repeat(
+        self, claims: Claims
+    ) -> None:
+        """It only tidies up after a signal."""
+        upload = upload_of(await claims.open(new_claim_by_upload()))
+        await _await_review(claims, upload)
+
+        await claims.forget_task_token(upload.claim_id, task_token=token("another"))
+        await claims.forget_task_token(upload.claim_id, task_token=token("t"))
+        await claims.forget_task_token(upload.claim_id, task_token=token("t"))
+
+        run = await claims.finish_review(review(upload.claim_id, upload_id=upload.id))
+        assert run.task_token is None
 
     async def test_typed_values_are_fields_too(self, claims: Claims) -> None:
         """Review will show them beside the document's."""
@@ -291,7 +391,8 @@ class ClaimsContract(ABC):
         claim = await claims.open(new_claim_by_upload())
         upload = upload_of(claim)
         await claims.receive(receipt(upload))
-        await claims.record(extraction(upload, policyholder_name="Marisol Vance"))
+        await _await_review(claims, upload)
+        await claims.finish_review(review(claim.id, upload_id=upload.id))
         kept = await claims.open(new_claim())
         after = NOON + timedelta(seconds=1)
 
@@ -302,6 +403,7 @@ class ClaimsContract(ABC):
         with pytest.raises(ClaimNotFoundError):
             await claims.get(claim.id)
         assert await claims.field_values(claim.id) == ()
+        assert await claims.reviewed_fields(claim.id) == ()
         assert not await claims.receive(receipt(upload))
         assert await claims.assigned_to(ADJUSTER, before=None, limit=9) == (kept,)
 
@@ -317,6 +419,11 @@ class ClaimsContract(ABC):
         )
         assert not await claims.remove(claim.id, adjuster=ADJUSTER, opened_before=NOON)
         assert await claims.get(claim.id) == claim
+
+
+async def _await_review(claims: Claims, upload: Upload, **raw: str) -> None:
+    await claims.receive(receipt(upload))
+    assert await claims.record(extraction(upload, **raw), task_token=token("t"))
 
 
 async def _next_numbers(claims: Claims) -> list[str]:

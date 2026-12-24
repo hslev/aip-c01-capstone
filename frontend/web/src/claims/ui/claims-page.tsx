@@ -1,16 +1,22 @@
-import { useState } from "react";
+import { type ComponentProps, useState } from "react";
 
 import { Button } from "@/shared/ui/button";
 
-import { type ClaimId, useClaims } from "../hooks/use-claims";
+import { type ClaimId, type ClaimSummary, useClaims } from "../hooks/use-claims";
+import { type ReviewQueue, reviewQueue, useReviewKeys } from "../hooks/use-review-queue";
 import { ClaimPage } from "./claim-page";
 import { ClaimsTable } from "./claims-table";
 import { failureText, WAKING_TEXT } from "./failure-text";
 import { NewClaimDialog } from "./new-claim-dialog";
+import { ReviewPager } from "./review-pager";
+import { type ReviewMessage, ReviewToast } from "./review-toast";
 
 type ClaimsList = ReturnType<typeof useClaims>;
 
-function ClaimsListView({ list }: { list: ClaimsList }) {
+function ClaimsListView({
+  list,
+  ...marks
+}: { list: ClaimsList } & Pick<ComponentProps<typeof ClaimsTable>, "lastOpened" | "finished">) {
   return (
     <>
       {list.failure !== null && (
@@ -19,7 +25,9 @@ function ClaimsListView({ list }: { list: ClaimsList }) {
         </p>
       )}
       {list.claims?.length === 0 && <p>You have no claims yet.</p>}
-      {list.claims !== undefined && list.claims.length > 0 && <ClaimsTable claims={list.claims} />}
+      {list.claims !== undefined && list.claims.length > 0 && (
+        <ClaimsTable claims={list.claims} {...marks} />
+      )}
       {list.hasOlder && (
         <Button
           variant="outline"
@@ -38,21 +46,96 @@ export type ClaimsPageProps = {
   // The Claim the address names (`?open=`), or none for the list.
   openClaim: ClaimId | undefined;
   onOpenClaim: (id: ClaimId) => void;
+  onShowList: () => void;
   // How often to look for a document's fields; tests don't wait as long.
   pollMs?: number;
 };
 
+// The Claim that was open last, also while the list is on the screen.
+function useLastOpened(openClaim: ClaimId | undefined): ClaimId | undefined {
+  const [lastOpened, setLastOpened] = useState(openClaim);
+  if (openClaim !== undefined && openClaim !== lastOpened) {
+    setLastOpened(openClaim);
+  }
+  return openClaim ?? lastOpened;
+}
+
+// What follows a submitted Review: a message, and the next Claim that awaits one, or the
+// list after the last.
+function useFinishedReview(
+  { next }: ReviewQueue,
+  { onOpenClaim, onShowList }: Pick<ClaimsPageProps, "onOpenClaim" | "onShowList">,
+) {
+  const [message, setMessage] = useState<ReviewMessage | null>(null);
+  // Outlasts the message, which is gone after a moment.
+  const [finished, setFinished] = useState<ClaimId | undefined>();
+  return {
+    message,
+    finished,
+    moveOn: (claim: ClaimSummary) => {
+      setMessage({ claim, hasNext: next !== undefined });
+      setFinished(claim.id);
+      if (next === undefined) {
+        onShowList();
+      } else {
+        onOpenClaim(next);
+      }
+    },
+    dismiss: () => {
+      setMessage(null);
+    },
+  };
+}
+
 // Where an Adjuster lands after signing in: their Claims, or the open one.
-export function ClaimsPage({ openClaim, ...list }: ClaimsPageProps) {
-  return openClaim === undefined ? (
-    <MyClaims {...list} />
-  ) : (
-    // The key drops everything of the Claim that was open before.
-    <ClaimPage key={openClaim} id={openClaim} pollMs={list.pollMs} />
+export function ClaimsPage({ openClaim, onOpenClaim, onShowList, pollMs }: ClaimsPageProps) {
+  const { claims } = useClaims();
+  const queue = reviewQueue(claims ?? [], openClaim);
+  const lastOpened = useLastOpened(openClaim);
+  const { message, finished, moveOn, dismiss } = useFinishedReview(queue, {
+    onOpenClaim,
+    onShowList,
+  });
+  const open = (id: ClaimId | undefined) => {
+    if (id !== undefined) {
+      onOpenClaim(id);
+    }
+  };
+  useReviewKeys(queue, { onOpen: open, onLeave: openClaim === undefined ? null : onShowList });
+
+  return (
+    <>
+      {openClaim === undefined ? (
+        <MyClaims
+          lastOpened={lastOpened}
+          // Until another Claim is opened.
+          finished={finished === lastOpened ? finished : undefined}
+          onOpenClaim={onOpenClaim}
+          pollMs={pollMs}
+        />
+      ) : (
+        <ClaimPage
+          // The key drops everything of the Claim that was open before.
+          key={openClaim}
+          id={openClaim}
+          pager={<ReviewPager queue={queue} onOpen={open} />}
+          onReviewed={moveOn}
+          pollMs={pollMs}
+        />
+      )}
+      <ReviewToast message={message} onDismiss={dismiss} />
+    </>
   );
 }
 
-function MyClaims({ onOpenClaim, pollMs }: Omit<ClaimsPageProps, "openClaim">) {
+type MyClaimsProps = {
+  lastOpened: ClaimId | undefined;
+  finished: ClaimId | undefined;
+  onOpenClaim: (id: ClaimId) => void;
+  pollMs: number | undefined;
+};
+
+function MyClaims({ onOpenClaim, pollMs, ...marks }: MyClaimsProps) {
   const list = useClaims();
   const [isDialogOpen, setIsDialogOpen] = useState(false);
   const [openedNumber, setOpenedNumber] = useState<string | null>(null);
@@ -76,7 +159,7 @@ function MyClaims({ onOpenClaim, pollMs }: Omit<ClaimsPageProps, "openClaim">) {
         {list.isLoading && (list.isWaiting ? WAKING_TEXT : "Loading your claims…")}
         {openedNumber !== null && `${openedNumber} is open and assigned to you.`}
       </output>
-      <ClaimsListView list={list} />
+      <ClaimsListView list={list} {...marks} />
       {isDialogOpen && (
         <NewClaimDialog
           onClose={() => {

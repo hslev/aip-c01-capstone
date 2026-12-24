@@ -1,60 +1,29 @@
-import type { ClaimField, FieldKey } from "../hooks/use-claim";
+import type { ClaimField } from "../hooks/use-claim";
 import { FIELD_NAMES } from "./field-names";
+import { displayValue } from "./field-value";
 
-// Their values are codes, such as `single_family`.
-const CODED: ReadonlySet<FieldKey> = new Set(["cause_of_loss", "building_type", "occupancy"]);
-
-function Missing({ children }: { children: string }) {
-  return <span className="text-muted-foreground">{children}</span>;
-}
-
-function ReadAs({ field, raw, normalised }: ClaimField) {
-  if (normalised !== null) {
-    return CODED.has(field) ? normalised.replaceAll("_", " ") : normalised;
-  }
-  return <Missing>{raw === null ? "Blank" : "Can't be read"}</Missing>;
-}
-
-// Rounded down, so that nothing shows as reaching a limit it doesn't.
-function percent(confidence: number): string {
-  return `${Math.floor(confidence * 100)} %`;
-}
-
-const HEADINGS = ["Field", "As written", "Read as", "Confidence"] as const;
-
-// Every field of a Claim, one row per source: what the Adjuster typed and what was
-// read from the Proof of Loss.
+// The fields of a Claim whose document hasn't been read yet, which are the ones the
+// Adjuster typed. Once it has been, its Review shows all of them.
 export function ClaimFieldsTable({ fields }: { fields: readonly ClaimField[] }) {
   return (
     <table className="w-full text-left text-sm">
       <thead className="border-b text-muted-foreground">
         <tr>
-          {HEADINGS.map((heading) => (
-            <th key={heading} scope="col" className="py-2 pr-4 font-medium">
-              {heading}
-            </th>
-          ))}
+          <th scope="col" className="py-2 pr-4 font-medium">
+            Field
+          </th>
+          <th scope="col" className="py-2 font-medium">
+            As typed
+          </th>
         </tr>
       </thead>
       <tbody>
-        {fields.map((value) => (
-          <tr key={`${value.field} ${value.origin}`} className="border-b">
+        {fields.map(({ field, raw, normalised }) => (
+          <tr key={field} className="border-b">
             <th scope="row" className="py-1.5 pr-4 font-medium">
-              {FIELD_NAMES[value.field]}
+              {FIELD_NAMES[field]}
             </th>
-            <td className="py-1.5 pr-4 break-words">
-              {value.raw ?? <Missing>Not on the page</Missing>}
-            </td>
-            <td className="py-1.5 pr-4 break-words">
-              <ReadAs {...value} />
-            </td>
-            <td className="py-1.5 tabular-nums">
-              {value.confidence === null ? (
-                <Missing>{value.origin === "form" ? "Typed" : "Unknown"}</Missing>
-              ) : (
-                percent(value.confidence)
-              )}
-            </td>
+            <td className="py-1.5 break-words">{displayValue(field, normalised ?? raw ?? "")}</td>
           </tr>
         ))}
       </tbody>

@@ -4,10 +4,15 @@ import base64
 import json
 import uuid
 from datetime import timedelta
+from urllib.parse import parse_qs, urlsplit
 
 import pytest
 
-from claims_handling.adapters.s3 import S3UploadGrants, connect_to_s3
+from claims_handling.adapters.s3 import (
+    S3DocumentLinks,
+    S3UploadGrants,
+    connect_to_s3,
+)
 from claims_handling.application import ClaimId, GrantUpload, Upload, UploadId
 
 from .builders import NOON, FixedClock
@@ -58,3 +63,25 @@ async def test_a_grant_lasts_a_quarter_of_an_hour_and_names_the_bucket_address(
     assert grant.upload_id == upload.id
     assert grant.expires_at == NOON + timedelta(minutes=15)
     assert grant.url == "https://intake.s3.us-east-1.amazonaws.com/"
+
+
+async def test_a_document_link_reads_one_pdf_for_five_minutes(
+    monkeypatch: pytest.MonkeyPatch, upload: Upload
+) -> None:
+    """Whoever gets hold of it later gets nothing."""
+    monkeypatch.delenv("AWS_ENDPOINT_URL", raising=False)
+    monkeypatch.delenv("AWS_CONFIG_FILE", raising=False)
+    links = S3DocumentLinks(client=connect_to_s3(region="us-east-1"), bucket="intake")
+
+    link = await links.link(upload, now=NOON)
+
+    address = urlsplit(link.url)
+    assert (address.netloc, address.path) == (
+        "intake.s3.us-east-1.amazonaws.com",
+        f"/{upload.key}",
+    )
+    query = parse_qs(address.query)
+    assert query["X-Amz-Expires"] == ["300"]
+    assert query["response-content-type"] == ["application/pdf"]
+    assert link.expires_at == NOON + timedelta(minutes=5)
+    assert link.url not in repr(link)

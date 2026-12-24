@@ -8,7 +8,7 @@ import {
 import type { RenderResult } from "@testing-library/react";
 import type { ReactNode } from "react";
 
-import { type ClaimsApi, ClaimsApiProvider, ClaimsPage, ClaimsSearch } from "@/claims";
+import { type ClaimsApi, ClaimsProvider, ClaimsPage, ClaimsSearch } from "@/claims";
 
 import { renderWithQueryClient } from "./render";
 
@@ -36,6 +36,9 @@ export function renderClaims(
           onOpenClaim={(id) => {
             void navigate({ search: { open: id } });
           }}
+          onShowList={() => {
+            void navigate({ search: {} });
+          }}
           pollMs={5}
         />
       );
@@ -46,9 +49,9 @@ export function renderClaims(
     history: createMemoryHistory({ initialEntries: [url] }),
   });
   renderUi(
-    <ClaimsApiProvider api={api}>
+    <ClaimsProvider api={api}>
       <RouterProvider router={router} />
-    </ClaimsApiProvider>,
+    </ClaimsProvider>,
   );
   return router;
 }

@@ -16,6 +16,7 @@ DETAILS = {
     "date_of_loss": "2026-04-30",
     "region": "FL",
 }
+BY_UPLOAD = {"opened_by": "upload"}
 
 
 @dataclass(frozen=True)
@@ -61,12 +62,14 @@ def call(  # noqa: PLR0913 -- one keyword per part of a request (expires 2027-12
     headers = {"content-type": "application/json"}
     if key is not None:
         headers["Idempotency-Key"] = key
-    is_item = path.startswith("/claims/")
+    _, _, item = path.removeprefix("/").partition("/")
+    _, _, action = item.partition("/")
+    resource = "/claims/{claim_id}" if item else path
     result = handler(
         {
             "httpMethod": method,
             "path": path,
-            "resource": "/claims/{claim_id}" if is_item else path,
+            "resource": f"{resource}/{action}" if action else resource,
             "headers": headers,
             "multiValueHeaders": {name: [value] for name, value in headers.items()},
             "queryStringParameters": query,

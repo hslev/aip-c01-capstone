@@ -7,7 +7,7 @@ import { RouterProvider } from "@tanstack/react-router";
 import { StrictMode } from "react";
 import { createRoot } from "react-dom/client";
 
-import { ClaimsApiProvider, createFakeClaimsApi, createHttpClaimsApi } from "@/claims";
+import { ClaimsProvider, createFakeClaimsApi, createHttpClaimsApi } from "@/claims";
 import { router } from "@/router";
 import { createQueryClient } from "@/shared/api";
 import { AuthApiProvider, AuthGate, createCognitoAuthApi, createFakeAuthApi } from "@/shared/auth";
@@ -47,7 +47,7 @@ createRoot(rootElement).render(
     {/* The query cache is outermost, then each feature's api; test/render.tsx matches. */}
     <QueryClientProvider client={queryClient}>
       <AuthApiProvider api={authApi}>
-        <ClaimsApiProvider api={claimsApi}>
+        <ClaimsProvider api={claimsApi}>
           <AuthGate>
             <RouterProvider router={router} />
           </AuthGate>
@@ -56,7 +56,7 @@ createRoot(rootElement).render(
             config={config}
             loadTools={async () => (await import("@/dev-tools")).devTools}
           />
-        </ClaimsApiProvider>
+        </ClaimsProvider>
       </AuthApiProvider>
     </QueryClientProvider>
   </StrictMode>,

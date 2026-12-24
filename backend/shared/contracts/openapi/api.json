@@ -1,6 +1,22 @@
 {
   "components": {
     "schemas": {
+      "AcceptFieldRequest": {
+        "additionalProperties": false,
+        "description": "The field is right as it was read, or as it was typed when nothing was read.",
+        "properties": {
+          "decision": {
+            "const": "accept",
+            "title": "Decision",
+            "type": "string"
+          }
+        },
+        "required": [
+          "decision"
+        ],
+        "title": "AcceptFieldRequest",
+        "type": "object"
+      },
       "ClaimDetail": {
         "description": "A Claim with every field known so far, in the order of the form.",
         "properties": {
@@ -12,6 +28,33 @@
           "claim_number": {
             "title": "Claim Number",
             "type": "string"
+          },
+          "document": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/DocumentLink"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "extraction_failure": {
+            "anyOf": [
+              {
+                "enum": [
+                  "not_a_pdf",
+                  "too_many_pages",
+                  "not_a_proof_of_loss",
+                  "failed"
+                ],
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Extraction Failure"
           },
           "fields": {
             "items": {
@@ -44,8 +87,29 @@
             ],
             "title": "Policyholder Name"
           },
+          "required_fields": {
+            "items": {
+              "$ref": "#/components/schemas/FieldKey"
+            },
+            "title": "Required Fields",
+            "type": "array"
+          },
+          "reviewed": {
+            "items": {
+              "$ref": "#/components/schemas/ReviewedField"
+            },
+            "title": "Reviewed",
+            "type": "array"
+          },
           "state": {
             "$ref": "#/components/schemas/ClaimState"
+          },
+          "warnings": {
+            "items": {
+              "$ref": "#/components/schemas/ClaimWarning"
+            },
+            "title": "Warnings",
+            "type": "array"
           }
         },
         "required": [
@@ -55,7 +119,12 @@
           "opened_by",
           "opened_at",
           "policyholder_name",
-          "fields"
+          "fields",
+          "reviewed",
+          "required_fields",
+          "warnings",
+          "extraction_failure",
+          "document"
         ],
         "title": "ClaimDetail",
         "type": "object"
@@ -214,6 +283,92 @@
         ],
         "title": "ClaimSummary",
         "type": "object"
+      },
+      "ClaimWarning": {
+        "description": "Fields that don't fit together. A hint for the Adjuster; it blocks nothing.",
+        "properties": {
+          "check": {
+            "enum": [
+              "net_amount_mismatch",
+              "claimed_above_coverage",
+              "signed_before_loss"
+            ],
+            "title": "Check",
+            "type": "string"
+          },
+          "fields": {
+            "items": {
+              "$ref": "#/components/schemas/FieldKey"
+            },
+            "title": "Fields",
+            "type": "array"
+          }
+        },
+        "required": [
+          "check",
+          "fields"
+        ],
+        "title": "ClaimWarning",
+        "type": "object"
+      },
+      "CorrectFieldRequest": {
+        "additionalProperties": false,
+        "description": "The field is something else.",
+        "properties": {
+          "decision": {
+            "const": "correct",
+            "title": "Decision",
+            "type": "string"
+          },
+          "value": {
+            "maxLength": 500,
+            "title": "Value",
+            "type": "string"
+          }
+        },
+        "required": [
+          "decision",
+          "value"
+        ],
+        "title": "CorrectFieldRequest",
+        "type": "object"
+      },
+      "DocumentLink": {
+        "description": "Where to read the uploaded PDF, for a few minutes and without a token.",
+        "properties": {
+          "expires_at": {
+            "format": "date-time",
+            "title": "Expires At",
+            "type": "string"
+          },
+          "url": {
+            "title": "Url",
+            "type": "string"
+          }
+        },
+        "required": [
+          "url",
+          "expires_at"
+        ],
+        "title": "DocumentLink",
+        "type": "object"
+      },
+      "FieldDecision": {
+        "discriminator": {
+          "mapping": {
+            "accept": "#/components/schemas/AcceptFieldRequest",
+            "correct": "#/components/schemas/CorrectFieldRequest"
+          },
+          "propertyName": "decision"
+        },
+        "oneOf": [
+          {
+            "$ref": "#/components/schemas/AcceptFieldRequest"
+          },
+          {
+            "$ref": "#/components/schemas/CorrectFieldRequest"
+          }
+        ]
       },
       "FieldKey": {
         "enum": [
@@ -530,6 +685,61 @@
           "VI"
         ],
         "type": "string"
+      },
+      "ReviewedField": {
+        "description": "What the Adjuster's Review says about one field.",
+        "properties": {
+          "decision": {
+            "enum": [
+              "accept",
+              "correct"
+            ],
+            "title": "Decision",
+            "type": "string"
+          },
+          "field": {
+            "$ref": "#/components/schemas/FieldKey"
+          },
+          "value": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Value"
+          }
+        },
+        "required": [
+          "field",
+          "decision",
+          "value"
+        ],
+        "title": "ReviewedField",
+        "type": "object"
+      },
+      "SubmitReviewRequest": {
+        "additionalProperties": false,
+        "description": "The Adjuster's decision on every field.\n\nA field left out is answered as `undecided`, like every other field that keeps the\nReview from being submitted: `/fields/<field>` with `undecided`, `required` or\n`unparsable`.",
+        "properties": {
+          "fields": {
+            "additionalProperties": {
+              "$ref": "#/components/schemas/FieldDecision"
+            },
+            "propertyNames": {
+              "$ref": "#/components/schemas/FieldKey"
+            },
+            "title": "Fields",
+            "type": "object"
+          }
+        },
+        "required": [
+          "fields"
+        ],
+        "title": "SubmitReviewRequest",
+        "type": "object"
       },
       "UploadGrant": {
         "description": "Permission to send one PDF of at most 10 MB straight to storage.\n\nPOST a multipart form to `url`: every entry of `fields` as it is, then the\nfile as `file`, last.",
@@ -874,6 +1084,126 @@
           }
         },
         "summary": "One of the caller's own Claims, with its fields"
+      }
+    },
+    "/claims/{claim_id}/review": {
+      "post": {
+        "operationId": "submitReview",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "claim_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Claim Id",
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/SubmitReviewRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ClaimSummary"
+                }
+              }
+            },
+            "description": "OK"
+          },
+          "403": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "Forbidden"
+          },
+          "404": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "Not Found"
+          },
+          "409": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "Conflict"
+          },
+          "413": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "Content Too Large"
+          },
+          "422": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "Unprocessable Content"
+          },
+          "500": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "Internal Server Error"
+          },
+          "502": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "Bad Gateway"
+          },
+          "503": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "Service Unavailable"
+          }
+        },
+        "summary": "Submit the Review of a Claim that awaits it"
       }
     }
   },

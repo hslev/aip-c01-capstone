@@ -1,10 +1,13 @@
 import { execFileSync } from "node:child_process";
-import { readFileSync } from "node:fs";
+import { readdirSync, readFileSync } from "node:fs";
+import { createRequire } from "node:module";
+import { pathToFileURL } from "node:url";
 
 import babel from "@rolldown/plugin-babel";
 import tailwindcss from "@tailwindcss/vite";
 import react, { reactCompilerPreset } from "@vitejs/plugin-react";
 import { defineConfig, type Plugin } from "vite";
+import { z } from "zod";
 
 import devConfig from "./dev/config.json" with { type: "json" };
 import securityHeaders from "./security-headers.json" with { type: "json" };
@@ -28,6 +31,53 @@ function fakeRuntimeConfig(): Plugin {
     name: "fake-runtime-config",
     configureServer: serveFakeConfig,
     configurePreviewServer: serveFakeConfig,
+  };
+}
+
+// The files pdf.js asks for by name while it draws: fonts a document may leave out,
+// and image decoders in plain JavaScript, since the CSP allows no WebAssembly. They
+// keep their names, so the folder carries the version (src/shared/pdf).
+function pdfjsFiles(): Plugin {
+  // Not `import.meta.resolve`: Vite replaces it in a config file, and `vite preview`
+  // on bun can't load the replacement.
+  const { resolve } = createRequire(import.meta.url);
+  const root = new URL(".", pathToFileURL(resolve("pdfjs-dist/package.json")));
+  const manifest = z
+    .object({ version: z.string() })
+    .parse(JSON.parse(readFileSync(new URL("package.json", root), "utf8")));
+  const folder = `assets/pdfjs-${manifest.version}`;
+  const files = new Map(
+    ["standard_fonts", "wasm"].flatMap((from) =>
+      readdirSync(new URL(from, root))
+        .filter((name) => !name.endsWith(".wasm") && !/quickjs/iu.test(name))
+        .map((name) => [name, new URL(`${from}/${name}`, root)] as const),
+    ),
+  );
+  return {
+    name: "pdfjs-files",
+    configureServer: (server) => {
+      server.middlewares.use(`/${folder}`, (request, response, next) => {
+        const name = request.url?.slice(1) ?? "";
+        const file = files.get(name);
+        if (file === undefined) {
+          next();
+          return;
+        }
+        if (name.endsWith(".js")) {
+          response.setHeader("Content-Type", "text/javascript");
+        }
+        response.end(readFileSync(file));
+      });
+    },
+    generateBundle() {
+      for (const [name, file] of files) {
+        this.emitFile({
+          type: "asset",
+          fileName: `${folder}/${name}`,
+          source: readFileSync(file),
+        });
+      }
+    },
   };
 }
 
@@ -89,6 +139,7 @@ export default defineConfig({
     tailwindcss(),
     fakeRuntimeConfig(),
     commitTag(),
+    pdfjsFiles(),
   ],
   // Replaces the identifier in app code with this literal at build time.
   define: { APP_BUILD_METADATA: JSON.stringify(appMetadata) },

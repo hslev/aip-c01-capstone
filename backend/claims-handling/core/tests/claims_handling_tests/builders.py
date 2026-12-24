@@ -12,6 +12,8 @@ from claims_handling.domain import (
     Claim,
     ClaimId,
     Extraction,
+    FailedExtraction,
+    FieldDecision,
     FieldKey,
     LossDetails,
     NewClaim,
@@ -21,9 +23,11 @@ from claims_handling.domain import (
     Reading,
     Receipt,
     Region,
+    Review,
     Upload,
     UploadId,
     read_fields,
+    review_fields,
 )
 
 if TYPE_CHECKING:
@@ -158,4 +162,45 @@ def extraction(upload: Upload, **raw: str) -> Extraction:
             }
         ),
         extracted_at=NOON,
+    )
+
+
+def token(run: str) -> str:
+    """What Step Functions hands out for one waiting step of ``run``."""
+    return f"task-token-of-{run}"
+
+
+def failed_extraction(
+    upload: Upload, *, error: str = "NotAPdfError"
+) -> FailedExtraction:
+    """``upload`` as something nobody could read."""
+    return FailedExtraction(upload=upload, error=error, failed_at=NOON)
+
+
+def accept_all(**corrections: str) -> tuple[FieldDecision, ...]:
+    """Every field accepted, but for the ones that get a correction."""
+    return tuple(
+        FieldDecision(key=key, correction=corrections.get(key.value))
+        for key in FieldKey
+    )
+
+
+REVIEWED_VALUES = {
+    "policy_number": "TX87654321",
+    "policyholder_name": "Marisol Vance",
+    "property_state": "TX",
+    "date_of_loss": "2026-04-29",
+    "net_amount_claimed": "60790.55",
+}
+
+
+def review(
+    claim_id: ClaimId, *, upload_id: UploadId | None, at: datetime = NOON
+) -> Review:
+    """A complete Review whose Adjuster typed the required fields."""
+    return Review(
+        claim_id=claim_id,
+        upload_id=upload_id,
+        fields=review_fields((), accept_all(**REVIEWED_VALUES)),
+        reviewed_at=at,
     )

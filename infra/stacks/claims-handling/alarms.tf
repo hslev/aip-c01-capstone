@@ -8,7 +8,7 @@
 locals {
   alarms = {
     pipeline-run-failed = {
-      description = "Fix the cause, then redrive the run: it carries on from the step that failed. A Proof of Loss run failed or timed out, and its Claim waits in Extracting."
+      description = "Fix the cause, then redrive the run: it carries on from the step that failed. A Proof of Loss run failed or timed out, and its Claim doesn't reach Awaiting Review by itself. A document that couldn't be read is not such a run."
       expression  = "FILL(failed, 0) + FILL(timed_out, 0)"
       metrics = {
         for id, name in { failed = "ExecutionsFailed", timed_out = "ExecutionsTimedOut" } : id => {
@@ -27,6 +27,18 @@ locals {
           name       = "ApproximateNumberOfMessagesVisible"
           stat       = "Maximum"
           dimensions = { QueueName = aws_sqs_queue.undelivered_uploads.name }
+        }
+      }
+    }
+    review-signal-failed = {
+      description = "Stop the orphaned run: the Review stands and nothing is lost, but the run that waited for it was never told and waits on. The API's log line 'review signal failed' names the Claim."
+      metrics = {
+        signals = {
+          namespace = local.metric_namespace
+          name      = "ReviewSignalsFailed"
+          stat      = "Sum"
+          # The API writes it, not the pipeline.
+          dimensions = { service = "claims-handling-api" }
         }
       }
     }

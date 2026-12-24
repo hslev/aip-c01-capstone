@@ -1,10 +1,11 @@
-"""An Adjuster opens Claims on the deployed site's own origin (#109, #110).
+"""An Adjuster opens and reviews Claims on the deployed site's own origin (#109-#113).
 
 Run it with `mise run //backend/claims-handling/api:test:cloud`. Needs the applied
 foundation, claims-handling and web stacks, the evals user
 (`mise run //infra:users:evals-adjuster`), and credentials that may read SSM
-parameters and call cognito-idp:AdminInitiateAuth on the pool. Each run leaves two
-Claims, assigned to the evals user, and pays Bedrock Data Automation for one page.
+parameters, call cognito-idp:AdminInitiateAuth on the pool, and list and describe Step
+Functions runs. Each run leaves three Claims, assigned to the evals user, and pays
+Bedrock Data Automation for one page.
 """
 
 import json
@@ -13,15 +14,18 @@ import uuid
 from http import HTTPMethod, HTTPStatus
 from pathlib import Path
 
+import boto3
 import pytest
 import urllib3
 
-from .deployed_site import base_url, sign_in_as_evals_adjuster
+from .deployed_site import ENVIRONMENT, base_url, sign_in_as_evals_adjuster
 from .http_journey import (
     Answer,
     HttpClient,
     open_a_claim_and_find_it,
     refuses_a_request_without_a_token,
+    review_by_hand,
+    submit_review,
 )
 
 pytestmark = pytest.mark.cloud
@@ -54,7 +58,45 @@ def _wait_until_extracted(client: HttpClient, claim_id: str) -> Answer:
         time.sleep(5)
 
 
-def test_an_uploaded_proof_of_loss_is_read_as_its_source_record_says(
+def _open_by_upload(client: HttpClient, content: bytes) -> str:
+    opened = client.open_claim(key=str(uuid.uuid4()), body={"opened_by": "upload"})
+    assert opened.status == HTTPStatus.CREATED, opened.json
+    grant = opened.json["upload"]
+    form = {**grant["fields"], "file": ("claim.pdf", content, "application/pdf")}
+    sent = urllib3.request("POST", grant["url"], fields=form)
+    assert sent.status == HTTPStatus.NO_CONTENT, sent.data
+    return str(opened.json["claim_id"])
+
+
+def _run_ends(claim_id: str) -> str:
+    """How the run of ``claim_id`` ended: only real IAM shows if the API may tell it."""
+    session = boto3.session.Session()
+    runs = session.client("stepfunctions")
+    # Built, not looked up: listing state machines can't be limited to this project.
+    account = session.client("sts").get_caller_identity()["Account"]
+    machine = (
+        f"arn:aws:states:{session.region_name}:{account}:stateMachine:"
+        f"aip-c01-capstone-{ENVIRONMENT}-claims-handling-proof-of-loss"
+    )
+    # Newest first, and other tests start few.
+    found = [
+        run["executionArn"]
+        for run in runs.list_executions(stateMachineArn=machine, maxResults=50)[
+            "executions"
+        ]
+        if claim_id
+        in runs.describe_execution(executionArn=run["executionArn"]).get("input", "")
+    ]
+    assert len(found) == 1
+    deadline = time.monotonic() + 30
+    while (
+        status := runs.describe_execution(executionArn=found[0])["status"]
+    ) == "RUNNING" and time.monotonic() < deadline:
+        time.sleep(1)
+    return status
+
+
+def test_an_uploaded_proof_of_loss_is_read_as_its_source_record_says_and_reviewed(
     client: HttpClient,
 ) -> None:
     """The only test in which the real Bedrock Data Automation reads the blueprint."""
@@ -64,19 +106,37 @@ def test_an_uploaded_proof_of_loss_is_read_as_its_source_record_says(
         "a Git LFS pointer, not the document: run"
         " `git lfs pull --include='backend/tooling/evals/golden/**'`"
     )
-    document = ("claim.pdf", pdf, "application/pdf")
 
-    opened = client.open_claim(key=str(uuid.uuid4()), body={"opened_by": "upload"})
-    assert opened.status == HTTPStatus.CREATED, opened.json
-    grant = opened.json["upload"]
-    form = {**grant["fields"], "file": document}
-    sent = urllib3.request("POST", grant["url"], fields=form)
-    assert sent.status == HTTPStatus.NO_CONTENT, sent.data
-    claim = _wait_until_extracted(client, opened.json["claim_id"])
+    claim_id = _open_by_upload(client, pdf)
+    claim = _wait_until_extracted(client, claim_id)
 
     assert claim.json["state"] == "awaiting_review"
+    truth = {field: known["value"] for field, known in source.items()}
     read = {field["field"]: field["normalised"] for field in claim.json["fields"]}
-    assert read == {field: truth["value"] for field, truth in source.items()}
+    assert read == truth
+    shown = urllib3.request("GET", claim.json["document"]["url"])
+    assert shown.data == pdf
+
+    submitted = submit_review(client, claim_id, {"phone": "(239) 555-0199"})
+
+    assert submitted.status == HTTPStatus.OK, submitted.json
+    reviewed = client.send(HTTPMethod.GET, f"/claims/{claim_id}").json
+    assert reviewed["state"] == "reviewed"
+    assert {field["field"]: field["value"] for field in reviewed["reviewed"]} == {
+        **truth,
+        "phone": "2395550199",
+    }
+    assert _run_ends(claim_id) == "SUCCEEDED"
+
+
+def test_a_file_nobody_can_read_is_reviewed_by_hand(client: HttpClient) -> None:
+    """Costs no extraction: the check before it refuses the file."""
+    claim_id = _open_by_upload(client, b"not a pdf")
+    _wait_until_extracted(client, claim_id)
+
+    review_by_hand(client, claim_id, failure="not_a_pdf")
+
+    assert _run_ends(claim_id) == "SUCCEEDED"
 
 
 def test_nobody_gets_in_without_a_token() -> None:

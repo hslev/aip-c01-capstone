@@ -65,3 +65,12 @@ def test_the_request_log_names_the_trace(
     plain = f"{span.get_span_context().trace_id:032x}"
     assert line["request_id"]
     assert line["trace_id"] == f"1-{plain[:8]}-{plain[8:]}"
+
+
+def test_submitting_a_review_names_the_claim(api: Api, span: Span) -> None:
+    """Also when it is refused, before anything about the Claim was read."""
+    claim_id = str(uuid.uuid4())
+
+    call(api.handler, "POST", f"/claims/{claim_id}/review", body={"fields": {}})
+
+    assert _searchable(span) == {"claim_id": claim_id}

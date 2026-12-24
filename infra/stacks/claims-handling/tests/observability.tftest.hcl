@@ -105,6 +105,7 @@ run "the_agreed_alarms_exist_and_say_what_to_do_first" {
     condition = { for name, alarm in aws_cloudwatch_metric_alarm.this : name => split(":", split(",", alarm.alarm_description)[0])[0] } == {
       pipeline-run-failed      = "Fix the cause"
       upload-event-undelivered = "Fix why delivery failed"
+      review-signal-failed     = "Stop the orphaned run"
       unexpected-api-error     = "Search the API's logs for error_category about"
       api-failing              = "Check Aurora"
     }
@@ -130,6 +131,7 @@ run "the_agreed_alarms_exist_and_say_what_to_do_first" {
       } == {
       pipeline-run-failed      = { metrics = toset(["AWS/States/ExecutionsFailed", "AWS/States/ExecutionsTimedOut"]), at = 1, periods = 1 }
       upload-event-undelivered = { metrics = toset(["AWS/SQS/ApproximateNumberOfMessagesVisible"]), at = 1, periods = 1 }
+      review-signal-failed     = { metrics = toset(["ClaimsHandling/ReviewSignalsFailed"]), at = 1, periods = 1 }
       unexpected-api-error     = { metrics = toset(["ClaimsHandling/UnexpectedErrors"]), at = 1, periods = 1 }
       api-failing              = { metrics = toset(["AWS/ApiGateway/5XXError"]), at = 5, periods = 2 }
     }
@@ -183,10 +185,12 @@ run "alarms_and_dashboard_use_the_names_the_code_writes" {
     condition = (
       strcontains(file("../../../backend/claims-handling/core/src/claims_handling/adapters/metrics.py"), "UNEXPECTED_ERRORS = \"UnexpectedErrors\"")
       && strcontains(file("../../../backend/claims-handling/api/src/claims_handling_api/telemetry.py"), "SERVICE = \"claims-handling-api\"")
-      && strcontains(file("../../../backend/claims-handling/pipeline/src/claims_handling_pipeline/task.py"), "SERVICE = \"claims-handling-pipeline\"")
+      && strcontains(file("../../../backend/claims-handling/pipeline/src/claims_handling_pipeline/telemetry.py"), "SERVICE = \"claims-handling-pipeline\"")
+      && strcontains(file("../../../backend/claims-handling/core/src/claims_handling/adapters/metrics.py"), "REVIEW_SIGNALS_FAILED = \"ReviewSignalsFailed\"")
+      && one(one(aws_cloudwatch_metric_alarm.this["review-signal-failed"].metric_query).metric).dimensions == tomap({ service = "claims-handling-api" })
       && one(one(aws_cloudwatch_metric_alarm.this["unexpected-api-error"].metric_query).metric).dimensions == tomap({ service = "claims-handling-api" })
     )
-    error_message = "The alarm on UnexpectedErrors must name the metric and the service as the API writes them."
+    error_message = "The alarms on the API's own metrics must name the metric and the service as the API writes them."
   }
 }
 

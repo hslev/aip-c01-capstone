@@ -1,13 +1,80 @@
 import { Link } from "@tanstack/react-router";
+import { cn } from "cn";
+import { useEffect, useRef } from "react";
 
 import { Badge } from "@/shared/ui/badge";
 
-import type { ClaimSummary } from "../hooks/use-claims";
+import type { ClaimId, ClaimSummary } from "../hooks/use-claims";
+import { FIELD_KEYS, useReviewProgress } from "../hooks/use-review";
 import { STATE_NAMES } from "./state-names";
 
-export function ClaimsTable({ claims }: { claims: readonly ClaimSummary[] }) {
+// The whole row leads to the Claim: the link's own `after` box covers it, so there is
+// one link to tab to, and it still opens in a new tab.
+function Row({
+  claim,
+  decidedCount,
+  isFinished,
+}: {
+  claim: ClaimSummary;
+  decidedCount: number;
+  isFinished: boolean;
+}) {
   return (
-    <table className="w-full text-left text-sm">
+    <tr
+      className={cn(
+        "relative border-b hover:outline-2 hover:outline-ring",
+        isFinished && "border-l-4 border-l-primary",
+      )}
+    >
+      <th scope="row" className={cn("py-3 pr-4 font-mono font-medium", isFinished && "pl-3")}>
+        <Link
+          to="/"
+          search={{ open: claim.id }}
+          data-claim={claim.id}
+          className="underline underline-offset-4 after:absolute after:inset-0"
+        >
+          {claim.claimNumber}
+        </Link>
+      </th>
+      <td className="py-3 pr-4">
+        {claim.policyholderName ?? <span className="text-muted-foreground">Not known yet</span>}
+      </td>
+      <td className="py-3">
+        <Badge variant="secondary">{STATE_NAMES[claim.state]}</Badge>
+        {claim.state === "awaiting_review" && decidedCount > 0 && (
+          <span className="ml-2 text-xs tabular-nums">
+            {`In progress ${decidedCount}/${FIELD_KEYS.length}`}
+          </span>
+        )}
+        {isFinished && <span className="ml-2 text-xs">Just now, by you</span>}
+      </td>
+    </tr>
+  );
+}
+
+// `lastOpened` is where the Adjuster comes from, and gets the focus. `finished` is the
+// Claim whose Review they have just submitted.
+export function ClaimsTable({
+  claims,
+  lastOpened,
+  finished,
+}: {
+  claims: readonly ClaimSummary[];
+  lastOpened: ClaimId | undefined;
+  finished: ClaimId | undefined;
+}) {
+  const progressOf = useReviewProgress();
+  const ref = useRef<HTMLTableElement>(null);
+  // Back in the list, the keyboard goes on where it left, not at the top of the page.
+  useEffect(() => {
+    if (lastOpened !== undefined) {
+      const links = ref.current?.querySelectorAll<HTMLElement>("[data-claim]") ?? [];
+      [...links].find(({ dataset }) => dataset["claim"] === lastOpened)?.focus();
+    }
+  }, [lastOpened]);
+
+  return (
+    <table ref={ref} className="w-full text-left text-sm">
       <thead className="border-b text-muted-foreground">
         <tr>
           <th scope="col" className="py-2 pr-4 font-medium">
@@ -23,21 +90,12 @@ export function ClaimsTable({ claims }: { claims: readonly ClaimSummary[] }) {
       </thead>
       <tbody>
         {claims.map((claim) => (
-          <tr key={claim.id} className="border-b">
-            <th scope="row" className="py-3 pr-4 font-mono font-medium">
-              <Link to="/" search={{ open: claim.id }} className="underline underline-offset-4">
-                {claim.claimNumber}
-              </Link>
-            </th>
-            <td className="py-3 pr-4">
-              {claim.policyholderName ?? (
-                <span className="text-muted-foreground">Not known yet</span>
-              )}
-            </td>
-            <td className="py-3">
-              <Badge variant="secondary">{STATE_NAMES[claim.state]}</Badge>
-            </td>
-          </tr>
+          <Row
+            key={claim.id}
+            claim={claim}
+            decidedCount={progressOf(claim.id)}
+            isFinished={claim.id === finished}
+          />
         ))}
       </tbody>
     </table>

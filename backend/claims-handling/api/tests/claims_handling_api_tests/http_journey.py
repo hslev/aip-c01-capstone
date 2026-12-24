@@ -5,9 +5,14 @@ import time
 import uuid
 from dataclasses import dataclass
 from http import HTTPMethod, HTTPStatus
-from typing import Any
+from typing import TYPE_CHECKING, Any, get_args
 from urllib.error import HTTPError
 from urllib.request import Request, urlopen
+
+from contracts.claims_handling.api import FieldKey
+
+if TYPE_CHECKING:
+    from collections.abc import Mapping
 
 DETAILS = {
     "opened_by": "form",
@@ -94,6 +99,56 @@ def open_a_claim_and_find_it(client: HttpClient) -> None:
     assert page.status == HTTPStatus.OK
     listed = {name: value for name, value in opened.json.items() if name != "upload"}
     assert page.json["claims"].count(listed) == 1
+
+
+def review_by_hand(client: HttpClient, claim_id: str, *, failure: str) -> None:
+    """Type what nobody could read for the Adjuster, and submit it."""
+    path = f"/claims/{claim_id}"
+    unread = client.send(HTTPMethod.GET, path)
+    assert unread.json["state"] == "awaiting_review"
+    assert (unread.json["extraction_failure"], unread.json["fields"]) == (failure, [])
+    typed = {
+        "policy_number": "TX 8765 4321",
+        "policyholder_name": "Marisol Vance",
+        "property_state": "tx",
+        "date_of_loss": "04/29/2026",
+        "net_amount_claimed": "$60,790.55",
+    }
+    assert set(unread.json["required_fields"]) == set(typed)
+
+    too_early = submit_review(client, claim_id, {})
+    submitted = submit_review(client, claim_id, typed)
+    reviewed = client.send(HTTPMethod.GET, path)
+
+    assert too_early.status == HTTPStatus.UNPROCESSABLE_ENTITY
+    assert {error["path"] for error in too_early.json["errors"]} == {
+        f"/fields/{field}" for field in typed
+    }
+    assert submitted.status == HTTPStatus.OK, submitted.json
+    assert submitted.json["state"] == reviewed.json["state"] == "reviewed"
+    final = {field["field"]: field["value"] for field in reviewed.json["reviewed"]}
+    assert {field: value for field, value in final.items() if value is not None} == {
+        "policy_number": "TX87654321",
+        "policyholder_name": "Marisol Vance",
+        "property_state": "TX",
+        "date_of_loss": "2026-04-29",
+        "net_amount_claimed": "60790.55",
+    }
+
+
+def submit_review(
+    client: HttpClient, claim_id: str, corrections: Mapping[str, str]
+) -> Answer:
+    """Accept every field but the corrected ones."""
+    decisions = {
+        field: {"decision": "correct", "value": corrections[field]}
+        if field in corrections
+        else {"decision": "accept"}
+        for field in get_args(FieldKey.__value__)
+    }
+    return client.send(
+        HTTPMethod.POST, f"/claims/{claim_id}/review", body={"fields": decisions}
+    )
 
 
 def refuses_a_request_without_a_token(base_url: str) -> None:

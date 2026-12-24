@@ -95,7 +95,7 @@ test("an Adjuster opens a Claim from its details and finds it in My Claims", asy
   const row = await screen.findByRole("row", { name: /CLM-\d{4}-000001/u });
   expect(within(row).getByText("Opened")).toBeDefined();
   expect(screen.queryByRole("dialog")).toBeNull();
-  expect(screen.getByRole("status").textContent).toMatch(/CLM-\d{4}-000001 is open/u);
+  expect(screen.getByText(/CLM-\d{4}-000001 is open/u).tagName).toBe("OUTPUT");
 });
 
 // Checked in the browser by the API's own rules, so typos cost no round trip.

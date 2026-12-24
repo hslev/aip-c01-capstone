@@ -11,6 +11,7 @@ from botocore.exceptions import BotoCoreError, ClientError
 
 from claims_handling.adapters.aws_errors import is_transient
 from claims_handling.application import (
+    DocumentLink,
     DocumentNotFoundError,
     DocumentsFailedError,
     DocumentsUnavailableError,
@@ -30,6 +31,7 @@ _DEPENDENCY = "s3"
 _PDF = "application/pdf"
 _LARGEST_BYTES = 10 * 1024 * 1024
 _GOOD_FOR = timedelta(minutes=15)
+_READABLE_FOR = timedelta(minutes=5)
 _GONE = frozenset({"NoSuchKey", "NoSuchVersion"})
 # The first part of every key; the second is always the Claim's id.
 _KINDS = ("claims", "extraction", "redacted")
@@ -85,6 +87,31 @@ class S3UploadGrants:
             fields=signed["fields"],
             expires_at=now + _GOOD_FOR,
         )
+
+
+class S3DocumentLinks:
+    """Implements ``DocumentLinks`` with a presigned GET."""
+
+    def __init__(self, *, client: S3Client, bucket: str) -> None:
+        """Take the client and the intake bucket."""
+        self._client = client
+        self._bucket = bucket
+
+    async def link(self, upload: Upload, *, now: datetime) -> DocumentLink:
+        """Sign a link for the upload's own key and nothing else."""
+        # Signing asks for the role's credentials, which may be a network call.
+        url = await asyncio.to_thread(
+            self._client.generate_presigned_url,
+            "get_object",
+            Params={
+                "Bucket": self._bucket,
+                "Key": upload.key,
+                # Whatever the uploader called it, no browser may run it as a page.
+                "ResponseContentType": _PDF,
+            },
+            ExpiresIn=int(_READABLE_FOR.total_seconds()),
+        )
+        return DocumentLink(url=url, expires_at=now + _READABLE_FOR)
 
 
 class S3Documents:

@@ -1,8 +1,7 @@
 {
-  "Comment": "One uploaded Proof of Loss, from its arrival to a Claim that waits for review. Holds ids and object keys only: a field's value would stay in the history for 90 days.",
+  "Comment": "One uploaded Proof of Loss, from its arrival to the end of its Review. Holds ids and object keys only: a field's value would stay in the history for 90 days. No time limit: a Review takes as long as it takes, and a run may last a year.",
   "QueryLanguage": "JSONata",
   "StartAt": "ReceiveUpload",
-  "TimeoutSeconds": 3600,
   "States": {
     "ReceiveUpload": {
       "Comment": "The guard: only the run that takes the Claim's current upload carries on, also when it is retried or redriven.",
@@ -107,7 +106,19 @@
         "pages": "{% $states.result.Payload.pages %}"
       },
       "Output": {},
-      "Next": "WaitForExtraction"
+      "Next": "WaitForExtraction",
+      "Catch": [
+        {
+          "ErrorEquals": [
+            "States.ALL"
+          ],
+          "Output": {
+            "error": "{% $states.errorOutput.Error %}",
+            "cause": "{% $exists($states.errorOutput.Cause) ? $states.errorOutput.Cause : '' %}"
+          },
+          "Next": "RecordFailure"
+        }
+      ]
     },
     "WaitForExtraction": {
       "Type": "Wait",
@@ -159,8 +170,21 @@
             "restarts": "{% $restarts + 1 %}",
             "checks": 0
           },
-          "Output": {},
+          "Output": {
+            "error": "{% $states.errorOutput.Error %}",
+            "cause": "{% $exists($states.errorOutput.Cause) ? $states.errorOutput.Cause : '' %}"
+          },
           "Next": "MayRestart"
+        },
+        {
+          "ErrorEquals": [
+            "States.ALL"
+          ],
+          "Output": {
+            "error": "{% $states.errorOutput.Error %}",
+            "cause": "{% $exists($states.errorOutput.Cause) ? $states.errorOutput.Cause : '' %}"
+          },
+          "Next": "RecordFailure"
         }
       ],
       "Assign": {
@@ -186,7 +210,7 @@
       "Default": "ExtractionTimedOut"
     },
     "MayRestart": {
-      "Comment": "A job that died of BDA's own fault gets one more.",
+      "Comment": "A job that died of BDA's own fault gets one more. The input is that failure.",
       "Type": "Choice",
       "Choices": [
         {
@@ -194,28 +218,28 @@
           "Next": "StartExtraction"
         }
       ],
-      "Default": "ExtractionUnavailable"
+      "Default": "RecordFailure"
     },
     "ExtractionTimedOut": {
-      "Type": "Fail",
-      "Error": "UpstreamFailed",
-      "Cause": "ExtractionTimedOut"
-    },
-    "ExtractionUnavailable": {
-      "Type": "Fail",
-      "Error": "Unavailable",
-      "Cause": "ExtractionUnavailable"
+      "Comment": "Ten minutes, where a job takes one.",
+      "Type": "Pass",
+      "Output": {
+        "error": "UpstreamFailed",
+        "cause": "ExtractionTimedOut"
+      },
+      "Next": "RecordFailure"
     },
     "RecordExtraction": {
-      "Comment": "Stores every field and moves the Claim to Awaiting Review, all or nothing.",
+      "Comment": "Stores every field, the task token and Awaiting Review, all or nothing. Then the run waits here until the Review is submitted.",
       "Type": "Task",
-      "Resource": "arn:aws:states:::lambda:invoke",
+      "Resource": "arn:aws:states:::lambda:invoke.waitForTaskToken",
       "Arguments": {
         "FunctionName": "${record_extraction_arn}",
         "Payload": {
           "claim_id": "{% $claim_id %}",
           "upload_id": "{% $upload_id %}",
-          "results_key": "{% $states.input.results_key %}"
+          "results_key": "{% $states.input.results_key %}",
+          "task_token": "{% $states.context.Task.Token %}"
         }
       },
       "Retry": [
@@ -241,8 +265,62 @@
           "JitterStrategy": "FULL"
         }
       ],
+      "Catch": [
+        {
+          "ErrorEquals": [
+            "States.ALL"
+          ],
+          "Output": {
+            "error": "{% $states.errorOutput.Error %}",
+            "cause": "{% $exists($states.errorOutput.Cause) ? $states.errorOutput.Cause : '' %}"
+          },
+          "Next": "RecordFailure"
+        }
+      ],
       "Output": {},
-      "End": true
+      "Next": "Reviewed"
+    },
+    "RecordFailure": {
+      "Comment": "The failure path: the Claim awaits Review all the same, with blank fields and the reason. Waits like RecordExtraction.",
+      "Type": "Task",
+      "Resource": "arn:aws:states:::lambda:invoke.waitForTaskToken",
+      "Arguments": {
+        "FunctionName": "${record_extraction_arn}",
+        "Payload": {
+          "claim_id": "{% $claim_id %}",
+          "upload_id": "{% $upload_id %}",
+          "task_token": "{% $states.context.Task.Token %}",
+          "failure": "{% $states.input %}"
+        }
+      },
+      "Retry": [
+        {
+          "ErrorEquals": [
+            "Unavailable"
+          ],
+          "IntervalSeconds": 5,
+          "BackoffRate": 2,
+          "MaxAttempts": 8,
+          "JitterStrategy": "FULL"
+        },
+        {
+          "ErrorEquals": [
+            "Lambda.ServiceException",
+            "Lambda.AWSLambdaException",
+            "Lambda.SdkClientException",
+            "Lambda.TooManyRequestsException"
+          ],
+          "IntervalSeconds": 2,
+          "BackoffRate": 2,
+          "MaxAttempts": 4,
+          "JitterStrategy": "FULL"
+        }
+      ],
+      "Output": {},
+      "Next": "Reviewed"
+    },
+    "Reviewed": {
+      "Type": "Succeed"
     }
   }
 }

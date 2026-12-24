@@ -3,9 +3,16 @@ import { type Query, useQuery } from "@tanstack/react-query";
 import { failureOf } from "@/shared/api";
 
 import { type ClaimDetail, type ClaimId, useClaimsApi } from "../api/claims-api";
-import { CLAIMS_QUERY_KEY } from "./use-claims";
+import { CLAIMS_QUERY_KEY, updateClaimInList } from "./use-claims";
 
-export type { ClaimDetail, ClaimField, FieldKey } from "../api/claims-api";
+export type {
+  ClaimDetail,
+  ClaimField,
+  ClaimWarning,
+  ExtractionFailure,
+  FieldKey,
+  ReviewedField,
+} from "../api/claims-api";
 
 // Extraction takes about half a minute, and the pipeline gives up after some ten.
 // So look often at first, then seldom, then stop: every look keeps the database
@@ -29,6 +36,8 @@ export function useClaim(id: ClaimId, { pollMs }: { pollMs?: number | undefined 
     queryKey: [...CLAIMS_QUERY_KEY, "detail", id],
     queryFn: async ({ client, queryKey }): Promise<Look> => {
       const claim = await api.getClaim(id);
+      // Once its fields have arrived, the Claim belongs among those awaiting a Review.
+      updateClaimInList(client, claim);
       return { claim, count: (client.getQueryData<Look>(queryKey)?.count ?? 0) + 1 };
     },
     refetchInterval: ({ state: { data, status } }: Query<Look>) => {

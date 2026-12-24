@@ -1,11 +1,14 @@
 import { Link } from "@tanstack/react-router";
+import { type ReactNode, useEffect, useRef } from "react";
 
 import { Badge } from "@/shared/ui/badge";
 
 import { type ClaimDetail, useClaim } from "../hooks/use-claim";
-import type { ApiFailure, ClaimId } from "../hooks/use-claims";
+import type { ApiFailure, ClaimId, ClaimSummary } from "../hooks/use-claims";
 import { ClaimFieldsTable } from "./claim-fields-table";
+import { ClaimReview } from "./claim-review";
 import { failureText, OVERDUE_TEXT, WAKING_TEXT } from "./failure-text";
+import { ReviewedFieldsTable } from "./reviewed-fields-table";
 import { STATE_NAMES } from "./state-names";
 
 // The id comes from the address bar, so a malformed one is as wrong as an unknown one.
@@ -14,7 +17,16 @@ function openingFailureText(failure: ApiFailure): string {
 }
 
 // The Claim Number is the page's heading, but no bigger than the way back beside it.
-function Breadcrumb({ current }: { current: string }) {
+// It takes the focus once the Claim has arrived: the page changed without a page load,
+// and that is how a screen reader learns of it, and the keyboard starts from here.
+function Breadcrumb({ claimNumber }: { claimNumber: string | undefined }) {
+  const ref = useRef<HTMLHeadingElement>(null);
+  const isKnown = claimNumber !== undefined;
+  useEffect(() => {
+    if (isKnown) {
+      ref.current?.focus();
+    }
+  }, [isKnown]);
   return (
     <nav aria-label="Breadcrumb">
       <ol className="flex items-center gap-2 text-sm">
@@ -25,8 +37,8 @@ function Breadcrumb({ current }: { current: string }) {
         </li>
         <li aria-hidden>›</li>
         <li>
-          <h1 aria-current="page" className="font-semibold">
-            {current}
+          <h1 ref={ref} tabIndex={-1} aria-current="page" className="font-semibold outline-none">
+            {claimNumber ?? "Claim"}
           </h1>
         </li>
       </ol>
@@ -40,14 +52,42 @@ function progressText({ state }: ClaimDetail): string {
     : "Extracting the fields from the Proof of Loss… This page updates by itself.";
 }
 
-// One Claim: its state and every field known so far, to read only.
-export function ClaimPage({ id, pollMs }: { id: ClaimId; pollMs?: number | undefined }) {
+type OnReviewed = (claim: ClaimSummary) => void;
+
+// What there is to see or do depends on how far the Claim has come.
+function ClaimContent({ claim, onReviewed }: { claim: ClaimDetail; onReviewed: OnReviewed }) {
+  switch (claim.state) {
+    case "awaiting_review":
+      return <ClaimReview claim={claim} onReviewed={onReviewed} />;
+    case "reviewed":
+      return <ReviewedFieldsTable claim={claim} />;
+    case "opened":
+    case "extracting":
+      return claim.fields.length > 0 && <ClaimFieldsTable fields={claim.fields} />;
+    default:
+      return claim.state satisfies never;
+  }
+}
+
+// One Claim: its state, and its fields to read or to review.
+export function ClaimPage({
+  id,
+  pager,
+  onReviewed,
+  pollMs,
+}: {
+  id: ClaimId;
+  pager: ReactNode;
+  onReviewed: OnReviewed;
+  pollMs?: number | undefined;
+}) {
   const { claim, failure, isLoading, isWaiting, isBeingRead, isOverdue } = useClaim(id, { pollMs });
 
   return (
     <section className="flex flex-col gap-4">
-      <div className="flex items-center justify-between gap-4">
-        <Breadcrumb current={claim?.claimNumber ?? "Claim"} />
+      <div className="flex flex-wrap items-center gap-4">
+        <Breadcrumb claimNumber={claim?.claimNumber} />
+        <div className="ml-auto">{pager}</div>
         {claim !== undefined && <Badge variant="secondary">{STATE_NAMES[claim.state]}</Badge>}
       </div>
       {/* Always there, so a screen reader announces each change of its text. */}
@@ -61,7 +101,7 @@ export function ClaimPage({ id, pollMs }: { id: ClaimId; pollMs?: number | undef
           {openingFailureText(failure)}
         </p>
       )}
-      {claim !== undefined && claim.fields.length > 0 && <ClaimFieldsTable fields={claim.fields} />}
+      {claim !== undefined && <ClaimContent claim={claim} onReviewed={onReviewed} />}
     </section>
   );
 }

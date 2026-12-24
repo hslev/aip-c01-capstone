@@ -10,9 +10,8 @@ from typing import TYPE_CHECKING, Any
 from uuid import UUID
 
 from capstone_platform import HandlerRunner, configure_logging, task_error
-from capstone_platform.metrics import Metrics
 from capstone_platform.tracing import annotate, configure_tracing, trace_id
-from claims_handling.adapters import LOG_FIELDS, METRIC_NAMESPACE
+from claims_handling.adapters import LOG_FIELDS
 from claims_handling.application import (
     ClaimId,
     Conflict,
@@ -26,6 +25,7 @@ from claims_handling.application import (
 )
 from claims_handling_pipeline.compose import compose
 from claims_handling_pipeline.settings import Settings
+from claims_handling_pipeline.telemetry import SERVICE
 
 if TYPE_CHECKING:
     from collections.abc import Callable, Coroutine, Mapping
@@ -44,10 +44,6 @@ _CATEGORIES = (
     UpstreamFailed,
 )
 _log = logging.getLogger(__name__)
-
-SERVICE = "claims-handling-pipeline"
-# What the steps count. The names are in ``claims_handling.adapters.Metric``.
-metrics = Metrics(namespace=METRIC_NAMESPACE, service=SERVICE)
 
 configure_logging(
     service=SERVICE,

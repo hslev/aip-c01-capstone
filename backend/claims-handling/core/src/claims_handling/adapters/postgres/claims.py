@@ -13,6 +13,7 @@ from capstone_platform.data_api import (
     UniqueViolationError,
 )
 from claims_handling.application import (
+    AwaitedRun,
     ClaimAlreadyOpenedError,
     ClaimNotFoundError,
     ClaimsStoreFailedError,
@@ -26,12 +27,17 @@ from claims_handling.domain import (
     ClaimId,
     ClaimNumber,
     ClaimState,
+    Decision,
+    FailedExtraction,
     FieldKey,
     FieldOrigin,
     FieldValue,
+    NotAwaitingReviewError,
     OpenedVia,
+    ReviewedField,
     Upload,
     UploadId,
+    ValueOrigin,
 )
 
 if TYPE_CHECKING:
@@ -39,7 +45,7 @@ if TYPE_CHECKING:
     from datetime import datetime
 
     from capstone_platform.data_api import DataApi, Row, SqlExecutor, SqlValue
-    from claims_handling.domain import Extraction, NewClaim, Receipt
+    from claims_handling.domain import Extraction, NewClaim, Receipt, Review
 
 _DEPENDENCY = "aurora"
 
@@ -131,34 +137,79 @@ class PostgresClaims:
                 )
         return bool(taken)
 
-    async def record(self, extraction: Extraction) -> bool:
-        """One statement, so the fields and the new state commit together."""
-        found = {field.key: field.normalised for field in extraction.fields}
-        day = found.get(FieldKey.DATE_OF_LOSS)
+    async def record(
+        self, outcome: Extraction | FailedExtraction, *, task_token: str
+    ) -> bool:
+        """One statement, so the fields, the token and the new state commit together."""
+        upload = outcome.upload
+        with _translated():
+            waits = await self._run(
+                self._database,
+                "record_extraction",
+                claim_id=upload.claim_id,
+                upload_id=upload.id,
+                task_token=task_token,
+                **_to_params(outcome),
+            )
+            if not waits:
+                waits = await self._run(
+                    self._database,
+                    "replace_task_token",
+                    claim_id=upload.claim_id,
+                    upload_id=upload.id,
+                    task_token=task_token,
+                )
+        return bool(waits)
+
+    async def finish_review(self, review: Review) -> AwaitedRun:
+        """One statement, so the decisions and the new state commit together."""
         rows = [
             {
                 "field_key": field.key.value,
-                "raw": field.raw,
-                "normalised": field.normalised,
-                "confidence": None
-                if field.confidence is None
-                else str(field.confidence),
-                "boxes": [asdict(box) for box in field.boxes],
+                "decision": field.decision.value,
+                "value": field.value,
+                "value_origin": field.origin.value,
             }
-            for field in extraction.fields
+            for field in review.fields
         ]
+        day = review.value_of(FieldKey.DATE_OF_LOSS)
         with _translated():
-            recorded = await self._run(
+            finished = await self._run(
                 self._database,
-                "record_extraction",
-                claim_id=extraction.upload.claim_id,
-                upload_id=extraction.upload.id,
-                fields=Json(value=rows),
-                policy_number=found.get(FieldKey.POLICY_NUMBER),
+                "finish_review",
+                claim_id=review.claim_id,
+                upload_id=review.upload_id,
+                decisions=Json(value=rows),
+                policy_number=review.value_of(FieldKey.POLICY_NUMBER),
                 date_of_loss=None if day is None else date.fromisoformat(day),
-                at=extraction.extracted_at,
+                at=review.reviewed_at,
             )
-        return bool(recorded)
+        if not finished:
+            raise NotAwaitingReviewError(claim_id=review.claim_id)
+        return AwaitedRun(
+            task_token=finished[0]["task_token"],
+            waiting_since=finished[0]["extracted_at"],
+        )
+
+    async def forget_task_token(self, claim_id: ClaimId, *, task_token: str) -> None:
+        """Clear it wherever the Claim's documents still hold it."""
+        with _translated():
+            await self._run(
+                self._database,
+                "forget_task_token",
+                claim_id=claim_id,
+                task_token=task_token,
+            )
+
+    async def reviewed_fields(self, claim_id: ClaimId) -> tuple[ReviewedField, ...]:
+        """The decisions, sorted like the form."""
+        with _translated():
+            rows = await self._run(
+                self._database, "list_review_decisions", claim_id=claim_id
+            )
+        return tuple(
+            sorted(map(_to_reviewed_field, rows), key=lambda f: FORM_ORDER[f.key])
+        )
 
     async def opened_before(
         self, moment: datetime, *, adjuster: AdjusterId
@@ -241,6 +292,36 @@ class PostgresClaims:
         return await executor.execute(self._queries[query], params)
 
 
+def _to_params(outcome: Extraction | FailedExtraction) -> dict[str, SqlValue]:
+    if isinstance(outcome, FailedExtraction):
+        return {
+            "fields": Json(value=[]),
+            "extraction_failure": outcome.error,
+            "policy_number": None,
+            "date_of_loss": None,
+            "at": outcome.failed_at,
+        }
+    found = {field.key: field.normalised for field in outcome.fields}
+    day = found.get(FieldKey.DATE_OF_LOSS)
+    rows = [
+        {
+            "field_key": field.key.value,
+            "raw": field.raw,
+            "normalised": field.normalised,
+            "confidence": None if field.confidence is None else str(field.confidence),
+            "boxes": [asdict(box) for box in field.boxes],
+        }
+        for field in outcome.fields
+    ]
+    return {
+        "fields": Json(value=rows),
+        "extraction_failure": None,
+        "policy_number": found.get(FieldKey.POLICY_NUMBER),
+        "date_of_loss": None if day is None else date.fromisoformat(day),
+        "at": outcome.extracted_at,
+    }
+
+
 @contextmanager
 def _translated() -> Generator[None]:
     """Turn the Data API's errors into this port's, by what they mean to a caller."""
@@ -264,6 +345,7 @@ def _to_claim(row: Row) -> Claim:
         current_upload_id=None
         if row["current_proof_of_loss_id"] is None
         else UploadId(row["current_proof_of_loss_id"]),
+        extraction_error=row["extraction_failure"],
     )
 
 
@@ -275,4 +357,13 @@ def _to_field_value(row: Row) -> FieldValue:
         normalised=row["normalised"],
         confidence=row["confidence"],
         boxes=tuple(Box(**box) for box in row["boxes"] or ()),
+    )
+
+
+def _to_reviewed_field(row: Row) -> ReviewedField:
+    return ReviewedField(
+        key=FieldKey(row["field_key"]),
+        decision=Decision(row["decision"]),
+        value=row["value"],
+        origin=ValueOrigin(row["value_origin"]),
     )

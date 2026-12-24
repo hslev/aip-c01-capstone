@@ -20,6 +20,7 @@ if TYPE_CHECKING:
 
     from claims_handling.domain.field_definition import Choice, FieldKey
 
+_ISO_DATE = re.compile(r"([0-9]{4})-([0-9]{2})-([0-9]{2})")
 _DATE = re.compile(r"([0-9]{1,2})/([0-9]{1,2})/([0-9]{4})")
 _MONEY = re.compile(r"\$?\s*((?:[0-9]{1,3}(?:,[0-9]{3})+|[0-9]{1,12})(?:\.[0-9]{2})?)")
 _ZIP = re.compile(r"([0-9]{5})(?:-?[0-9]{4})?")
@@ -98,6 +99,7 @@ def normalise(definition: FieldDefinition, raw: str) -> str | None:
     """The canonical text of what a field says, or None when it can't be read so.
 
     An ISO date, dollars with two decimals, the code of a choice, true or false.
+    Canonical text reads as itself, so a correction goes the same way.
     """
     text = " ".join(raw.split())
     if definition.kind is FieldKind.CHOICE:
@@ -110,7 +112,9 @@ def normalise(definition: FieldDefinition, raw: str) -> str | None:
 
 def _choice(choices: tuple[Choice, ...], text: str) -> str | None:
     wanted = _words(_OPTION_NUMBER.sub("", text))
-    return next((c.code for c in choices if _words(c.printed) == wanted), None)
+    return next(
+        (c.code for c in choices if text == c.code or _words(c.printed) == wanted), None
+    )
 
 
 def _words(text: str) -> str:
@@ -119,9 +123,12 @@ def _words(text: str) -> str:
 
 
 def _date(text: str) -> str | None:
-    if (match := _DATE.fullmatch(text)) is None:
+    if match := _DATE.fullmatch(text):
+        month, day, year = map(int, match.groups())
+    elif match := _ISO_DATE.fullmatch(text):
+        year, month, day = map(int, match.groups())
+    else:
         return None
-    month, day, year = map(int, match.groups())
     try:
         return date(year, month, day).isoformat()
     except ValueError:

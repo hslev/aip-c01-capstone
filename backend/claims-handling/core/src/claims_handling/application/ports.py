@@ -1,13 +1,13 @@
 """What the use cases need from outside, with the errors each port raises."""
 
-from dataclasses import dataclass
+from dataclasses import dataclass, field
 from typing import TYPE_CHECKING, Protocol, override
 
 from claims_handling.domain import Conflict, NotFound, Unavailable, UpstreamFailed
 
 if TYPE_CHECKING:
     from collections.abc import Mapping
-    from datetime import datetime
+    from datetime import datetime, timedelta
     from uuid import UUID
 
     from claims_handling.domain import (
@@ -15,11 +15,14 @@ if TYPE_CHECKING:
         Claim,
         ClaimId,
         Extraction,
+        FailedExtraction,
         FieldKey,
         FieldValue,
         NewClaim,
         Reading,
         Receipt,
+        Review,
+        ReviewedField,
         Upload,
         UploadId,
     )
@@ -81,6 +84,15 @@ class ClaimsStoreFailedError(UpstreamFailed):
         return f"{self.dependency} failed"
 
 
+@dataclass(frozen=True, slots=True, kw_only=True)
+class AwaitedRun:
+    """The pipeline run that waited for a Review, if there was one."""
+
+    # Lets its holder end the run, so it is never logged or shown.
+    task_token: str | None = field(repr=False)
+    waiting_since: datetime | None
+
+
 class Claims(Protocol):
     """Every stored Claim.
 
@@ -134,13 +146,41 @@ class Claims(Protocol):
         """
         ...
 
-    async def record(self, extraction: Extraction) -> bool:
-        """Store every field and move Extracting to Awaiting Review, all or nothing.
+    async def record(
+        self, outcome: Extraction | FailedExtraction, *, task_token: str
+    ) -> bool:
+        """Move Extracting to Awaiting Review with what was read, all or nothing.
 
-        Fills the Claim's own policy number and date of loss where they are blank;
-        what an Adjuster typed stays. False, and nothing stored, unless the upload is
-        current and still being extracted, so it is safe to record again.
+        Stores every field, or why there are none, and the token that ends the run
+        which now waits for the Review. Fills the Claim's own policy number and date
+        of loss where they are blank; what an Adjuster typed stays.
+
+        Safe to record again: a Claim that awaits the Review of this upload already
+        keeps its fields and takes the new token, because each try has its own.
+
+        False, and nothing stored, when the upload is no longer current or its Review
+        is over: nobody will ever use the token.
         """
+        ...
+
+    async def finish_review(self, review: Review) -> AwaitedRun:
+        """Store every decision and move Awaiting Review to Reviewed, all or nothing.
+
+        The reviewed policy number and date of loss become the Claim's own. Returns
+        the run to tell; its token stays stored until ``forget_task_token``.
+
+        Raises:
+            NotAwaitingReviewError: the Claim isn't in Awaiting Review with that
+                upload. Of two Reviews at once, one gets this.
+        """
+        ...
+
+    async def forget_task_token(self, claim_id: ClaimId, *, task_token: str) -> None:
+        """Drop a token that was used. Safe to repeat."""
+        ...
+
+    async def reviewed_fields(self, claim_id: ClaimId) -> tuple[ReviewedField, ...]:
+        """The decisions of a Claim's Review in the order of the form, if it had one."""
         ...
 
     async def opened_before(
@@ -363,4 +403,70 @@ class Extractor(Protocol):
             NotAProofOfLossError: it is some other document.
             UnreadableResultsError: the results are malformed.
         """
+        ...
+
+
+@dataclass(frozen=True, slots=True, kw_only=True)
+class DocumentLink:
+    """Permission to read one document, for the browser to use without us."""
+
+    url: str = field(repr=False)
+    expires_at: datetime
+
+
+class DocumentLinks(Protocol):
+    """Whoever hands out permissions to read a document."""
+
+    async def link(self, upload: Upload, *, now: datetime) -> DocumentLink:
+        """Allow reading the upload for five minutes.
+
+        Doesn't look whether the document is there.
+        """
+        ...
+
+
+@dataclass(kw_only=True)
+class ReviewSignalUnavailableError(Unavailable):
+    """The pipeline can't be told now."""
+
+    @override
+    def __str__(self) -> str:
+        return f"{self.dependency} can't answer now"
+
+
+@dataclass(kw_only=True)
+class ReviewSignalFailedError(UpstreamFailed):
+    """The pipeline refused the signal: no run waits for that token any more."""
+
+    @override
+    def __str__(self) -> str:
+        return f"{self.dependency} refused the signal"
+
+
+class ReviewSignals(Protocol):
+    """The pipeline runs that wait for a Review."""
+
+    async def reviewed(self, claim_id: ClaimId, *, task_token: str) -> None:
+        """Let the run that holds the token go on. A token works once.
+
+        Raises:
+            ReviewSignalUnavailableError: try again in seconds.
+            ReviewSignalFailedError: trying again won't help.
+        """
+        ...
+
+
+class IngestMetrics(Protocol):
+    """What the operators count. Never raises, and never names a Claim."""
+
+    def extraction_failed(self) -> None:
+        """A Claim reached Awaiting Review without fields."""
+        ...
+
+    def review_waited(self, wait: timedelta) -> None:
+        """A Review was submitted, that long after the Claim began to wait for it."""
+        ...
+
+    def review_signal_failed(self) -> None:
+        """A Review stands, but the pipeline run that waited for it doesn't know."""
         ...
