@@ -21,6 +21,7 @@ from claims_handling.adapters.s3 import (
     connect_to_s3,
 )
 from claims_handling.adapters.step_functions import (
+    StepFunctionsPipelineRuns,
     StepFunctionsReviewSignals,
     connect_to_step_functions,
 )
@@ -75,9 +76,8 @@ def compose(settings: Settings) -> UseCases:
     claims = PostgresClaims(database=database, queries=load_queries(QUERIES))
     clock = SystemClock()
     counters = IngestCounters(metrics)
-    signals = StepFunctionsReviewSignals(
-        client=connect_to_step_functions(region=settings.region)
-    )
+    step_functions = connect_to_step_functions(region=settings.region)
+    signals = StepFunctionsReviewSignals(client=step_functions)
     return UseCases(
         receive_upload=ReceiveUpload(claims=claims, clock=clock),
         start_extraction=StartExtraction(
@@ -111,6 +111,7 @@ def compose(settings: Settings) -> UseCases:
             ),
             claims=claims,
             files=S3ClaimFiles(client=s3, bucket=settings.intake_bucket),
+            runs=StepFunctionsPipelineRuns(client=step_functions),
             clock=clock,
         ),
         wake_database=partial(

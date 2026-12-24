@@ -1,4 +1,5 @@
-# The sweeper: once a day it deletes the Claims that `cloud` tests left behind. Which
+# The sweeper: once a day it deletes the Claims that `cloud` tests left behind, and at
+# the start of an Eval Run every Claim of `evals-adjuster`. Which
 # users count as test users, and how old a Claim must be, is fixed in its code
 # (SweepTestClaims), not here: a wrong setting would delete a real Adjuster's work.
 
@@ -35,6 +36,14 @@ data "aws_iam_policy_document" "sweeper" {
     effect    = "Allow"
     actions   = ["s3:DeleteObject", "s3:DeleteObjectVersion"]
     resources = [for prefix in ["claims", "extraction", "redacted"] : "${aws_s3_bucket.intake.arn}/${prefix}/*"]
+  }
+
+  # A run that waits for the Review of a deleted Claim would wait for a year.
+  statement {
+    sid       = "StopWaitingRuns"
+    effect    = "Allow"
+    actions   = ["states:StopExecution"]
+    resources = ["arn:aws:states:${var.region}:${var.aws_account_id}:execution:${local.state_machine_name}:*"]
   }
 
   statement {

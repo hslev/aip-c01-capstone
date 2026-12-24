@@ -4,6 +4,7 @@ from claims_handling.adapters.in_memory import (
     InMemoryClaims,
     InMemoryDocumentLinks,
     InMemoryMetrics,
+    InMemoryPipelineRuns,
     InMemoryReviewSignals,
 )
 from claims_handling.adapters.metrics import METRIC_NAMESPACE, IngestCounters, Metric
@@ -18,6 +19,7 @@ __all__ = [
     "InMemoryClaims",
     "InMemoryDocumentLinks",
     "InMemoryMetrics",
+    "InMemoryPipelineRuns",
     "InMemoryReviewSignals",
     "IngestCounters",
     "Metric",

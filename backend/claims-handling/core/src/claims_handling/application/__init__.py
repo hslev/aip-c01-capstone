@@ -63,6 +63,9 @@ from claims_handling.application.ports import (
     PiiDetector,
     PiiDetectorFailedError,
     PiiDetectorUnavailableError,
+    PipelineRuns,
+    PipelineRunsFailedError,
+    PipelineRunsUnavailableError,
     RedactedCopies,
     ReviewSignalFailedError,
     ReviewSignals,
@@ -83,7 +86,10 @@ from claims_handling.application.submit_review import (
     SubmitReview,
     SubmittedReview,
 )
-from claims_handling.application.sweep_test_claims import SweepTestClaims
+from claims_handling.application.sweep_test_claims import (
+    NotATestUserError,
+    SweepTestClaims,
+)
 
 # Re-exported: an entrypoint names these to call a use case or map its errors,
 # and it never imports the domain.
@@ -170,6 +176,7 @@ __all__ = [
     "LikelyDuplicate",
     "ListClaims",
     "MalformedCursorError",
+    "NotATestUserError",
     "NotAcceptingUploadsError",
     "NotFound",
     "OpenClaim",
@@ -179,6 +186,9 @@ __all__ = [
     "PiiDetector",
     "PiiDetectorFailedError",
     "PiiDetectorUnavailableError",
+    "PipelineRuns",
+    "PipelineRunsFailedError",
+    "PipelineRunsUnavailableError",
     "ReceiveUpload",
     "ReceivedUpload",
     "RecordExtraction",

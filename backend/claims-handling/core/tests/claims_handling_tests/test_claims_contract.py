@@ -635,6 +635,30 @@ class ClaimsContract(ABC):
 
         assert await claims.opened_before(NOON, adjuster=ADJUSTER) == (old.id,)
 
+    async def test_the_waiting_runs_of_a_claim_are_those_whose_token_was_not_used(
+        self, claims: Claims
+    ) -> None:
+        """Of a replaced document too, until its run was told."""
+        claim = await claims.open(new_claim_by_upload())
+        other = await claims.open(new_claim_by_upload())
+        first, others = receipt(upload_of(claim)), receipt(upload_of(other))
+        await claims.receive(first)
+        assert await claims.waiting_runs(claim.id) == ()
+        await claims.record(extraction(first.upload), task_token=token("first"))
+        await claims.receive(others)
+        await claims.record(extraction(others.upload), task_token=token("others"))
+        await claims.replace_upload(replacement(claim))
+        second = receipt(upload_of(await claims.get(claim.id)), execution="run-2")
+        await claims.receive(second)
+        await claims.record(extraction(second.upload), task_token=token("second"))
+
+        both = await claims.waiting_runs(claim.id)
+        await claims.forget_task_token(claim.id, task_token=token("first"))
+        left = await claims.waiting_runs(claim.id)
+
+        assert set(both) == {first.execution_arn, second.execution_arn}
+        assert left == (second.execution_arn,)
+
     async def test_a_removed_claim_takes_everything_known_of_it_along(
         self, claims: Claims
     ) -> None:

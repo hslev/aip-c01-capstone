@@ -1,4 +1,8 @@
-"""The sweeper, which a daily schedule runs: test users' old Claims go."""
+"""The sweeper: test users' old Claims go every day, and one's on demand.
+
+The schedule sends an event of its own. An Eval Run sends ``{"owner": <username>}``,
+which removes that test user's Claims whatever their age.
+"""
 
 import logging
 from typing import TYPE_CHECKING
@@ -12,10 +16,10 @@ if TYPE_CHECKING:
 _log = logging.getLogger(__name__)
 
 
-async def _sweep(use_cases: UseCases, _event: Payload) -> dict[str, object]:
+async def _sweep(use_cases: UseCases, event: Payload) -> dict[str, object]:
     # Nobody is waiting, and at night the cluster is nearly always paused.
     await use_cases.wake_database()
-    removed = await use_cases.sweep_test_claims()
+    removed = await use_cases.sweep_test_claims(owner=event.get("owner"))
     for claim_id in removed:
         _log.info("test claim removed", extra={"claim_id": str(claim_id)})
     return {"removed": len(removed)}

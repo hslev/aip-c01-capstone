@@ -324,6 +324,15 @@ class InMemoryClaims:
             )
         )
 
+    async def waiting_runs(self, claim_id: ClaimId) -> tuple[str, ...]:
+        """Who received each upload whose token is still here."""
+        self._check_available()
+        return tuple(
+            self._received_by[upload_id]
+            for upload_id in self._uploads.get(claim_id, ())
+            if upload_id in self._task_tokens
+        )
+
     async def remove(
         self, claim_id: ClaimId, *, adjuster: AdjusterId, opened_before: datetime
     ) -> bool:
@@ -377,6 +386,21 @@ class InMemoryReviewSignals:
             raise self.failure
         if any(used == task_token for _, used in self.sent + self.superseded_runs):
             raise ReviewSignalFailedError(dependency="memory")
+
+
+class InMemoryPipelineRuns:
+    """Implements ``PipelineRuns`` and shows which were stopped."""
+
+    def __init__(self) -> None:
+        """Stop whatever is asked, until a test sets ``failure``."""
+        self.failure: Exception | None = None
+        self.stopped: list[str] = []
+
+    async def stop(self, execution_arn: str) -> None:
+        """Remember it."""
+        if self.failure is not None:
+            raise self.failure
+        self.stopped.append(execution_arn)
 
 
 class InMemoryMetrics:

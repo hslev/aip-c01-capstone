@@ -101,9 +101,18 @@ run "the_sweeper_can_delete_claim_files_and_read_no_document" {
 
   assert {
     condition = toset(flatten([for s in data.aws_iam_policy_document.sweeper.statement : s.actions])) == toset([
-      "s3:DeleteObject", "s3:DeleteObjectVersion", "s3:ListBucketVersions", "cognito-idp:AdminGetUser",
+      "s3:DeleteObject", "s3:DeleteObjectVersion", "s3:ListBucketVersions", "cognito-idp:AdminGetUser", "states:StopExecution",
     ])
-    error_message = "Besides the database: find versions, delete them, look up a user."
+    error_message = "Besides the database: find versions, delete them, look up a user, stop a run."
+  }
+
+  assert {
+    condition = alltrue([
+      for s in data.aws_iam_policy_document.sweeper.statement :
+      s.resources == toset(["arn:aws:states:us-east-1:123456789012:execution:aip-c01-capstone-dev-claims-handling-proof-of-loss:*"])
+      if contains(s.actions, "states:StopExecution")
+    ])
+    error_message = "It may stop runs of the document pipeline only."
   }
 
   assert {

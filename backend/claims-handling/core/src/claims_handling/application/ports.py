@@ -221,6 +221,10 @@ class Claims(Protocol):
         """All of an Adjuster's Claims opened strictly before ``moment``."""
         ...
 
+    async def waiting_runs(self, claim_id: ClaimId) -> tuple[str, ...]:
+        """The pipeline runs that still wait for a Review of any of its documents."""
+        ...
+
     async def remove(
         self, claim_id: ClaimId, *, adjuster: AdjusterId, opened_before: datetime
     ) -> bool:
@@ -554,6 +558,37 @@ class ReviewSignals(Protocol):
         Raises:
             ReviewSignalUnavailableError: try again in seconds.
             ReviewSignalFailedError: trying again won't help.
+        """
+        ...
+
+
+@dataclass(kw_only=True)
+class PipelineRunsUnavailableError(Unavailable):
+    """The pipeline can't stop a run now."""
+
+    @override
+    def __str__(self) -> str:
+        return f"{self.dependency} can't answer now"
+
+
+@dataclass(kw_only=True)
+class PipelineRunsFailedError(UpstreamFailed):
+    """The pipeline refused to stop a run."""
+
+    @override
+    def __str__(self) -> str:
+        return f"{self.dependency} failed"
+
+
+class PipelineRuns(Protocol):
+    """The runs of the document pipeline, by the name they were received under."""
+
+    async def stop(self, execution_arn: str) -> None:
+        """End a run for good, wherever it is. Safe to repeat, and for one long over.
+
+        Raises:
+            PipelineRunsUnavailableError: try again in seconds.
+            PipelineRunsFailedError: trying again won't help.
         """
         ...
 
