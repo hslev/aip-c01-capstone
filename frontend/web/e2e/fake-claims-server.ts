@@ -14,9 +14,11 @@ export type FakeClaimsServer = {
   readonly downloads: Request[];
   // The bodies of the Reviews.
   readonly reviews: unknown[];
+  // From now on the Claim has its fields (`isExtracting`).
+  readonly finishExtraction: () => void;
 };
 
-const CLAIM_ID = "0197a3b0-0000-7000-8000-000000000001";
+export const CLAIM_ID = "0197a3b0-0000-7000-8000-000000000001";
 // vite.config.ts allows this origin in the CSP, as the web stack does the bucket's.
 const BUCKET_URL = "https://intake.invalid/";
 
@@ -34,6 +36,14 @@ const UPLOAD_GRANT = {
   url: BUCKET_URL,
   fields: { key: `claims/${CLAIM_ID}/upload`, policy: "signed" },
   expires_at: "2026-05-01T09:15:00Z",
+};
+
+const FORBIDDEN = {
+  type: "Forbidden",
+  title: "Forbidden",
+  status: 403,
+  detail: "Your role doesn't allow this.",
+  errors: [],
 };
 
 const SECOND_UPLOAD_ID = "0197a3b0-0000-7000-8000-000000000003";
@@ -75,18 +85,15 @@ const EXTRACTED_CLAIM = {
   likely_duplicate: null,
 };
 
-// The bucket, and the Claim as it is once its document has been read.
+// The bucket, and the permission to send another document. Sending one fills the Claim.
 async function serveUploads(
   page: Page,
-  seen: FakeClaimsServer,
-  { likelyDuplicate }: { likelyDuplicate: LikelyDuplicate | null },
+  { seen, read, currentClaim }: ReturnType<typeof startServer>,
 ): Promise<void> {
-  const read = { ...EXTRACTED_CLAIM, likely_duplicate: likelyDuplicate };
-  let claim: object = read;
   let uploadId = read.upload_id;
   await page.route(BUCKET_URL, (route) => {
     seen.uploads.push(route.request().postData() ?? "");
-    claim = { ...read, upload_id: uploadId };
+    currentClaim.json = { ...read, upload_id: uploadId };
     return route.fulfill({ status: 204, headers: ALLOW_PAGE });
   });
   await page.route(DOCUMENT_URL, (route) => {
@@ -96,21 +103,34 @@ async function serveUploads(
   await page.route(`**/api/claims/${CLAIM_ID}/proof-of-loss`, (route) => {
     seen.requests.push(route.request());
     uploadId = SECOND_UPLOAD_ID;
-    claim = { ...read, state: "opened", fields: [], document: null, upload_id: uploadId };
+    currentClaim.json = {
+      ...read,
+      state: "opened",
+      fields: [],
+      document: null,
+      upload_id: uploadId,
+    };
     return route.fulfill({
       status: 201,
       headers: ALLOW_PAGE,
       json: { ...UPLOAD_GRANT, upload_id: uploadId },
     });
   });
+}
+
+// The Claim itself, and its Review.
+async function serveClaim(
+  page: Page,
+  { seen, currentClaim }: ReturnType<typeof startServer>,
+): Promise<void> {
   await page.route(`**/api/claims/${CLAIM_ID}`, (route) => {
     seen.requests.push(route.request());
-    return route.fulfill({ headers: ALLOW_PAGE, json: claim });
+    return route.fulfill({ headers: ALLOW_PAGE, json: currentClaim.json });
   });
   await page.route(`**/api/claims/${CLAIM_ID}/review`, (route: Route) => {
     seen.requests.push(route.request());
     seen.reviews.push(route.request().postDataJSON());
-    claim = { ...EXTRACTED_CLAIM, state: "reviewed" };
+    currentClaim.json = { ...EXTRACTED_CLAIM, state: "reviewed" };
     const { claim_id, claim_number, opened_by, opened_at, policyholder_name } = EXTRACTED_CLAIM;
     return route.fulfill({
       headers: ALLOW_PAGE,
@@ -126,15 +146,46 @@ async function serveUploads(
   });
 }
 
+function startServer({
+  isExtracting,
+  likelyDuplicate,
+}: {
+  isExtracting: boolean;
+  likelyDuplicate: LikelyDuplicate | null;
+}) {
+  const read = { ...EXTRACTED_CLAIM, likely_duplicate: likelyDuplicate };
+  const currentClaim: { json: object } = {
+    json: isExtracting
+      ? { ...read, state: "extracting", policyholder_name: null, fields: [] }
+      : read,
+  };
+  const seen: FakeClaimsServer = {
+    requests: [],
+    uploads: [],
+    downloads: [],
+    reviews: [],
+    finishExtraction: () => {
+      currentClaim.json = read;
+    },
+  };
+  return { seen, read, currentClaim };
+}
+
 // Call it before the page asks for My Claims.
 export async function serveFakeClaims(
   page: Page,
   {
     isForbidden = false,
+    isExtracting = false,
     likelyDuplicate = null,
-  }: { isForbidden?: boolean; likelyDuplicate?: LikelyDuplicate | null } = {},
+  }: {
+    isForbidden?: boolean;
+    isExtracting?: boolean;
+    likelyDuplicate?: LikelyDuplicate | null;
+  } = {},
 ): Promise<FakeClaimsServer> {
-  const seen: FakeClaimsServer = { requests: [], uploads: [], downloads: [], reviews: [] };
+  const server = startServer({ isExtracting, likelyDuplicate });
+  const { seen } = server;
   const claims: object[] = [];
 
   await page.route("**/api/claims", (route) => {
@@ -145,13 +196,7 @@ export async function serveFakeClaims(
         status: 403,
         headers: ALLOW_PAGE,
         contentType: "application/problem+json",
-        body: JSON.stringify({
-          type: "Forbidden",
-          title: "Forbidden",
-          status: 403,
-          detail: "Your role doesn't allow this.",
-          errors: [],
-        }),
+        body: JSON.stringify(FORBIDDEN),
       });
     }
     if (request.method() !== "POST") {
@@ -173,6 +218,7 @@ export async function serveFakeClaims(
       json: { ...opened, upload: isUpload ? UPLOAD_GRANT : null },
     });
   });
-  await serveUploads(page, seen, { likelyDuplicate });
+  await serveUploads(page, server);
+  await serveClaim(page, server);
   return seen;
 }

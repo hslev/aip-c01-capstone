@@ -11,6 +11,16 @@ output "api_stage" {
   value       = data.aws_ssm_parameter.contract["api-stage"].insecure_value
 }
 
+output "socket_domain" {
+  description = "Host of the WebSocket API for live updates, without a scheme."
+  value       = data.aws_ssm_parameter.contract["socket-domain"].insecure_value
+}
+
+output "socket_stage" {
+  description = "The WebSocket API's stage, and its whole path: `/<stage>`."
+  value       = data.aws_ssm_parameter.contract["socket-stage"].insecure_value
+}
+
 output "upload_origin" {
   description = "Origin the browser uploads documents to, for the page's connect-src."
   value       = data.aws_ssm_parameter.contract["upload-origin"].insecure_value

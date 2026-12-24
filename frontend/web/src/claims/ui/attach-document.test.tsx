@@ -38,7 +38,7 @@ test("a Claim opened by form gets its Proof of Loss and can then be reviewed", a
 // The decisions were about the old document. Carrying them over would accept values
 // that nobody has seen.
 test("replacing the document starts the Review again", async () => {
-  renderClaims(createFakeClaimsApi({ claims: [CLAIM], readsUntilExtracted: 2 }), {
+  renderClaims(createFakeClaimsApi({ claims: [CLAIM], readMs: 100 }), {
     url: "/?open=claim-1",
   });
   fireEvent.click(await screen.findByRole("button", { name: "Accept Phone" }));
@@ -140,7 +140,7 @@ test("a failed upload can be tried again under the same key", async () => {
 
 // The answer to the upload got lost. Sending it again would start another run.
 test("a document that has already arrived isn't sent twice", async () => {
-  const fake = createFakeClaimsApi({ claims: [FORM_CLAIM], readsUntilExtracted: 1000 });
+  const fake = createFakeClaimsApi({ claims: [FORM_CLAIM], readMs: 60_000 });
   let uploads = 0;
   const lookLate = Promise.withResolvers<undefined>();
   renderClaims(

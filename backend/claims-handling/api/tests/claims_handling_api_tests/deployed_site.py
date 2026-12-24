@@ -26,6 +26,13 @@ def base_url() -> str:
     return f"{_parameter(ssm, 'web/site-url')}/api"
 
 
+def live_url() -> str:
+    """The WebSocket as a browser reaches it: on the same origin as the API."""
+    ssm = boto3.session.Session().client("ssm")
+    site = _parameter(ssm, "web/site-url")
+    return f"{site.replace('https://', 'wss://', 1)}/ws"
+
+
 def intake_bucket() -> str:
     """Where uploads and Redacted Copies are; it's the first part of its host."""
     ssm = boto3.session.Session().client("ssm")

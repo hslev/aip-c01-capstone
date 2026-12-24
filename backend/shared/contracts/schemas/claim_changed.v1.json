@@ -1,0 +1,37 @@
+{
+  "$defs": {
+    "ClaimState": {
+      "enum": [
+        "opened",
+        "extracting",
+        "awaiting_review",
+        "reviewed"
+      ],
+      "type": "string"
+    }
+  },
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "description": "A Claim assigned to the receiver has reached another state.",
+  "properties": {
+    "claim_id": {
+      "format": "uuid",
+      "title": "Claim Id",
+      "type": "string"
+    },
+    "state": {
+      "$ref": "#/$defs/ClaimState"
+    },
+    "type": {
+      "const": "claim.changed",
+      "title": "Type",
+      "type": "string"
+    }
+  },
+  "required": [
+    "type",
+    "claim_id",
+    "state"
+  ],
+  "title": "ClaimChangedV1",
+  "type": "object"
+}

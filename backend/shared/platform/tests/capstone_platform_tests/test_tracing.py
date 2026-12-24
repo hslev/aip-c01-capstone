@@ -16,7 +16,12 @@ from opentelemetry.sdk.trace import TracerProvider
 from opentelemetry.sdk.trace.export import SimpleSpanProcessor
 from opentelemetry.sdk.trace.export.in_memory_span_exporter import InMemorySpanExporter
 
-from capstone_platform.tracing import annotate, configure_tracing, trace_id
+from capstone_platform.tracing import (
+    annotate,
+    configure_tracing,
+    trace_header,
+    trace_id,
+)
 
 if TYPE_CHECKING:
     from collections.abc import Iterator
@@ -118,6 +123,19 @@ def test_the_trace_id_reads_as_x_ray_writes_it(provider: TracerProvider) -> None
 
     plain = f"{span.get_span_context().trace_id:032x}"
     assert found == f"1-{plain[:8]}-{plain[8:]}"
+
+
+def test_an_event_carries_the_span_that_published_it(
+    provider: TracerProvider,
+) -> None:
+    """In the form that X-Ray documents for its trace header."""
+    assert trace_header() is None
+    with provider.get_tracer("layer").start_as_current_span("handler") as span:
+        found = trace_header()
+        root = trace_id()
+
+    parent = f"{span.get_span_context().span_id:016x}"
+    assert found == f"Root={root};Parent={parent};Sampled=1"
 
 
 def test_without_the_layer_nothing_happens() -> None:

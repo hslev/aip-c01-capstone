@@ -45,6 +45,12 @@ mock_provider "aws" {
       url = "https://sqs.us-east-1.amazonaws.com/123456789012/mock"
     }
   }
+  mock_resource "aws_apigatewayv2_api" {
+    defaults = {
+      id            = "mocklive"
+      execution_arn = "arn:aws:execute-api:us-east-1:123456789012:mocklive"
+    }
+  }
   mock_resource "aws_api_gateway_rest_api" {
     defaults = {
       id            = "mockapi"

@@ -32,6 +32,7 @@ function apiAnswering(body: unknown, status = 200) {
   const requests: Request[] = [];
   const api: ClaimsApi = createHttpClaimsApi({
     baseUrl: "https://site.example/api",
+    liveUrl: "wss://site.example/ws",
     idToken: () => Promise.resolve("token-1"),
     fetchFn: (request) => {
       requests.push(request);
@@ -122,6 +123,7 @@ test.each([
 ] as const)("storage refusing a document with %i is %s", async (status, kind) => {
   const api = createHttpClaimsApi({
     baseUrl: "https://site.example/api",
+    liveUrl: "wss://site.example/ws",
     idToken: () => Promise.resolve("token-1"),
     postFormFn: () => Promise.resolve(status),
   });
@@ -203,6 +205,7 @@ function apiWithStorage(document: () => Promise<Response>) {
   const opened: ArrayBuffer[] = [];
   const api = createHttpClaimsApi({
     baseUrl: "https://site.example/api",
+    liveUrl: "wss://site.example/ws",
     idToken: () => Promise.resolve("token-1"),
     fetchFn: (request) => {
       if (request.url.startsWith("https://site.example/")) {
@@ -264,7 +267,9 @@ test("the fake takes a complete Review once, and names each field that isn't", a
   const api = createFakeClaimsApi();
   const { claim, grant } = await api.openClaimByUpload("key-1");
   await api.uploadDocument(grant, FILE, () => {});
-  await api.getClaim(claim.id);
+  await new Promise<void>((resolve) => {
+    api.onClaimsChanged(resolve);
+  });
   const { fields } = await api.getClaim(claim.id);
   const decisions = Object.fromEntries(
     fields.map(({ field }) => [field, { decision: "accept" } as const]),

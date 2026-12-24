@@ -39,7 +39,6 @@ export function renderClaims(
           onShowList={() => {
             void navigate({ search: {} });
           }}
-          pollMs={5}
         />
       );
     },

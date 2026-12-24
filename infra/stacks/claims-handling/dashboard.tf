@@ -125,10 +125,10 @@ locals {
       }]
     },
     {
-      title = "API"
+      title = "API and WebSocket"
       widgets = [
         {
-          width = 8
+          width = 5
           type  = "metric"
           properties = {
             title = "Requests and errors"
@@ -141,7 +141,7 @@ locals {
           }
         },
         {
-          width = 8
+          width = 4
           type  = "metric"
           properties = {
             title = "Latency (ms)"
@@ -151,7 +151,7 @@ locals {
           }
         },
         {
-          width = 8
+          width = 5
           type  = "log"
           properties = {
             title = "Answers by route"
@@ -160,6 +160,30 @@ locals {
               "SOURCE '${aws_cloudwatch_log_group.api_access.name}'",
               "stats count(*) as answers, pct(duration_ms, 95) as p95_ms by method, route, status",
               "sort answers desc",
+            ])
+          }
+        },
+        {
+          width = 5
+          type  = "metric"
+          properties = {
+            title = "Pages connected, and messages they missed"
+            stat  = "Sum"
+            metrics = [
+              ["AWS/ApiGateway", "ConnectCount", "ApiId", aws_apigatewayv2_api.live.id, "Stage", aws_apigatewayv2_stage.live.name],
+              [local.metric_namespace, "NotifierSendsFailed", "service", "claims-handling-live"],
+            ]
+          }
+        },
+        {
+          width = 5
+          type  = "log"
+          properties = {
+            title = "Stale connections removed"
+            query = join(" | ", [
+              "SOURCE '/aws/lambda/${module.live["notifier"].function_name}'",
+              "filter message = 'stale connection removed'",
+              "stats count(*) as stale by bin(1h)",
             ])
           }
         },

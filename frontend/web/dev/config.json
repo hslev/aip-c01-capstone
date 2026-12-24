@@ -1,6 +1,7 @@
 {
   "environment": "local",
   "apiUrl": "https://api.invalid",
+  "liveUrl": "wss://api.invalid/ws",
   "cognito": {
     "userPoolId": "us-east-1_fake",
     "userPoolClientId": "fake-client-id",

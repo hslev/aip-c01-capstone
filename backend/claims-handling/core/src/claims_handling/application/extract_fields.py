@@ -154,11 +154,11 @@ class RecordExtraction:
     metrics: IngestMetrics
     clock: Clock
 
-    async def __call__(self, cmd: FinishedExtraction) -> None:
+    async def __call__(self, cmd: FinishedExtraction) -> bool:
         """Store every field and move the Claim to Awaiting Review.
 
         Again is harmless. An upload that was replaced meanwhile stores nothing, and
-        its run is ended here, since no Review will.
+        its run is ended here, since no Review will. True when a Review is due.
         """
         readings = await self.extractor.read(cmd.results_key)
         waits = await self.claims.record(
@@ -174,6 +174,7 @@ class RecordExtraction:
             await self.signals.reviewed(cmd.upload.claim_id, task_token=cmd.task_token)
         elif cmd.redaction is None:
             self.metrics.redaction_failed()
+        return waits
 
 
 @dataclass(frozen=True, slots=True, kw_only=True)
@@ -194,7 +195,7 @@ class RecordFailedExtraction:
     metrics: IngestMetrics
     clock: Clock
 
-    async def __call__(self, cmd: AbandonedExtraction) -> None:
+    async def __call__(self, cmd: AbandonedExtraction) -> bool:
         """Store why there are no fields and move the Claim to Awaiting Review.
 
         Again is harmless, as in ``RecordExtraction``.
@@ -209,3 +210,4 @@ class RecordFailedExtraction:
             self.metrics.extraction_failed()
         else:
             await self.signals.reviewed(cmd.upload.claim_id, task_token=cmd.task_token)
+        return waits

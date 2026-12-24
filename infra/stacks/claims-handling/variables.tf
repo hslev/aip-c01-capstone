@@ -52,6 +52,17 @@ variable "pipeline_zip" {
   }
 }
 
+variable "live_zip" {
+  description = "Zip of the WebSocket's Lambdas. Build it first: mise run //backend/claims-handling/live:build."
+  type        = string
+  default     = "../../../backend/claims-handling/live/dist/claims-handling-live.zip"
+
+  validation {
+    condition     = fileexists(var.live_zip)
+    error_message = "live_zip doesn't exist; build it first: mise run //backend/claims-handling/live:build."
+  }
+}
+
 variable "api_zip" {
   description = "Zip of the API Lambda. Build it first: mise run //backend/claims-handling/api:build."
   type        = string

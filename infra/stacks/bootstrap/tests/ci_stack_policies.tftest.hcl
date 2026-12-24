@@ -262,3 +262,31 @@ run "ci_can_give_a_function_the_tracing_layer_and_manage_alarms" {
     error_message = "Apply needs the project's alarms and dashboards, and AWS's layer."
   }
 }
+
+# Live updates (#119).
+run "ci_can_manage_the_websocket_and_what_becomes_of_a_failed_event" {
+  command = plan
+
+  assert {
+    condition = alltrue([
+      for action in ["apigateway:GET", "apigateway:POST", "apigateway:PATCH", "apigateway:PUT", "apigateway:DELETE"] : length(setsubtract(
+        ["arn:aws:apigateway:us-east-1::/apis", "arn:aws:apigateway:us-east-1::/apis/*"],
+        toset(flatten([
+          for doc in values(data.aws_iam_policy_document.ci_stack) : [for s in doc.statement : s.resources if contains(s.actions, action)]
+        ])),
+      )) == 0
+    ])
+    error_message = "A WebSocket API is under /apis, not under /restapis."
+  }
+
+  assert {
+    condition = alltrue([
+      for action in ["Get", "Put", "Update", "Delete"] : toset(flatten([
+        for doc in values(data.aws_iam_policy_document.ci_stack) : [
+          for s in doc.statement : s.resources if contains(s.actions, "lambda:${action}FunctionEventInvokeConfig")
+        ]
+      ])) == toset(["arn:aws:lambda:us-east-1:123456789012:function:aip-c01-capstone-dev-*"])
+    ])
+    error_message = "CI must manage where a failed event of this project's functions goes, and of no others."
+  }
+}

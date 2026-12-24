@@ -214,7 +214,7 @@ test("closing the tab asks first while a Review is unsubmitted", async () => {
 
 // The list was loaded while the Claim's document was still being read.
 test("a Claim joins the queue as soon as its fields arrive", async () => {
-  const fake = createFakeClaimsApi({ claims: [awaiting(1)], readsUntilExtracted: 2 });
+  const fake = createFakeClaimsApi({ claims: [awaiting(1)], readMs: 50 });
   const { claim, grant } = await fake.openClaimByUpload("key-1");
   await fake.uploadDocument(grant, new File(["%PDF-"], "claim.pdf"), () => {});
 
