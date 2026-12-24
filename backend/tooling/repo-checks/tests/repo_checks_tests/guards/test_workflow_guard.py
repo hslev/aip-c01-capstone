@@ -344,10 +344,10 @@ jobs:
         "{run: mise run //backend/portfolio-analytics/admin:nfip:fetch}",
     ],
 )
-def test_a_workflow_that_downloads_or_loads_nfip_data_is_a_violation(
+def test_a_workflow_that_touches_nfip_data_or_pulls_all_of_lfs_is_a_violation(
     tmp_path: Path, step: str
 ) -> None:
-    """CI never needs the 108 MB file: LFS bandwidth is metered, loads are manual."""
+    """FEMA's file stays out of CI, loads are manual, and LFS bandwidth is metered."""
     _workflow(
         tmp_path,
         f"""
@@ -371,8 +371,8 @@ jobs:
         "{run: git lfs pull --include=golden/smoke}",
     ],
 )
-def test_a_workflow_may_pull_other_lfs_files_by_path(tmp_path: Path, step: str) -> None:
-    """Evals will need the golden set's PDFs; only a pull of everything is banned."""
+def test_a_workflow_may_pull_lfs_files_by_path(tmp_path: Path, step: str) -> None:
+    """Evals need the golden set's PDFs; only a pull of everything is banned."""
     _workflow(
         tmp_path,
         f"""

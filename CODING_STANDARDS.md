@@ -81,8 +81,8 @@ Every rule is one bullet:
 - **`workflow-apply-off-main`** · Only a workflow triggered solely by pushes to `main` may use environment `dev-apply`, and `dev-apply` accepts deployments from `main` only.
   - *Why:* the apply role trusts the `dev-apply` subject alone, so PR code must never reach it (#61).
   - *Enforced:* workflow guard `workflow-apply-off-main`; branch rule: set by `//infra:bootstrap:dev` · fixture `planted/workflow-apply-off-main`
-- **`ci-skips-nfip-data`** · No workflow downloads the NFIP file or loads it: no `lfs: true` checkout, no `git lfs pull` or `fetch` without `--include=<path>`, no `nfip:*` task.
-  - *Why:* the file is 108 MB, Git LFS bandwidth is metered, and no gate reads it; a load replaces a table, so a person runs it (#102, #116).
+- **`ci-skips-nfip-data`** · No workflow downloads the NFIP file or loads it, or pulls all of Git LFS: no `lfs: true` checkout, no `git lfs pull` or `fetch` without `--include=<path>`, no `nfip:*` task.
+  - *Why:* FEMA can ask us to destroy every copy, so the file stays out of CI's caches and artifacts; a load replaces a table, so a person runs it (#102, #116). Git LFS now holds only the golden set's PDFs, but its bandwidth is metered and no gate reads them, so a job pulls just the ones it needs.
   - *Enforced:* workflow guard `workflow-nfip-data` · fixture `planted/workflow-nfip-data`
 - **`release-age-7-days`** · No package version younger than 7 days is installed: uv `exclude-newer = "7 days"`, bun `minimumReleaseAge`, Dependabot cooldown, all aligned.
   - *Why:* most malicious releases are caught and yanked within days.
