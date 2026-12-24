@@ -66,16 +66,18 @@ def _loss_in(values: Iterable[FieldValue]) -> _Loss:
 
 
 class InMemoryClaims:
-    """Implements ``Claims``, with the two ways a database fails its caller.
+    """Implements ``Claims``, with the ways a database fails its caller.
 
     ``unavailable`` makes every call fail with it. ``lose_next_answer`` stores the
     next Claim but fails all the same, as when a commit's answer never arrives.
+    ``keeps_task_tokens`` fails only when one has to be forgotten.
     """
 
     def __init__(self, *, unavailable: Exception | None = None) -> None:
         """Start without Claims."""
         self.unavailable = unavailable
         self.lose_next_answer = False
+        self.keeps_task_tokens = False
         self._claims: dict[ClaimId, Claim] = {}
         self._opened_by: dict[OpeningKey, ClaimId] = {}
         self._last_number: dict[int, int] = {}
@@ -305,6 +307,8 @@ class InMemoryClaims:
     async def forget_task_token(self, claim_id: ClaimId, *, task_token: str) -> None:
         """Drop it, unless another one took its place."""
         self._check_available()
+        if self.keeps_task_tokens:
+            raise ClaimsUnavailableError(dependency="memory")
         for upload_id in self._uploads.get(claim_id, ()):
             if self._task_tokens.get(upload_id) == task_token:
                 del self._task_tokens[upload_id]

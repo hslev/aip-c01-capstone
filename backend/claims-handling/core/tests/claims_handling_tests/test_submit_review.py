@@ -13,10 +13,8 @@ from claims_handling.adapters import (
     InMemoryReviewSignals,
 )
 from claims_handling.application import (
-    ClaimId,
     ClaimNotFoundError,
     ClaimRequest,
-    ClaimsUnavailableError,
     GetClaimDetail,
     ReviewSignalFailedError,
     ReviewSubmission,
@@ -150,16 +148,10 @@ async def test_a_review_stands_when_its_run_cannot_be_told(system: _System) -> N
     assert system.claims.waits_for_signal(claim.id)
 
 
-async def test_a_used_token_that_stays_is_no_failure(
-    system: _System, monkeypatch: pytest.MonkeyPatch
-) -> None:
+async def test_a_used_token_that_stays_is_no_failure(system: _System) -> None:
     """Everything the Adjuster asked for has happened by then."""
     claim = await system.awaiting_review()
-
-    async def fail(_claim_id: ClaimId, *, task_token: str) -> None:  # noqa: ARG001 -- the port's signature (expires 2027-12-31)
-        raise ClaimsUnavailableError(dependency="memory")
-
-    monkeypatch.setattr(system.claims, "forget_task_token", fail)
+    system.claims.keeps_task_tokens = True
 
     submitted = await system.submit(_submission(claim))
 
