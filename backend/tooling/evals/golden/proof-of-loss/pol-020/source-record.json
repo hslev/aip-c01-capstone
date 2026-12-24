@@ -1,0 +1,115 @@
+{
+  "id": "pol-020",
+  "document_kind": "proof_of_loss",
+  "layout": "handwritten",
+  "noise": "light",
+  "defect": null,
+  "nfip_anchor_id": "11852515",
+  "fields": {
+    "policy_number": {
+      "value": "MV43741115",
+      "printed": "MV43741115",
+      "pii": "NFIP_POLICY_NUMBER"
+    },
+    "policyholder_name": {
+      "value": "Breanna Jones",
+      "printed": "Breanna Jones",
+      "pii": "NAME"
+    },
+    "property_street": {
+      "value": "39859 Charles Cliff Suite 717",
+      "printed": "39859 Charles Cliff Suite 717",
+      "pii": "ADDRESS"
+    },
+    "property_city": {
+      "value": "East Gabrielstad",
+      "printed": "East Gabrielstad",
+      "pii": "ADDRESS"
+    },
+    "property_state": {
+      "value": "FL",
+      "printed": "FL",
+      "pii": "ADDRESS"
+    },
+    "property_zip": {
+      "value": "33702",
+      "printed": "33702",
+      "pii": "ADDRESS"
+    },
+    "phone": {
+      "value": "4265550104",
+      "printed": "(426) 555-0104",
+      "pii": "PHONE"
+    },
+    "email": {
+      "value": "breanna.jones@example.org",
+      "printed": "breanna.jones@example.org",
+      "pii": "EMAIL"
+    },
+    "date_of_loss": {
+      "value": "2024-09-26",
+      "printed": "09/26/2024",
+      "pii": null
+    },
+    "cause_of_loss": {
+      "value": "surface_water_runoff",
+      "printed": "Unusual and rapid accumulation or runoff of surface waters from any source",
+      "pii": null
+    },
+    "building_type": {
+      "value": "single_family",
+      "printed": "Residential single-family dwelling",
+      "pii": null
+    },
+    "occupancy": {
+      "value": "principal_residence",
+      "printed": "Owner-occupied (principal residence)",
+      "pii": null
+    },
+    "coverage_a.amount_of_coverage": {
+      "value": "250000.00",
+      "printed": "$250,000.00",
+      "pii": null
+    },
+    "coverage_a.deductible": {
+      "value": "2000.00",
+      "printed": "$2,000.00",
+      "pii": null
+    },
+    "coverage_a.amount_claimed": {
+      "value": "118577.17",
+      "printed": "$118,577.17",
+      "pii": null
+    },
+    "coverage_b.amount_of_coverage": {
+      "value": "92000.00",
+      "printed": "$92,000.00",
+      "pii": null
+    },
+    "coverage_b.deductible": {
+      "value": "2000.00",
+      "printed": "$2,000.00",
+      "pii": null
+    },
+    "coverage_b.amount_claimed": {
+      "value": "51446.10",
+      "printed": "$51,446.10",
+      "pii": null
+    },
+    "net_amount_claimed": {
+      "value": "170023.27",
+      "printed": "$170,023.27",
+      "pii": null
+    },
+    "signature_present": {
+      "value": "true",
+      "printed": "Signed",
+      "pii": null
+    },
+    "date_signed": {
+      "value": "2024-10-25",
+      "printed": "10/25/2024",
+      "pii": null
+    }
+  }
+}

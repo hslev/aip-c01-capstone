@@ -12,8 +12,7 @@ import {
 
 const DEFAULT_PAGE_SIZE = 50;
 
-// The synthetic document of backend/tooling/evals/golden/proof-of-loss/pol-001, with
-// one amount nobody can read: [field, as written, read as, confidence].
+// A made-up Proof of Loss, with one amount nobody can read: [field, as written, read as, confidence].
 const READ_FIELDS: readonly (readonly [FieldKey, string | null, string | null, number])[] = [
   ["policy_number", "FL90417263", "FL90417263", 0.98],
   ["policyholder_name", "Marisol Vance", "Marisol Vance", 0.97],

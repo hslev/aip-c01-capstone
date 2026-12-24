@@ -1,0 +1,115 @@
+{
+  "id": "pol-035",
+  "document_kind": "proof_of_loss",
+  "layout": "shifted",
+  "noise": "heavy",
+  "defect": null,
+  "nfip_anchor_id": "11789753",
+  "fields": {
+    "policy_number": {
+      "value": "JL93184747",
+      "printed": "JL93184747",
+      "pii": "NFIP_POLICY_NUMBER"
+    },
+    "policyholder_name": {
+      "value": "Matthew Davies",
+      "printed": "Matthew Davies",
+      "pii": "NAME"
+    },
+    "property_street": {
+      "value": "5420 Gill Divide Suite 576",
+      "printed": "5420 Gill Divide Suite 576",
+      "pii": "ADDRESS"
+    },
+    "property_city": {
+      "value": "Lake Todd",
+      "printed": "Lake Todd",
+      "pii": "ADDRESS"
+    },
+    "property_state": {
+      "value": "DC",
+      "printed": "DC",
+      "pii": "ADDRESS"
+    },
+    "property_zip": {
+      "value": "20002",
+      "printed": "20002",
+      "pii": "ADDRESS"
+    },
+    "phone": {
+      "value": "8065550195",
+      "printed": "(806) 555-0195",
+      "pii": "PHONE"
+    },
+    "email": {
+      "value": "matthew.davies@example.com",
+      "printed": "matthew.davies@example.com",
+      "pii": "EMAIL"
+    },
+    "date_of_loss": {
+      "value": "2023-08-14",
+      "printed": "08/14/2023",
+      "pii": null
+    },
+    "cause_of_loss": {
+      "value": "surface_water_runoff",
+      "printed": "Unusual and rapid accumulation or runoff of surface waters from any source",
+      "pii": null
+    },
+    "building_type": {
+      "value": "single_family",
+      "printed": "Residential single-family dwelling",
+      "pii": null
+    },
+    "occupancy": {
+      "value": "principal_residence",
+      "printed": "Owner-occupied (principal residence)",
+      "pii": null
+    },
+    "coverage_a.amount_of_coverage": {
+      "value": "250000.00",
+      "printed": "$250,000.00",
+      "pii": null
+    },
+    "coverage_a.deductible": {
+      "value": "1250.00",
+      "printed": "$1,250.00",
+      "pii": null
+    },
+    "coverage_a.amount_claimed": {
+      "value": "6712.86",
+      "printed": "$6,712.86",
+      "pii": null
+    },
+    "coverage_b.amount_of_coverage": {
+      "value": "100000.00",
+      "printed": "$100,000.00",
+      "pii": null
+    },
+    "coverage_b.deductible": {
+      "value": "1000.00",
+      "printed": "$1,000.00",
+      "pii": null
+    },
+    "coverage_b.amount_claimed": {
+      "value": "686.38",
+      "printed": "$686.38",
+      "pii": null
+    },
+    "net_amount_claimed": {
+      "value": "7399.24",
+      "printed": "$7,399.24",
+      "pii": null
+    },
+    "signature_present": {
+      "value": "true",
+      "printed": "Signed",
+      "pii": null
+    },
+    "date_signed": {
+      "value": "2023-08-19",
+      "printed": "08/19/2023",
+      "pii": null
+    }
+  }
+}

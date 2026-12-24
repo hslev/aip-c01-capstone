@@ -1,0 +1,115 @@
+{
+  "id": "pol-032",
+  "document_kind": "proof_of_loss",
+  "layout": "shifted",
+  "noise": "light",
+  "defect": null,
+  "nfip_anchor_id": "11715729",
+  "fields": {
+    "policy_number": {
+      "value": "UN99108745",
+      "printed": "UN99108745",
+      "pii": "NFIP_POLICY_NUMBER"
+    },
+    "policyholder_name": {
+      "value": "Cheryl Fuller",
+      "printed": "Cheryl Fuller",
+      "pii": "NAME"
+    },
+    "property_street": {
+      "value": "82424 Morgan Radial",
+      "printed": "82424 Morgan Radial",
+      "pii": "ADDRESS"
+    },
+    "property_city": {
+      "value": "Port Richardton",
+      "printed": "Port Richardton",
+      "pii": "ADDRESS"
+    },
+    "property_state": {
+      "value": "PA",
+      "printed": "PA",
+      "pii": "ADDRESS"
+    },
+    "property_zip": {
+      "value": "19440",
+      "printed": "19440",
+      "pii": "ADDRESS"
+    },
+    "phone": {
+      "value": "3025550132",
+      "printed": "(302) 555-0132",
+      "pii": "PHONE"
+    },
+    "email": {
+      "value": "cheryl.fuller@example.com",
+      "printed": "cheryl.fuller@example.com",
+      "pii": "EMAIL"
+    },
+    "date_of_loss": {
+      "value": "2021-09-01",
+      "printed": "09/01/2021",
+      "pii": null
+    },
+    "cause_of_loss": {
+      "value": "surface_water_runoff",
+      "printed": "Unusual and rapid accumulation or runoff of surface waters from any source",
+      "pii": null
+    },
+    "building_type": {
+      "value": "single_family",
+      "printed": "Residential single-family dwelling",
+      "pii": null
+    },
+    "occupancy": {
+      "value": "principal_residence",
+      "printed": "Owner-occupied (principal residence)",
+      "pii": null
+    },
+    "coverage_a.amount_of_coverage": {
+      "value": "229000.00",
+      "printed": "$229,000.00",
+      "pii": null
+    },
+    "coverage_a.deductible": {
+      "value": "5000.00",
+      "printed": "$5,000.00",
+      "pii": null
+    },
+    "coverage_a.amount_claimed": {
+      "value": "113677.15",
+      "printed": "$113,677.15",
+      "pii": null
+    },
+    "coverage_b.amount_of_coverage": {
+      "value": "25000.00",
+      "printed": "$25,000.00",
+      "pii": null
+    },
+    "coverage_b.deductible": {
+      "value": "5000.00",
+      "printed": "$5,000.00",
+      "pii": null
+    },
+    "coverage_b.amount_claimed": {
+      "value": "8366.24",
+      "printed": "$8,366.24",
+      "pii": null
+    },
+    "net_amount_claimed": {
+      "value": "122043.39",
+      "printed": "$122,043.39",
+      "pii": null
+    },
+    "signature_present": {
+      "value": "true",
+      "printed": "Signed",
+      "pii": null
+    },
+    "date_signed": {
+      "value": "2021-10-25",
+      "printed": "10/25/2021",
+      "pii": null
+    }
+  }
+}

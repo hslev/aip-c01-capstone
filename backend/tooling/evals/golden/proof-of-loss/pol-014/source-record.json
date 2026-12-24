@@ -1,0 +1,121 @@
+{
+  "id": "pol-014",
+  "document_kind": "proof_of_loss",
+  "layout": "handwritten",
+  "noise": "none",
+  "defect": {
+    "kind": "signed_before_loss",
+    "fields": [
+      "date_signed"
+    ],
+    "duplicate_of": null
+  },
+  "nfip_anchor_id": "11897298",
+  "fields": {
+    "policy_number": {
+      "value": "EC01339391",
+      "printed": "EC01339391",
+      "pii": "NFIP_POLICY_NUMBER"
+    },
+    "policyholder_name": {
+      "value": "Rachel Prince",
+      "printed": "Rachel Prince",
+      "pii": "NAME"
+    },
+    "property_street": {
+      "value": "153 Ashley Pike",
+      "printed": "153 Ashley Pike",
+      "pii": "ADDRESS"
+    },
+    "property_city": {
+      "value": "North Rebeccamouth",
+      "printed": "North Rebeccamouth",
+      "pii": "ADDRESS"
+    },
+    "property_state": {
+      "value": "FL",
+      "printed": "FL",
+      "pii": "ADDRESS"
+    },
+    "property_zip": {
+      "value": "33707",
+      "printed": "33707",
+      "pii": "ADDRESS"
+    },
+    "phone": {
+      "value": "9805550102",
+      "printed": "(980) 555-0102",
+      "pii": "PHONE"
+    },
+    "email": {
+      "value": "rachel.prince@example.org",
+      "printed": "rachel.prince@example.org",
+      "pii": "EMAIL"
+    },
+    "date_of_loss": {
+      "value": "2024-10-09",
+      "printed": "10/09/2024",
+      "pii": null
+    },
+    "cause_of_loss": {
+      "value": "surface_water_runoff",
+      "printed": "Unusual and rapid accumulation or runoff of surface waters from any source",
+      "pii": null
+    },
+    "building_type": {
+      "value": "single_family",
+      "printed": "Residential single-family dwelling",
+      "pii": null
+    },
+    "occupancy": {
+      "value": "principal_residence",
+      "printed": "Owner-occupied (principal residence)",
+      "pii": null
+    },
+    "coverage_a.amount_of_coverage": {
+      "value": "250000.00",
+      "printed": "$250,000.00",
+      "pii": null
+    },
+    "coverage_a.deductible": {
+      "value": "1250.00",
+      "printed": "$1,250.00",
+      "pii": null
+    },
+    "coverage_a.amount_claimed": {
+      "value": "102195.90",
+      "printed": "$102,195.90",
+      "pii": null
+    },
+    "coverage_b.amount_of_coverage": {
+      "value": "100000.00",
+      "printed": "$100,000.00",
+      "pii": null
+    },
+    "coverage_b.deductible": {
+      "value": "1000.00",
+      "printed": "$1,000.00",
+      "pii": null
+    },
+    "coverage_b.amount_claimed": {
+      "value": "40214.66",
+      "printed": "$40,214.66",
+      "pii": null
+    },
+    "net_amount_claimed": {
+      "value": "142410.56",
+      "printed": "$142,410.56",
+      "pii": null
+    },
+    "signature_present": {
+      "value": "true",
+      "printed": "Signed",
+      "pii": null
+    },
+    "date_signed": {
+      "value": "2024-10-03",
+      "printed": "10/03/2024",
+      "pii": null
+    }
+  }
+}

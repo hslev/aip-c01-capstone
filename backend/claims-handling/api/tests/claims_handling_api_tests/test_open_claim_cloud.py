@@ -97,7 +97,12 @@ def test_an_uploaded_proof_of_loss_is_read_as_its_source_record_says(
     """The only test in which the real Bedrock Data Automation reads the blueprint."""
     client = HttpClient(base_url=base_url, token=token)
     source = json.loads((_GOLDEN / "source-record.json").read_bytes())["fields"]
-    document = ("claim.pdf", (_GOLDEN / "document.pdf").read_bytes(), "application/pdf")
+    pdf = (_GOLDEN / "document.pdf").read_bytes()
+    assert pdf.startswith(b"%PDF"), (
+        "a Git LFS pointer, not the document: run"
+        " `git lfs pull --include='backend/tooling/evals/golden/**'`"
+    )
+    document = ("claim.pdf", pdf, "application/pdf")
 
     opened = client.open_claim(key=str(uuid.uuid4()), body={"opened_by": "upload"})
     assert opened.status == HTTPStatus.CREATED, opened.json

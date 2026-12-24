@@ -1,29 +1,115 @@
 {
   "id": "pol-001",
+  "document_kind": "proof_of_loss",
   "layout": "typed",
+  "noise": "none",
   "defect": null,
-  "nfip_anchor_id": null,
+  "nfip_anchor_id": "11868736",
   "fields": {
-    "policy_number": { "value": "FL90417263", "printed": "FL90417263", "pii": "NFIP_POLICY_NUMBER" },
-    "policyholder_name": { "value": "Marisol Vance", "printed": "Marisol Vance", "pii": "NAME" },
-    "property_street": { "value": "1184 Mangrove Quay Lane", "printed": "1184 Mangrove Quay Lane", "pii": "ADDRESS" },
-    "property_city": { "value": "Fort Myers", "printed": "Fort Myers", "pii": "ADDRESS" },
-    "property_state": { "value": "FL", "printed": "FL", "pii": "ADDRESS" },
-    "property_zip": { "value": "33901", "printed": "33901", "pii": "ADDRESS" },
-    "phone": { "value": "2395550142", "printed": "(239) 555-0142", "pii": "PHONE" },
-    "email": { "value": "marisol.vance@example.com", "printed": "marisol.vance@example.com", "pii": "EMAIL" },
-    "date_of_loss": { "value": "2026-09-28", "printed": "09/28/2026" },
-    "cause_of_loss": { "value": "overflow_of_waters", "printed": "Overflow of inland or tidal waters" },
-    "building_type": { "value": "single_family", "printed": "Residential single-family dwelling" },
-    "occupancy": { "value": "principal_residence", "printed": "Owner-occupied (principal residence)" },
-    "coverage_a.amount_of_coverage": { "value": "250000.00", "printed": "$250,000.00" },
-    "coverage_a.deductible": { "value": "1250.00", "printed": "$1,250.00" },
-    "coverage_a.amount_claimed": { "value": "48310.55", "printed": "$48,310.55" },
-    "coverage_b.amount_of_coverage": { "value": "100000.00", "printed": "$100,000.00" },
-    "coverage_b.deductible": { "value": "1250.00", "printed": "$1,250.00" },
-    "coverage_b.amount_claimed": { "value": "12480.00", "printed": "$12,480.00" },
-    "net_amount_claimed": { "value": "60790.55", "printed": "$60,790.55" },
-    "signature_present": { "value": "true", "printed": "Signed" },
-    "date_signed": { "value": "2026-10-19", "printed": "10/19/2026" }
+    "policy_number": {
+      "value": "PN38311873",
+      "printed": "PN38311873",
+      "pii": "NFIP_POLICY_NUMBER"
+    },
+    "policyholder_name": {
+      "value": "Leslie Guerrero",
+      "printed": "Leslie Guerrero",
+      "pii": "NAME"
+    },
+    "property_street": {
+      "value": "66156 Mullins Land",
+      "printed": "66156 Mullins Land",
+      "pii": "ADDRESS"
+    },
+    "property_city": {
+      "value": "Peterside",
+      "printed": "Peterside",
+      "pii": "ADDRESS"
+    },
+    "property_state": {
+      "value": "FL",
+      "printed": "FL",
+      "pii": "ADDRESS"
+    },
+    "property_zip": {
+      "value": "33707",
+      "printed": "33707",
+      "pii": "ADDRESS"
+    },
+    "phone": {
+      "value": "5185550157",
+      "printed": "(518) 555-0157",
+      "pii": "PHONE"
+    },
+    "email": {
+      "value": "leslie.guerrero@example.com",
+      "printed": "leslie.guerrero@example.com",
+      "pii": "EMAIL"
+    },
+    "date_of_loss": {
+      "value": "2024-09-26",
+      "printed": "09/26/2024",
+      "pii": null
+    },
+    "cause_of_loss": {
+      "value": "surface_water_runoff",
+      "printed": "Unusual and rapid accumulation or runoff of surface waters from any source",
+      "pii": null
+    },
+    "building_type": {
+      "value": "single_family",
+      "printed": "Residential single-family dwelling",
+      "pii": null
+    },
+    "occupancy": {
+      "value": "principal_residence",
+      "printed": "Owner-occupied (principal residence)",
+      "pii": null
+    },
+    "coverage_a.amount_of_coverage": {
+      "value": "250000.00",
+      "printed": "$250,000.00",
+      "pii": null
+    },
+    "coverage_a.deductible": {
+      "value": "2000.00",
+      "printed": "$2,000.00",
+      "pii": null
+    },
+    "coverage_a.amount_claimed": {
+      "value": "199879.55",
+      "printed": "$199,879.55",
+      "pii": null
+    },
+    "coverage_b.amount_of_coverage": {
+      "value": "88000.00",
+      "printed": "$88,000.00",
+      "pii": null
+    },
+    "coverage_b.deductible": {
+      "value": "2000.00",
+      "printed": "$2,000.00",
+      "pii": null
+    },
+    "coverage_b.amount_claimed": {
+      "value": "76760.47",
+      "printed": "$76,760.47",
+      "pii": null
+    },
+    "net_amount_claimed": {
+      "value": "276640.02",
+      "printed": "$276,640.02",
+      "pii": null
+    },
+    "signature_present": {
+      "value": "true",
+      "printed": "Signed",
+      "pii": null
+    },
+    "date_signed": {
+      "value": "2024-10-14",
+      "printed": "10/14/2024",
+      "pii": null
+    }
   }
 }
