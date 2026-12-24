@@ -55,9 +55,9 @@ run "the_gateways_own_errors_are_problem_details" {
   assert {
     condition = alltrue([
       for response in values(jsondecode(output.json)["x-amazon-apigateway-gateway-responses"]) :
-      response.responseParameters["gatewayresponse.header.Content-Type"] == "'application/problem+json'"
-      && keys(jsondecode(response.responseTemplates["application/json"])) == ["detail", "errors", "status", "title", "type"]
-      && jsondecode(response.responseTemplates["application/json"]).status == response.statusCode
+      keys(response.responseTemplates) == ["application/problem+json"]
+      && keys(jsondecode(response.responseTemplates["application/problem+json"])) == ["detail", "errors", "status", "title", "type"]
+      && jsondecode(response.responseTemplates["application/problem+json"]).status == response.statusCode
     ])
     error_message = "Every gateway response must be a problem document that repeats its status."
   }
@@ -65,7 +65,7 @@ run "the_gateways_own_errors_are_problem_details" {
   assert {
     condition = {
       for name in ["UNAUTHORIZED", "MISSING_AUTHENTICATION_TOKEN", "REQUEST_TOO_LARGE", "THROTTLED", "INTEGRATION_TIMEOUT"] :
-      name => "${jsondecode(output.json)["x-amazon-apigateway-gateway-responses"][name].statusCode} ${jsondecode(jsondecode(output.json)["x-amazon-apigateway-gateway-responses"][name].responseTemplates["application/json"]).type}"
+      name => "${jsondecode(output.json)["x-amazon-apigateway-gateway-responses"][name].statusCode} ${jsondecode(jsondecode(output.json)["x-amazon-apigateway-gateway-responses"][name].responseTemplates["application/problem+json"]).type}"
       } == {
       UNAUTHORIZED                 = "401 Forbidden"
       MISSING_AUTHENTICATION_TOKEN = "404 NotFound"
