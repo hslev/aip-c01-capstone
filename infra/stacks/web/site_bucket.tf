@@ -86,15 +86,13 @@ resource "aws_s3_object" "config" {
   key           = "config.json"
   content_type  = "application/json"
   cache_control = "no-cache"
+  content       = jsonencode(local.runtime_config)
 
-  content = jsonencode({
-    environment = var.environment
-    # Same origin as the site, so the API needs no CORS (cdn.tf).
-    apiUrl = "${local.site_url}/${module.claims_handling.api_stage}"
-    cognito = {
-      userPoolId       = module.foundation.user_pool_id
-      userPoolClientId = module.foundation.web_client_id
-      domain           = module.foundation.auth_domain
+  # Checked on the real values, because they come from other stacks.
+  lifecycle {
+    precondition {
+      condition     = !strcontains(jsonencode(local.runtime_config), var.aws_account_id)
+      error_message = "config.json would show the account id to everyone; look for a resource named after it."
     }
-  })
+  }
 }

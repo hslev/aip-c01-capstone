@@ -53,6 +53,12 @@ mock_provider "aws" {
   }
 }
 
+# The provider makes this name.
+override_resource {
+  target = aws_s3_bucket.intake
+  values = { arn = "arn:aws:s3:::intake", bucket = "mock-intake" }
+}
+
 # What the foundation stack would publish.
 override_module {
   target = module.foundation
