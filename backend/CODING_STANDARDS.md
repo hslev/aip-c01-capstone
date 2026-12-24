@@ -333,4 +333,4 @@ Rules no tool can check. `/code-review` holds every change to them.
   - *Enforced:* review
 - **`eval-case-cap`** · Every eval run has a case cap.
   - *Why:* evals call real models, so a run's cost must be known up front.
-  - *Enforced:* review
+  - *Enforced:* `evals run` refuses more than 40 documents; tested in `test_cli.py`

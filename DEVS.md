@@ -168,7 +168,7 @@ Cognito emails a user made with `users:create` a temporary password, which they 
 
 The `cloud` tests that follow each deploy sign in as these test users, and fail until both tasks have run once in the account.
 
-Test Claims don't pile up: every day at 07:00 UTC the sweeper Lambda deletes the Claims that test users such as `evals-adjuster` opened more than 24 hours ago, with their rows and files. Test users are the ones named in `TEST_USERNAMES` in [sweep_test_claims.py](backend/claims-handling/core/src/claims_handling/application/sweep_test_claims.py); a new one has to be added there. It never touches anyone else's.
+Test Claims don't pile up: every day at 07:00 UTC the sweeper Lambda deletes the Claims that test users such as `evals-adjuster` opened more than 24 hours ago, with their rows and files. Test users are the ones named in `TEST_USERNAMES` in [sweep_test_claims.py](backend/claims-handling/core/src/claims_handling/application/sweep_test_claims.py); a new one has to be added there. It never touches anyone else's. A Claim that still awaits its Review has a state machine run waiting for it, which the sweeper stops first. An Eval Run starts the same Lambda with `{"owner": "evals-adjuster"}`, which removes that user's Claims whatever their age.
 
 #### Deploy the document pipeline
 
@@ -276,9 +276,29 @@ mise run //backend/tooling/claimgen:sample     # new anchors, from the pinned NF
 
 Run `generate` after changing a template, a defect or a field, look at the pages, and commit the result. The same anchors and seed always give the same Source Records, which a test checks. The PDFs may differ by a few bytes between machines.
 
+### Eval Runs
+
+An Eval Run uploads the golden documents to the deployed dev stack as `evals-adjuster`, waits until each is read, submits a Review that corrects every field to the truth, and records the answers. Then it scores the recordings offline: accuracy by field and by layout and noise, whether each defect was noticed, and whether a redacted copy still shows a personal detail.
+
+```sh
+mise run //backend/tooling/evals:run smoke                    # 9 documents, about $0.48
+mise run //backend/tooling/evals:run full                     # all 36, about $1.91; compared with the Baseline
+mise run //backend/tooling/evals:run full --update-baseline   # a full run that becomes the Baseline
+mise run //backend/tooling/evals:score runs/<run id>          # score a recorded run again: offline, free
+```
+
+- **What it needs:** the applied stacks, the user from `//infra:users:evals-adjuster`, the documents (`git lfs pull --include="backend/tooling/evals/golden/**"`), and SSO credentials with `AWS_PROFILE` set. The cost is printed before anything is touched. No run takes more than 40 documents.
+- **What it scores:** whatever is deployed, not your checkout. Only the Golden Set, the scorer and the Baseline come from the checkout.
+- **What it leaves:** `backend/tooling/evals/runs/<run id>/`, which git ignores, with a file per document, `score.json` and `summary.md`. The exit code is 1 if the gate failed, and 2 if there was nothing to judge.
+- **Start nothing else beside it:** a run first deletes every Claim of `evals-adjuster`. The `cloud` tests sign in as the same user, so a run started while they go on breaks them, and their Claims can spoil the run.
+
+Every run fails if a document doesn't finish within 10 minutes, a labelled value is still in a redacted copy, a defect is handled wrongly, or a Review gets another answer than it should. A full run also fails if it falls too far below the **Baseline**, `golden/proof-of-loss/baseline.json`: the gated accuracy by more than 2 points, any field by more than 2 documents, or with more false warnings. Handwriting under heavy noise is reported, but not part of the gated accuracy. The rules are in [gate.py](backend/tooling/evals/src/evals/gate.py).
+
+**While there is no Baseline**, `run full` refuses to start, because it could only fail. A smoke run works: it says that it was compared with nothing. The same holds after the Golden Set changed, because the Baseline names the manifest it was scored on. Start a full run with `--update-baseline`; if none of the first four rules fails, it writes the file. Commit it in a PR of its own, with the run's summary in the description, so that somebody looks at the numbers that later runs are held to.
+
 ## Pipelines
 
-Five workflows, all in [.github/workflows/](.github/workflows/). Every tool comes from mise in CI as well, so if a job fails, the same `mise run` command reproduces the failure locally. No workflow holds AWS keys. Only jobs in a `dev-*` GitHub environment can assume an AWS role, through OIDC.
+Six workflows, all in [.github/workflows/](.github/workflows/). Every tool comes from mise in CI as well, so if a job fails, the same `mise run` command reproduces the failure locally. No workflow holds AWS keys. Only jobs in a `dev-*` GitHub environment can assume an AWS role, through OIDC.
 
 ### [ci.yml](.github/workflows/ci.yml): the PR gate
 
@@ -322,6 +342,14 @@ Fix the cause, then use **Re-run failed jobs** on the run. Stacks that were alre
 - **Applying `claims-handling` failed on the migration.** The error is in the migrator Lambda's log. Nothing newer than the schema is running, so fix the migration in a new PR.
 - **The `cloud` tests failed.** The new version is already live. Fix forward, or revert the PR.
 
+### [eval.yml](.github/workflows/eval.yml): Eval Runs
+
+Triggers: by hand (Actions > eval > Run workflow, with `smoke` or `full`), and the label `run-evals` on a pull request, which starts a smoke run. Never a push or a schedule, because each run costs money. **Blocks merge:** no.
+
+**A labelled PR scores what is deployed from `main`, not the PR's own pipeline code.** The PR's part is the scorer, the Golden Set and the Baseline. So a change to the pipeline is scored after its merge: wait for `apply` to finish, its `cloud` tests included, then start a run by hand. To run again on the same PR, take the label off and put it back on.
+
+One run goes on at a time; a second one waits. It runs in the `dev-test` environment with the test-runner role. The job summary shows the score, and the recordings are kept as an artifact for 30 days: download it, unpack it and use `:score` to score it again. For a new Baseline, tick `update_baseline` with `full`, and commit the `baseline.json` from the artifact. Drafts and PRs from forks or Dependabot run nothing.
+
 ### [weekly-scan.yml](.github/workflows/weekly-scan.yml): the weekly backstop
 
 Triggers: Mondays at 06:17 UTC, or by hand from the Actions tab. It runs `osv-scanner` and the audits over the lockfiles. A new advisory can appear against a lockfile nobody has touched, and PR CI would never see it. Run it locally with `mise run osv-scan` and `mise run audit`. **Blocks merge:** no. A finding fails the run, and the fix lands in a normal PR.
@@ -358,7 +386,8 @@ mise run release minor    # or force the bump: major, minor or patch
 These things can't be seen in the workflow YAML, but the workflows depend on them. `mise run //infra:bootstrap:dev` sets up all of them. To rebuild the setup in a fresh account, run it again.
 
 - **The [bootstrap stack](infra/stacks/bootstrap/)**: the S3 state bucket, the three OIDC CI roles (plan, apply, test runner) that each trust exactly one GitHub environment, the $30 budget, the cost-guard kill switch, and the topic that emails alarms.
-- **GitHub environments**: `dev-plan`, `dev-apply` (deployments from `main` only) and `dev-test`. Each holds its role ARN in the variable `AWS_ROLE_ARN`. `dev-plan` and `dev-apply` also hold the plan inputs: the secrets `AWS_ACCOUNT_ID` and `BUDGET_ALERT_EMAIL`, and the variables `SSO_PERMISSION_SET_NAME` and `ANOMALY_MONITOR_ARN`. `dev-test` accepts any branch; the `apply` workflow uses it after a deploy.
+- **GitHub environments**: `dev-plan`, `dev-apply` (deployments from `main` only) and `dev-test`. Each holds its role ARN in the variable `AWS_ROLE_ARN`. `dev-plan` and `dev-apply` also hold the plan inputs: the secrets `AWS_ACCOUNT_ID` and `BUDGET_ALERT_EMAIL`, and the variables `SSO_PERMISSION_SET_NAME` and `ANOMALY_MONITOR_ARN`. `dev-test` accepts any branch; the `apply` workflow uses it after a deploy, and `eval` for its runs, also from a pull request.
+- **The label `run-evals`**, which starts `eval` on a pull request. The bootstrap doesn't make it: `gh label create run-evals --description "Score the deployed pipeline (smoke, costs money)"`.
 - **The `main` ruleset**, uploaded from [.github/rulesets/main.json](.github/rulesets/main.json).
 - **The release-tag ruleset**, uploaded from [.github/rulesets/tags.json](.github/rulesets/tags.json): anyone with write access can create a `v*` tag, but nobody can move or delete one.
 
