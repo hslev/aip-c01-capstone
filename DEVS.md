@@ -93,6 +93,8 @@ mise run test:integration                     # each test worker starts its own 
 mise run --affected //...:test:integration    # only what your change affects
 ```
 
+Packages run side by side, and each one starts several containers. In a small Docker VM (Colima's default is 2 GB) that runs out of memory: Floci is killed and tests fail with `Connection reset by peer`. Then run one package at a time with `mise run --jobs 1 --affected //...:test:integration`.
+
 To reuse one Floci across runs instead of starting fresh containers each time:
 
 ```sh
