@@ -136,10 +136,31 @@ def review_by_hand(client: HttpClient, claim_id: str, *, failure: str) -> None:
     }
 
 
+def attach_document(client: HttpClient, claim_id: str) -> dict[str, Any]:
+    """Ask twice for one upload, as a browser whose first answer got lost."""
+    path, key = f"/claims/{claim_id}/proof-of-loss", str(uuid.uuid4())
+
+    granted = client.send(HTTPMethod.POST, path, key=key)
+    again = client.send(HTTPMethod.POST, path, key=key)
+    waiting = client.send(HTTPMethod.GET, f"/claims/{claim_id}").json
+
+    assert granted.status == HTTPStatus.CREATED, granted.json
+    assert again.json["upload_id"] == granted.json["upload_id"]
+    assert (waiting["state"], waiting["upload_id"]) == (
+        "opened",
+        granted.json["upload_id"],
+    )
+    return granted.json
+
+
 def submit_review(
     client: HttpClient, claim_id: str, corrections: Mapping[str, str]
 ) -> Answer:
-    """Accept every field but the corrected ones."""
+    """Accept every field but the corrected ones.
+
+    The tests open Claims about the same few losses, so there may be a Likely
+    Duplicate, which is always checked here.
+    """
     decisions = {
         field: {"decision": "correct", "value": corrections[field]}
         if field in corrections
@@ -147,7 +168,9 @@ def submit_review(
         for field in get_args(FieldKey.__value__)
     }
     return client.send(
-        HTTPMethod.POST, f"/claims/{claim_id}/review", body={"fields": decisions}
+        HTTPMethod.POST,
+        f"/claims/{claim_id}/review",
+        body={"fields": decisions, "duplicate_acknowledged": True},
     )
 
 

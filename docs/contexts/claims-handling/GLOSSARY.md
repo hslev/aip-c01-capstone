@@ -43,7 +43,7 @@ The human-readable identifier of a **Claim**, shown wherever a person reads it.
 _Avoid_: Claim id, reference, ticket number
 
 **Proof of Loss**:
-The **Claimant's** signed, sworn statement of the flood loss and the amount claimed under the **Policy**. An **Adjuster** can open a **Claim** by uploading one, or attach one to a **Claim** they opened by hand.
+The **Claimant's** signed, sworn statement of the flood loss and the amount claimed under the **Policy**. An **Adjuster** can open a **Claim** by uploading one, or attach one to a **Claim** they opened by hand. Until the **Review** is submitted, a new one can supersede it.
 _Avoid_: Claim form, POL, FNOL
 
 **Extracted Field**:
@@ -53,6 +53,10 @@ _Avoid_: Extraction, data point, result
 **Review**:
 The assigned **Adjuster's** check of every **Extracted Field** on a **Claim**, accepting or correcting each, submitted once. Every **Claim** has one, whatever the confidence; a failed extraction reaches **Review** with its fields blank.
 _Avoid_: Verification, approval, QA
+
+**Likely Duplicate**:
+Another **Claim** with the same policy number and date of loss. Shown to the **Adjuster** at **Review** for acknowledgement; never merged.
+_Avoid_: Duplicate claim, match
 
 **Claim Lifecycle**:
 The sequence of states a **Claim** passes through, from being opened to becoming a **Settled Claim**. It begins **Opened** → **Extracting** → **Awaiting Review** → **Reviewed**.
