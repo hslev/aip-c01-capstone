@@ -167,7 +167,9 @@ def score_run(golden: GoldenSet, run: RecordedRun) -> Score:
         ),
         false_warnings=sum(s.warnings for s in finished if s.defect is None),
         flag_recall=_tally(flagged for o, flagged in is_flagged if not o.is_right),
-        false_flags=_tally(flagged for o, flagged in is_flagged if o is Outcome.CORRECT),
+        false_flags=_tally(
+            flagged for o, flagged in is_flagged if o is Outcome.CORRECT
+        ),
         cases=scores,
     )
 

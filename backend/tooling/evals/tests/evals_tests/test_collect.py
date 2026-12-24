@@ -64,13 +64,38 @@ def test_four_documents_are_on_their_way_at_once(tmp_path: Path) -> None:
 
 def test_a_document_that_is_never_read_times_out_alone(tmp_path: Path) -> None:
     """A run always ends with a score."""
-    recorded = _collect(FakeSite(stuck="pol-005"), tmp_path / "run")
+    recorded = _collect(FakeSite(stuck={"pol-005"}), tmp_path / "run")
 
     unfinished = {case_id: case.unfinished for case_id, case in recorded.cases.items()}
     assert unfinished == {
         **dict.fromkeys(recorded.cases),
         "pol-005": "timed out after 10 minutes; last: the Claim, which is extracting",
     }
+
+
+def test_a_run_ends_in_time_to_be_scored_when_nothing_is_ever_read(
+    tmp_path: Path,
+) -> None:
+    """The workflow stops the job after an hour, and then there is no score at all."""
+    cases = GOLDEN.select("full")
+    site, timer = FakeSite(stuck={case.id for case in cases}), FakeTimer()
+
+    Collector(site=site, timer=timer, tell=lambda _: None).collect(
+        tmp_path / "run",
+        perfect_run().info,
+        cases,
+        {case.id: b"%PDF of " + case.id.encode() for case in cases},
+    )
+
+    assert timer.monotonic() <= 45 * 60
+    reasons = [c.unfinished or "" for c in load_run(tmp_path / "run").cases.values()]
+    assert len(reasons) == len(cases)
+    assert all(reason.startswith("timed out") for reason in reasons)
+    # What the run has no time for isn't started, let alone paid for.
+    opened = [event for event in site.events if event.startswith("open")]
+    not_started = [r for r in reasons if r.endswith("not started")]
+    assert not_started
+    assert len(opened) == len(cases) - len(not_started)
 
 
 def test_a_busy_site_is_asked_again_with_the_same_key(tmp_path: Path) -> None:
