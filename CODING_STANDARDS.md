@@ -59,7 +59,7 @@ Every rule is one bullet:
 
 - **`no-committed-secrets`** · No secret is ever committed; Betterleaks fails on any finding, at any confidence.
   - *Why:* the repo is public, so a committed secret is exposed at once, and there is no GHAS push protection behind us (#32).
-  - *Enforced:* Betterleaks in `check` (`//:scan-secrets`) and prek; full history in CI · fixture `planted/betterleaks-fake-secret`
+  - *Enforced:* Betterleaks in `check` (`//:scan-secrets`) and prek; full history in CI · fixture `planted/betterleaks-fake-secret` · fixture `planted/betterleaks-bundled-secret`
 - **`no-keys-or-large-files`** · No private key and no file over 500 KiB is committed.
   - *Why:* obvious mistakes are cheapest to stop before the commit exists.
   - *Enforced:* prek builtins `detect-private-key`, `check-added-large-files` · fixture `planted/private-key`

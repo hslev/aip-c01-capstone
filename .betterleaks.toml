@@ -20,5 +20,15 @@ matchesAny(attributes["path"], [
 ])
 '''
 
+# The built SPA carries aws-amplify's error names, minified to
+# `e.EmptySignInPassword=`EmptySignInPassword``, which generic-password reads as
+# a password. Drop only those values, only there: the bundle is published, so a
+# real secret baked into it must still fail (planted/betterleaks-bundled-secret).
+filter = '''
+finding["rule_id"] == "generic-password"
+&& matchesAny(attributes["path"], [`(?:^|/)frontend/[^/]+/dist/`])
+&& matchesAny(finding["secret"], [`^[A-Za-z]*Password$`, `^Password cannot be empty$`])
+'''
+
 [extend]
 useDefault = true
