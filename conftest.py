@@ -20,7 +20,8 @@ from urllib.parse import urlsplit
 
 import pytest
 import yaml
-from hypothesis import settings
+from hypothesis import given, settings
+from hypothesis import strategies as st
 
 # Unmarked tests are `unit`. Each value is that tier's per-test timeout (seconds).
 TIER_TIMEOUTS = {"integration": 60, "cloud": 300, "eval": 900}
@@ -62,6 +63,17 @@ if "CI" not in os.environ:
     settings.load_profile("dev")
 
 
+@settings(max_examples=1, database=None, deadline=None)
+@given(st.text())
+def _build_hypothesis_tables(_: str) -> None:
+    """Make Hypothesis build what it caches in `.hypothesis/`.
+
+    On a fresh checkout that is its table of all UTF-8 characters and the
+    constants of the code under test. It takes most of a second, and otherwise
+    lands inside the first property test's own 1 s budget.
+    """
+
+
 def pytest_configure(config: pytest.Config) -> None:
     """Give this run a temp root of its own, removed when the run ends.
 
@@ -82,7 +94,15 @@ def pytest_configure(config: pytest.Config) -> None:
 # tier runs.
 @pytest.hookimpl(tryfirst=True)
 def pytest_collection_modifyitems(items: list[pytest.Item]) -> None:
-    """Fail on more than one tier marker; set each tier's timeout and network."""
+    """Fail on more than one tier marker; set each tier's timeout and network.
+
+    Collection isn't timed, so what Hypothesis has to build is built here.
+    """
+    if any(
+        getattr(getattr(item, "obj", None), "is_hypothesis_test", False)
+        for item in items
+    ):
+        _build_hypothesis_tables()
     ambiguous = []
     for item in items:
         tiers = [name for name in TIER_TIMEOUTS if item.get_closest_marker(name)]
