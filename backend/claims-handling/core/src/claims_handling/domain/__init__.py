@@ -63,6 +63,12 @@ from claims_handling.domain.proof_of_loss import (
     Upload,
     is_pdf,
 )
+from claims_handling.domain.redaction import (
+    PiiSpan,
+    RedactedText,
+    Redaction,
+    mask_pii,
+)
 from claims_handling.domain.region import REGION_CODES, Region, UnknownRegionError
 from claims_handling.domain.review import (
     REQUIRED_FIELDS,
@@ -126,9 +132,12 @@ __all__ = [
     "OpenedVia",
     "Opening",
     "OpeningKey",
+    "PiiSpan",
     "PolicyNumber",
     "Reading",
     "Receipt",
+    "RedactedText",
+    "Redaction",
     "Region",
     "Replacement",
     "Review",
@@ -145,6 +154,7 @@ __all__ = [
     "ValueOrigin",
     "cross_check",
     "is_pdf",
+    "mask_pii",
     "normalise",
     "read_fields",
     "review_fields",

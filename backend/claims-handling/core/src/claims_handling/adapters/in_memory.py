@@ -200,6 +200,7 @@ class InMemoryClaims:
             current_upload_id=upload.id,
             policyholder_name=None,
             extraction_error=None,
+            has_redaction_failed=False,
         )
         self._losses[claim.id] = _loss_in(self._entered[claim.id])
         self._look_for_duplicate(claim.id, self._losses[claim.id])
@@ -261,7 +262,11 @@ class InMemoryClaims:
         self._look_for_duplicate(claim.id, typed, read)
         self._losses[claim.id] = (typed[0] or read[0], typed[1] or read[1])
         names = {value.key: value.normalised for value in values}
-        return replace(claim, policyholder_name=names.get(FieldKey.POLICYHOLDER_NAME))
+        return replace(
+            claim,
+            policyholder_name=names.get(FieldKey.POLICYHOLDER_NAME),
+            has_redaction_failed=outcome.redaction is None,
+        )
 
     async def finish_review(self, review: Review) -> AwaitedRun:
         """Awaiting Review becomes Reviewed, once."""
@@ -380,6 +385,7 @@ class InMemoryMetrics:
     def __init__(self) -> None:
         """Start at nothing."""
         self.failed_extractions = 0
+        self.failed_redactions = 0
         self.failed_signals = 0
         self.superseded_runs = 0
         self.review_waits: list[timedelta] = []
@@ -399,6 +405,10 @@ class InMemoryMetrics:
     def run_superseded(self) -> None:
         """Count it."""
         self.superseded_runs += 1
+
+    def redaction_failed(self) -> None:
+        """Count it."""
+        self.failed_redactions += 1
 
 
 class InMemoryDocumentLinks:

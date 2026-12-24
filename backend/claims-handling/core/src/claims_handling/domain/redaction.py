@@ -1,0 +1,81 @@
+"""Redacted Copy: a Proof of Loss's text with every personal detail masked."""
+
+from collections import Counter
+from dataclasses import dataclass
+from typing import TYPE_CHECKING
+
+from claims_handling.domain.policy_number import find_policy_numbers
+
+if TYPE_CHECKING:
+    from collections.abc import Iterable, Mapping
+
+_POLICY_NUMBER = "POLICY_NUMBER"
+# A date alone points at nobody, and the text is of little use without the loss's.
+_KEPT = frozenset({"DATE_TIME"})
+
+
+@dataclass(frozen=True, slots=True, kw_only=True)
+class PiiSpan:
+    """A personal detail in a text: what kind, and from where up to where."""
+
+    # As whoever found it calls it, such as NAME.
+    kind: str
+    start: int
+    end: int
+
+
+@dataclass(frozen=True, slots=True, kw_only=True)
+class RedactedText:
+    """A text without its personal details, and how many of each kind it had."""
+
+    text: str
+    counts: Mapping[str, int]
+
+
+@dataclass(frozen=True, slots=True, kw_only=True)
+class Redaction:
+    """Where a Redacted Copy is, and what was masked in it: numbers, no values."""
+
+    key: str
+    counts: Mapping[str, int]
+
+
+def mask_pii(text: str, found: Iterable[PiiSpan]) -> RedactedText:
+    """Put ``[KIND]`` where each detail stood, policy numbers included.
+
+    Those are found here; everything else is ``found``. Dates stay. Details that
+    overlap are masked as one, under the name of the longest.
+    """
+    policy_numbers = (
+        PiiSpan(kind=_POLICY_NUMBER, start=start, end=end)
+        for start, end in find_policy_numbers(text)
+    )
+    spans = [*(span for span in found if span.kind not in _KEPT), *policy_numbers]
+    parts: list[str] = []
+    counts: Counter[str] = Counter()
+    done = 0
+    for span in _merged(spans):
+        parts += [text[done : span.start], f"[{span.kind}]"]
+        counts[span.kind] += 1
+        done = span.end
+    return RedactedText(text="".join([*parts, text[done:]]), counts=dict(counts))
+
+
+def _merged(spans: Iterable[PiiSpan]) -> list[PiiSpan]:
+    groups: list[list[PiiSpan]] = []
+    end = 0
+    for span in sorted(spans, key=lambda span: (span.start, span.end)):
+        if groups and span.start < end:
+            groups[-1].append(span)
+            end = max(end, span.end)
+        else:
+            groups.append([span])
+            end = span.end
+    return [
+        PiiSpan(
+            kind=max(group, key=lambda span: span.end - span.start).kind,
+            start=group[0].start,
+            end=max(span.end for span in group),
+        )
+        for group in groups
+    ]

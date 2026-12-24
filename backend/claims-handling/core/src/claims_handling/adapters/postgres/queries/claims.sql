@@ -55,6 +55,7 @@ SELECT
     claims.opened_at,
     claims.current_proof_of_loss_id,
     documents.extraction_failure,
+    documents.redaction_failed,
     coalesce(reviewed.value, policyholder.normalised) AS policyholder_name
 FROM claims
 LEFT JOIN proof_of_loss_documents AS documents
@@ -79,6 +80,7 @@ SELECT
     claims.opened_at,
     claims.current_proof_of_loss_id,
     documents.extraction_failure,
+    documents.redaction_failed,
     coalesce(reviewed.value, policyholder.normalised) AS policyholder_name
 FROM claims
 LEFT JOIN proof_of_loss_documents AS documents
@@ -229,6 +231,9 @@ UPDATE proof_of_loss_documents
 SET
     extracted_at = :at,
     extraction_failure = :extraction_failure,
+    redacted_key = :redacted_key,
+    pii_entity_counts = :pii_entity_counts::jsonb,
+    redaction_failed = :has_redaction_failed,
     task_token = :task_token
 FROM claim
 WHERE proof_of_loss_documents.id = claim.current_proof_of_loss_id

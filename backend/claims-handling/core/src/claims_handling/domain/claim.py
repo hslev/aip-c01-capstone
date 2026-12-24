@@ -150,6 +150,7 @@ class NewClaim:
             policyholder_name=None,
             current_upload_id=self.upload_id,
             extraction_error=None,
+            has_redaction_failed=False,
         )
 
 
@@ -169,3 +170,5 @@ class Claim:
     current_upload_id: UploadId | None
     # The name of the error that kept the current upload from being read.
     extraction_error: str | None
+    # Whether the current upload was read, but has no Redacted Copy.
+    has_redaction_failed: bool
