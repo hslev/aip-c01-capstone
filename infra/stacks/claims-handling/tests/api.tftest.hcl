@@ -21,6 +21,30 @@ mock_provider "aws" {
   mock_resource "aws_cloudwatch_log_group" {
     defaults = { arn = "arn:aws:logs:us-east-1:123456789012:log-group:mock" }
   }
+  mock_resource "aws_s3_bucket" {
+    defaults = { arn = "arn:aws:s3:::intake" }
+  }
+  mock_resource "aws_bedrockdataautomation_blueprint" {
+    defaults = { arn = "arn:aws:bedrock:us-east-1:123456789012:blueprint/mock" }
+  }
+  mock_resource "aws_bedrockdataautomation_project" {
+    defaults = { arn = "arn:aws:bedrock:us-east-1:123456789012:data-automation-project/mock" }
+  }
+  mock_resource "aws_lambda_function" {
+    defaults = { arn = "arn:aws:lambda:us-east-1:123456789012:function:mock" }
+  }
+  mock_resource "aws_sfn_state_machine" {
+    defaults = { arn = "arn:aws:states:us-east-1:123456789012:stateMachine:mock" }
+  }
+  mock_resource "aws_cloudwatch_event_rule" {
+    defaults = { arn = "arn:aws:events:us-east-1:123456789012:rule/mock" }
+  }
+  mock_resource "aws_sqs_queue" {
+    defaults = {
+      arn = "arn:aws:sqs:us-east-1:123456789012:mock"
+      url = "https://sqs.us-east-1.amazonaws.com/123456789012/mock"
+    }
+  }
   mock_resource "aws_api_gateway_rest_api" {
     defaults = {
       id            = "mockapi"
@@ -118,10 +142,11 @@ run "the_function_reaches_its_own_data_only" {
   command = plan
 
   assert {
-    condition = one(data.aws_iam_policy_document.api.statement).resources == toset([
+    condition = toset(flatten([for s in data.aws_iam_policy_document.api.statement : s.resources])) == toset([
       "arn:aws:dynamodb:us-east-1:123456789012:table/idempotency",
+      "arn:aws:s3:::intake/claims/*",
     ])
-    error_message = "Besides the database, the API may use only the idempotency table."
+    error_message = "Besides the database, the API may use the idempotency table and grant uploads."
   }
 
   assert {
@@ -152,6 +177,8 @@ run "publishes_where_the_api_is" {
     condition = { for p in aws_ssm_parameter.contract : p.name => p.insecure_value } == {
       "/aip-c01-capstone/dev/claims-handling/api-domain" = "mockapi.execute-api.us-east-1.amazonaws.com"
       "/aip-c01-capstone/dev/claims-handling/api-stage"  = "api"
+      # The address a signed upload grant holds (claims_handling.adapters.s3).
+      "/aip-c01-capstone/dev/claims-handling/upload-origin" = "https://aip-c01-capstone-dev-claims-handling-intake-123456789012.s3.us-east-1.amazonaws.com"
     }
     error_message = "modules/claims-handling-contract reads exactly these parameters."
   }

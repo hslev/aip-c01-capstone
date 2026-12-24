@@ -199,7 +199,7 @@ Rules no tool can check. `/code-review` holds every change to them.
 - **`except-exception-in-entrypoints`** · `except Exception` appears only in entrypoints, which map categories to HTTP codes (422/404/409/403/503/502, else 500) with a stable `code` and never echo exception text in a 5xx.
   - *Why:* one mapping point, and internals never leak to clients (`docs/adr/0003-per-context-error-categories-and-category-named-step-functions-errors.md`).
   - *Enforced:* review
-- **`step-functions-category-errors`** · Step Functions task Lambdas re-raise through the `capstone_platform` helper as category-named errors, with the leaf name in `Cause`.
+- **`step-functions-category-errors`** · Step Functions task Lambdas re-raise through `capstone_platform.step_functions.task_error` as category-named errors, with the leaf name in `Cause`; an error no category fits is a bug and becomes `UpstreamFailed`, which nothing retries.
   - *Why:* state machines `Retry`/`Catch` on stable names (`docs/adr/0003-per-context-error-categories-and-category-named-step-functions-errors.md`).
   - *Enforced:* review
 - **`tools-return-expected-failures`** · Strands `@tool`s catch the context base error and return a structured result (`Forbidden` is never retried by rephrasing); unexpected exceptions propagate.
@@ -310,8 +310,8 @@ Rules no tool can check. `/code-review` holds every change to them.
 - **`contracts-extra-ignore`** · Contract models use `extra="ignore"`, except API request models (named `*Request`), which use `extra="forbid"`.
   - *Why:* consumers are tolerant readers, so an older consumer must accept a newer producer's added field; a request is the other way round, and a client's typo has to fail.
   - *Enforced:* contracts test `test_only_requests_forbid_unknown_keys` · fixture `planted/contracts-request-ignores-unknown-keys`
-- **`json-native-cents`** · Contract and API fields are JSON-native only (a `UUID`, `date` or `datetime` travels as its string), and money is integer cents in fields named `*_cents`, never `Decimal` or `float`.
-  - *Why:* `Decimal` constraints vanish from the exported schema, and floats round.
+- **`json-native-cents`** · Contract and API fields are JSON-native only (a `UUID`, `date` or `datetime` travels as its string), and a typed money field is integer cents named `*_cents`, never `Decimal` or `float`. An Extracted Field's normalised value is no typed field: it stays canonical text whatever its kind, an amount as `8400.00`.
+  - *Why:* `Decimal` constraints vanish from the exported schema, and floats round; one list holds fields of every kind, so its values share one type.
   - *Enforced:* review
 - **`api-expand-contract`** · API changes follow expand → migrate → contract: add, deploy, move the frontend, then remove in a later PR.
   - *Why:* the SPA is the only client, so there's no URL versioning.

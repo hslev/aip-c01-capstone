@@ -55,6 +55,9 @@ The rules every change under `infra/` is held to. Rule format, IDs and the rules
 - **`prevent-destroy`** · Stateful resources set `lifecycle { prevent_destroy = true }` (and deletion protection where the service has it), listed in the stack's `tests/destroy_guard/must_survive.txt`.
   - *Why:* a bad plan must not delete data or state.
   - *Enforced:* `assert-prevent-destroy.sh` in `//infra:test` · fixture `planted/iac-missing-prevent-destroy`
+- **`state-machine-error-names`** · A Step Functions definition is JSONata in `infra/stacks/<stack>/state_machines/<name>.asl.json`, filled by `templatefile`; its `Retry` and `Catch` name only ADR 0003's six categories or AWS's own errors, and a `Fail` state's `Error` is a category.
+  - *Why:* names are compared as text, so a misspelt one, or a leaf's, silently never matches (`docs/adr/0003-per-context-error-categories-and-category-named-step-functions-errors.md`).
+  - *Enforced:* `//:check-state-machines` in `check` and prek · fixture `planted/state-machine-unknown-error`
 - **`stack-tofu-tests`** · Every stack has `tofu test` files under `tests/` using `mock_provider` and `command = plan`; they assert the security properties the stack exists for.
   - *Why:* properties are checked offline, without credentials.
   - *Enforced:* `//infra:test` · fixture `planted/iac-tofu-test-failing-assertion`

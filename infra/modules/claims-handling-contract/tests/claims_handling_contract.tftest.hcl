@@ -12,7 +12,7 @@ variables {
 }
 
 # The paths are the interface between the two stacks: the producer's test
-# (stacks/claims-handling) pins the same two.
+# (stacks/claims-handling) pins the same ones.
 run "reads_what_claims_handling_publishes" {
   command = plan
 
@@ -20,6 +20,7 @@ run "reads_what_claims_handling_publishes" {
     condition = toset([for parameter in data.aws_ssm_parameter.contract : parameter.name]) == toset([
       "/aip-c01-capstone/dev/claims-handling/api-domain",
       "/aip-c01-capstone/dev/claims-handling/api-stage",
+      "/aip-c01-capstone/dev/claims-handling/upload-origin",
     ])
     error_message = "The module must read exactly the parameters the claims-handling stack writes."
   }

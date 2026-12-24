@@ -26,4 +26,5 @@ No modules.
 | ---- | ----------- |
 | api_domain | Host of the Claims Handling API, without a scheme. |
 | api_stage | The API's stage: the first segment of every path, `/<stage>/claims`. |
+| upload_origin | Origin the browser uploads documents to, for the page's connect-src. |
 <!-- END_TF_DOCS -->

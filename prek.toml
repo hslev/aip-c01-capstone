@@ -23,6 +23,7 @@ hooks = [
   # top-level folder, or a renamed file a doc links to, matches no filter here; `check` catches it.
   { id = "check-onboarding-docs", name = "README + DEVS.md in sync", language = "system", entry = "mise run check-onboarding-docs", files = '^((README|DEVS)\.md|\.github/workflows/.*|(.*/)?mise(\.[^/]*)?\.toml)$', pass_filenames = false },
   # Whole tree: a new package at 0.0.0 drifts without touching VERSION.
+  { id = "check-state-machines", name = "state machines name errors that exist", language = "system", entry = "mise run check-state-machines", files = '\.asl\.json$', pass_filenames = false },
   { id = "check-versions", name = "package versions match VERSION", language = "system", entry = "mise run check-versions", files = '(^VERSION|(^|/)(pyproject\.toml|package\.json))$', pass_filenames = false },
   # IDs are unique across files and fixtures live elsewhere, so it checks the whole tree.
   { id = "check-standards", name = "standards rule IDs + template", language = "system", entry = "mise run check-standards", files = '(^|/)CODING_STANDARDS\.md$', pass_filenames = false },

@@ -135,7 +135,7 @@ description = "Every offline gate in the repo; for a change, run: mise run --aff
 # Root-only gates (whole-tree scans) are root tasks, so `depends` is safe here.
 # gen-check is a dependency of the contracts package's `check` instead, so a
 # contracts-only change runs it under --affected too.
-depends = ["scan-secrets", "zizmor", "check-agent-docs", "check-onboarding-docs", "check-versions", "check-standards", "check-adrs", "lint-root"]
+depends = ["scan-secrets", "zizmor", "check-agent-docs", "check-onboarding-docs", "check-versions", "check-standards", "check-adrs", "check-state-machines", "lint-root"]
 run = '''
 if [ "${MISE_AFFECTED:-}" = 1 ]; then exit 0; fi
 exec mise run '//backend/...:check' ::: '//frontend/...:check' ::: '//infra:check'
@@ -321,6 +321,11 @@ description = "Every ADR has its header (name, description, type, kind, scope) a
 # Format: .agents/skills/domain-modeling/ADR-FORMAT.md. Whole tree: Rules
 # entries are checked against every CODING_STANDARDS.md.
 run = "uv run --frozen --all-packages python -m repo_checks.adrs"
+
+[tasks.check-state-machines]
+description = "Every Retry, Catch and Fail in a Step Functions definition names an ADR 0003 category or an AWS error"
+# Always the whole tree. Rules: repo_checks/state_machines.py.
+run = "uv run --frozen --all-packages python -m repo_checks.state_machines"
 
 [tasks.lint-imports]
 description = "Architecture gates: import-linter contracts from the root pyproject"
