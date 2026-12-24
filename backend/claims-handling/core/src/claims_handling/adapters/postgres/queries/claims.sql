@@ -204,3 +204,14 @@ WHERE
         field_values.proof_of_loss_id IS NULL
         OR field_values.proof_of_loss_id = claims.current_proof_of_loss_id
     );
+
+-- name: list_claims_opened_before
+SELECT id FROM claims
+WHERE assignee_sub = :assignee_sub AND opened_at < :moment
+ORDER BY id;
+
+-- name: delete_claim_opened_before
+-- Documents, fields and decisions go with it: their foreign keys cascade.
+DELETE FROM claims
+WHERE id = :id AND assignee_sub = :assignee_sub AND opened_at < :moment
+RETURNING id;

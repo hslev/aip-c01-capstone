@@ -22,6 +22,8 @@ from claims_handling.domain import (
 )
 
 if TYPE_CHECKING:
+    from datetime import datetime
+
     from claims_handling.domain import (
         AdjusterId,
         Claim,
@@ -154,6 +156,37 @@ class InMemoryClaims:
             state=ClaimState.AWAITING_REVIEW,
             policyholder_name=names.get(FieldKey.POLICYHOLDER_NAME),
         )
+        return True
+
+    async def opened_before(
+        self, moment: datetime, *, adjuster: AdjusterId
+    ) -> tuple[ClaimId, ...]:
+        """Their ids, oldest first."""
+        self._check_available()
+        return tuple(
+            sorted(
+                claim.id
+                for claim in self._claims.values()
+                if claim.assignee == adjuster and claim.opened_at < moment
+            )
+        )
+
+    async def remove(
+        self, claim_id: ClaimId, *, adjuster: AdjusterId, opened_before: datetime
+    ) -> bool:
+        """Forget the Claim; its opening key may be used again."""
+        self._check_available()
+        claim = self._claims.get(claim_id)
+        if (
+            claim is None
+            or claim.assignee != adjuster
+            or claim.opened_at >= opened_before
+        ):
+            return False
+        del self._claims[claim_id]
+        self._opened_by = {
+            key: opened for key, opened in self._opened_by.items() if opened != claim_id
+        }
         return True
 
     def _check_available(self) -> None:

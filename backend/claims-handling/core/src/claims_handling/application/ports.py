@@ -143,6 +143,22 @@ class Claims(Protocol):
         """
         ...
 
+    async def opened_before(
+        self, moment: datetime, *, adjuster: AdjusterId
+    ) -> tuple[ClaimId, ...]:
+        """All of an Adjuster's Claims opened strictly before ``moment``."""
+        ...
+
+    async def remove(
+        self, claim_id: ClaimId, *, adjuster: AdjusterId, opened_before: datetime
+    ) -> bool:
+        """Delete a Claim with its documents and fields, for good.
+
+        Only if it is that Adjuster's and was opened strictly before the moment.
+        False, and nothing deleted, otherwise. Its Claim Number isn't used again.
+        """
+        ...
+
 
 @dataclass(frozen=True, slots=True, kw_only=True)
 class UploadGrant:
@@ -205,6 +221,52 @@ class Documents(Protocol):
             DocumentNotFoundError: it isn't there.
             DocumentsUnavailableError: try again in seconds.
             DocumentsFailedError: trying again won't help.
+        """
+        ...
+
+
+class ClaimFiles(Protocol):
+    """Everything stored for a Claim outside its rows."""
+
+    async def delete(self, claim_id: ClaimId) -> None:
+        """Delete every version of its documents, extractions and redacted copies.
+
+        Safe to repeat.
+
+        Raises:
+            DocumentsUnavailableError: try again in seconds; some may be gone.
+            DocumentsFailedError: at least one file is still there.
+        """
+        ...
+
+
+@dataclass(kw_only=True)
+class StaffUsersUnavailableError(Unavailable):
+    """The user directory can't answer now."""
+
+    @override
+    def __str__(self) -> str:
+        return f"{self.dependency} can't answer now"
+
+
+@dataclass(kw_only=True)
+class StaffUsersFailedError(UpstreamFailed):
+    """The user directory refused a request that should have worked."""
+
+    @override
+    def __str__(self) -> str:
+        return f"{self.dependency} failed"
+
+
+class StaffUsers(Protocol):
+    """The people and machines that can sign in."""
+
+    async def find(self, username: str) -> AdjusterId | None:
+        """The id that user's Claims are stored under, or None if there is no such user.
+
+        Raises:
+            StaffUsersUnavailableError: try again in seconds.
+            StaffUsersFailedError: trying again won't help.
         """
         ...
 
