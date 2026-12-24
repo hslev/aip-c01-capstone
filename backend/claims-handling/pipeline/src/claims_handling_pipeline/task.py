@@ -9,7 +9,7 @@ import time
 from typing import TYPE_CHECKING, Any
 from uuid import UUID
 
-from capstone_platform import HandlerRunner, configure_logging, task_error
+from capstone_platform import HandlerRunner, LambdaShell, configure_logging
 from capstone_platform.tracing import annotate, configure_tracing, trace_id
 from claims_handling.adapters import LOG_FIELDS
 from claims_handling.application import (
@@ -72,8 +72,12 @@ class TaskHandler:
         """Keep ``build``: the first run pays for it, inside the catch-all."""
         self._operation = operation
         self._step = step
-        self._build = build
-        self._built: tuple[UseCases, HandlerRunner] | None = None
+        self._shell = LambdaShell(
+            build=build,
+            failed="step failed",
+            categories=_CATEGORIES,
+            otherwise=UpstreamFailed.__name__,
+        )
 
     def __call__(self, event: Payload, _context: object) -> dict[str, object]:
         """Run the step once.
@@ -87,24 +91,9 @@ class TaskHandler:
         ids = {name: event[name] for name in ("claim_id", "upload_id") if name in event}
         fields = {"operation": self._operation, **ids}
         annotate(**ids)
-        try:
-            if self._built is None:
-                self._built = self._build()
-            use_cases, runner = self._built
-            result = runner.run(self._step(use_cases, event))
-        except Exception as error:  # noqa: BLE001 -- the entrypoint's one catch-all (expires 2027-12-31)
-            failure = task_error(
-                error, categories=_CATEGORIES, otherwise=UpstreamFailed.__name__
-            )
-            _log.exception(
-                "step failed",
-                extra={
-                    **fields,
-                    "error_category": type(failure).__name__,
-                    "error_leaf": type(error).__name__,
-                },
-            )
-            raise failure from None
+        result = self._shell.run(
+            lambda use_cases: self._step(use_cases, event), fields=fields
+        )
         duration_ms = round((time.monotonic() - started) * 1000)
         _log.info("step finished", extra={**fields, "duration_ms": duration_ms})
         return result
