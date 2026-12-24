@@ -80,6 +80,18 @@ export const ClaimField = zod
 export type ClaimField = zod.input<typeof ClaimField>;
 export type ClaimFieldOutput = zod.output<typeof ClaimField>;
 
+export const LikelyDuplicate = zod
+  .object({
+    claim_number: zod.string(),
+    opener: zod.string(),
+  })
+  .describe(
+    "Another Claim with the same policy number and date of loss.\n\nIt may be another Adjuster's, so this is all there is to see of it.",
+  );
+
+export type LikelyDuplicate = zod.input<typeof LikelyDuplicate>;
+export type LikelyDuplicateOutput = zod.output<typeof LikelyDuplicate>;
+
 export const ReviewedField = zod
   .object({
     decision: zod.enum(["accept", "correct"]),
@@ -116,12 +128,14 @@ export const ClaimDetail = zod
       zod.null(),
     ]),
     fields: zod.array(ClaimField),
+    likely_duplicate: zod.union([LikelyDuplicate, zod.null()]),
     opened_at: zod.iso.datetime({ offset: true }),
     opened_by: zod.enum(["form", "upload"]),
     policyholder_name: zod.union([zod.string(), zod.null()]),
     required_fields: zod.array(FieldKey),
     reviewed: zod.array(ReviewedField),
     state: ClaimState,
+    upload_id: zod.union([zod.uuid(), zod.null()]),
     warnings: zod.array(ClaimWarning),
   })
   .describe("A Claim with every field known so far, in the order of the form.");
@@ -334,12 +348,16 @@ export const Problem = zod
 export type Problem = zod.input<typeof Problem>;
 export type ProblemOutput = zod.output<typeof Problem>;
 
+export const submitReviewRequestDuplicateAcknowledgedDefault = false;
+
 export const SubmitReviewRequest = zod
   .object({
+    duplicate_acknowledged: zod.boolean().default(submitReviewRequestDuplicateAcknowledgedDefault),
     fields: zod.record(zod.string(), FieldDecision),
+    upload_id: zod.union([zod.uuid(), zod.null()]).optional(),
   })
   .describe(
-    "The Adjuster's decision on every field.\n\nA field left out is answered as `undecided`, like every other field that keeps the\nReview from being submitted: `/fields/<field>` with `undecided`, `required` or\n`unparsable`.",
+    "The Adjuster's decision on every field.\n\nA field left out is answered as `undecided`, like every other field that keeps the\nReview from being submitted: `/fields/<field>` with `undecided`, `required` or\n`unparsable`. A Likely Duplicate nobody checked is answered as\n`/duplicate_acknowledged` with `required`.",
   );
 
 export type SubmitReviewRequest = zod.input<typeof SubmitReviewRequest>;
@@ -378,7 +396,7 @@ export const OpenClaimHeader = zod.object({
     .string()
     .min(openClaimHeaderIdempotencyKeyMin)
     .max(openClaimHeaderIdempotencyKeyMax)
-    .describe("A random value per Claim; send the same one to retry."),
+    .describe("A random value per request; send the same one to retry."),
 });
 
 export const OpenClaimBody = OpenClaimRequest;
@@ -393,6 +411,27 @@ export const GetClaimParams = zod.object({
 });
 
 export const GetClaimResponse = ClaimDetail;
+
+/**
+ * Allowed in `opened` and `awaiting_review`. The Claim is in `opened` until the document arrives, and any earlier one no longer counts.
+ * @summary Attach a Proof of Loss to a Claim, or replace the one it has
+ */
+export const AttachProofOfLossParams = zod.object({
+  claim_id: zod.uuid(),
+});
+
+export const attachProofOfLossHeaderIdempotencyKeyMin = 16;
+export const attachProofOfLossHeaderIdempotencyKeyMax = 128;
+
+export const AttachProofOfLossHeader = zod.object({
+  "idempotency-key": zod
+    .string()
+    .min(attachProofOfLossHeaderIdempotencyKeyMin)
+    .max(attachProofOfLossHeaderIdempotencyKeyMax)
+    .describe("A random value per request; send the same one to retry."),
+});
+
+export const AttachProofOfLossResponse = UploadGrant;
 
 /**
  * @summary Submit the Review of a Claim that awaits it

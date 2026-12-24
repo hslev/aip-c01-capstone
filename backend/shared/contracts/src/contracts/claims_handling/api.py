@@ -192,6 +192,19 @@ class DocumentLink(BaseModel):
     expires_at: datetime
 
 
+class LikelyDuplicate(BaseModel):
+    """Another Claim with the same policy number and date of loss.
+
+    It may be another Adjuster's, so this is all there is to see of it.
+    """
+
+    model_config = ConfigDict(frozen=True, extra="ignore")
+
+    claim_number: str
+    # The name of the Adjuster who opened it.
+    opener: str
+
+
 class ClaimDetail(ClaimSummary):
     """A Claim with every field known so far, in the order of the form."""
 
@@ -207,6 +220,11 @@ class ClaimDetail(ClaimSummary):
     )
     # Null until a document has arrived.
     document: DocumentLink | None
+    # The upload that counts now, whether its document has arrived or not; null for a
+    # Claim opened by form that never asked for one.
+    upload_id: UUID | None
+    # A Review has to say that it was checked.
+    likely_duplicate: LikelyDuplicate | None
 
 
 class AcceptFieldRequest(BaseModel):
@@ -237,12 +255,17 @@ class SubmitReviewRequest(BaseModel):
 
     A field left out is answered as `undecided`, like every other field that keeps the
     Review from being submitted: `/fields/<field>` with `undecided`, `required` or
-    `unparsable`.
+    `unparsable`. A Likely Duplicate nobody checked is answered as
+    `/duplicate_acknowledged` with `required`.
     """
 
     model_config = ConfigDict(frozen=True, extra="forbid")
 
     fields: dict[FieldKey, FieldDecision]
+    # The `upload_id` of the detail the decisions were made on. A 409 says that another
+    # document came since; without it, the decisions count for whatever is there now.
+    upload_id: UUID | None = None
+    duplicate_acknowledged: bool = False
 
 
 class ClaimPage(BaseModel):
@@ -289,6 +312,7 @@ __all__ = [
     "DocumentLink",
     "FieldDecision",
     "FieldKey",
+    "LikelyDuplicate",
     "OpenClaimByFormRequest",
     "OpenClaimByUploadRequest",
     "OpenClaimRequest",

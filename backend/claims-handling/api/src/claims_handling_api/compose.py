@@ -16,6 +16,7 @@ from claims_handling.adapters.step_functions import (
     connect_to_step_functions,
 )
 from claims_handling.application import (
+    AttachProofOfLoss,
     GetClaim,
     GetClaimDetail,
     GrantUpload,
@@ -24,7 +25,7 @@ from claims_handling.application import (
     SubmitReview,
 )
 from claims_handling_api.app import UseCases, create_app
-from claims_handling_api.open_once import OpenOnce
+from claims_handling_api.create_once import CreateOnce
 from claims_handling_api.telemetry import metrics
 
 if TYPE_CHECKING:
@@ -55,7 +56,10 @@ def compose(settings: Settings) -> APIGatewayRestResolver:
             ),
         ),
     )
-    clock = SystemClock()
+    clock, counters = SystemClock(), IngestCounters(metrics)
+    signals = StepFunctionsReviewSignals(
+        client=connect_to_step_functions(region=settings.region)
+    )
     s3 = connect_to_s3(region=settings.region)
     return create_app(
         use_cases=UseCases(
@@ -73,13 +77,18 @@ def compose(settings: Settings) -> APIGatewayRestResolver:
             list_claims=ListClaims(claims=claims),
             submit_review=SubmitReview(
                 claims=claims,
-                signals=StepFunctionsReviewSignals(
-                    client=connect_to_step_functions(region=settings.region)
-                ),
-                metrics=IngestCounters(metrics),
+                signals=signals,
+                metrics=counters,
                 clock=clock,
             ),
+            attach_proof_of_loss=AttachProofOfLoss(
+                claims=claims,
+                signals=signals,
+                metrics=counters,
+                clock=clock,
+                ids=Uuid7Ids(),
+            ),
         ),
-        open_once=OpenOnce(store=idempotency_table),
+        create_once=CreateOnce(store=idempotency_table),
         runner=HandlerRunner(max_workers=settings.concurrency),
     )

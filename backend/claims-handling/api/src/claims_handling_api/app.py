@@ -11,34 +11,23 @@ from aws_lambda_powertools.event_handler.openapi.params import Body, Header, Pat
 
 from capstone_platform.tracing import annotate
 from claims_handling.application import (
-    REQUIRED_FIELDS,
     AdjusterId,
     ClaimId,
     ClaimPageRequest,
     ClaimRequest,
-    FieldDecision,
-    FieldKey,
-    OpenClaimByForm,
-    OpenClaimByUpload,
-    ReviewSubmission,
     Upload,
+    UploadId,
 )
+from claims_handling_api.create_once import CreationRequest
+from claims_handling_api.mapping import summary_of, to_command, to_detail, to_submission
 from claims_handling_api.problems import PROBLEM_JSON, category_of, problem_for
 from contracts.claims_handling.api import (
     ClaimDetail,
-    ClaimField,
     ClaimPage,
     ClaimSummary,
-    ClaimWarning,
-    CorrectFieldRequest,
-    DocumentLink,
-    OpenClaimByFormRequest,
-    OpenClaimByUploadRequest,
     OpenClaimRequest,
     OpenedClaim,
-    PageBox,
     Problem,
-    ReviewedField,
     SubmitReviewRequest,
     UploadGrant,
 )
@@ -50,23 +39,32 @@ if TYPE_CHECKING:
 
     from capstone_platform import HandlerRunner
     from claims_handling.application import (
+        AttachProofOfLoss,
         Claim,
-        FieldValue,
+        ClaimsHandlingError,
         GetClaim,
         GetClaimDetail,
         GrantUpload,
         ListClaims,
         OpenClaim,
         SubmitReview,
-        SubmittedReview,
     )
-    from claims_handling.application import ClaimDetail as KnownClaim
-    from claims_handling_api.open_once import OpenOnce
+    from claims_handling_api.create_once import CreateOnce
 
 _PAGE_SIZE = 50
 _LARGEST_PAGE = 100
 # The failures every route can answer with.
 _ANY_ROUTE = (403, 500, 502, 503)
+
+_IdempotencyKey = Annotated[
+    str,
+    Header(
+        alias="Idempotency-Key",
+        min_length=16,
+        max_length=128,
+        description="A random value per request; send the same one to retry.",
+    ),
+]
 
 _log = logging.getLogger(__name__)
 
@@ -81,6 +79,7 @@ class UseCases:
     get_claim_detail: GetClaimDetail
     list_claims: ListClaims
     submit_review: SubmitReview
+    attach_proof_of_loss: AttachProofOfLoss
 
 
 @dataclass(frozen=True, slots=True, kw_only=True)
@@ -100,7 +99,7 @@ class Caller:
 
 
 def create_app(
-    *, use_cases: UseCases, open_once: OpenOnce, runner: HandlerRunner
+    *, use_cases: UseCases, create_once: CreateOnce, runner: HandlerRunner
 ) -> APIGatewayRestResolver:
     """Build the resolver around the use cases."""
     app = APIGatewayRestResolver(
@@ -125,32 +124,27 @@ def create_app(
     )
     def open_claim(
         request: Annotated[OpenClaimRequest, Body()],
-        idempotency_key: Annotated[
-            str,
-            Header(
-                alias="Idempotency-Key",
-                min_length=16,
-                max_length=128,
-                description="A random value per Claim; send the same one to retry.",
-            ),
-        ],
+        idempotency_key: _IdempotencyKey,
     ) -> Response[OpenedClaim]:
         me = caller()
         opened: list[Claim] = []
 
         def run() -> UUID:
             claim = runner.run(
-                use_cases.open_claim(_to_command(request, me, idempotency_key))
+                use_cases.open_claim(to_command(request, me, idempotency_key))
             )
             opened.append(claim)
             return claim.id
 
-        claim_id = open_once(
-            caller=me.id,
-            key=idempotency_key,
-            body=request.model_dump(mode="json"),
+        claim_id = create_once(
+            CreationRequest(
+                operation="open-claim",
+                caller=me.id,
+                key=idempotency_key,
+                body=request.model_dump(mode="json"),
+            ),
             context=app.lambda_context,
-            open_claim=run,
+            create=run,
         )
         annotate(claim_id=claim_id)
         # A retry gets the Claim as it is now.
@@ -159,7 +153,8 @@ def create_app(
             status_code=HTTPStatus.CREATED,
             content_type="application/json",
             body=OpenedClaim(
-                **_summary_of(claim).model_dump(), upload=_grant_for(claim)
+                **summary_of(claim).model_dump(),
+                upload=_current_grant(claim, use_cases.grant_upload, runner),
             ),
             headers={"Location": f"/api/claims/{claim_id}"},
         )
@@ -182,7 +177,7 @@ def create_app(
             )
         )
         return ClaimPage(
-            claims=[_summary_of(claim) for claim in page.claims],
+            claims=[summary_of(claim) for claim in page.claims],
             next_cursor=page.next_cursor,
         )
 
@@ -199,7 +194,7 @@ def create_app(
                 ClaimRequest(caller=caller().id, claim_id=ClaimId(claim_id))
             )
         )
-        return _to_detail(detail)
+        return to_detail(detail)
 
     @app.post(
         "/claims/<claim_id>/review",
@@ -214,151 +209,108 @@ def create_app(
         annotate(claim_id=claim_id)
         submitted = runner.run(
             use_cases.submit_review(
-                ReviewSubmission(
-                    caller=caller().id,
-                    claim_id=ClaimId(claim_id),
-                    decisions=_to_decisions(request),
-                )
+                to_submission(request, caller=caller().id, claim_id=claim_id)
             )
         )
-        _report(submitted)
-        return _summary_of(submitted.claim)
+        _report(submitted.claim.id, submitted.signal_failure)
+        return summary_of(submitted.claim)
+
+    @app.post(
+        "/claims/<claim_id>/proof-of-loss",
+        operation_id="attachProofOfLoss",
+        summary="Attach a Proof of Loss to a Claim, or replace the one it has",
+        description="Allowed in `opened` and `awaiting_review`. The Claim is in "
+        "`opened` until the document arrives, and any earlier one no longer counts.",
+        status_code=HTTPStatus.CREATED,
+        responses=_responses(created=UploadGrant, problems=[404, 409, 422]),
+    )
+    def attach_proof_of_loss(
+        claim_id: Annotated[UUID, Path()], idempotency_key: _IdempotencyKey
+    ) -> Response[UploadGrant]:
+        annotate(claim_id=claim_id)
+        me = caller()
+
+        def run() -> UUID:
+            attached = runner.run(
+                use_cases.attach_proof_of_loss(
+                    ClaimRequest(caller=me.id, claim_id=ClaimId(claim_id))
+                )
+            )
+            _report(attached.upload.claim_id, *attached.signal_failures)
+            return attached.upload.id
+
+        upload_id = create_once(
+            CreationRequest(
+                operation="attach-proof-of-loss",
+                caller=me.id,
+                key=idempotency_key,
+                body={"claim_id": str(claim_id)},
+            ),
+            context=app.lambda_context,
+            create=run,
+        )
+        return Response(
+            status_code=HTTPStatus.CREATED,
+            content_type="application/json",
+            body=_grant(
+                Upload(claim_id=ClaimId(claim_id), id=UploadId(upload_id)),
+                use_cases.grant_upload,
+                runner,
+            ),
+        )
 
     def _get(me: Caller, claim_id: UUID) -> Claim:
         return runner.run(
             use_cases.get_claim(ClaimRequest(caller=me.id, claim_id=ClaimId(claim_id)))
         )
 
-    def _grant_for(claim: Claim) -> UploadGrant | None:
-        # Signed for every answer, never stored: a retry may come after the first
-        # grant ran out, and it is for the same upload.
-        if claim.current_upload_id is None:
-            return None
-        annotate(upload_id=claim.current_upload_id)
-        grant = runner.run(
-            use_cases.grant_upload(
-                Upload(claim_id=claim.id, id=claim.current_upload_id)
-            )
-        )
-        return UploadGrant(
-            upload_id=grant.upload_id,
-            url=grant.url,
-            fields=dict(grant.fields),
-            expires_at=grant.expires_at,
-        )
-
     return app
 
 
-def _to_command(
-    request: OpenClaimByFormRequest | OpenClaimByUploadRequest,
-    me: Caller,
-    idempotency_key: str,
-) -> OpenClaimByForm | OpenClaimByUpload:
-    match request:
-        case OpenClaimByFormRequest():
-            return OpenClaimByForm(
-                caller=me.id,
-                caller_name=me.display_name,
-                idempotency_key=idempotency_key,
-                policy_number=request.policy_number,
-                date_of_loss=request.date_of_loss,
-                region=request.region,
-            )
-        case OpenClaimByUploadRequest():
-            return OpenClaimByUpload(
-                caller=me.id,
-                caller_name=me.display_name,
-                idempotency_key=idempotency_key,
-            )
+def _current_grant(
+    claim: Claim, grant_upload: GrantUpload, runner: HandlerRunner
+) -> UploadGrant | None:
+    if claim.current_upload_id is None:
+        return None
+    upload = Upload(claim_id=claim.id, id=claim.current_upload_id)
+    return _grant(upload, grant_upload, runner)
 
 
-def _to_decisions(request: SubmitReviewRequest) -> tuple[FieldDecision, ...]:
-    return tuple(
-        FieldDecision(
-            key=FieldKey(key),
-            correction=decision.value
-            if isinstance(decision, CorrectFieldRequest)
-            else None,
+def _grant(
+    upload: Upload, grant_upload: GrantUpload, runner: HandlerRunner
+) -> UploadGrant:
+    # Signed for every answer, never stored: a retry may come after the first grant
+    # ran out, and it is for the same upload.
+    annotate(upload_id=upload.id)
+    grant = runner.run(grant_upload(upload))
+    return UploadGrant(
+        upload_id=grant.upload_id,
+        url=grant.url,
+        fields=dict(grant.fields),
+        expires_at=grant.expires_at,
+    )
+
+
+def _report(claim_id: ClaimId, *failures: ClaimsHandlingError | None) -> None:
+    for failure in failures:
+        if failure is None:
+            continue
+        # Names only: what Step Functions says about a token may quote it.
+        _log.error(
+            "review signal failed",
+            extra={
+                "claim_id": str(claim_id),
+                "error_category": category_of(failure),
+                "error_leaf": type(failure).__name__,
+            },
         )
-        for key, decision in request.fields.items()
-    )
-
-
-def _report(submitted: SubmittedReview) -> None:
-    if submitted.signal_failure is None:
-        return
-    # Names only: what Step Functions says about a token may quote it.
-    _log.error(
-        "review signal failed",
-        extra={
-            "claim_id": str(submitted.claim.id),
-            "error_category": category_of(submitted.signal_failure),
-            "error_leaf": type(submitted.signal_failure).__name__,
-        },
-    )
-
-
-def _to_detail(known: KnownClaim) -> ClaimDetail:
-    return ClaimDetail(
-        **_summary_of(known.claim).model_dump(),
-        fields=[_to_field(value) for value in known.fields],
-        reviewed=[
-            ReviewedField(
-                field=field.key.value, decision=field.decision.value, value=field.value
-            )
-            for field in known.reviewed
-        ],
-        required_fields=[key.value for key in FieldKey if key in REQUIRED_FIELDS],
-        warnings=[
-            ClaimWarning(
-                check=warning.check.value, fields=[key.value for key in warning.fields]
-            )
-            for warning in known.warnings
-        ],
-        extraction_failure=None if known.failure is None else known.failure.value,
-        document=None
-        if known.document is None
-        else DocumentLink(url=known.document.url, expires_at=known.document.expires_at),
-    )
-
-
-def _to_field(value: FieldValue) -> ClaimField:
-    return ClaimField(
-        field=value.key.value,
-        origin=value.origin.value,
-        raw=value.raw,
-        normalised=value.normalised,
-        confidence=None if value.confidence is None else float(value.confidence),
-        boxes=[
-            PageBox(
-                page=box.page,
-                left=box.left,
-                top=box.top,
-                width=box.width,
-                height=box.height,
-            )
-            for box in value.boxes
-        ],
-    )
-
-
-def _summary_of(claim: Claim) -> ClaimSummary:
-    return ClaimSummary(
-        claim_id=claim.id,
-        claim_number=str(claim.number),
-        state=claim.state.value,
-        opened_by=claim.opened_via.value,
-        opened_at=claim.opened_at,
-        policyholder_name=claim.policyholder_name,
-    )
 
 
 def _responses(
     *,
     problems: list[int],
     ok: type[ClaimPage | ClaimDetail | ClaimSummary] | None = None,
-    created: type[OpenedClaim] | None = None,
+    created: type[OpenedClaim | UploadGrant] | None = None,
 ) -> dict[int, OpenAPIResponse]:
     success: dict[int, OpenAPIResponse] = {
         status: {
