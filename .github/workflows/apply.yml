@@ -1,11 +1,13 @@
-# Bootstrap apply on every push to main that can change it (#61): `changes`
-# asks repo_checks.bootstrap_paths (the same list plan.yml uses), then `apply`
-# assumes the apply role, which only GitHub environment dev-apply can assume,
-# and dev-apply is restricted to main. repo_checks.workflow_guard
+# Deploy on every push to main that can change one (#61, #111): `changes` asks
+# repo_checks.deploy_paths (the same list plan.yml uses), then `apply` assumes the
+# apply role, which only GitHub environment dev-apply can assume, and runs
+# infra/scripts/deploy.sh: every stack in order, then the site, stopping at the
+# first failure. Then the `cloud` tests run against what was deployed.
+# dev-apply is restricted to main. repo_checks.workflow_guard
 # (workflow-apply-off-main) keeps any other trigger off this environment, so a
-# PR can never assume it. The IAM policy gate runs again on the plan it applies.
+# PR can never assume it. The IAM policy gate runs again on each plan it applies.
 #
-# The steps up to the gate repeat plan.yml's (see its header for why): a
+# The steps up to the last repeat plan.yml's (see its header for why): a
 # change to one copy belongs in the other.
 name: apply
 
@@ -21,13 +23,13 @@ env:
 
 jobs:
   changes:
-    name: does the push touch bootstrap?
+    name: does the push change a deploy?
     runs-on: ubuntu-latest
     timeout-minutes: 5
     permissions:
       contents: read
     outputs:
-      bootstrap: ${{ steps.diff.outputs.bootstrap }}
+      deploy: ${{ steps.diff.outputs.deploy }}
     steps:
       - uses: actions/checkout@v7.0.1
         with:
@@ -43,26 +45,27 @@ jobs:
           HEAD: ${{ github.sha }}
         # The assignment, not an echo of $(...): a crash fails the step.
         run: |
-          answer=$(PYTHONPATH=backend/tooling/repo-checks/src python -m repo_checks.bootstrap_paths "$BASE" "$HEAD")
+          answer=$(PYTHONPATH=backend/tooling/repo-checks/src python -m repo_checks.deploy_paths "$BASE" "$HEAD")
           [[ "$answer" == true || "$answer" == false ]]
-          echo "bootstrap=$answer" >> "$GITHUB_OUTPUT"
+          echo "deploy=$answer" >> "$GITHUB_OUTPUT"
 
   apply:
-    name: bootstrap apply
+    name: deploy every stack and the site
     needs: changes
     # Runs when `changes` says so or couldn't answer (fail closed).
     if: >-
       !cancelled()
-      && (needs.changes.result != 'success' || needs.changes.outputs.bootstrap == 'true')
+      && (needs.changes.result != 'success' || needs.changes.outputs.deploy == 'true')
     # On the job, not the workflow: GitHub cancels a waiting run when a newer
     # one queues, and a docs-only push would then cancel an infra one and skip
     # its own apply. A job skipped by its if: never joins the group.
     concurrency:
-      group: apply-bootstrap
+      group: deploy
       # Applies queue in order; one is never killed halfway.
       cancel-in-progress: false
     runs-on: ubuntu-latest
-    timeout-minutes: 45
+    # The role's session lasts an hour.
+    timeout-minutes: 60
     environment: dev-apply
     permissions:
       contents: read
@@ -74,27 +77,54 @@ jobs:
       - uses: jdx/mise-action@v5.6.0
         with:
           version: ${{ env.MISE_VERSION }}
-          install_args: python uv opentofu jq
+          install_args: python uv opentofu jq bun
       - name: Assume the apply role (OIDC)
         uses: aws-actions/configure-aws-credentials@v6.3.2
         with:
           role-to-assume: ${{ vars.AWS_ROLE_ARN }}
           aws-region: us-east-1
           mask-aws-account-id: true
-      - name: tofu plan
-        # The values reach only this step, not the third-party actions above;
-        # the apply below runs the saved plan.
+      - name: Deploy every stack, then the site
+        # The values reach only this step, not the third-party actions above.
         env:
           TF_VAR_aws_account_id: ${{ secrets.AWS_ACCOUNT_ID }}
           TF_VAR_budget_alert_email: ${{ secrets.BUDGET_ALERT_EMAIL }}
           TF_VAR_sso_permission_set_name: ${{ vars.SSO_PERMISSION_SET_NAME }}
           TF_VAR_anomaly_monitor_arn: ${{ vars.ANOMALY_MONITOR_ARN }}
-        run: |
-          mise run //infra:plan | tee plan.log
-          # Only the counts: job summaries are not masked like the log.
-          { echo "### bootstrap plan"; echo; grep -E '^(Plan:|No changes)' plan.log | sed 's/\x1b\[[0-9;]*m//g'; } >> "$GITHUB_STEP_SUMMARY"
-      - name: IAM policy gate
-        run: mise run //infra:validate-iam
-      - name: tofu apply
-        # Applies exactly the plan the gate just passed.
-        run: mise run //infra:apply
+        run: mise run //infra:deploy
+
+  cloud-tests:
+    name: cloud tests against dev
+    needs: apply
+    # Only after a deploy that worked, also when `changes` couldn't answer.
+    if: ${{ !cancelled() && needs.apply.result == 'success' }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    environment: dev-test
+    permissions:
+      contents: read
+      id-token: write
+    steps:
+      - uses: actions/checkout@v7.0.1
+        with:
+          persist-credentials: false
+          # One test asks whether the served commit came after this one.
+          fetch-depth: 0
+      - uses: jdx/mise-action@v5.6.0
+        with:
+          version: ${{ env.MISE_VERSION }}
+          install_args: python uv
+      - name: Assume the test-runner role (OIDC)
+        uses: aws-actions/configure-aws-credentials@v6.3.2
+        with:
+          role-to-assume: ${{ vars.AWS_ROLE_ARN }}
+          aws-region: us-east-1
+          mask-aws-account-id: true
+      # Named one by one, never `test:cloud` for all: cost-guard's denies every
+      # project role for a while, and portfolio-analytics' needs the NFIP data,
+      # which CI doesn't load. They sign in as evals-adjuster; the daily sweeper
+      # deletes the Claims they leave.
+      - name: Sign-in, and the site serves this commit
+        run: mise run //backend/tooling/staff-users:test:cloud
+      - name: Claims, by form and by upload
+        run: mise run //backend/claims-handling/api:test:cloud

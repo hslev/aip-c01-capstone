@@ -1,10 +1,11 @@
-"""Does a change need the bootstrap plan? (#61).
+"""Does a change need a deploy? (#61, #111).
 
 The plan and apply workflows run on every PR and every push to ``main`` (a
 required check must always report), and skip the AWS job when this says no.
-The one list of what the bootstrap plan builds or runs lives here.
+The one list of what the stacks and the site are built from, and of what builds
+them, lives here.
 
-Run as ``python -m repo_checks.bootstrap_paths BASE HEAD``: prints ``true`` or
+Run as ``python -m repo_checks.deploy_paths BASE HEAD``: prints ``true`` or
 ``false`` for ``git diff --name-only BASE...HEAD``. A missing base (GitHub's
 all-zero SHA, or a commit the clone lacks) prints ``true``: plan when unsure.
 """
@@ -22,8 +23,11 @@ if TYPE_CHECKING:
 _FOLDERS = (
     "infra/",
     "backend/tooling/cost-guard/",
-    # cost-guard's zip bundles capstone-platform.
-    "backend/shared/platform/",
+    # The Lambda zips: the context's own packages and the shared ones they import.
+    "backend/claims-handling/",
+    "backend/shared/",
+    # The site.
+    "frontend/",
     # The zip build and the IAM gate's ignore list.
     "backend/tooling/repo-checks/",
 )
@@ -33,6 +37,9 @@ _FILES = frozenset(
     {
         "pyproject.toml",
         "uv.lock",
+        "package.json",
+        "bun.lock",
+        "bunfig.toml",
         # The provider's `Version` default tag (#75).
         "VERSION",
         "mise.toml",
@@ -46,8 +53,8 @@ _FILES = frozenset(
 )
 
 
-def touches_bootstrap(changed: Iterable[str]) -> bool:
-    """True if any of the repo-relative paths in ``changed`` affects the plan."""
+def touches_deploy(changed: Iterable[str]) -> bool:
+    """True if any of the repo-relative paths in ``changed`` affects a deploy."""
     return any(path in _FILES or path.startswith(_FOLDERS) for path in changed)
 
 
@@ -61,7 +68,7 @@ def main(argv: list[str]) -> int:
         text=True,
         check=False,
     )
-    needed = diff.returncode != 0 or touches_bootstrap(diff.stdout.splitlines())
+    needed = diff.returncode != 0 or touches_deploy(diff.stdout.splitlines())
     sys.stdout.write(f"{str(needed).lower()}\n")
     return 0
 
@@ -69,4 +76,4 @@ def main(argv: list[str]) -> int:
 if __name__ == "__main__":
     raise SystemExit(main(sys.argv[1:]))
 
-__all__ = ["main", "touches_bootstrap"]
+__all__ = ["main", "touches_deploy"]

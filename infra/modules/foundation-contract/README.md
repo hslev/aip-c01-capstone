@@ -1,6 +1,6 @@
 # foundation-contract
 
-What the `foundation` stack publishes for other stacks, read from its SSM parameters under `/<project>/<env>/foundation/`. Data only: it creates nothing. The producer is `stacks/foundation/contract.tf`; add a value in both places. Every value is public.
+What the `foundation` stack publishes for other stacks, read from its SSM parameters under `/<project>/<env>/foundation/`. Data only: it creates nothing. The producer is `stacks/foundation/contract.tf`; add a value there and in `keys.json`. Every value is public.
 
 <!-- BEGIN_TF_DOCS -->
 ## Modules
