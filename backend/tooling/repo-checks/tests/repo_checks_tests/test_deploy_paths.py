@@ -15,6 +15,8 @@ from repo_checks.deploy_paths import main, touches_deploy
         ["backend/shared/platform/src/capstone_platform/__init__.py"],
         # The zip build and the IAM gate's ignore list run from repo-checks.
         ["backend/tooling/repo-checks/src/repo_checks/deployable_zip.py"],
+        # Run after claims-handling is applied.
+        ["backend/tooling/macie-checks/src/macie_checks/discovery.py"],
         ["uv.lock"],
         # The stack's `Version` default tag reads it (#75).
         ["VERSION"],

@@ -91,6 +91,9 @@ The rules every change under `infra/` is held to. Rule format, IDs and the rules
 - **`iam-validator-pin`** · `tf-policy-validator` is pinned to an upstream commit (0.0.9 crashes on identity reference policies) and its config is vendored as `infra/policies/iam-validator.yaml` with its changes listed at the top. Move back to a PyPI pin with the first release after 0.0.9, and re-copy the config whenever the pin moves.
   - *Why:* the release on PyPI can't run our gate, and a stale config silently diverges from the tool.
   - *Enforced:* review
+- **`finding-email-content`** · A Macie finding reaches `ops-alarm` through an EventBridge rule with an execution role and an input transformer that sends only its type, severity and object key. Only findings on redacted copies and policy findings on the intake bucket are sent.
+  - *Why:* a finding also holds account, network and user details; and AWS supports no condition on EventBridge in a topic policy, so without the role any account's rule could publish.
+  - *Enforced:* `claims-handling` `tofu test` `macie`
 - **`alarms-email-only`** · An alarm notifies the `ops-alarm` topic and nothing else, treats missing data as healthy, and its description starts with the first thing to do. No alarm may notify `budget-alarm`.
   - *Why:* any message to `budget-alarm` fires the kill switch, which stops every function.
   - *Enforced:* `bootstrap` `tofu test` `ops_alarm` (that topic lets no alarm publish); `claims-handling` `tofu test` `observability`
@@ -100,7 +103,7 @@ The rules every change under `infra/` is held to. Rule format, IDs and the rules
 
 ## Cost
 
-- **`spending-cap`** · The `bootstrap` stack keeps a monthly AWS Budget ($30) that emails at 50 % and 80 % actual and 100 % forecast, a Cost Anomaly Detection subscription by service, and at 100 % actual triggers `cost-guard`, which denies every project role except the deploy roles and itself.
+- **`spending-cap`** · The `bootstrap` stack keeps a monthly AWS Budget ($30) that emails at 50 % and 80 % actual and 100 % forecast, a Cost Anomaly Detection subscription by service, and at 100 % actual triggers `cost-guard`, which denies every project role except the deploy roles and itself, and then pauses Macie. No other role may change the Macie session, and `aws_macie2_account` ignores changes to `status`, so an apply never undoes a pause.
   - *Why:* a learning account has no other spend control, and budget data lags by hours, so the cap acts on its own.
   - *Enforced:* `bootstrap` `tofu test` `spending_cap`
 

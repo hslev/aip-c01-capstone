@@ -5,7 +5,8 @@
 #           stack whose inputs aren't published yet is reported and left out: only
 #           a deploy can publish them.
 #   deploy  the same, then apply that plan before the next stack is planned, and
-#           publish the site last (`main`).
+#           publish the site last (`main`). After claims-handling, also set which
+#           bucket Macie reads by itself (#120).
 #
 # The first failure stops everything after it. A failed database migration is one:
 # it runs inside claims-handling's apply, before the code that needs it.
@@ -66,7 +67,12 @@ for stack in "${stacks[@]}"; do
   # Only the counts: job summaries are not masked like the log.
   summary "### $stack plan" "" "$(sed 's/\x1b\[[0-9;]*m//g' "$log" | grep -E '^(Plan:|No changes)' || true)"
   step "checking the IAM policies of $stack" mise run //infra:validate-iam "stacks/$stack/plan.json"
-  if [[ "$mode" == deploy ]]; then step "applying $stack" mise run //infra:apply "$stack"; fi
+  [[ "$mode" == deploy ]] || continue
+  step "applying $stack" mise run //infra:apply "$stack"
+  # Macie reads every bucket it isn't told to leave out, and OpenTofu can't tell it.
+  if [[ "$stack" == claims-handling ]]; then
+    step "pointing Macie at the intake bucket" mise run //infra:macie:configure
+  fi
 done
 
 [[ "$mode" == deploy ]] || exit 0

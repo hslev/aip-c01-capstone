@@ -1,0 +1,16 @@
+[project]
+name = "macie-checks"
+version = "0.1.0"
+description = "Points Macie's daily discovery at the intake bucket and checks the redacted copies (#120)."
+requires-python = "==3.14.*"
+dependencies = [
+    "boto3",
+]
+
+# Run it through `mise run //infra:macie:configure` and `//infra:macie:verify-redacted`.
+[project.scripts]
+macie-checks = "macie_checks.cli:main"
+
+[build-system]
+requires = ["uv_build>=0.13,<0.15"]
+build-backend = "uv_build"

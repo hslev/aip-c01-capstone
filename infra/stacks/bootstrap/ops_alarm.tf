@@ -1,5 +1,7 @@
 # Where the stacks' CloudWatch alarms go: an email to the owner (#105). A topic of its
 # own, because any message to budget-alarm fires the kill switch (cost_guard.tf).
+# Macie's findings come here too (#120), but through a role that claims-handling gives
+# its EventBridge rules, so EventBridge itself needs no place in these policies.
 
 resource "aws_sns_topic" "ops_alarm" {
   name              = "${local.name_prefix}-ops-alarm"

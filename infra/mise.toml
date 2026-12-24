@@ -59,10 +59,10 @@ env = { TF_DATA_DIR = ".terraform-test" }
 run = "scripts/test-all.sh"
 
 [tasks."cost-guard:reset"]
-description = "Lift the cost-guard deny from every Project-tagged role: the ONLY way back after the kill switch fired (real AWS, SSO credentials)"
+description = "Lift the cost-guard deny from every Project-tagged role and turn Macie back on: the ONLY way back after the kill switch fired (real AWS, SSO credentials)"
 # Not offline and not part of `check`: invokes the deployed guard with
 # {"action": "reset"} and prints the released roles; exits non-zero if any
-# role still carries the deny (rerun it). Function name follows bootstrap's
+# role still carries the deny or Macie is still paused (rerun it). Function name follows bootstrap's
 # <project>-<env>-cost-guard; MISE_ENV=dev sets TF_VAR_environment.
 run = 'uv run --frozen --package cost-guard cost-guard-reset --function-name "aip-c01-capstone-${TF_VAR_environment:-dev}-cost-guard"'
 
@@ -126,6 +126,35 @@ aws s3 sync "$dist" "s3://$bucket" --exclude "assets/*" --exclude index.html --e
 aws s3 cp "$dist/index.html" "s3://$bucket/index.html" --cache-control no-cache
 aws cloudfront create-invalidation --distribution-id "$distribution" --paths "/*" --query Invalidation.Status --output text
 tofu output -raw site_url
+'''
+
+[tasks."macie:configure"]
+description = "Make Macie's daily discovery read the intake bucket only and look for our kinds of data; --check only reports drift (real AWS, MISE_ENV=dev, after applying claims-handling; CI: every deploy)"
+usage = 'flag "--check" help="change nothing; exit 1 if anything differs"'
+# OpenTofu has no resource for these settings. A bucket created later is read until
+# the next run.
+run = '''
+: "${TF_VAR_environment:?run with MISE_ENV=dev}"
+set --
+if [ "${usage_check:-false}" = true ]; then set -- --check; fi
+cd stacks/claims-handling
+tofu init -lockfile=readonly
+bucket=$(tofu output -raw intake_bucket_name)
+identifier=$(tofu output -raw policy_number_identifier_id)
+uv run --frozen --package macie-checks macie-checks configure --bucket "$bucket" --policy-number-identifier "$identifier" "$@"
+'''
+
+[tasks."macie:verify-redacted"]
+description = "Have Macie look for personal data in every redacted copy: prints findings, exits 1 if there are any (real AWS, MISE_ENV=dev, SSO credentials, after a full Eval Run)"
+# By hand only, not a gate: a job takes minutes, and it needs what an Eval Run
+# leaves behind (DEVS.md, "Macie").
+run = '''
+: "${TF_VAR_environment:?run with MISE_ENV=dev}"
+cd stacks/claims-handling
+tofu init -lockfile=readonly
+bucket=$(tofu output -raw intake_bucket_name)
+identifier=$(tofu output -raw policy_number_identifier_id)
+uv run --frozen --package macie-checks macie-checks verify-redacted --bucket "$bucket" --policy-number-identifier "$identifier"
 '''
 
 [tasks."users:create"]

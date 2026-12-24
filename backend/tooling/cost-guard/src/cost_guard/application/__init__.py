@@ -13,6 +13,7 @@ from cost_guard.application.ports import (
     DenyBlockedError,
     DenyPolicy,
     RoleDirectory,
+    SensitiveDataDiscovery,
     UpstreamError,
 )
 
@@ -27,5 +28,6 @@ __all__ = [
     "ResetCommand",
     "ResetKillSwitch",
     "RoleDirectory",
+    "SensitiveDataDiscovery",
     "UpstreamError",
 ]

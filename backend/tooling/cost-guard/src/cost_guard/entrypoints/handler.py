@@ -1,13 +1,15 @@
 """The Lambda handler: ``cost_guard.entrypoints.handler.handler``.
 
 Events:
-    SNS records (the budget's 100 % actual alarm): engage the kill switch.
-    ``{"action": "reset"}`` (direct invoke, the manual reset): lift the deny.
+    SNS records (the budget's 100 % actual alarm): engage the kill
+        switch, which denies the project roles and then pauses Macie.
+    ``{"action": "reset"}`` (direct invoke, the manual reset): lift the deny
+        and turn Macie back on.
 
-A run where any role failed or was blocked raises, so the async invoke is
-retried (both actions are idempotent) and the failure is visible. A blocked role
-(managed-policy quota full, legacy inline deny) needs a person; the error names
-the reason.
+A run where a role failed or was blocked, or Macie failed, raises, so the async
+invoke is retried (both actions are idempotent) and the failure is visible.
+A blocked role (managed-policy quota full, legacy inline deny) needs a person; the
+error names the reason.
 """
 
 import logging
@@ -29,13 +31,17 @@ type Action = Literal["engage", "reset"]
 
 
 class KillSwitchIncompleteError(RuntimeError):
-    """Some roles could not be changed; the invocation fails so it is retried."""
+    """Not everything could be changed; the invocation fails so it is retried."""
 
     @classmethod
     def of(cls, action: Action, result: KillSwitchResult) -> KillSwitchIncompleteError:
-        """Name every failed role, and every blocked one with its reason."""
-        roles = [*result.failed, *(f"{b.role} ({b.reason})" for b in result.blocked)]
-        return cls(f"cost-guard {action} failed for roles: {', '.join(roles)}")
+        """Name every failed role, every blocked one with its reason, and Macie."""
+        undone = [
+            *(f"role {role}" for role in result.failed),
+            *(f"role {b.role} ({b.reason})" for b in result.blocked),
+            *(["Macie"] if result.discovery_failed else []),
+        ]
+        return cls(f"cost-guard {action} left undone: {', '.join(undone)}")
 
 
 class CostGuardHandler:
@@ -58,9 +64,10 @@ class CostGuardHandler:
                 "changed": len(result.changed),
                 "failed": len(result.failed),
                 "blocked": len(result.blocked),
+                "discovery_failed": result.discovery_failed,
             },
         )
-        if result.failed or result.blocked:
+        if not result.complete:
             raise KillSwitchIncompleteError.of(action, result)
         return {"action": action, "changed": list(result.changed), "failed": []}
 
@@ -95,7 +102,7 @@ def _action_of(event: Mapping[str, Any]) -> Action:
 configure_logging(
     service="cost-guard",
     first_party=["cost_guard", "capstone_platform"],
-    fields=["changed", "failed", "blocked"],
+    fields=["changed", "failed", "blocked", "discovery_failed"],
 )
 _handler: CostGuardHandler | None = None
 

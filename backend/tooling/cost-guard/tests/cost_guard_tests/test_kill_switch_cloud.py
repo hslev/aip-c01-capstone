@@ -1,15 +1,20 @@
 """The deployed kill switch works end to end (#42 story 67).
 
-Budget topic -> cost-guard -> deny on a throwaway tagged role, then the reset.
+Budget topic -> cost-guard -> deny on a throwaway tagged role and a paused Macie,
+then the reset.
 
 On demand only: `mise run //backend/tooling/cost-guard:test:cloud` (env from
 COST_GUARD_TEST_ENVIRONMENT, default dev).
 Needs the applied bootstrap stack and credentials that may create, tag and
 delete IAM roles, publish to the topic and invoke the guard: the owner's SSO
 role, NOT the CI test-runner (it has no IAM writes).
+Macie counts once the foundation stack has turned it on; before that the same run
+proves that an account without Macie is no failure.
 
 While it runs, the guard denies EVERY Project-tagged role in the account (that
 is the real mechanism); the reset at the end lifts it again, also on failure.
+Pausing Macie cancels any discovery job, so don't run `//infra:macie:verify-redacted`
+beside it.
 """
 
 import os
@@ -30,6 +35,7 @@ if TYPE_CHECKING:
 
     from types_boto3_iam import IAMClient
     from types_boto3_lambda import LambdaClient
+    from types_boto3_macie2 import Macie2Client
 
 pytestmark = [pytest.mark.cloud, pytest.mark.timeout(600)]
 
@@ -68,6 +74,16 @@ def _lambda() -> LambdaClient:
     return boto3.session.Session().client("lambda")
 
 
+def _macie_status(macie: Macie2Client) -> str | None:
+    """``ENABLED`` or ``PAUSED``; None in an account that never turned Macie on."""
+    try:
+        return macie.get_macie_session().get("status")
+    except macie.exceptions.AccessDeniedException as error:
+        if "Macie is not enabled" in str(error):
+            return None
+        raise
+
+
 @pytest.fixture
 def throwaway_role(deployed: Deployed) -> Iterator[str]:
     """A Project-tagged role that only this run uses; reset and deleted afterwards."""
@@ -90,13 +106,15 @@ def throwaway_role(deployed: Deployed) -> Iterator[str]:
         iam.delete_role(RoleName=name)
 
 
-def test_budget_alarm_denies_tagged_roles_until_reset(
+def test_budget_alarm_denies_tagged_roles_and_pauses_macie_until_reset(
     deployed: Deployed, throwaway_role: str
 ) -> None:
     """The kill switch must fire through SNS and be undone by the reset task's code."""
     session = boto3.session.Session()
     iam: IAMClient = session.client("iam")
     sns = session.client("sns")
+    macie = session.client("macie2")
+    has_macie = _macie_status(macie) is not None
 
     deadline = time.monotonic() + ENGAGE_DEADLINE_S
     next_publish = 0.0
@@ -113,7 +131,15 @@ def test_budget_alarm_denies_tagged_roles_until_reset(
             next_publish = time.monotonic() + REPUBLISH_EVERY_S
         time.sleep(POLL_EVERY_S)
 
+    # The guard pauses Macie after the last role, so a little later than this deny.
+    while has_macie and _macie_status(macie) != "PAUSED":
+        assert time.monotonic() < deadline, (
+            f"Macie not paused after {ENGAGE_DEADLINE_S} s"
+        )
+        time.sleep(POLL_EVERY_S)
+
     result = request_reset(_lambda(), deployed.function_name)
 
     assert throwaway_role in result["changed"]
     assert not is_denied(iam, throwaway_role, deployed.deny_policy_arn)
+    assert _macie_status(macie) == ("ENABLED" if has_macie else None)

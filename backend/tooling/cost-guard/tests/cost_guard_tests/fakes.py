@@ -1,6 +1,7 @@
-"""In-memory fake of the account's IAM roles, implementing both cost-guard ports."""
+"""In-memory fakes of what cost-guard changes: the account's roles, and Macie."""
 
 from dataclasses import dataclass, field
+from typing import Literal
 
 from cost_guard.application import DenyBlockedError, UpstreamError
 
@@ -41,3 +42,29 @@ class InMemoryIam:
     def _fail_if_failing(self, role: str, operation: str) -> None:
         if role in self.failing:
             raise UpstreamError(dependency="iam", operation=operation, role=role)
+
+
+@dataclass(kw_only=True)
+class InMemoryMacie:
+    """The account's Macie session.
+
+    ``status`` is ``NOT_ENABLED`` in an account that never turned Macie on.
+    ``failing`` makes every change fail like an outage would.
+    """
+
+    status: Literal["ENABLED", "PAUSED", "NOT_ENABLED"] = "ENABLED"
+    failing: bool = False
+
+    async def pause(self) -> None:
+        """Suspend Macie; repeating it, or having no Macie, is harmless."""
+        self._change_to("PAUSED")
+
+    async def resume(self) -> None:
+        """Turn a suspended Macie back on; harmless like ``pause``."""
+        self._change_to("ENABLED")
+
+    def _change_to(self, status: Literal["ENABLED", "PAUSED"]) -> None:
+        if self.failing:
+            raise UpstreamError(dependency="macie", operation="UpdateMacieSession")
+        if self.status != "NOT_ENABLED":
+            self.status = status

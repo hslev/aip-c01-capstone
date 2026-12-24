@@ -1,4 +1,4 @@
-"""Ports: what the kill switch needs from IAM, and the error they raise."""
+"""Ports: what the kill switch needs from IAM and Macie, and the errors they raise."""
 
 from dataclasses import dataclass
 from typing import Literal, Protocol, override
@@ -12,9 +12,9 @@ type BlockReason = Literal["policy-quota-full", "legacy-inline-deny"]
 
 @dataclass(kw_only=True)
 class UpstreamError(Exception):
-    """IAM failed to answer or to apply a change for one role.
+    """IAM or Macie failed to answer or to apply a change.
 
-    Carries IDs only (operation and role name), never response text.
+    Carries IDs only (operation and role name, if any), never response text.
     """
 
     dependency: str
@@ -75,5 +75,29 @@ class DenyPolicy(Protocol):
         Raises:
             UpstreamError: IAM refused or failed the change.
             DenyBlockedError: the role still carries the legacy inline deny.
+        """
+        ...
+
+
+class SensitiveDataDiscovery(Protocol):
+    """Macie, which bills by the day and doesn't run under a role we can deny.
+
+    Both calls are idempotent. An account without Macie has nothing to pause, so
+    there neither is an error.
+    """
+
+    async def pause(self) -> None:
+        """Suspend Macie: billing stops, settings and findings stay.
+
+        Raises:
+            UpstreamError: Macie refused or failed the change.
+        """
+        ...
+
+    async def resume(self) -> None:
+        """Turn a suspended Macie back on.
+
+        Raises:
+            UpstreamError: Macie refused or failed the change.
         """
         ...
