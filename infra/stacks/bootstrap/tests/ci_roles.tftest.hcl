@@ -260,6 +260,15 @@ run "test_runner_can_invoke_and_touch_test_data_but_not_deploy" {
     error_message = "The test-runner may only read, invoke, and write or delete test-runs/ data."
   }
 
+  # The review's cloud test finds its Claim's run in the list (#113).
+  assert {
+    condition = [
+      for s in data.aws_iam_policy_document.ci_test_runner.statement : s.resources
+      if contains(s.actions, "states:ListExecutions")
+    ] == [toset(["arn:aws:states:us-east-1:123456789012:stateMachine:aip-c01-capstone-dev-*"])]
+    error_message = "The test-runner must list the runs of this project's state machines, and no others."
+  }
+
   assert {
     condition     = aws_iam_role_policy.ci["test_runner"].role == "aip-c01-capstone-dev-ci-test-runner"
     error_message = "The test-runner policy must be attached to the test-runner role."

@@ -70,14 +70,14 @@ def _open_by_upload(client: HttpClient, content: bytes) -> str:
 
 def _run_ends(claim_id: str) -> str:
     """How the run of ``claim_id`` ended: only real IAM shows if the API may tell it."""
-    runs = boto3.session.Session().client("stepfunctions")
-    (machine,) = [
-        machine["stateMachineArn"]
-        for page in runs.get_paginator("list_state_machines").paginate()
-        for machine in page["stateMachines"]
-        if machine["name"]
-        == f"aip-c01-capstone-{ENVIRONMENT}-claims-handling-proof-of-loss"
-    ]
+    session = boto3.session.Session()
+    runs = session.client("stepfunctions")
+    # Built, not looked up: listing state machines can't be limited to this project.
+    account = session.client("sts").get_caller_identity()["Account"]
+    machine = (
+        f"arn:aws:states:{session.region_name}:{account}:stateMachine:"
+        f"aip-c01-capstone-{ENVIRONMENT}-claims-handling-proof-of-loss"
+    )
     # Newest first, and other tests start few.
     found = [
         run["executionArn"]

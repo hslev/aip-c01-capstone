@@ -466,6 +466,14 @@ data "aws_iam_policy_document" "ci_test_runner" {
     resources = ["arn:aws:states:${local.account_arn_part}:stateMachine:${local.name_prefix}-*"]
   }
 
+  # The review's cloud test finds the run of its own Claim (#113).
+  statement {
+    sid       = "ListExecutions"
+    effect    = "Allow"
+    actions   = ["states:ListExecutions"]
+    resources = ["arn:aws:states:${local.account_arn_part}:stateMachine:${local.name_prefix}-*"]
+  }
+
   statement {
     sid    = "WatchExecutions"
     effect = "Allow"
