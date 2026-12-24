@@ -33,3 +33,16 @@ def test_pages_are_counted(pages: int) -> None:
 def test_a_pdf_nobody_can_open_has_no_page_count(content: bytes) -> None:
     """A bad file is an answer about the upload, not a crash of ours."""
     assert PdfPages().count(content) is None
+
+
+def test_what_broke_the_parser_is_logged_by_name(
+    caplog: pytest.LogCaptureFixture,
+) -> None:
+    """A bug of ours would look like a bad file otherwise. Its text may quote one."""
+    PdfPages().count(b"%PDF-1.7 planted")
+
+    (record,) = [
+        r for r in caplog.records if r.name == "claims_handling_pipeline.pages"
+    ]
+    assert vars(record)["error_leaf"] == "PdfStreamError"
+    assert "planted" not in str(vars(record))
