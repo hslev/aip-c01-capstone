@@ -9,8 +9,7 @@ def service_version(distribution: str) -> str:
     Every workspace package carries the repo version from the root ``VERSION``
     file (``mise run release`` keeps them in lockstep), and each Lambda zip
     installs its packages' ``dist-info``, so this is the release that's
-    deployed: the value for the ``service.version`` resource attribute. No
-    tracing setup exists yet, so nothing sets it until one does. No git SHA:
+    deployed: what ``configure_tracing`` puts on every span. No git SHA:
     stamping one in would change every zip's hash on every merge.
 
     Raises:

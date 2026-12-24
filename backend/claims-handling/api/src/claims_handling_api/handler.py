@@ -7,10 +7,12 @@ from http import HTTPStatus
 from typing import TYPE_CHECKING, Any
 
 from capstone_platform import configure_logging
+from capstone_platform.tracing import configure_tracing, trace_id
 from claims_handling.adapters import LOG_FIELDS
 from claims_handling_api.compose import compose
 from claims_handling_api.problems import problem, problem_for
 from claims_handling_api.settings import Settings
+from claims_handling_api.telemetry import SERVICE
 
 if TYPE_CHECKING:
     from collections.abc import Callable, Mapping
@@ -26,14 +28,16 @@ LARGEST_BODY = 64 * 1024
 _NO_STORE = {"Cache-Control": "no-store"}
 
 configure_logging(
-    service="claims-handling-api",
+    service=SERVICE,
     first_party=[
         "claims_handling",
         "claims_handling_api",
         "capstone_platform",
     ],
     fields=LOG_FIELDS,
+    trace_id=trace_id,
 )
+configure_tracing(distribution=SERVICE)
 
 
 class ApiHandler:

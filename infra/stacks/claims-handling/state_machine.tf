@@ -16,6 +16,11 @@ resource "aws_sfn_state_machine" "proof_of_loss" {
     log_destination        = "${aws_cloudwatch_log_group.state_machine.arn}:*"
   }
 
+  # A run is one trace: its own steps, then what each function did (ADR 0002).
+  tracing_configuration {
+    enabled = true
+  }
+
   depends_on = [aws_iam_role_policy.state_machine]
 }
 
@@ -69,6 +74,19 @@ data "aws_iam_policy_document" "state_machine" {
       "logs:ListLogDeliveries",
       "logs:PutResourcePolicy",
       "logs:UpdateLogDelivery",
+    ]
+    resources = ["*"]
+  }
+
+  # X-Ray supports no resource-level permissions for any of these.
+  statement {
+    sid    = "WriteTraces"
+    effect = "Allow"
+    actions = [
+      "xray:GetSamplingRules",
+      "xray:GetSamplingTargets",
+      "xray:PutTelemetryRecords",
+      "xray:PutTraceSegments",
     ]
     resources = ["*"]
   }

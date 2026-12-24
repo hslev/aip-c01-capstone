@@ -113,6 +113,30 @@ def test_a_failure_of_ours_says_what_to_do_and_never_what_broke(
     assert "planted" not in reply.text + logged
 
 
+@pytest.mark.parametrize(
+    ("error", "counted"),
+    [
+        (ClaimsUnavailableError(dependency="aurora"), []),
+        (RuntimeError("planted secret"), [[1.0]]),
+        (None, []),
+    ],
+)
+def test_only_a_bug_is_counted_as_unexpected(
+    api: Api,
+    capsys: pytest.CaptureFixture[str],
+    error: Exception | None,
+    counted: list[list[float]],
+) -> None:
+    """Any one of these emails an operator; a pause of the database must not."""
+    api.claims.unavailable = error
+
+    call(api.handler, "GET", NO_CLAIM)
+
+    lines = [json.loads(x) for x in capsys.readouterr().out.splitlines() if "_aws" in x]
+    assert [line["UnexpectedErrors"] for line in lines] == counted
+    assert "planted" not in str(lines)
+
+
 def test_no_answer_may_be_cached(api: Api) -> None:
     """A browser or CDN that kept one could show it to the next user."""
     replies = [call(api.handler, "GET", path) for path in ("/claims", NO_CLAIM)]

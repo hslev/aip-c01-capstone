@@ -15,7 +15,8 @@ module "migrator" {
   environment_variables = local.pipeline_environment
 
   # A paused cluster has to wake first; the function itself gives up after 3 min.
-  settings = { timeout = 300 }
+  # The memory is for the tracing layer.
+  settings = { timeout = 300, memory_size = 512 }
 }
 
 resource "aws_lambda_invocation" "migrate" {

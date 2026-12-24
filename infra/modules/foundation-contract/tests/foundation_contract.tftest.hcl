@@ -12,7 +12,7 @@ variables {
 }
 
 # The paths are the interface between the two stacks: the producer's test
-# (stacks/foundation) pins the same five.
+# (stacks/foundation) pins the same six.
 run "reads_what_foundation_publishes" {
   command = plan
 
@@ -23,6 +23,7 @@ run "reads_what_foundation_publishes" {
       "/aip-c01-capstone/dev/foundation/machine-client-id",
       "/aip-c01-capstone/dev/foundation/auth-domain",
       "/aip-c01-capstone/dev/foundation/issuer",
+      "/aip-c01-capstone/dev/foundation/ops-alarm-topic-arn",
     ])
     error_message = "The module must read exactly the parameters the foundation stack writes."
   }

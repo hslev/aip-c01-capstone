@@ -14,7 +14,7 @@ locals {
 
   parameter_arn_prefix = "arn:aws:ssm:${local.account_arn_part}:parameter/${var.project}/${var.environment}"
   # Not all of the environment's: evals/ holds passwords.
-  contract_parameter_arns = [for stack in ["foundation", "claims-handling", "web"] : "${local.parameter_arn_prefix}/${stack}/*"]
+  contract_parameter_arns = [for stack in ["bootstrap", "foundation", "claims-handling", "web"] : "${local.parameter_arn_prefix}/${stack}/*"]
 
   user_pool_arns = ["arn:aws:cognito-idp:${local.account_arn_part}:userpool/*"]
   # Each stack picks its own prefix in its locals.tf; this one adds its name.
@@ -40,6 +40,8 @@ locals {
   table_arns          = ["arn:aws:dynamodb:${local.account_arn_part}:table/${local.name_prefix}-*"]
   bda_arns            = [for kind in ["data-automation-project", "blueprint"] : "arn:aws:bedrock:${local.account_arn_part}:${kind}/*"]
   service_log_groups  = [for group in ["apigateway", "vendedlogs/states"] : "arn:aws:logs:${local.account_arn_part}:log-group:/aws/${group}/${local.name_prefix}-*"]
+  alarm_arns          = ["arn:aws:cloudwatch:${local.account_arn_part}:alarm:${local.name_prefix}-*"]
+  dashboard_arns      = ["arn:aws:cloudwatch::${var.aws_account_id}:dashboard/${local.name_prefix}-*"]
   workgroup_arns      = ["arn:aws:athena:${local.account_arn_part}:workgroup/portfolio"]
   glue_arns           = [for path in ["catalog", "database/portfolio", "database/portfolio_raw"] : "arn:aws:glue:${local.account_arn_part}:${path}"]
   cloudfront_prefix   = "arn:aws:cloudfront::${var.aws_account_id}"
@@ -209,6 +211,14 @@ locals {
       ServiceLogGroupsRead = {
         resources = local.service_log_groups
         actions   = ["logs:ListTagsForResource"]
+      }
+      AlarmsRead = {
+        resources = local.alarm_arns
+        actions   = ["cloudwatch:DescribeAlarms", "cloudwatch:ListTagsForResource"]
+      }
+      DashboardsRead = {
+        resources = local.dashboard_arns
+        actions   = ["cloudwatch:GetDashboard", "cloudwatch:ListTagsForResource"]
       }
       WorkgroupRead = {
         resources = local.workgroup_arns
@@ -434,6 +444,33 @@ locals {
           "bedrock:UpdateBlueprint",
           "bedrock:UpdateDataAutomationProject",
         ]
+      }
+    }
+
+    manage-observability = {
+      AlarmsManage = {
+        resources = local.alarm_arns
+        actions = [
+          "cloudwatch:DeleteAlarms",
+          "cloudwatch:PutMetricAlarm",
+          "cloudwatch:TagResource",
+          "cloudwatch:UntagResource",
+        ]
+      }
+      DashboardsManage = {
+        resources = local.dashboard_arns
+        actions = [
+          "cloudwatch:DeleteDashboards",
+          "cloudwatch:PutDashboard",
+          "cloudwatch:TagResource",
+          "cloudwatch:UntagResource",
+        ]
+      }
+      # Whoever gives a function a layer must be able to read it. The account is AWS's
+      # (modules/python-lambda).
+      TracingLayerUse = {
+        resources = ["arn:aws:lambda:${var.region}:615299751070:layer:AWSOpenTelemetryDistroPython:*"]
+        actions   = ["lambda:GetLayerVersion"]
       }
     }
 

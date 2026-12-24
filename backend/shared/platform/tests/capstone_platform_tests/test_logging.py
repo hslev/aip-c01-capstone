@@ -56,6 +56,24 @@ def test_a_listed_field_is_logged_as_json(stream: io.StringIO) -> None:
     assert line["status"] == 201  # noqa: PLR2004 -- the status logged three lines up (expires 2027-12-31)
 
 
+def test_every_line_names_its_trace(stream: io.StringIO) -> None:
+    """From an error in the log an operator goes on to what led to it."""
+    traces = iter(["1-67891233-abcdef012345678912345678", None])
+    configure_logging(
+        service="svc",
+        first_party=("ours",),
+        stream=stream,
+        trace_id=lambda: next(traces),
+    )
+
+    logging.getLogger("ours.api").error("request failed")
+    logging.getLogger("ours.api").error("outside of a request")
+
+    inside, outside = _lines(stream)
+    assert inside["trace_id"] == "1-67891233-abcdef012345678912345678"
+    assert "trace_id" not in outside
+
+
 def test_planted_pii_never_comes_out(stream: io.StringIO) -> None:
     """Every path text can take into a record is closed, not only `extra`."""
     ours = logging.getLogger("ours.api")

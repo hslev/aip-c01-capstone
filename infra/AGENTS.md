@@ -3,9 +3,10 @@
 OpenTofu for every AWS resource: one state per `stacks/<stack>/`, reusable concepts in a flat `modules/<module>/`.
 
 - Before writing IaC: `CODING_STANDARDS.md` beside this file.
-- Stacks apply in this order, and each reads only stacks before it: `bootstrap` (state bucket, OIDC, budget) → `foundation` (Cognito, shared event bus, account-level logging) → `claims-handling`, `portfolio-analytics` → `web`.
-- Cross-stack values: the producer writes SSM parameters; a consumer reads its data-only `<stack>-contract` module. Contexts read only `foundation-contract`; only `web` reads a context's contract.
+- Stacks apply in this order, and each reads only stacks before it: `bootstrap` (state bucket, OIDC, budget, alarm email) → `foundation` (Cognito, shared event bus, account-level logging) → `claims-handling`, `portfolio-analytics` → `web`.
+- Cross-stack values: the producer writes SSM parameters; a consumer reads its data-only `<stack>-contract` module. Contexts read only `foundation-contract`, which passes on what they need from `bootstrap-contract`; only `web` reads a context's contract.
 - Run gates with `mise run //infra:<task>`; new stacks and modules are found automatically.
+- New alarm: an entry in the stack's `local.alarms` (`alarms.tf`), notifying `module.foundation.ops_alarm_topic_arn`. Never `budget-alarm`: any message there fires the kill switch.
 - New stateful resource: `prevent_destroy`, and its address in the stack's `tests/destroy_guard/must_survive.txt`.
 - New provider: rerun `tofu providers lock -platform=darwin_arm64 -platform=linux_amd64` in the stack, or `validate` fails on the read-only lockfile.
 - First apply of `bootstrap` to a new account (or re-checking it): `mise run //infra:bootstrap:dev`, a human-only wizard (#57).

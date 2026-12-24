@@ -5,6 +5,10 @@ description = "Cross-cutting technical helpers; never holds domain terms."
 requires-python = "==3.14.*"
 dependencies = ["boto3"]
 
+# Beside, not in, `dependencies`: cost-guard must start without either of them.
+[project.optional-dependencies]
+telemetry = ["aws-lambda-powertools>=3.40", "opentelemetry-api>=1.45"]
+
 [build-system]
 requires = ["uv_build>=0.13,<0.15"]
 build-backend = "uv_build"

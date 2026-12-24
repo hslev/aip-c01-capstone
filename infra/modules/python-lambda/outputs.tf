@@ -45,3 +45,13 @@ output "environment_variables" {
   description = "Environment the function runs with."
   value       = one(aws_lambda_function.this.environment).variables
 }
+
+output "layers" {
+  description = "Layers the function runs with: the OpenTelemetry layer, or none."
+  value       = aws_lambda_function.this.layers
+}
+
+output "tracing_mode" {
+  description = "X-Ray mode: Active when traced."
+  value       = one(aws_lambda_function.this.tracing_config).mode
+}

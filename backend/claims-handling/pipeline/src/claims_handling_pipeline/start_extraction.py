@@ -11,14 +11,14 @@ if TYPE_CHECKING:
 
 
 async def _start_extraction(use_cases: UseCases, event: Payload) -> dict[str, object]:
-    job_id = await use_cases.start_extraction(
+    started = await use_cases.start_extraction(
         ExtractionRequest(
             upload=upload_in(event),
             version_id=event["version_id"],
             attempt=int(event["attempt"]),
         )
     )
-    return {"job_id": job_id}
+    return {"job_id": started.job_id, "pages": started.pages}
 
 
 handler = TaskHandler("start_extraction", _start_extraction)

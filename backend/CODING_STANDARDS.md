@@ -232,9 +232,12 @@ Rules no tool can check. `/code-review` holds every change to them.
 - **`logging-layers`** · The domain never logs; `application` and `adapters` use stdlib `logging.getLogger(__name__)`; only an entrypoint calls `capstone_platform.configure_logging`, once, at module scope. Messages are constant templates and values go in `extra`; a context lists the extra fields it may log in its adapters' `LOG_FIELDS`.
   - *Why:* `application` needn't import `capstone_platform`, one place owns the log config, and its allowlist formatter drops every argument and unlisted field.
   - *Enforced:* review
-- **`otel-api-only`** · Tracing uses `opentelemetry-api` only, with spans created in `capstone_platform` and adapters.
-  - *Why:* one trace model end to end (`docs/adr/0002-opentelemetry-over-x-ray-sdk-and-powertools-tracer.md`).
+- **`otel-api-only`** · Tracing uses `opentelemetry-api` only, with spans created in `capstone_platform` and adapters. An entrypoint calls `configure_tracing` once and names the ids it works on with `annotate`: ids only, before anything can fail.
+  - *Why:* one trace model end to end, whose traces are found by id (`docs/adr/0002-opentelemetry-over-x-ray-sdk-and-powertools-tracer.md`).
   - *Enforced:* review
+- **`ten-custom-metrics`** · A custom metric is a name in its context's `Metric` enum, written through `capstone_platform.Metrics` with `service` as its only dimension. AWS's own metrics come first, and a breakdown (by kind, by route) is a Logs Insights query. Ten in the whole account.
+  - *Why:* the eleventh costs $0.30 a month, and each new dimension value is a metric of its own.
+  - *Enforced:* `claims_handling_tests/test_metrics.py` for the number; the rest: review
 - **`uuid7-ids`** · Entity IDs are UUIDv7 (`uuid.uuid7()`) from the `IdGenerator` port, typed as a `NewType` over `UUID` (e.g. `ClaimId`).
   - *Why:* time-ordered IDs index well, and `NewType` stops a `PolicyId` passing as a `ClaimId`.
   - *Enforced:* review
