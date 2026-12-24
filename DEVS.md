@@ -254,7 +254,7 @@ The job runs `mise run //infra:deploy`:
 
 The first failure stops everything after it. So a failed migration leaves the old API code and the old site running. Deploys queue one after another and are never cancelled halfway.
 
-Then `cloud tests against dev` runs in the `dev-test` environment, signed in as `evals-adjuster`: sign-in, a Claim by form and one by upload, and a check that the site serves the commit that was merged. CI never runs the other `cloud` tests: the cost-guard's denies every project role for a while, and the portfolio's needs the NFIP data, which CI doesn't load.
+Then `cloud tests against dev` runs in the `dev-test` environment, signed in as `evals-adjuster`: sign-in, a Claim by form and one by upload, and a check that the site serves the commit that was merged. The job fetches the one golden document it uploads from Git LFS. CI never runs the other `cloud` tests: the cost-guard's denies every project role for a while, and the portfolio's needs the NFIP data, which CI doesn't load.
 
 #### When a deploy fails
 
