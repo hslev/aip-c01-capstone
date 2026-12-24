@@ -96,14 +96,16 @@ def test_the_manifest_lists_the_committed_documents_and_records() -> None:
         )
 
 
-@_cases
-def test_a_committed_document_is_a_single_page(case: Path) -> None:
-    """Data Automation bills by the page. Runs wherever the real files are."""
-    document = (case / "document.pdf").read_bytes()
-    if _POINTER.match(document):
-        pytest.skip("a Git LFS pointer: `git lfs pull` gets the document")
+def test_every_committed_document_is_a_single_page() -> None:
+    """Data Automation bills by the page. A pointer has no pages, so it isn't asked."""
+    files = {case.name: (case / "document.pdf").read_bytes() for case in _CASES}
+    documents = {name: file for name, file in files.items() if not _POINTER.match(file)}
 
-    assert len(PdfReader(BytesIO(document)).pages) == 1
+    pages = {
+        name: len(PdfReader(BytesIO(file)).pages) for name, file in documents.items()
+    }
+
+    assert pages == dict.fromkeys(documents, 1)
 
 
 def test_a_record_that_lacks_a_field_is_refused() -> None:
