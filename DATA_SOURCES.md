@@ -37,10 +37,14 @@ Historical flood insurance claims, already redacted by FEMA. Portfolio Analytics
 From [OpenFEMA's terms and conditions](https://www.fema.gov/about/openfema/terms-conditions):
 
 - Keep the citation and disclaimer next to every copy, and wherever results from this data are published.
+- Use the data only for statistical research or as a reporting record.
 - Never use FEMA or DHS logos or seals.
-- Never try to identify the people or properties behind the records, and never join the data to anything that could.
+- Never try to identify the people or properties behind the records, never join the data to anything that could, and never publish facts that may lead to a person being identified.
 - Never present changed data as FEMA's; call it "derived from OpenFEMA".
 - Never use the data to decide anything about a person's rights or benefits.
+- If FEMA asks, stop using the data and destroy every copy in the table above, including the file in Git LFS.
+
+Compared with FEMA's page (last updated January 22, 2025) on December 24, 2026: the disclaimer is word for word, and the citation follows FEMA's example.
 
 ### Moving to a newer refresh
 
