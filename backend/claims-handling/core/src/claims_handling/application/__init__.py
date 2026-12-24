@@ -12,6 +12,7 @@ from claims_handling.application.extract_fields import (
     FinishedExtraction,
     ReceivedUpload,
     ReceiveUpload,
+    RecordedExtraction,
     RecordExtraction,
     RecordFailedExtraction,
     StartedExtraction,
@@ -107,7 +108,9 @@ from claims_handling.application.submit_review import (
 )
 from claims_handling.application.sweep_test_claims import (
     NotATestUserError,
+    SweepRequest,
     SweepTestClaims,
+    SweptTestClaims,
 )
 
 # Re-exported: an entrypoint names these to call a use case or map its errors,
@@ -228,6 +231,7 @@ __all__ = [
     "ReceivedUpload",
     "RecordExtraction",
     "RecordFailedExtraction",
+    "RecordedExtraction",
     "RedactDocument",
     "RedactedCopies",
     "Redaction",
@@ -248,7 +252,9 @@ __all__ = [
     "StartedExtraction",
     "SubmitReview",
     "SubmittedReview",
+    "SweepRequest",
     "SweepTestClaims",
+    "SweptTestClaims",
     "Unavailable",
     "UnreadableResultsError",
     "Upload",

@@ -36,13 +36,13 @@ async def record_extraction(use_cases: UseCases, event: Payload) -> dict[str, ob
             "extraction failed",
             extra={"claim_id": str(upload.claim_id), "error_leaf": caught.name},
         )
-        waits = await use_cases.record_failed_extraction(
+        recorded = await use_cases.record_failed_extraction(
             AbandonedExtraction(
                 upload=upload, failure=caught.failure, task_token=task_token
             )
         )
     else:
-        waits = await use_cases.record_extraction(
+        recorded = await use_cases.record_extraction(
             FinishedExtraction(
                 upload=upload,
                 results_key=event["results_key"],
@@ -50,7 +50,7 @@ async def record_extraction(use_cases: UseCases, event: Payload) -> dict[str, ob
                 task_token=task_token,
             )
         )
-    if waits:
+    if recorded.awaits_review:
         await use_cases.announce_state(upload.claim_id)
     return {}
 

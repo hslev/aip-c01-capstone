@@ -178,8 +178,8 @@ Rules no tool can check. `/code-review` holds every change to them.
 - **`frozen-dataclasses`** · `domain` and `application` types are `@dataclass(frozen=True, slots=True, kw_only=True)`; exceptions are the one exception (see `errors-are-kw-only-dataclasses`).
   - *Why:* immutable, cheap and unambiguous at the call site.
   - *Enforced:* review
-- **`command-in-result-out`** · Use cases take a command dataclass and return a result dataclass; conversion happens only in entrypoints (model → command) and adapters (wire ↔ domain).
-  - *Why:* the core never sees wire shapes.
+- **`command-in-result-out`** · Use cases take a command dataclass and return a result dataclass, never a bare flag or tuple; a command that would hold only one id or one domain object may be that value itself. Conversion happens only in entrypoints (model → command) and adapters (wire ↔ domain).
+  - *Why:* the core never sees wire shapes, and a bare `True` doesn't say what is true.
   - *Enforced:* review
 - **`pydantic-extra-policy`** · Inbound Pydantic models we own use `ConfigDict(frozen=True, extra="forbid")`; API responses, events and the AWS payloads we consume use `extra="ignore"`.
   - *Why:* reject junk in what we control, and tolerate AWS adding fields.

@@ -42,6 +42,24 @@ class NotATestUserError(InvalidInput):
 
 
 @dataclass(frozen=True, slots=True, kw_only=True)
+class SweepRequest:
+    """Whose Claims to remove.
+
+    Without ``owner``, every test user's Claims older than 24 hours; with it, only
+    that test user's, but whatever their age.
+    """
+
+    owner: str | None = None
+
+
+@dataclass(frozen=True, slots=True, kw_only=True)
+class SweptTestClaims:
+    """The Claims that are gone now."""
+
+    claim_ids: tuple[ClaimId, ...]
+
+
+@dataclass(frozen=True, slots=True, kw_only=True)
 class SweepTestClaims:
     """Delete test users' Claims, with their files and unfinished runs."""
 
@@ -51,10 +69,8 @@ class SweepTestClaims:
     runs: PipelineRuns
     clock: Clock
 
-    async def __call__(self, *, owner: str | None = None) -> tuple[ClaimId, ...]:
-        """Return the Claims it removed: every test user's older than 24 hours.
-
-        With ``owner``, only that test user's, but whatever their age.
+    async def __call__(self, cmd: SweepRequest) -> SweptTestClaims:
+        """Remove the Claims and say which they were.
 
         It stops at the first failure and can run again at any time: a Claim keeps
         its row until its runs are stopped and its files are gone, so the next sweep
@@ -63,6 +79,7 @@ class SweepTestClaims:
         Raises:
             NotATestUserError: ``owner`` isn't one.
         """
+        owner = cmd.owner
         if owner is None:
             usernames, opened_before = TEST_USERNAMES, self.clock.now() - _KEPT_FOR
         elif owner in TEST_USERNAMES:
@@ -74,7 +91,7 @@ class SweepTestClaims:
             adjuster = await self.staff.find(username)
             if adjuster is not None:
                 swept += await self._sweep(adjuster, opened_before=opened_before)
-        return tuple(swept)
+        return SweptTestClaims(claim_ids=tuple(swept))
 
     async def _sweep(
         self, adjuster: AdjusterId, *, opened_before: datetime

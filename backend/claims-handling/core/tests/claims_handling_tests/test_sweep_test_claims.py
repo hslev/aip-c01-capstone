@@ -12,7 +12,9 @@ from claims_handling.application import (
     DocumentsFailedError,
     NotATestUserError,
     PipelineRunsUnavailableError,
+    SweepRequest,
     SweepTestClaims,
+    SweptTestClaims,
 )
 from claims_handling.application.sweep_test_claims import TEST_USERNAMES
 
@@ -104,7 +106,7 @@ async def test_a_test_users_claim_goes_once_it_is_older_than_24_hours(
     of_a_day = await claims.open(new_claim(opener=EVALS_ADJUSTER, opened_at=A_DAY_AGO))
     fresh = await claims.open(new_claim(opener=EVALS_ADJUSTER, opened_at=NOON))
 
-    assert await sweep() == (old.id,)
+    assert await sweep(SweepRequest()) == SweptTestClaims(claim_ids=(old.id,))
 
     assert files.deleted == [old.id]
     left = await claims.assigned_to(EVALS_ADJUSTER, before=None, limit=9)
@@ -132,7 +134,7 @@ async def test_every_listed_test_user_is_swept(
         clock=FixedClock(NOON),
     )
 
-    assert await sweep() == (theirs.id,)
+    assert await sweep(SweepRequest()) == SweptTestClaims(claim_ids=(theirs.id,))
     assert await claims.get(kept.id) == kept
 
 
@@ -144,7 +146,7 @@ async def test_nobody_elses_claim_is_touched_however_old(
         new_claim(opener=OTHER_ADJUSTER, opened_at=NOON - timedelta(days=999))
     )
 
-    assert await sweep() == ()
+    assert await sweep(SweepRequest()) == SweptTestClaims(claim_ids=())
 
     assert files.deleted == []
     assert await claims.get(theirs.id) == theirs
@@ -163,7 +165,7 @@ async def test_without_a_test_user_nothing_is_swept(
         clock=FixedClock(NOON),
     )
 
-    assert await sweep() == ()
+    assert await sweep(SweepRequest()) == SweptTestClaims(claim_ids=())
     assert await claims.get(kept.id) == kept
 
 
@@ -176,11 +178,11 @@ async def test_a_claim_whose_files_could_not_be_deleted_is_swept_next_time(
     )
     files.failure = DocumentsFailedError(dependency="s3")
     with pytest.raises(DocumentsFailedError):
-        await sweep()
+        await sweep(SweepRequest())
     assert await claims.get(old.id) == old
 
     files.failure = None
-    assert await sweep() == (old.id,)
+    assert await sweep(SweepRequest()) == SweptTestClaims(claim_ids=(old.id,))
 
 
 async def test_an_outage_is_a_failed_sweep(files: _Files) -> None:
@@ -195,7 +197,7 @@ async def test_an_outage_is_a_failed_sweep(files: _Files) -> None:
     )
 
     with pytest.raises(ClaimsUnavailableError):
-        await sweep()
+        await sweep(SweepRequest())
 
 
 async def _await_review(claims: InMemoryClaims, upload: Upload, *, run: str) -> str:
@@ -222,7 +224,7 @@ async def test_the_runs_that_wait_for_a_removed_claims_review_are_stopped(
         claims, upload_of(await claims.get(old.id)), run="second"
     )
 
-    assert await sweep() == (old.id,)
+    assert await sweep(SweepRequest()) == SweptTestClaims(claim_ids=(old.id,))
 
     assert set(runs.stopped) == {first, second}
 
@@ -237,7 +239,7 @@ async def test_a_run_that_still_reads_a_removed_claims_document_is_stopped(
     reading = receipt(upload_of(old))
     await claims.receive(reading)
 
-    assert await sweep() == (old.id,)
+    assert await sweep(SweepRequest()) == SweptTestClaims(claim_ids=(old.id,))
 
     assert runs.stopped == [reading.execution_arn]
 
@@ -255,11 +257,11 @@ async def test_a_claim_whose_run_could_not_be_stopped_is_swept_next_time(
     await _await_review(claims, upload_of(old), run="t")
     runs.failure = PipelineRunsUnavailableError(dependency="step-functions")
     with pytest.raises(PipelineRunsUnavailableError):
-        await sweep()
+        await sweep(SweepRequest())
     assert files.deleted == []
 
     runs.failure = None
-    assert await sweep() == (old.id,)
+    assert await sweep(SweepRequest()) == SweptTestClaims(claim_ids=(old.id,))
 
 
 async def test_one_owners_claims_go_whatever_their_age(
@@ -282,7 +284,9 @@ async def test_one_owners_claims_go_whatever_their_age(
         clock=FixedClock(NOON),
     )
 
-    assert await sweep(owner="evals-adjuster") == (just_opened.id,)
+    assert await sweep(SweepRequest(owner="evals-adjuster")) == SweptTestClaims(
+        claim_ids=(just_opened.id,)
+    )
     assert await claims.get(kept.id) == kept
 
 
@@ -296,5 +300,5 @@ async def test_nobody_but_a_listed_test_user_can_be_swept_by_name(
     )
 
     with pytest.raises(NotATestUserError):
-        await sweep(owner=owner)
+        await sweep(SweepRequest(owner=owner))
     assert await claims.get(theirs.id) == theirs
