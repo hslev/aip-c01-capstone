@@ -1,7 +1,7 @@
 """``staff-users``: create staff users, and the users tests and evals sign in as.
 
-Run it as ``mise run //infra:users:create``, ``//infra:users:evals-adjuster`` or
-``//infra:users:cloud-test-users``.
+Run it as ``mise run //infra:users:create``, ``//infra:users:resend-invitation``,
+``//infra:users:evals-adjuster`` or ``//infra:users:cloud-test-users``.
 Needs the applied foundation stack and credentials that may manage the user pool
 (the owner's SSO role).
 """
@@ -14,7 +14,12 @@ from typing import TYPE_CHECKING
 import boto3
 from botocore.exceptions import BotoCoreError, ClientError
 
-from staff_users.directory import ROLES, StaffDirectory, StaffUser
+from staff_users.directory import (
+    ROLES,
+    NotInvitableError,
+    StaffDirectory,
+    StaffUser,
+)
 from staff_users.regions import REGIONS
 
 if TYPE_CHECKING:
@@ -75,6 +80,12 @@ def _arguments(argv: list[str] | None) -> argparse.Namespace:
         help="two-letter code of a US state, DC or a US territory",
     )
 
+    resend = commands.add_parser(
+        "resend-invitation",
+        help="email a new temporary password to a user who has never signed in",
+    )
+    resend.add_argument("--username", required=True)
+
     commands.add_parser(
         "evals-adjuster",
         help="create the evals user, or give it a new password",
@@ -104,6 +115,10 @@ def _run(arguments: argparse.Namespace, ssm: SSMClient, users: StaffDirectory) -
         if users.save(user, invite=True):
             return f"created {user.username}; Cognito emailed a temporary password"
         return f"updated {user.username}: {user.role}, {user.region}"
+
+    if arguments.command == "resend-invitation":
+        users.resend_invitation(arguments.username)
+        return f"Cognito emailed {arguments.username} a new temporary password"
 
     prefix = f"/{arguments.project}/{arguments.environment}"
     machine_users = (
@@ -149,7 +164,7 @@ def main(argv: list[str] | None = None) -> int:
             cognito=session.client("cognito-idp"), user_pool_id=pool.get("Value", "")
         )
         done = _run(arguments, ssm, users)
-    except (BotoCoreError, ClientError) as error:
+    except (BotoCoreError, ClientError, NotInvitableError) as error:
         print(error, file=sys.stderr)  # noqa: T201 -- CLI output (expires 2027-12-31)
         return 1
     print(done)  # noqa: T201 -- CLI output (expires 2027-12-31)

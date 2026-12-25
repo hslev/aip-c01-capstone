@@ -23,6 +23,10 @@ class StaffUser:
     email: str | None = None
 
 
+class NotInvitableError(Exception):
+    """The user can't be invited again; the message says what to do instead."""
+
+
 @dataclass(frozen=True, slots=True, kw_only=True)
 class StaffDirectory:
     """Writes users so that a rerun repairs or changes them, never duplicates them."""
@@ -57,6 +61,32 @@ class StaffDirectory:
             )
         self._set_only_role(user)
         return created
+
+    def resend_invitation(self, username: str) -> None:
+        """Email a new temporary password to a user who has never signed in.
+
+        Raises:
+            NotInvitableError: there is no such user, or they have a password.
+        """
+        try:
+            user = self.cognito.admin_get_user(
+                UserPoolId=self.user_pool_id, Username=username
+            )
+        except self.cognito.exceptions.UserNotFoundException as error:
+            message = f"{username} doesn't exist: create them with users:create"
+            raise NotInvitableError(message) from error
+        if user["UserStatus"] != "FORCE_CHANGE_PASSWORD":
+            message = (
+                f"{username} has already chosen a password:"
+                " they can use Forgot password on the sign-in page"
+            )
+            raise NotInvitableError(message)
+        self.cognito.admin_create_user(
+            UserPoolId=self.user_pool_id,
+            Username=username,
+            MessageAction="RESEND",
+            DesiredDeliveryMediums=["EMAIL"],
+        )
 
     def set_password(self, username: str, password: str) -> None:
         """Give the user a permanent password, so sign-in raises no challenge."""

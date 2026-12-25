@@ -157,6 +157,7 @@ Nobody can sign themselves up. Create users with a role and a Region (a two-lett
 
 ```sh
 mise run //infra:users:create --username ada --email ada@example.com --name "Ada Adjuster" --role adjuster --region TX
+mise run //infra:users:resend-invitation --username ada   # a new temporary password, if ada never signed in
 mise run //infra:users:evals-adjuster        # the user that cloud tests and evals sign in as
 mise run //infra:users:cloud-test-users      # a second Adjuster and an Analyst, for the tests of who sees what
 mise run //backend/tooling/staff-users:test:cloud
@@ -164,7 +165,7 @@ mise run //backend/claims-handling/api:test:cloud   # opens Claims by form and b
 mise run //frontend/web:test:cloud           # signs in to the site as the Analyst in a real browser
 ```
 
-Cognito emails a user made with `users:create` a temporary password, which they replace the first time they sign in. The other two tasks make test users: they send no email, and they keep the passwords in SSM as SecureStrings. Running either again gives its users new passwords. `mise run test:cloud` runs the backend's cloud tests only, so run the browser one yourself.
+Cognito emails a user made with `users:create` a temporary password, which they replace the first time they sign in. The email may land in spam, and the password works for 7 days. **Until that first sign-in, Forgot password doesn't work:** the page says that it sent a code, to an address that may look wrong, and no code ever arrives. That is Cognito hiding who has an account. Send a new invitation instead. `users:evals-adjuster` and `users:cloud-test-users` make test users: they send no email, and they keep the passwords in SSM as SecureStrings. Running either again gives its users new passwords. `mise run test:cloud` runs the backend's cloud tests only, so run the browser one yourself.
 
 The `cloud` tests that follow each deploy sign in as these test users, and fail until both tasks have run once in the account.
 

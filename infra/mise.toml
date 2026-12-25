@@ -162,6 +162,10 @@ description = "Create a staff user with one role and a Region, or change an exis
 # mise appends the arguments to this line; `-- --help` lists the roles.
 run = 'uv run --frozen --package staff-users staff-users --environment "${TF_VAR_environment:-dev}" create'
 
+[tasks."users:resend-invitation"]
+description = "Email a new temporary password to a staff user who has never signed in: --username (real AWS, SSO credentials)"
+run = 'uv run --frozen --package staff-users staff-users --environment "${TF_VAR_environment:-dev}" resend-invitation'
+
 [tasks."users:evals-adjuster"]
 description = "Create the evals-adjuster user, or give it a new password, kept as an SSM SecureString (real AWS, SSO credentials)"
 run = 'uv run --frozen --package staff-users staff-users --environment "${TF_VAR_environment:-dev}" evals-adjuster'
