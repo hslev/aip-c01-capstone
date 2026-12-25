@@ -28,6 +28,23 @@ test("an adjuster sees My Claims on the start page", async ({
   await expectNoSeriousA11yViolations();
 });
 
+// A row's link is stretched over its row. In Safari it once covered the whole page: every
+// click opened a Claim, also the one on Sign out.
+test("only a click on its row opens a Claim", async ({ page }) => {
+  await page.goto("/");
+  const row = page.getByRole("row", { name: /Demo Policyholder/u });
+  await expect(row).toBeVisible();
+
+  await page.getByRole("heading", { name: "My Claims" }).click();
+  await page.mouse.click(5, 500);
+  await expect(row).toBeVisible();
+
+  // By position: Playwright's own click refuses a cell that the link covers.
+  const state = await row.getByRole("cell").last().boundingBox();
+  await page.mouse.click((state?.x ?? 0) + (state?.width ?? 0) - 10, (state?.y ?? 0) + 10);
+  await expect(page).toHaveURL(/open=/u);
+});
+
 // The dialog is modal on the browser's own terms, so the keyboard has to work:
 // focus goes in, Escape closes it, and focus returns to the button.
 test("an adjuster opens a Claim by form, with the keyboard at hand", async ({
