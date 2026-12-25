@@ -151,8 +151,15 @@ function createStore(claims: readonly FakeClaim[]) {
 function createReader(store: ReturnType<typeof createStore>, readMs: number) {
   const listeners = new Set<() => void>();
   return {
+    // Also right after somebody starts to listen, as a real connection does when it opens:
+    // nobody told them about what was read before.
     onDone: (listener: () => void) => {
       listeners.add(listener);
+      queueMicrotask(() => {
+        if (listeners.has(listener)) {
+          listener();
+        }
+      });
       return () => {
         listeners.delete(listener);
       };

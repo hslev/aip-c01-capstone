@@ -264,15 +264,34 @@ test("the fake opens one Claim per key and lists the newest first, in pages", as
   expect(await api.listClaims(page.nextCursor)).toEqual({ claims: [first], nextCursor: null });
 });
 
+// The page may start to listen just after a document has been read. Without this it would
+// show the Claim as Extracting for good.
+test("the fake tells whoever starts to listen to look again, as a new connection does", async () => {
+  const api = createFakeClaimsApi();
+
+  const news = await new Promise<string>((resolve) => {
+    api.onClaimsChanged(() => {
+      resolve("look again");
+    });
+  });
+
+  expect(news).toBe("look again");
+});
+
 // The screens learn from the fake what the API refuses, so it must refuse the same.
 test("the fake takes a complete Review once, and names each field that isn't", async () => {
   const api = createFakeClaimsApi();
   const { claim, grant } = await api.openClaimByUpload("key-1");
   await api.uploadDocument(grant, FILE, () => {});
-  await new Promise<void>((resolve) => {
-    api.onClaimsChanged(resolve);
+  const { fields } = await new Promise<Awaited<ReturnType<ClaimsApi["getClaim"]>>>((resolve) => {
+    api.onClaimsChanged(() => {
+      void api.getClaim(claim.id).then((news) => {
+        if (news.state === "awaiting_review") {
+          resolve(news);
+        }
+      });
+    });
   });
-  const { fields } = await api.getClaim(claim.id);
   const decisions = Object.fromEntries(
     fields.map(({ field }) => [field, { decision: "accept" } as const]),
   );
