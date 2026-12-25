@@ -253,10 +253,10 @@ async def test_a_field_bda_could_not_find_has_no_reading(
     extractor: BdaExtractor, s3: S3Client
 ) -> None:
     """It says so with empty text, or leaves a group out."""
-    found = {"email": "", "phone": None, "policy_number": "FL10000001"}
+    found = {"email": "", "phone": None, "date_of_loss": "09/26/2024"}
     _store_results(s3, inference_result=found, explainability_info=[{}])
 
-    assert set(await extractor.read(RESULTS)) == {FieldKey.POLICY_NUMBER}
+    assert set(await extractor.read(RESULTS)) == {FieldKey.DATE_OF_LOSS}
 
 
 async def test_a_place_off_the_page_is_left_out_and_the_field_stays(
@@ -270,13 +270,15 @@ async def test_a_place_off_the_page_is_left_out_and_the_field_stays(
     ]
     _store_results(
         s3,
-        inference_result={"email": "a@b.example"},
-        explainability_info=[{"email": {"confidence": 0.9, "geometry": geometry}}],
+        inference_result={"date_of_loss": "09/26/2024"},
+        explainability_info=[
+            {"date_of_loss": {"confidence": 0.9, "geometry": geometry}}
+        ],
     )
 
     readings = await extractor.read(RESULTS)
 
-    assert readings[FieldKey.EMAIL].boxes == (
+    assert readings[FieldKey.DATE_OF_LOSS].boxes == (
         Box(page=1, left=0.1, top=0.2, width=0.3, height=0.1),
     )
 
@@ -312,24 +314,53 @@ async def test_a_document_the_blueprint_does_not_fit_is_no_proof_of_loss(
         await extractor.read_text(RESULTS)
 
 
-@pytest.mark.parametrize("is_signed", [False, True])
-async def test_a_match_without_any_field_is_no_proof_of_loss_either(
-    extractor: BdaExtractor, s3: S3Client, *, is_signed: bool
+@pytest.mark.parametrize(
+    "found",
+    [
+        {"email": "", "coverage_a": {"deductible": ""}},
+        # Another answer to the same invoice.
+        {"policy_number": "MF84998753"},
+        # All that an invoice or a letter about the policy may say.
+        {
+            "policy_number": "MF84998753",
+            "policyholder_name": "Kevin Mcfarland",
+            "property_street": "6238 Snyder Villages",
+            "property_city": "Port Stephanie",
+            "property_state": "FL",
+            "property_zip": "34103",
+            "phone": "(785) 555-0190",
+            "email": "kevin.mcfarland@example.com",
+            "net_amount_claimed": "$4,247.00",
+            "date_signed": "10/02/2024",
+            "signature_present": True,
+        },
+    ],
+)
+async def test_a_match_that_says_nothing_about_a_loss_is_no_proof_of_loss_either(
+    extractor: BdaExtractor, s3: S3Client, found: dict[str, Any]
 ) -> None:
-    """BDA matched an invoice, sure of it, and judged only whether it was signed."""
-    found = {
-        "email": "",
-        "coverage_a": {"deductible": ""},
-        "signature_present": is_signed,
-    }
+    """BDA matched an invoice, sure of it, and judged whether it was signed."""
     _store_results(
         s3,
-        inference_result=found,
-        explainability_info=[{"signature_present": {"confidence": 0.926}}],
+        inference_result={"signature_present": False} | found,
+        explainability_info=[{}],
     )
 
     with pytest.raises(NotAProofOfLossError):
         await extractor.read(RESULTS)
+
+
+@pytest.mark.parametrize(
+    "found",
+    [{"date_of_loss": "09/26/2024"}, {"coverage_b": {"deductible": "$1,250.00"}}],
+)
+async def test_one_thing_about_the_loss_makes_it_a_proof_of_loss(
+    extractor: BdaExtractor, s3: S3Client, found: dict[str, Any]
+) -> None:
+    """However little could be read of it, the Adjuster gets that."""
+    _store_results(s3, inference_result=found, explainability_info=[{}])
+
+    assert len(await extractor.read(RESULTS)) == 1
 
 
 @pytest.mark.parametrize("body", [b"not json", b"[]", b"{}"])

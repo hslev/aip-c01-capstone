@@ -23,6 +23,23 @@ from claims_handling.domain import (
 if TYPE_CHECKING:
     from collections.abc import Iterable, Iterator, Mapping, Sequence
 
+# What only a Proof of Loss says. An invoice or a letter about the same policy may have
+# every other field: who, where, a total, a signature and its date.
+_ABOUT_THE_LOSS = frozenset(
+    {
+        FieldKey.DATE_OF_LOSS,
+        FieldKey.CAUSE_OF_LOSS,
+        FieldKey.BUILDING_TYPE,
+        FieldKey.OCCUPANCY,
+        FieldKey.COVERAGE_A_AMOUNT_OF_COVERAGE,
+        FieldKey.COVERAGE_A_DEDUCTIBLE,
+        FieldKey.COVERAGE_A_AMOUNT_CLAIMED,
+        FieldKey.COVERAGE_B_AMOUNT_OF_COVERAGE,
+        FieldKey.COVERAGE_B_DEDUCTIBLE,
+        FieldKey.COVERAGE_B_AMOUNT_CLAIMED,
+    }
+)
+
 
 def find_outputs(metadata: Mapping[str, Any]) -> Mapping[str, Any]:
     """The entry that says where the document's outputs are.
@@ -41,8 +58,8 @@ def read_custom_output(output: Mapping[str, Any]) -> dict[FieldKey, Reading]:
     """One reading per field that BDA found something for.
 
     Raises:
-        NotAProofOfLossError: it found none. BDA reports a match with the project's
-            only blueprint, at confidence 1, for a contractor's invoice too.
+        NotAProofOfLossError: none is about the loss. BDA reports a match with the
+            project's only blueprint, at confidence 1, for an invoice too.
     """
     values = output["inference_result"]
     explained = output["explainability_info"][0]
@@ -59,8 +76,7 @@ def read_custom_output(output: Mapping[str, Any]) -> dict[FieldKey, Reading]:
             confidence=None if confidence is None else Decimal(str(confidence)),
             boxes=tuple(_boxes(info.get("geometry") or ())),
         )
-    # Any document at all is signed or not, so that one says nothing.
-    if not readings.keys() - {FieldKey.SIGNATURE_PRESENT}:
+    if not readings.keys() & _ABOUT_THE_LOSS:
         raise NotAProofOfLossError
     return readings
 
