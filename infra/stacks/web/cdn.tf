@@ -164,10 +164,10 @@ resource "aws_cloudfront_distribution" "site" {
     origin_request_policy_id = aws_cloudfront_origin_request_policy.api.id
   }
 
-  # Where CloudFront caches, it keeps an origin's error for 10 s by default: a
-  # file missing during a deploy would stay missing. That is only the site's own
-  # behaviour; the API's use CachingDisabled, which keeps no errors either. No page
-  # is named, so the answer itself passes through.
+  # Where CloudFront caches, it keeps an origin's error for 10 s by default, so one
+  # passing 503 from S3 would reach every visitor until then. That is only the
+  # site's own behaviour: the API's use CachingDisabled, which keeps no errors
+  # either. No page is named, so the answer itself passes through.
   dynamic "custom_error_response" {
     for_each = [400, 403, 404, 405, 414, 500, 501, 502, 503, 504]
 

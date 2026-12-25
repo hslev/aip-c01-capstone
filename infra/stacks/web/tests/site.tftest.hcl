@@ -279,6 +279,11 @@ run "nothing_of_the_api_is_cached" {
     )
     error_message = "The API's behaviour must not cache."
   }
+}
+
+# A passing error of S3 must not outlast itself in the site's cache.
+run "no_error_is_cached" {
+  command = plan
 
   assert {
     condition = length(setsubtract([403, 404, 500, 502, 503, 504], [

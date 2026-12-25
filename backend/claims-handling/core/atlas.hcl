@@ -5,13 +5,13 @@
 variable "migrations" {
   type        = string
   default     = "src/claims_handling/adapters/postgres/migrations"
-  description = "The migration folder; the drift gate points it at a copy."
+  description = "The migration folder; the drift gate points it at a copy, the planted fixtures at their own."
 }
 
 variable "dev_url" {
   type        = string
   default     = getenv("ATLAS_DEV_URL")
-  description = "A throwaway Postgres; scripts/atlas.sh sets the pinned image."
+  description = "A throwaway Postgres; scripts/atlas_dev.sh sets the pinned image."
 }
 
 variable "allow_data_dependent" {
