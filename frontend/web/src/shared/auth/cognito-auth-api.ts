@@ -69,7 +69,9 @@ export function createCognitoAuthApi(cognito: AppConfig["cognito"], origin: stri
       const name = claims["name"] ?? claims["cognito:username"];
       return { displayName: typeof name === "string" ? name : "Signed in" };
     },
-    // The ID token, not the access token: only it carries the role and Region.
+    // The ID token, not the access token: the APIs' authorizers accept no other.
+    // Both carry the role, but only this one names the app it is for (`aud`) and
+    // the user's Region.
     idToken: async () => {
       const { tokens } = await fetchAuthSession();
       return tokens?.idToken?.toString() ?? null;

@@ -5,7 +5,7 @@ lint = { depends = [":lint:sql", ":migrations:validate"] }
 typecheck = {}
 test = {}
 "test:cloud" = {}
-"test:integration" = { depends = ["//:floci:pull", ":migrations:drift"] }
+"test:integration" = { depends = ["//:floci:pull", ":migrations:drift", ":migrations:expand-only"] }
 coverage = {}
 
 [tasks.check]
@@ -30,8 +30,12 @@ description = "Gate: every migration still matches the checksum Atlas signed it 
 run = "atlas migrate validate --env local"
 
 [tasks."migrations:drift"]
-description = "Gate: the migrations add up to schema.sql, and the newest one destroys nothing (needs Docker)"
+description = "Gate: the migrations add up to schema.sql (needs Docker)"
 run = "sh scripts/check_drift.sh"
+
+[tasks."migrations:expand-only"]
+description = "Gate: the newest migration destroys nothing and can't fail on existing rows (needs Docker)"
+run = "sh scripts/lint_newest_migration.sh"
 
 [tasks.migration]
 description = "Have Atlas write the migration for a schema.sql change (needs Docker)"

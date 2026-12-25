@@ -37,9 +37,9 @@ resource "aws_cognito_user_pool" "staff" {
     }
   }
 
-  # The user's Region, set by an admin (//infra:users:create). The API reads it
-  # from the token. Cognito can't change or remove a custom attribute, so the
-  # limits are loose here and the user task checks the value.
+  # The user's Region, set by an admin (//infra:users:create). The ID token
+  # carries it, but no API reads it yet. Cognito can't change or remove a custom
+  # attribute, so the limits are loose here and the user task checks the value.
   schema {
     name                = "region"
     attribute_data_type = "String"

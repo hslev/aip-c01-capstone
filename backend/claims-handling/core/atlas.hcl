@@ -14,6 +14,12 @@ variable "dev_url" {
   description = "A throwaway Postgres; scripts/atlas.sh sets the pinned image."
 }
 
+variable "allow_data_dependent" {
+  type        = bool
+  default     = false
+  description = "Only warn about a change that existing rows can break; scripts/lint_newest_migration.sh sets it for one shipped migration."
+}
+
 env "local" {
   src = "file://src/claims_handling/adapters/postgres/schema.sql"
   dev = var.dev_url
@@ -25,6 +31,10 @@ env "local" {
   lint {
     destructive {
       error = true
+    }
+    # A NOT NULL column without a default, for one.
+    data_depend {
+      error = !var.allow_data_dependent
     }
   }
 }
