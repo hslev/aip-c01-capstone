@@ -41,8 +41,8 @@ export function ValueEditor({
     <NativeSelect
       {...control}
       size="sm"
-      // As wide as its longest choice, which a cell alone wouldn't allow for.
-      className="min-w-76"
+      // As wide as its longest choice in any font, which a cell alone wouldn't allow for.
+      className="w-max min-w-76"
       value={value}
       onChange={(event) => {
         onChange(event.currentTarget.value);

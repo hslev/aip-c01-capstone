@@ -137,9 +137,10 @@ test("an adjuster reviews one Claim after the other with the keyboard", async ({
   const message = page.getByText(/000002 is now Reviewed\. This is the next Claim\./u);
   await expect(message).toBeVisible();
   await expectNoSeriousA11yViolations();
-  await page.clock.fastForward(7000);
+  // It stays for 8 s. The scan above takes seconds of them on a slow machine.
+  await page.clock.fastForward(3000);
   await expect(message).toBeVisible();
-  await page.clock.fastForward(1500);
+  await page.clock.fastForward(5000);
   await expect(message).toBeHidden();
   await reviewByKeyboard(page);
 
