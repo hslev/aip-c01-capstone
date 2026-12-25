@@ -17,6 +17,21 @@ resource "aws_cognito_user_pool" "staff" {
 
   admin_create_user_config {
     allow_admin_create_user_only = true
+
+    # Cognito's own text ends in "temporary password is {####}.", and with the full
+    # stop copied too, sign-in fails. The email is HTML.
+    invite_message_template {
+      email_subject = "Your flood claims account"
+      email_message = join("<br>", [
+        "Your username:",
+        "{username}",
+        "",
+        "Your temporary password, for the next 7 days:",
+        "{####}",
+        "",
+        "You choose your own password when you first sign in. Until then, Forgot password doesn't work: ask an admin for a new invitation.",
+      ])
+    }
   }
 
   # The user's Region, set by an admin (//infra:users:create). The API reads it

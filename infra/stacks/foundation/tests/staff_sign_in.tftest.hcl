@@ -192,3 +192,25 @@ run "the_contract_is_published" {
     error_message = "Every value foundation-contract reads must be published under /<project>/<env>/foundation/."
   }
 }
+
+# Cognito's own email ends in "temporary password is <password>.", and whoever copies
+# the full stop too can't sign in.
+run "the_invitation_puts_the_password_on_a_line_of_its_own" {
+  command = plan
+
+  assert {
+    condition = can(regex(
+      "<br>\\{####\\}<br>",
+      one(one(aws_cognito_user_pool.staff.admin_create_user_config).invite_message_template).email_message,
+    ))
+    error_message = "Nothing may touch the temporary password in the invitation."
+  }
+
+  assert {
+    condition = strcontains(
+      one(one(aws_cognito_user_pool.staff.admin_create_user_config).invite_message_template).email_message,
+      "{username}",
+    )
+    error_message = "Cognito refuses an invitation without the username."
+  }
+}
