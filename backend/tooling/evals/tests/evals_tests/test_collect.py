@@ -87,7 +87,9 @@ def test_a_run_ends_in_time_to_be_scored_when_nothing_is_ever_read(
         {case.id: b"%PDF of " + case.id.encode() for case in cases},
     )
 
-    assert timer.monotonic() <= 45 * 60
+    # Four go at once, and FakeTimer adds up what they wait together: when all of them
+    # start their last 5 seconds in time, three of those come on top.
+    assert timer.monotonic() <= 45 * 60 + 3 * 5
     reasons = [c.unfinished or "" for c in load_run(tmp_path / "run").cases.values()]
     assert len(reasons) == len(cases)
     assert all(reason.startswith("timed out") for reason in reasons)
