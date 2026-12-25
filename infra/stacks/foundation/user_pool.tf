@@ -31,6 +31,9 @@ resource "aws_cognito_user_pool" "staff" {
         "",
         "You choose your own password when you first sign in. Until then, Forgot password doesn't work: ask an admin for a new invitation.",
       ])
+      # Never sent, but Cognito refuses a template without it. With "password:" before
+      # the placeholder, the secret scan stops at every plan.json.
+      sms_message = "{username}, sign in to flood claims with {####}"
     }
   }
 

@@ -214,3 +214,18 @@ run "the_invitation_puts_the_password_on_a_line_of_its_own" {
     error_message = "Cognito refuses an invitation without the username."
   }
 }
+
+# Without it the plan is fine, but Cognito refuses the apply: the provider sends "".
+run "the_invitation_has_the_sms_text_cognito_insists_on" {
+  command = plan
+
+  assert {
+    condition = alltrue([
+      for placeholder in ["{username}", "{####}"] : strcontains(
+        coalesce(one(one(aws_cognito_user_pool.staff.admin_create_user_config).invite_message_template).sms_message, "none"),
+        placeholder,
+      )
+    ])
+    error_message = "An invitation template needs an SMS text with {username} and {####}."
+  }
+}
