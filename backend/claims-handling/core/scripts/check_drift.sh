@@ -1,7 +1,7 @@
 #!/bin/sh
-# Fail when schema.sql and the migrations disagree, or when the newest migration
-# would destroy something: Atlas writes a migration for any difference, so there
-# must be nothing left to write. It writes into a copy, never the real folder.
+# Fail when schema.sql and the migrations disagree: Atlas writes a migration for
+# any difference, so there must be nothing left to write. It writes into a copy,
+# never the real folder.
 set -eu
 migrations=src/claims_handling/adapters/postgres/migrations
 copy="$(mktemp -d)"
@@ -14,4 +14,3 @@ if ! diff -r "$migrations" "$copy" >&2; then
     "'mise run //backend/claims-handling/core:migration <name>'" >&2
   exit 1
 fi
-sh scripts/atlas_dev.sh migrate lint --latest 1

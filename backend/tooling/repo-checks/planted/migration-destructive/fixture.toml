@@ -1,0 +1,7 @@
+why = "the old code still reads a column while the migration that drops it lands"
+task = "//backend/claims-handling/core:migrations:expand-only"
+rule = "analyzers#DS103"
+tier = "integration"
+
+[env]
+MIGRATIONS_DIR = "planted-migrations"

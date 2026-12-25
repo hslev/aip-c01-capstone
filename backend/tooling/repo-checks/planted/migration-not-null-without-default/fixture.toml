@@ -1,0 +1,7 @@
+why = "a NOT NULL column without a default fails on a table with rows, and breaks the old code's inserts"
+task = "//backend/claims-handling/core:migrations:expand-only"
+rule = "analyzers#MF103"
+tier = "integration"
+
+[env]
+MIGRATIONS_DIR = "planted-migrations"

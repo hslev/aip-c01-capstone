@@ -279,12 +279,17 @@ run "nothing_of_the_api_is_cached" {
     )
     error_message = "The API's behaviour must not cache."
   }
+}
+
+# A passing error of S3 must not outlast itself in the site's cache.
+run "no_error_is_cached" {
+  command = plan
 
   assert {
     condition = length(setsubtract([403, 404, 500, 502, 503, 504], [
       for r in aws_cloudfront_distribution.site.custom_error_response : r.error_code if r.error_caching_min_ttl == 0
     ])) == 0
-    error_message = "CloudFront must not keep the API's errors for its default 10 seconds."
+    error_message = "CloudFront must not keep an origin's error for its default 10 seconds."
   }
 }
 
