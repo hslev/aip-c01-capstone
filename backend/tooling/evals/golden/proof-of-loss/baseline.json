@@ -1,0 +1,117 @@
+{
+  "run_id": "20261225T134720Z-full",
+  "manifest_sha256": "9d5c57e199ca372c31db6bcfbad583c98e12aabe4cabfcf66a86471ee31a387c",
+  "gated": {
+    "right": 627,
+    "total": 651,
+    "accuracy": 0.9631336405529954
+  },
+  "gated_fields": {
+    "policy_number": {
+      "right": 30,
+      "total": 31,
+      "accuracy": 0.967741935483871
+    },
+    "policyholder_name": {
+      "right": 30,
+      "total": 31,
+      "accuracy": 0.967741935483871
+    },
+    "property_street": {
+      "right": 30,
+      "total": 31,
+      "accuracy": 0.967741935483871
+    },
+    "property_city": {
+      "right": 30,
+      "total": 31,
+      "accuracy": 0.967741935483871
+    },
+    "property_state": {
+      "right": 30,
+      "total": 31,
+      "accuracy": 0.967741935483871
+    },
+    "property_zip": {
+      "right": 31,
+      "total": 31,
+      "accuracy": 1.0
+    },
+    "phone": {
+      "right": 30,
+      "total": 31,
+      "accuracy": 0.967741935483871
+    },
+    "email": {
+      "right": 21,
+      "total": 31,
+      "accuracy": 0.6774193548387096
+    },
+    "date_of_loss": {
+      "right": 31,
+      "total": 31,
+      "accuracy": 1.0
+    },
+    "cause_of_loss": {
+      "right": 27,
+      "total": 31,
+      "accuracy": 0.8709677419354839
+    },
+    "building_type": {
+      "right": 28,
+      "total": 31,
+      "accuracy": 0.9032258064516129
+    },
+    "occupancy": {
+      "right": 31,
+      "total": 31,
+      "accuracy": 1.0
+    },
+    "coverage_a.amount_of_coverage": {
+      "right": 31,
+      "total": 31,
+      "accuracy": 1.0
+    },
+    "coverage_a.deductible": {
+      "right": 31,
+      "total": 31,
+      "accuracy": 1.0
+    },
+    "coverage_a.amount_claimed": {
+      "right": 31,
+      "total": 31,
+      "accuracy": 1.0
+    },
+    "coverage_b.amount_of_coverage": {
+      "right": 31,
+      "total": 31,
+      "accuracy": 1.0
+    },
+    "coverage_b.deductible": {
+      "right": 30,
+      "total": 31,
+      "accuracy": 0.967741935483871
+    },
+    "coverage_b.amount_claimed": {
+      "right": 31,
+      "total": 31,
+      "accuracy": 1.0
+    },
+    "net_amount_claimed": {
+      "right": 31,
+      "total": 31,
+      "accuracy": 1.0
+    },
+    "signature_present": {
+      "right": 31,
+      "total": 31,
+      "accuracy": 1.0
+    },
+    "date_signed": {
+      "right": 31,
+      "total": 31,
+      "accuracy": 1.0
+    }
+  },
+  "false_warnings": 1
+}
