@@ -51,6 +51,20 @@ description = "Faked Playwright journeys on the production build under the produ
 depends = [":build", ":e2e:browsers"]
 run = "bunx --no-install --bun playwright test"
 
+[tasks."test:cloud"]
+description = "Playwright journeys on the deployed site, with real sign-ins (REAL AWS, SSO credentials, never part of check)"
+depends = [":e2e:browsers"]
+# Read here and passed on in the environment: neither the test nor a command line
+# holds a password.
+run = '''
+prefix="/aip-c01-capstone/${WEB_TEST_ENVIRONMENT:-dev}"
+parameter() { aws ssm get-parameter --with-decryption --name "$prefix/$1" --query Parameter.Value --output text; }
+E2E_SITE_URL=$(parameter web/site-url)
+E2E_ANALYST_PASSWORD=$(parameter evals/analyst-password)
+export E2E_SITE_URL E2E_ANALYST_PASSWORD
+bunx --no-install --bun playwright test --config playwright.cloud.config.ts
+'''
+
 [tasks.depcruise]
 description = "Module boundary rules (.dependency-cruiser.cjs); fails if it cruised 0 modules"
 depends = [":install"]

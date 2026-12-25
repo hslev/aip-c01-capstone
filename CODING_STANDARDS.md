@@ -47,7 +47,7 @@ Every rule is one bullet:
   - *Enforced:* review
 - **`generated-artefacts-committed`** · Every generated artefact is committed and has a mise `gen` task; never hand-edit one.
   - *Why:* reviewers and consumers read the committed file, so it must match its source.
-  - *Enforced:* `//:gen-check`, run from the `contracts` and `api-client` `check`s: it hashes every file under `GEN_PATHS`, runs `mise run gen` (Pydantic event schemas, then Orval's Zod clients once the OpenAPI document exists) and fails if any hash changed, which also catches an uncommitted hand edit · fixture `planted/gen-check-hand-edited-schema`
+  - *Enforced:* `//:gen-check`, run from the `contracts`, `claims-handling/core`, `claims-handling/api` and `api-client` `check`s: it hashes every file under `GEN_PATHS`, runs `mise run gen` (Pydantic event schemas, the OpenAPI document and the Bedrock Data Automation blueprint, then Orval's Zod client) and fails if any hash changed, which also catches an uncommitted hand edit · fixtures `planted/gen-check-hand-edited-schema`, `planted/gen-check-stale-blueprint`
 - **`versions-in-sync`** · One version for the whole repo: the root `VERSION` file (plain `MAJOR.MINOR.PATCH`) is the source of truth, every `backend/*/*/pyproject.toml` and `frontend/*/package.json` copies it, and only `mise run release` changes it. A new package starts at the current version, not `0.0.0`.
   - *Why:* nothing is published and the deployables ship together, so per-package versions would only add bookkeeping, and a drifted one reports the wrong release in telemetry (#75).
   - *Enforced:* `//:check-versions` in `check` and prek · fixture `planted/versions-manifest-drift` · fixture `planted/versions-invalid-semver`
@@ -59,8 +59,8 @@ Every rule is one bullet:
 
 - **`no-committed-secrets`** · No secret is ever committed; Betterleaks fails on any finding, at any confidence.
   - *Why:* the repo is public, so a committed secret is exposed at once, and there is no GHAS push protection behind us (#32).
-  - *Enforced:* Betterleaks in `check` (`//:scan-secrets`) and prek; full history in CI · fixture `planted/betterleaks-fake-secret`
-- **`no-keys-or-large-files`** · No private key and no file over 500 KiB is committed.
+  - *Enforced:* Betterleaks in `check` (`//:scan-secrets`) and prek; full history in CI · fixture `planted/betterleaks-fake-secret` · fixture `planted/betterleaks-bundled-secret`
+- **`no-keys-or-large-files`** · No private key and no file over 500 KiB is committed, unless `.gitattributes` puts that exact file in Git LFS (the golden set's PDFs, for one).
   - *Why:* obvious mistakes are cheapest to stop before the commit exists.
   - *Enforced:* prek builtins `detect-private-key`, `check-added-large-files` · fixture `planted/private-key`
 - **`zizmor-clean`** · GitHub workflows pass zizmor offline; medium severity and up fails.
@@ -81,6 +81,9 @@ Every rule is one bullet:
 - **`workflow-apply-off-main`** · Only a workflow triggered solely by pushes to `main` may use environment `dev-apply`, and `dev-apply` accepts deployments from `main` only.
   - *Why:* the apply role trusts the `dev-apply` subject alone, so PR code must never reach it (#61).
   - *Enforced:* workflow guard `workflow-apply-off-main`; branch rule: set by `//infra:bootstrap:dev` · fixture `planted/workflow-apply-off-main`
+- **`ci-skips-nfip-data`** · No workflow downloads the NFIP file or loads it, or pulls all of Git LFS: no `lfs: true` checkout, no `git lfs pull` or `fetch` without `--include=<path>`, no `nfip:*` task.
+  - *Why:* FEMA can ask us to destroy every copy, so the file stays out of CI's caches and artifacts; a load replaces a table, so a person runs it (#102, #116). Git LFS now holds only the golden set's PDFs, but its bandwidth is metered and no gate reads them, so a job pulls just the ones it needs.
+  - *Enforced:* workflow guard `workflow-nfip-data` · fixture `planted/workflow-nfip-data`
 - **`release-age-7-days`** · No package version younger than 7 days is installed: uv `exclude-newer = "7 days"`, bun `minimumReleaseAge`, Dependabot cooldown, all aligned.
   - *Why:* most malicious releases are caught and yanked within days.
   - *Enforced:* uv `exclude-newer` (planted-index test `test_release_age` in `repo-checks`)
@@ -104,7 +107,7 @@ Every rule is one bullet:
   - *Enforced:* review
 - **`log-allowlist`** · Log `extra`, span attributes, error messages and metric dimensions carry only IDs, enums, numbers, durations, status codes and dependency names.
   - *Why:* an allowlist can't leak free text, document content, prompts or completions.
-  - *Enforced:* review
+  - *Enforced:* Python logs: `capstone_platform.configure_logging` drops everything unlisted, tested with planted PII; the rest: review
 - **`local-secrets-fnox`** · Locally, secrets come from fnox (`fnox.toml`): the `plain` profile holds Floci-tier dummies, and `MISE_ENV=dev` switches to `aws-ps` (the dev account's SSM Parameter Store). Only mise tasks that declare `secrets = [...]` receive them; `mise exec` and `mise env` never expose them.
   - *Why:* a secret reaches only the task that needs it, and no value sits in a file or a shell export.
   - *Enforced:* review
@@ -114,7 +117,7 @@ Every rule is one bullet:
 - **`gate-needs-planted-fixture`** · A gate counts only once a planted-violation fixture proves it fails and names the rule.
   - *Why:* a gate that can't fail is decoration.
   - *Enforced:* `repo-checks` planted-violation suite
-- **`gates-without-fixtures`** · Tool rules without a fixture of their own: the import-linter contracts "Sibling modules form no cycles", "capstone_platform never imports contracts", "Deployable entrypoints sit above their core", "Tooling packages are independent", "Contexts and deployables never import tooling", "claimgen never imports contracts" and `unmatched_ignore_imports_alerting` share the gate ten import-linter fixtures prove; tflint's naming and typed-variable rules share the tflint fixture; Ruff `TID251` (mock, Powertools tracing), `PGH` and `RUF100` share the Ruff fixtures; dependency-cruiser's "not-to-unresolvable" shares the dependency-cruiser fixtures; the uv/mise `config_roots` glob, `[monorepo.task_defaults]`, bunfig `exact`/`minimumReleaseAge`, `check-added-large-files`, `tofu init -lockfile=readonly` and `gh actions-lock --verify` would need a network registry, a second repo layout or CI to plant. `//infra:validate-iam` needs real AWS, so it is not in `check`; instead it self-tests on every run against its own planted policy (`infra/policies/planted/`) and fails if that isn't blocked.
+- **`gates-without-fixtures`** · Tool rules without a fixture of their own: the import-linter contracts "Sibling modules form no cycles", "capstone_platform never imports contracts", "Deployable entrypoints sit above their core", "Tooling packages are independent", "Contexts and deployables never import tooling", "claimgen never imports contracts" and `unmatched_ignore_imports_alerting` share the gate ten import-linter fixtures prove; tflint's naming and typed-variable rules share the tflint fixture; Ruff `TID251` (mock, Powertools tracing), `PGH` and `RUF100` share the Ruff fixtures; dependency-cruiser's "not-to-unresolvable" shares the dependency-cruiser fixtures; Atlas's destructive-change lint (in `migrations:drift`) would need a signed migration that every later one invalidates; the uv/mise `config_roots` glob, `[monorepo.task_defaults]`, bunfig `exact`/`minimumReleaseAge`, `check-added-large-files`, `tofu init -lockfile=readonly` and `gh actions-lock --verify` would need a network registry, a second repo layout or CI to plant. `//infra:validate-iam` needs real AWS, so it is not in `check`; instead it self-tests on every run against its own planted policy (`infra/policies/planted/`) and fails if that isn't blocked.
   - *Why:* a fixture per rule is the goal; where one would only re-prove the same tool run, or needs the network, we say so instead of claiming it.
   - *Enforced:* review
 

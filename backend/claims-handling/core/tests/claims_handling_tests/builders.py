@@ -1,0 +1,233 @@
+"""Valid Claims Handling objects, with any part overridable."""
+
+import uuid
+from datetime import UTC, date, datetime
+from decimal import Decimal
+from typing import TYPE_CHECKING
+
+from claims_handling.application import OpenClaimByForm, OpenClaimByUpload
+from claims_handling.domain import (
+    Adjuster,
+    AdjusterId,
+    Claim,
+    ClaimId,
+    Extraction,
+    ExtractionFailure,
+    FailedExtraction,
+    FieldDecision,
+    FieldKey,
+    LossDetails,
+    NewClaim,
+    Opening,
+    OpeningKey,
+    PolicyNumber,
+    Reading,
+    Receipt,
+    Redaction,
+    Region,
+    Replacement,
+    Review,
+    Upload,
+    UploadId,
+    read_fields,
+    review_fields,
+)
+
+if TYPE_CHECKING:
+    from uuid import UUID
+
+ADJUSTER = AdjusterId("adjuster-1")
+OTHER_ADJUSTER = AdjusterId("adjuster-2")
+NOON = datetime(2026, 5, 4, 12, 0, tzinfo=UTC)
+
+
+class FixedClock:
+    """Implements ``Clock``; a test moves ``moment`` itself."""
+
+    def __init__(self, moment: datetime = NOON) -> None:
+        """Stop at ``moment``."""
+        self.moment = moment
+
+    def now(self) -> datetime:
+        """The moment it stands at."""
+        return self.moment
+
+
+class SequentialIds:
+    """Implements ``IdGenerator`` with ids that sort in the order they were made."""
+
+    def __init__(self) -> None:
+        """Start at 1."""
+        self._last = 0
+
+    def new_id(self) -> UUID:
+        """The next id."""
+        self._last += 1
+        return uuid.UUID(int=self._last)
+
+
+def open_by_form(
+    *,
+    caller: AdjusterId = ADJUSTER,
+    policy_number: str = "FL12345678",
+    date_of_loss: date = date(2026, 4, 30),
+    region: str = "FL",
+    idempotency_key: str | None = None,
+) -> OpenClaimByForm:
+    """A command that opens a Claim, each with a key of its own unless given one."""
+    return OpenClaimByForm(
+        caller=caller,
+        caller_name="Dana Reyes",
+        idempotency_key=idempotency_key or str(uuid.uuid4()),
+        policy_number=policy_number,
+        date_of_loss=date_of_loss,
+        region=region,
+    )
+
+
+def new_claim(
+    *,
+    opener: AdjusterId = ADJUSTER,
+    opener_name: str = "Dana Reyes",
+    opened_at: datetime = NOON,
+    idempotency_key: str | None = None,
+    policy_number: str = "FL12345678",
+) -> NewClaim:
+    """A Claim ready to be stored, from a request of its own unless given a key."""
+    return NewClaim.by_form(
+        claim_id=ClaimId(uuid.uuid7()),
+        opening=Opening(
+            opener=Adjuster(id=opener, display_name=opener_name),
+            opened_at=opened_at,
+            key=OpeningKey.derive(
+                opener=opener, idempotency_key=idempotency_key or str(uuid.uuid4())
+            ),
+        ),
+        details=LossDetails(
+            policy_number=PolicyNumber(value=policy_number),
+            date_of_loss=date(2026, 4, 30),
+            region=Region(code="FL"),
+        ),
+        typed_policy_number=f"{policy_number[:2].lower()} {policy_number[2:]}",
+    )
+
+
+def open_by_upload(
+    *, caller: AdjusterId = ADJUSTER, idempotency_key: str | None = None
+) -> OpenClaimByUpload:
+    """A command that opens a Claim for a document still to come."""
+    return OpenClaimByUpload(
+        caller=caller,
+        caller_name="Dana Reyes",
+        idempotency_key=idempotency_key or str(uuid.uuid4()),
+    )
+
+
+def new_claim_by_upload(
+    *,
+    opener: AdjusterId = ADJUSTER,
+    opened_at: datetime = NOON,
+    idempotency_key: str | None = None,
+) -> NewClaim:
+    """A Claim ready to be stored that waits for its document."""
+    return NewClaim.by_upload(
+        claim_id=ClaimId(uuid.uuid7()),
+        opening=Opening(
+            opener=Adjuster(id=opener, display_name="Dana Reyes"),
+            opened_at=opened_at,
+            key=OpeningKey.derive(
+                opener=opener, idempotency_key=idempotency_key or str(uuid.uuid4())
+            ),
+        ),
+        upload_id=UploadId(uuid.uuid7()),
+    )
+
+
+def upload_of(claim: Claim) -> Upload:
+    """The upload a Claim opened by upload waits for."""
+    assert claim.current_upload_id is not None
+    return Upload(claim_id=claim.id, id=claim.current_upload_id)
+
+
+def receipt(upload: Upload, *, execution: str = "run-1") -> Receipt:
+    """The document of ``upload`` as one pipeline run found it."""
+    return Receipt(
+        upload=upload,
+        version_id="v1",
+        etag="e1",
+        execution_arn=f"arn:aws:states:us-east-1:000000000000:execution:intake:{execution}",
+        received_at=NOON,
+    )
+
+
+def redaction(upload: Upload) -> Redaction:
+    """The Redacted Copy of ``upload``."""
+    return Redaction(key=upload.redacted_key, counts={"NAME": 2, "ADDRESS": 1})
+
+
+def extraction(upload: Upload, **raw: str) -> Extraction:
+    """Every field of ``upload``: the given ones as read, the others blank."""
+    return Extraction(
+        upload=upload,
+        fields=read_fields(
+            {
+                FieldKey(key): Reading(raw=text, confidence=Decimal("0.9"))
+                for key, text in raw.items()
+            }
+        ),
+        redaction=redaction(upload),
+        extracted_at=NOON,
+    )
+
+
+def token(run: str) -> str:
+    """What Step Functions hands out for one waiting step of ``run``."""
+    return f"task-token-of-{run}"
+
+
+def failed_extraction(
+    upload: Upload, *, failure: ExtractionFailure = ExtractionFailure.NOT_A_PDF
+) -> FailedExtraction:
+    """``upload`` as something nobody could read."""
+    return FailedExtraction(upload=upload, failure=failure, failed_at=NOON)
+
+
+def accept_all(**corrections: str) -> tuple[FieldDecision, ...]:
+    """Every field accepted, but for the ones that get a correction."""
+    return tuple(
+        FieldDecision(key=key, correction=corrections.get(key.value))
+        for key in FieldKey
+    )
+
+
+REVIEWED_VALUES = {
+    "policy_number": "TX87654321",
+    "policyholder_name": "Marisol Vance",
+    "property_state": "TX",
+    "date_of_loss": "2026-04-29",
+    "net_amount_claimed": "60790.55",
+}
+
+
+def replacement(claim: Claim) -> Replacement:
+    """Another document for ``claim``, still to come."""
+    return Replacement(
+        upload=Upload(claim_id=claim.id, id=UploadId(uuid.uuid7())), at=NOON
+    )
+
+
+def review(
+    claim_id: ClaimId,
+    *,
+    upload_id: UploadId | None,
+    at: datetime = NOON,
+    is_duplicate_acknowledged: bool = False,
+) -> Review:
+    """A complete Review whose Adjuster typed the required fields."""
+    return Review(
+        claim_id=claim_id,
+        upload_id=upload_id,
+        fields=review_fields((), accept_all(**REVIEWED_VALUES)),
+        reviewed_at=at,
+        is_duplicate_acknowledged=is_duplicate_acknowledged,
+    )

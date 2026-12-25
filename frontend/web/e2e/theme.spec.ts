@@ -22,7 +22,7 @@ async function pinScheme(page: Page, scheme: Scheme): Promise<void> {
 async function openClaims(page: Page, scheme: Scheme): Promise<void> {
   await page.emulateMedia({ colorScheme: scheme });
   await page.goto("/");
-  await expect(page.getByRole("heading", { name: "Claims" })).toBeVisible();
+  await expect(page.getByRole("heading", { name: "My Claims" })).toBeVisible();
 }
 
 // Device mode is the default, so a user's OS preference must restyle the app.
@@ -60,7 +60,7 @@ for (const scheme of ["light", "dark"] as const) {
   // Outline buttons once rendered transparent without the theme tokens (#86).
   test(`the outline button shows a border and a background in ${scheme}`, async ({ page }) => {
     await openClaims(page, scheme);
-    const button = page.getByRole("button", { name: "Upload claim document" });
+    const button = page.getByRole("button", { name: "Sign out" });
 
     const colours = await button.evaluate((el) => {
       const style = getComputedStyle(el);

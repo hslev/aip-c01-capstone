@@ -1,0 +1,115 @@
+{
+  "id": "pol-001",
+  "document_kind": "proof_of_loss",
+  "layout": "typed",
+  "noise": "none",
+  "defect": null,
+  "nfip_anchor_id": "11868736",
+  "fields": {
+    "policy_number": {
+      "value": "PN38311873",
+      "printed": "PN38311873",
+      "pii": "NFIP_POLICY_NUMBER"
+    },
+    "policyholder_name": {
+      "value": "Leslie Guerrero",
+      "printed": "Leslie Guerrero",
+      "pii": "NAME"
+    },
+    "property_street": {
+      "value": "66156 Mullins Land",
+      "printed": "66156 Mullins Land",
+      "pii": "ADDRESS"
+    },
+    "property_city": {
+      "value": "Peterside",
+      "printed": "Peterside",
+      "pii": "ADDRESS"
+    },
+    "property_state": {
+      "value": "FL",
+      "printed": "FL",
+      "pii": "ADDRESS"
+    },
+    "property_zip": {
+      "value": "33707",
+      "printed": "33707",
+      "pii": "ADDRESS"
+    },
+    "phone": {
+      "value": "5185550157",
+      "printed": "(518) 555-0157",
+      "pii": "PHONE"
+    },
+    "email": {
+      "value": "leslie.guerrero@example.com",
+      "printed": "leslie.guerrero@example.com",
+      "pii": "EMAIL"
+    },
+    "date_of_loss": {
+      "value": "2024-09-26",
+      "printed": "09/26/2024",
+      "pii": null
+    },
+    "cause_of_loss": {
+      "value": "surface_water_runoff",
+      "printed": "Unusual and rapid accumulation or runoff of surface waters from any source",
+      "pii": null
+    },
+    "building_type": {
+      "value": "single_family",
+      "printed": "Residential single-family dwelling",
+      "pii": null
+    },
+    "occupancy": {
+      "value": "principal_residence",
+      "printed": "Owner-occupied (principal residence)",
+      "pii": null
+    },
+    "coverage_a.amount_of_coverage": {
+      "value": "250000.00",
+      "printed": "$250,000.00",
+      "pii": null
+    },
+    "coverage_a.deductible": {
+      "value": "2000.00",
+      "printed": "$2,000.00",
+      "pii": null
+    },
+    "coverage_a.amount_claimed": {
+      "value": "199879.55",
+      "printed": "$199,879.55",
+      "pii": null
+    },
+    "coverage_b.amount_of_coverage": {
+      "value": "88000.00",
+      "printed": "$88,000.00",
+      "pii": null
+    },
+    "coverage_b.deductible": {
+      "value": "2000.00",
+      "printed": "$2,000.00",
+      "pii": null
+    },
+    "coverage_b.amount_claimed": {
+      "value": "76760.47",
+      "printed": "$76,760.47",
+      "pii": null
+    },
+    "net_amount_claimed": {
+      "value": "276640.02",
+      "printed": "$276,640.02",
+      "pii": null
+    },
+    "signature_present": {
+      "value": "true",
+      "printed": "Signed",
+      "pii": null
+    },
+    "date_signed": {
+      "value": "2024-10-14",
+      "printed": "10/14/2024",
+      "pii": null
+    }
+  }
+}

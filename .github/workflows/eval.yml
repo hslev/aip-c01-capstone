@@ -1,0 +1,108 @@
+# Eval Runs against the deployed dev stack (#118): by hand, smoke or full, or a
+# smoke run for the `run-evals` label on a pull request. Never on every push or on
+# a schedule: each run pays Bedrock Data Automation for every document.
+#
+# A labelled pull request scores what `main` deployed, not its own pipeline code.
+# Only the scorer, the Golden Set and the Baseline are the branch's.
+#
+# It waits while apply.yml's cloud tests run, and they wait for it: both sign in as
+# `evals-adjuster`, and a run first deletes every Claim that user has. Runs started
+# on a laptop don't wait for anything.
+name: eval
+
+on:
+  workflow_dispatch:
+    inputs:
+      subset:
+        description: "smoke: 9 documents, about $0.48. full: 36, about $1.91"
+        type: choice
+        options: [smoke, full]
+        default: smoke
+      update_baseline:
+        description: "Full only: write a new Baseline into the artifact, to commit in a PR"
+        type: boolean
+        default: false
+  pull_request:
+    types: [labeled]
+
+permissions: {}
+
+env:
+  MISE_ENV: ci
+  MISE_VERSION: "2026.12.10"
+
+jobs:
+  eval:
+    name: Eval Run against dev
+    # A fork's or Dependabot's pull request can't assume the role.
+    if: >-
+      github.event_name == 'workflow_dispatch'
+      || (
+        github.event.label.name == 'run-evals'
+        && !github.event.pull_request.draft
+        && github.event.pull_request.head.repo.full_name == github.repository
+        && github.event.pull_request.user.login != 'dependabot[bot]'
+      )
+    # On the job: another label's skipped job then never joins the group.
+    # The same group as `cloud-tests` in apply.yml. Change both together.
+    concurrency:
+      group: evals-adjuster
+      # Two runs would delete each other's Claims.
+      cancel-in-progress: false
+      # Wait in line. By default a third job would cancel the one that waits.
+      queue: max
+    runs-on: ubuntu-latest
+    # The role's session lasts an hour.
+    timeout-minutes: 60
+    environment: dev-test
+    permissions:
+      contents: read
+      id-token: write
+    # The first four steps are also those of `cloud-tests` in apply.yml: the repo has
+    # no local actions. Change both together.
+    steps:
+      - uses: actions/checkout@v7.0.1
+        with:
+          persist-credentials: false
+      - uses: jdx/mise-action@v5.6.0
+        with:
+          version: ${{ env.MISE_VERSION }}
+          install_args: python uv git-lfs
+      - name: Fetch the Golden Set's documents
+        # Without the filter in this clone's config, `pull` leaves the pointers.
+        run: |
+          mise x -- git lfs install --local --skip-repo
+          mise x -- git lfs pull --include="backend/tooling/evals/golden/**"
+      - name: Assume the test-runner role (OIDC)
+        uses: aws-actions/configure-aws-credentials@v6.3.2
+        with:
+          role-to-assume: ${{ vars.AWS_ROLE_ARN }}
+          aws-region: us-east-1
+          mask-aws-account-id: true
+      - name: Collect and score
+        env:
+          SUBSET: ${{ inputs.subset || 'smoke' }}
+          UPDATE_BASELINE: ${{ inputs.update_baseline || false }}
+        run: |
+          arguments=("$SUBSET")
+          if [[ "$UPDATE_BASELINE" == true ]]; then arguments+=(--update-baseline); fi
+          mise run //backend/tooling/evals:run "${arguments[@]}"
+      - name: Show the score
+        # Also after a failed gate, which is when it matters.
+        if: ${{ !cancelled() }}
+        run: |
+          shopt -s nullglob
+          for summary in backend/tooling/evals/runs/*/summary.md; do
+            cat "$summary" >> "$GITHUB_STEP_SUMMARY"
+          done
+      - name: Keep the recordings, the score and a new Baseline
+        # Everything in them is synthetic. Also after a timeout: they are paid for.
+        if: ${{ always() }}
+        uses: actions/upload-artifact@v7.0.2
+        with:
+          name: eval-run
+          path: |
+            backend/tooling/evals/runs/
+            backend/tooling/evals/golden/proof-of-loss/baseline.json
+          if-no-files-found: ignore
+          retention-days: 30

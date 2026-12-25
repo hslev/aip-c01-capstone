@@ -29,7 +29,7 @@ _Avoid_: Superuser, operator
 Every staff member holds exactly one of these roles.
 
 **Region**:
-One US state; the unit a **Claims Supervisor** oversees and **Claims** are grouped by.
+One US state, the District of Columbia, or one US territory; the unit a **Claims Supervisor** oversees and **Claims** are grouped by.
 _Avoid_: Territory, area, branch
 
 ### Claims
@@ -38,8 +38,32 @@ _Avoid_: Territory, area, branch
 A **Claimant's** request for payment for one flood loss under their policy.
 _Avoid_: Case, ticket, file
 
+**Claim Number**:
+The human-readable identifier of a **Claim**, shown wherever a person reads it.
+_Avoid_: Claim id, reference, ticket number
+
+**Proof of Loss**:
+The **Claimant's** signed, sworn statement of the flood loss and the amount claimed under the **Policy**. An **Adjuster** can open a **Claim** by uploading one, or attach one to a **Claim** they opened by hand. Until the **Review** is submitted, a new one can supersede it.
+_Avoid_: Claim form, POL, FNOL
+
+**Extracted Field**:
+One value read from a **Proof of Loss**, with how confident the reading is and where on the page it was found.
+_Avoid_: Extraction, data point, result
+
+**Redacted Copy**:
+The text of a **Proof of Loss** with every personal detail of the **Claimant** masked; dates stay. A **Claim** goes to **Review** without one when making it fails.
+_Avoid_: Anonymised document, sanitised text
+
+**Review**:
+The assigned **Adjuster's** check of every **Extracted Field** on a **Claim**, accepting or correcting each, submitted once. Every **Claim** has one, whatever the confidence; a failed extraction reaches **Review** with its fields blank.
+_Avoid_: Verification, approval, QA
+
+**Likely Duplicate**:
+Another **Claim** with the same policy number and date of loss. Shown to the **Adjuster** at **Review** for acknowledgement; never merged.
+_Avoid_: Duplicate claim, match
+
 **Claim Lifecycle**:
-The sequence of states a **Claim** passes through, from its documents arriving to it becoming a **Settled Claim**.
+The sequence of states a **Claim** passes through, from being opened to becoming a **Settled Claim**. It begins **Opened** → **Extracting** → **Awaiting Review** → **Reviewed**.
 _Avoid_: Workflow, pipeline, status flow
 
 **Settlement Authority**:

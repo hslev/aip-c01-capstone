@@ -1,0 +1,1416 @@
+{
+  "components": {
+    "schemas": {
+      "AcceptFieldRequest": {
+        "additionalProperties": false,
+        "description": "The field is right as it was read, or as it was typed when nothing was read.",
+        "properties": {
+          "decision": {
+            "const": "accept",
+            "title": "Decision",
+            "type": "string"
+          }
+        },
+        "required": [
+          "decision"
+        ],
+        "title": "AcceptFieldRequest",
+        "type": "object"
+      },
+      "ClaimDetail": {
+        "description": "A Claim with every field known so far, in the order of the form.",
+        "properties": {
+          "claim_id": {
+            "format": "uuid",
+            "title": "Claim Id",
+            "type": "string"
+          },
+          "claim_number": {
+            "title": "Claim Number",
+            "type": "string"
+          },
+          "document": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/DocumentLink"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "extraction_failure": {
+            "anyOf": [
+              {
+                "enum": [
+                  "not_a_pdf",
+                  "too_many_pages",
+                  "not_a_proof_of_loss",
+                  "failed"
+                ],
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Extraction Failure"
+          },
+          "fields": {
+            "items": {
+              "$ref": "#/components/schemas/ClaimField"
+            },
+            "title": "Fields",
+            "type": "array"
+          },
+          "likely_duplicate": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/LikelyDuplicate"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "opened_at": {
+            "format": "date-time",
+            "title": "Opened At",
+            "type": "string"
+          },
+          "opened_by": {
+            "enum": [
+              "form",
+              "upload"
+            ],
+            "title": "Opened By",
+            "type": "string"
+          },
+          "policyholder_name": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Policyholder Name"
+          },
+          "redaction_failed": {
+            "title": "Redaction Failed",
+            "type": "boolean"
+          },
+          "required_fields": {
+            "items": {
+              "$ref": "#/components/schemas/FieldKey"
+            },
+            "title": "Required Fields",
+            "type": "array"
+          },
+          "reviewed": {
+            "items": {
+              "$ref": "#/components/schemas/ReviewedField"
+            },
+            "title": "Reviewed",
+            "type": "array"
+          },
+          "state": {
+            "$ref": "#/components/schemas/ClaimState"
+          },
+          "upload_id": {
+            "anyOf": [
+              {
+                "format": "uuid",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Upload Id"
+          },
+          "warnings": {
+            "items": {
+              "$ref": "#/components/schemas/ClaimWarning"
+            },
+            "title": "Warnings",
+            "type": "array"
+          }
+        },
+        "required": [
+          "claim_id",
+          "claim_number",
+          "state",
+          "opened_by",
+          "opened_at",
+          "policyholder_name",
+          "likely_duplicate",
+          "fields",
+          "reviewed",
+          "required_fields",
+          "warnings",
+          "extraction_failure",
+          "redaction_failed",
+          "document",
+          "upload_id"
+        ],
+        "title": "ClaimDetail",
+        "type": "object"
+      },
+      "ClaimField": {
+        "description": "What one source says about one field.",
+        "properties": {
+          "boxes": {
+            "items": {
+              "$ref": "#/components/schemas/PageBox"
+            },
+            "title": "Boxes",
+            "type": "array"
+          },
+          "confidence": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Confidence"
+          },
+          "field": {
+            "$ref": "#/components/schemas/FieldKey"
+          },
+          "normalised": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Normalised"
+          },
+          "origin": {
+            "enum": [
+              "extraction",
+              "form"
+            ],
+            "title": "Origin",
+            "type": "string"
+          },
+          "raw": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Raw"
+          }
+        },
+        "required": [
+          "field",
+          "origin",
+          "raw",
+          "normalised",
+          "confidence",
+          "boxes"
+        ],
+        "title": "ClaimField",
+        "type": "object"
+      },
+      "ClaimPage": {
+        "description": "One page of the caller's Claims, newest first.",
+        "properties": {
+          "claims": {
+            "items": {
+              "$ref": "#/components/schemas/ClaimSummary"
+            },
+            "title": "Claims",
+            "type": "array"
+          },
+          "next_cursor": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Next Cursor"
+          }
+        },
+        "required": [
+          "claims",
+          "next_cursor"
+        ],
+        "title": "ClaimPage",
+        "type": "object"
+      },
+      "ClaimState": {
+        "enum": [
+          "opened",
+          "extracting",
+          "awaiting_review",
+          "reviewed"
+        ],
+        "type": "string"
+      },
+      "ClaimSummary": {
+        "description": "A Claim as the worklist shows it.",
+        "properties": {
+          "claim_id": {
+            "format": "uuid",
+            "title": "Claim Id",
+            "type": "string"
+          },
+          "claim_number": {
+            "title": "Claim Number",
+            "type": "string"
+          },
+          "likely_duplicate": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/LikelyDuplicate"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "opened_at": {
+            "format": "date-time",
+            "title": "Opened At",
+            "type": "string"
+          },
+          "opened_by": {
+            "enum": [
+              "form",
+              "upload"
+            ],
+            "title": "Opened By",
+            "type": "string"
+          },
+          "policyholder_name": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Policyholder Name"
+          },
+          "state": {
+            "$ref": "#/components/schemas/ClaimState"
+          }
+        },
+        "required": [
+          "claim_id",
+          "claim_number",
+          "state",
+          "opened_by",
+          "opened_at",
+          "policyholder_name",
+          "likely_duplicate"
+        ],
+        "title": "ClaimSummary",
+        "type": "object"
+      },
+      "ClaimWarning": {
+        "description": "Fields that don't fit together. A hint for the Adjuster; it blocks nothing.",
+        "properties": {
+          "check": {
+            "enum": [
+              "net_amount_mismatch",
+              "claimed_above_coverage",
+              "signed_before_loss"
+            ],
+            "title": "Check",
+            "type": "string"
+          },
+          "fields": {
+            "items": {
+              "$ref": "#/components/schemas/FieldKey"
+            },
+            "title": "Fields",
+            "type": "array"
+          }
+        },
+        "required": [
+          "check",
+          "fields"
+        ],
+        "title": "ClaimWarning",
+        "type": "object"
+      },
+      "CorrectFieldRequest": {
+        "additionalProperties": false,
+        "description": "The field is something else.",
+        "properties": {
+          "decision": {
+            "const": "correct",
+            "title": "Decision",
+            "type": "string"
+          },
+          "value": {
+            "maxLength": 500,
+            "title": "Value",
+            "type": "string"
+          }
+        },
+        "required": [
+          "decision",
+          "value"
+        ],
+        "title": "CorrectFieldRequest",
+        "type": "object"
+      },
+      "DocumentLink": {
+        "description": "Where to read the uploaded PDF, for a few minutes and without a token.",
+        "properties": {
+          "expires_at": {
+            "format": "date-time",
+            "title": "Expires At",
+            "type": "string"
+          },
+          "url": {
+            "title": "Url",
+            "type": "string"
+          }
+        },
+        "required": [
+          "url",
+          "expires_at"
+        ],
+        "title": "DocumentLink",
+        "type": "object"
+      },
+      "FieldDecision": {
+        "discriminator": {
+          "mapping": {
+            "accept": "#/components/schemas/AcceptFieldRequest",
+            "correct": "#/components/schemas/CorrectFieldRequest"
+          },
+          "propertyName": "decision"
+        },
+        "oneOf": [
+          {
+            "$ref": "#/components/schemas/AcceptFieldRequest"
+          },
+          {
+            "$ref": "#/components/schemas/CorrectFieldRequest"
+          }
+        ]
+      },
+      "FieldKey": {
+        "enum": [
+          "policy_number",
+          "policyholder_name",
+          "property_street",
+          "property_city",
+          "property_state",
+          "property_zip",
+          "phone",
+          "email",
+          "date_of_loss",
+          "cause_of_loss",
+          "building_type",
+          "occupancy",
+          "coverage_a.amount_of_coverage",
+          "coverage_a.deductible",
+          "coverage_a.amount_claimed",
+          "coverage_b.amount_of_coverage",
+          "coverage_b.deductible",
+          "coverage_b.amount_claimed",
+          "net_amount_claimed",
+          "signature_present",
+          "date_signed"
+        ],
+        "type": "string"
+      },
+      "LikelyDuplicate": {
+        "description": "Another Claim with the same policy number and date of loss.\n\nIt may be another Adjuster's, so this is all there is to see of it.",
+        "properties": {
+          "claim_number": {
+            "title": "Claim Number",
+            "type": "string"
+          },
+          "opener": {
+            "title": "Opener",
+            "type": "string"
+          }
+        },
+        "required": [
+          "claim_number",
+          "opener"
+        ],
+        "title": "LikelyDuplicate",
+        "type": "object"
+      },
+      "OpenClaimByFormRequest": {
+        "additionalProperties": false,
+        "description": "Open a Claim from typed details.",
+        "properties": {
+          "date_of_loss": {
+            "format": "date",
+            "title": "Date Of Loss",
+            "type": "string"
+          },
+          "opened_by": {
+            "const": "form",
+            "title": "Opened By",
+            "type": "string"
+          },
+          "policy_number": {
+            "maxLength": 40,
+            "pattern": "^\\s*[A-Za-z][\\s\\-]*[A-Za-z]([\\s\\-]*[0-9]){8}\\s*$",
+            "title": "Policy Number",
+            "type": "string"
+          },
+          "region": {
+            "$ref": "#/components/schemas/Region"
+          }
+        },
+        "required": [
+          "opened_by",
+          "policy_number",
+          "date_of_loss",
+          "region"
+        ],
+        "title": "OpenClaimByFormRequest",
+        "type": "object"
+      },
+      "OpenClaimByUploadRequest": {
+        "additionalProperties": false,
+        "description": "Open a Claim from a Proof of Loss, which the caller uploads next.",
+        "properties": {
+          "opened_by": {
+            "const": "upload",
+            "title": "Opened By",
+            "type": "string"
+          }
+        },
+        "required": [
+          "opened_by"
+        ],
+        "title": "OpenClaimByUploadRequest",
+        "type": "object"
+      },
+      "OpenClaimRequest": {
+        "discriminator": {
+          "mapping": {
+            "form": "#/components/schemas/OpenClaimByFormRequest",
+            "upload": "#/components/schemas/OpenClaimByUploadRequest"
+          },
+          "propertyName": "opened_by"
+        },
+        "oneOf": [
+          {
+            "$ref": "#/components/schemas/OpenClaimByFormRequest"
+          },
+          {
+            "$ref": "#/components/schemas/OpenClaimByUploadRequest"
+          }
+        ]
+      },
+      "OpenedClaim": {
+        "description": "A Claim just opened, or opened before by the same request.",
+        "properties": {
+          "claim_id": {
+            "format": "uuid",
+            "title": "Claim Id",
+            "type": "string"
+          },
+          "claim_number": {
+            "title": "Claim Number",
+            "type": "string"
+          },
+          "likely_duplicate": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/LikelyDuplicate"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "opened_at": {
+            "format": "date-time",
+            "title": "Opened At",
+            "type": "string"
+          },
+          "opened_by": {
+            "enum": [
+              "form",
+              "upload"
+            ],
+            "title": "Opened By",
+            "type": "string"
+          },
+          "policyholder_name": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Policyholder Name"
+          },
+          "state": {
+            "$ref": "#/components/schemas/ClaimState"
+          },
+          "upload": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/UploadGrant"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          }
+        },
+        "required": [
+          "claim_id",
+          "claim_number",
+          "state",
+          "opened_by",
+          "opened_at",
+          "policyholder_name",
+          "likely_duplicate",
+          "upload"
+        ],
+        "title": "OpenedClaim",
+        "type": "object"
+      },
+      "PageBox": {
+        "description": "A place on the document, in fractions of the page (0 to 1) from the top left.",
+        "properties": {
+          "height": {
+            "title": "Height",
+            "type": "number"
+          },
+          "left": {
+            "title": "Left",
+            "type": "number"
+          },
+          "page": {
+            "title": "Page",
+            "type": "integer"
+          },
+          "top": {
+            "title": "Top",
+            "type": "number"
+          },
+          "width": {
+            "title": "Width",
+            "type": "number"
+          }
+        },
+        "required": [
+          "page",
+          "left",
+          "top",
+          "width",
+          "height"
+        ],
+        "title": "PageBox",
+        "type": "object"
+      },
+      "Problem": {
+        "description": "Every error, as RFC 9457 problem details (`application/problem+json`).",
+        "properties": {
+          "detail": {
+            "title": "Detail",
+            "type": "string"
+          },
+          "errors": {
+            "default": [],
+            "items": {
+              "$ref": "#/components/schemas/ProblemError"
+            },
+            "title": "Errors",
+            "type": "array"
+          },
+          "status": {
+            "title": "Status",
+            "type": "integer"
+          },
+          "title": {
+            "title": "Title",
+            "type": "string"
+          },
+          "type": {
+            "$ref": "#/components/schemas/ProblemType"
+          }
+        },
+        "required": [
+          "type",
+          "title",
+          "status",
+          "detail"
+        ],
+        "title": "Problem",
+        "type": "object"
+      },
+      "ProblemError": {
+        "description": "One value to change: a JSON pointer into the request, and a stable code.",
+        "properties": {
+          "code": {
+            "title": "Code",
+            "type": "string"
+          },
+          "path": {
+            "title": "Path",
+            "type": "string"
+          }
+        },
+        "required": [
+          "path",
+          "code"
+        ],
+        "title": "ProblemError",
+        "type": "object"
+      },
+      "ProblemType": {
+        "enum": [
+          "InvalidInput",
+          "NotFound",
+          "Conflict",
+          "Forbidden",
+          "Unavailable",
+          "UpstreamFailed",
+          "about:blank"
+        ],
+        "type": "string"
+      },
+      "Region": {
+        "enum": [
+          "AL",
+          "AK",
+          "AZ",
+          "AR",
+          "CA",
+          "CO",
+          "CT",
+          "DE",
+          "FL",
+          "GA",
+          "HI",
+          "ID",
+          "IL",
+          "IN",
+          "IA",
+          "KS",
+          "KY",
+          "LA",
+          "ME",
+          "MD",
+          "MA",
+          "MI",
+          "MN",
+          "MS",
+          "MO",
+          "MT",
+          "NE",
+          "NV",
+          "NH",
+          "NJ",
+          "NM",
+          "NY",
+          "NC",
+          "ND",
+          "OH",
+          "OK",
+          "OR",
+          "PA",
+          "RI",
+          "SC",
+          "SD",
+          "TN",
+          "TX",
+          "UT",
+          "VT",
+          "VA",
+          "WA",
+          "WV",
+          "WI",
+          "WY",
+          "DC",
+          "AS",
+          "GU",
+          "MP",
+          "PR",
+          "VI"
+        ],
+        "type": "string"
+      },
+      "ReviewedField": {
+        "description": "What the Adjuster's Review says about one field.",
+        "properties": {
+          "decision": {
+            "enum": [
+              "accept",
+              "correct"
+            ],
+            "title": "Decision",
+            "type": "string"
+          },
+          "field": {
+            "$ref": "#/components/schemas/FieldKey"
+          },
+          "value": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Value"
+          }
+        },
+        "required": [
+          "field",
+          "decision",
+          "value"
+        ],
+        "title": "ReviewedField",
+        "type": "object"
+      },
+      "SubmitReviewRequest": {
+        "additionalProperties": false,
+        "description": "The Adjuster's decision on every field.\n\nA field left out is answered as `undecided`, like every other field that keeps the\nReview from being submitted: `/fields/<field>` with `undecided`, `required` or\n`unparsable`. A Likely Duplicate nobody checked is answered as\n`/duplicate_acknowledged` with `required`.",
+        "properties": {
+          "duplicate_acknowledged": {
+            "default": false,
+            "title": "Duplicate Acknowledged",
+            "type": "boolean"
+          },
+          "fields": {
+            "additionalProperties": {
+              "$ref": "#/components/schemas/FieldDecision"
+            },
+            "propertyNames": {
+              "$ref": "#/components/schemas/FieldKey"
+            },
+            "title": "Fields",
+            "type": "object"
+          },
+          "upload_id": {
+            "anyOf": [
+              {
+                "format": "uuid",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Upload Id"
+          }
+        },
+        "required": [
+          "fields"
+        ],
+        "title": "SubmitReviewRequest",
+        "type": "object"
+      },
+      "UploadGrant": {
+        "description": "Permission to send one PDF of at most 10 MB straight to storage.\n\nPOST a multipart form to `url`: every entry of `fields` as it is, then the\nfile as `file`, last.",
+        "properties": {
+          "expires_at": {
+            "format": "date-time",
+            "title": "Expires At",
+            "type": "string"
+          },
+          "fields": {
+            "additionalProperties": {
+              "type": "string"
+            },
+            "title": "Fields",
+            "type": "object"
+          },
+          "upload_id": {
+            "format": "uuid",
+            "title": "Upload Id",
+            "type": "string"
+          },
+          "url": {
+            "title": "Url",
+            "type": "string"
+          }
+        },
+        "required": [
+          "upload_id",
+          "url",
+          "fields",
+          "expires_at"
+        ],
+        "title": "UploadGrant",
+        "type": "object"
+      }
+    }
+  },
+  "info": {
+    "description": "Open and work flood Claims. Every error is RFC 9457 problem details whose `type` is the error's category.",
+    "title": "Claims Handling API",
+    "version": "1"
+  },
+  "openapi": "3.1.0",
+  "paths": {
+    "/claims": {
+      "get": {
+        "operationId": "listClaims",
+        "parameters": [
+          {
+            "description": "`next_cursor` of a page",
+            "in": "query",
+            "name": "cursor",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "maxLength": 64,
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "description": "`next_cursor` of a page",
+              "title": "Cursor"
+            }
+          },
+          {
+            "in": "query",
+            "name": "limit",
+            "required": false,
+            "schema": {
+              "default": 50,
+              "maximum": 100.0,
+              "minimum": 1.0,
+              "title": "Limit",
+              "type": "integer"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ClaimPage"
+                }
+              }
+            },
+            "description": "OK"
+          },
+          "403": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "Forbidden"
+          },
+          "422": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "Unprocessable Content"
+          },
+          "500": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "Internal Server Error"
+          },
+          "502": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "Bad Gateway"
+          },
+          "503": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "Service Unavailable"
+          }
+        },
+        "summary": "The caller's own Claims, newest first"
+      },
+      "post": {
+        "operationId": "openClaim",
+        "parameters": [
+          {
+            "description": "A random value per request; send the same one to retry.",
+            "in": "header",
+            "name": "idempotency-key",
+            "required": true,
+            "schema": {
+              "description": "A random value per request; send the same one to retry.",
+              "maxLength": 128,
+              "minLength": 16,
+              "title": "Idempotency-Key",
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/OpenClaimRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "201": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/OpenedClaim"
+                }
+              }
+            },
+            "description": "Created"
+          },
+          "403": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "Forbidden"
+          },
+          "409": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "Conflict"
+          },
+          "413": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "Content Too Large"
+          },
+          "422": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "Unprocessable Content"
+          },
+          "500": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "Internal Server Error"
+          },
+          "502": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "Bad Gateway"
+          },
+          "503": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "Service Unavailable"
+          }
+        },
+        "summary": "Open a Claim, assigned to the caller"
+      }
+    },
+    "/claims/{claim_id}": {
+      "get": {
+        "operationId": "getClaim",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "claim_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Claim Id",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ClaimDetail"
+                }
+              }
+            },
+            "description": "OK"
+          },
+          "403": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "Forbidden"
+          },
+          "404": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "Not Found"
+          },
+          "422": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "Unprocessable Content"
+          },
+          "500": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "Internal Server Error"
+          },
+          "502": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "Bad Gateway"
+          },
+          "503": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "Service Unavailable"
+          }
+        },
+        "summary": "One of the caller's own Claims, with its fields"
+      }
+    },
+    "/claims/{claim_id}/proof-of-loss": {
+      "post": {
+        "description": "Allowed in `opened` and `awaiting_review`. The Claim is in `opened` until the document arrives, and any earlier one no longer counts.",
+        "operationId": "attachProofOfLoss",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "claim_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Claim Id",
+              "type": "string"
+            }
+          },
+          {
+            "description": "A random value per request; send the same one to retry.",
+            "in": "header",
+            "name": "idempotency-key",
+            "required": true,
+            "schema": {
+              "description": "A random value per request; send the same one to retry.",
+              "maxLength": 128,
+              "minLength": 16,
+              "title": "Idempotency-Key",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "201": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/UploadGrant"
+                }
+              }
+            },
+            "description": "Created"
+          },
+          "403": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "Forbidden"
+          },
+          "404": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "Not Found"
+          },
+          "409": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "Conflict"
+          },
+          "422": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "Unprocessable Content"
+          },
+          "500": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "Internal Server Error"
+          },
+          "502": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "Bad Gateway"
+          },
+          "503": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "Service Unavailable"
+          }
+        },
+        "summary": "Attach a Proof of Loss to a Claim, or replace the one it has"
+      }
+    },
+    "/claims/{claim_id}/review": {
+      "post": {
+        "operationId": "submitReview",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "claim_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Claim Id",
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/SubmitReviewRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ClaimSummary"
+                }
+              }
+            },
+            "description": "OK"
+          },
+          "403": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "Forbidden"
+          },
+          "404": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "Not Found"
+          },
+          "409": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "Conflict"
+          },
+          "413": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "Content Too Large"
+          },
+          "422": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "Unprocessable Content"
+          },
+          "500": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "Internal Server Error"
+          },
+          "502": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "Bad Gateway"
+          },
+          "503": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "Service Unavailable"
+          }
+        },
+        "summary": "Submit the Review of a Claim that awaits it"
+      }
+    }
+  },
+  "servers": [
+    {
+      "url": "/"
+    }
+  ]
+}

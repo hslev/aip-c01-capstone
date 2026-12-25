@@ -1,0 +1,4 @@
+why = "hand-written SQL keeps one style"
+task = "//backend/claims-handling/core:lint:sql"
+rule = "CP01"
+hook = "sqlfluff"

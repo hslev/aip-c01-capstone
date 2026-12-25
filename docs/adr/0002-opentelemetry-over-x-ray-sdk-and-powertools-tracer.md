@@ -15,9 +15,9 @@ Our Python code is async-first: adapters fan out boto3 calls through `asyncio.to
 ## Decision
 
 - Tracing uses OpenTelemetry. Our code depends only on `opentelemetry-api`, and spans are created in `capstone_platform` and in adapters.
-- Lambdas use the AWS Lambda Layer for OpenTelemetry with `OTEL_AWS_APPLICATION_SIGNALS_ENABLED=false` (tracing only).
+- Lambdas use the AWS Lambda Layer for OpenTelemetry with `OTEL_AWS_APPLICATION_SIGNALS_ENABLED=false` (tracing only). It is built into the `python-lambda` module and on by default; only `cost-guard` opts out, so the kill switch never depends on a layer.
 - Powertools Tracer and `aws-xray-sdk` are banned through Ruff `TID251`.
-- Powertools stays for Logger, Parameters, Batch and Idempotency.
+- Powertools stays for the API resolver, Parameters, Batch, Idempotency and Metrics (`capstone_platform.Metrics`, which writes CloudWatch's embedded format to stdout). Not for Logger: it formats only its own records, while our logging setup (`capstone_platform.configure_logging`) puts every logger of the process, libraries included, through one allowlist.
 - GenAI content capture stays off in OTel, Strands and AgentCore telemetry (`telemetry-content-off` in `backend/CODING_STANDARDS.md`).
 
 ## Considered Options
@@ -27,7 +27,9 @@ Our Python code is async-first: adapters fan out boto3 calls through `asyncio.to
 
 ## Consequences
 
-- One trace model end to end, from the API through task Lambdas to the agent.
+- One trace model end to end, which isn't one trace: an API request and a pipeline run are separate traces, because a run starts from an uploaded object and can wait days for a person. Both carry `claim_id` and `upload_id` as X-Ray annotations (`capstone_platform.annotate`), so one search finds them all.
+- API Gateway's own X-Ray segments stay off: they hold the real URL and the client's address. A request's trace starts at the Lambda.
+- The layer's spans can hold a query string or an exception's text. The `python-lambda` module sets the layer's redaction list and `capstone_platform.configure_tracing` keeps exception messages out, so a new layer version needs a look at what its spans hold.
 - The OTel layer makes cold starts slower. We accept that for a demo-scale app.
 
 ## Revisit when

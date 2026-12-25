@@ -1,0 +1,115 @@
+{
+  "id": "pol-023",
+  "document_kind": "proof_of_loss",
+  "layout": "handwritten",
+  "noise": "heavy",
+  "defect": null,
+  "nfip_anchor_id": "11814471",
+  "fields": {
+    "policy_number": {
+      "value": "CA62061005",
+      "printed": "CA62061005",
+      "pii": "NFIP_POLICY_NUMBER"
+    },
+    "policyholder_name": {
+      "value": "Austin Juarez",
+      "printed": "Austin Juarez",
+      "pii": "NAME"
+    },
+    "property_street": {
+      "value": "6255 Ryan Pike",
+      "printed": "6255 Ryan Pike",
+      "pii": "ADDRESS"
+    },
+    "property_city": {
+      "value": "Perkinsport",
+      "printed": "Perkinsport",
+      "pii": "ADDRESS"
+    },
+    "property_state": {
+      "value": "TX",
+      "printed": "TX",
+      "pii": "ADDRESS"
+    },
+    "property_zip": {
+      "value": "77012",
+      "printed": "77012",
+      "pii": "ADDRESS"
+    },
+    "phone": {
+      "value": "8985550174",
+      "printed": "(898) 555-0174",
+      "pii": "PHONE"
+    },
+    "email": {
+      "value": "austin.juarez@example.org",
+      "printed": "austin.juarez@example.org",
+      "pii": "EMAIL"
+    },
+    "date_of_loss": {
+      "value": "2024-07-08",
+      "printed": "07/08/2024",
+      "pii": null
+    },
+    "cause_of_loss": {
+      "value": "surface_water_runoff",
+      "printed": "Unusual and rapid accumulation or runoff of surface waters from any source",
+      "pii": null
+    },
+    "building_type": {
+      "value": "single_family",
+      "printed": "Residential single-family dwelling",
+      "pii": null
+    },
+    "occupancy": {
+      "value": "principal_residence",
+      "printed": "Owner-occupied (principal residence)",
+      "pii": null
+    },
+    "coverage_a.amount_of_coverage": {
+      "value": "80000.00",
+      "printed": "$80,000.00",
+      "pii": null
+    },
+    "coverage_a.deductible": {
+      "value": "2000.00",
+      "printed": "$2,000.00",
+      "pii": null
+    },
+    "coverage_a.amount_claimed": {
+      "value": "4607.10",
+      "printed": "$4,607.10",
+      "pii": null
+    },
+    "coverage_b.amount_of_coverage": {
+      "value": "45000.00",
+      "printed": "$45,000.00",
+      "pii": null
+    },
+    "coverage_b.deductible": {
+      "value": "5000.00",
+      "printed": "$5,000.00",
+      "pii": null
+    },
+    "coverage_b.amount_claimed": {
+      "value": "2599.90",
+      "printed": "$2,599.90",
+      "pii": null
+    },
+    "net_amount_claimed": {
+      "value": "7207.00",
+      "printed": "$7,207.00",
+      "pii": null
+    },
+    "signature_present": {
+      "value": "true",
+      "printed": "Signed",
+      "pii": null
+    },
+    "date_signed": {
+      "value": "2024-07-29",
+      "printed": "07/29/2024",
+      "pii": null
+    }
+  }
+}

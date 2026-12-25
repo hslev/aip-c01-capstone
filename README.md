@@ -2,7 +2,7 @@
 
 A generative-AI system for residential flood insurance claims, built on AWS. Staff upload a Claimant's documents. The system extracts what they say, drafts a Settlement Recommendation for a human to approve, and lets staff ask plain-language questions about the whole claims portfolio.
 
-It is the capstone project for the AWS Certified Generative AI Developer – Professional exam (AIP-C01): a place to practise, end to end, what the exam covers. That includes model calls on Amazon Bedrock, agents, Guardrails, retrieval, evaluation, cost control and observability. All data is synthetic.
+It is the capstone project for the AWS Certified Generative AI Developer – Professional exam (AIP-C01): a place to practise, end to end, what the exam covers. That includes model calls on Amazon Bedrock, agents, Guardrails, retrieval, evaluation, cost control and observability. All claims and documents are synthetic; the historical records are FEMA's public, redacted NFIP data ([DATA_SOURCES.md](DATA_SOURCES.md)).
 
 ## Status
 
@@ -51,8 +51,8 @@ The design decisions behind this picture are recorded as [ADRs](docs/adr/). For 
 ├── backend/                    Python, one uv workspace; every package at backend/<group>/<package>
 │   ├── claims-handling/        context: core (domain, application, adapters) + deployables
 │   ├── portfolio-analytics/    context, same shape
-│   ├── shared/                 platform (capstone_platform) and cross-context contracts
-│   └── tooling/                repo-checks, cost-guard, evals, claimgen
+│   ├── shared/                 platform (capstone_platform) and published contracts
+│   └── tooling/                repo-checks, cost-guard, staff-users, macie-checks, evals, claimgen
 ├── docs/
 │   ├── adr/                    repo-wide architecture decisions
 │   ├── agents/                 how agents use the issue tracker, labels and domain docs
@@ -67,6 +67,7 @@ The design decisions behind this picture are recorded as [ADRs](docs/adr/). For 
 │   └── stacks/                 deployable roots, starting with bootstrap
 ├── AGENTS.md                   instructions for coding agents (CLAUDE.md links to it)
 ├── CODING_STANDARDS.md         the rules every change is held to, by ID
+├── DATA_SOURCES.md             outside data: citations, disclaimers and where the copies are
 ├── DEVS.md                     onboarding for human developers: setup and pipelines
 ├── GLOSSARY-MAP.md             the two contexts and how their language relates
 ├── LICENSE                     MIT
@@ -82,4 +83,4 @@ The design decisions behind this picture are recorded as [ADRs](docs/adr/). For 
 
 ## License
 
-[MIT](LICENSE).
+[MIT](LICENSE) for the code. The NFIP data comes from FEMA under its own terms: [DATA_SOURCES.md](DATA_SOURCES.md).

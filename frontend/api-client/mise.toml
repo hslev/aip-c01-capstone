@@ -26,16 +26,7 @@ run = "bunx --no-install tsc -p ."
 [tasks.gen]
 description = "Generate Zod schemas from the HTTP API's OpenAPI document (orval.config.ts)"
 depends = [":install"]
-# No HTTP API exists yet (#12 adds it): until its OpenAPI document does, this is
-# a no-op, so gen/gen-check already cover the path the first client will take.
-env = { OPENAPI_SPEC = "{{config_root}}/../../backend/shared/contracts/openapi/api.json" }
-run = '''
-if [ ! -f "$OPENAPI_SPEC" ]; then
-  echo "api-client gen: no OpenAPI document yet ($OPENAPI_SPEC); nothing to generate"
-  exit 0
-fi
-exec bunx --no-install orval --config orval.config.ts
-'''
+run = ["bunx --no-install orval --config orval.config.ts", "bunx --no-install oxfmt src/generated"]
 
 [tasks.check]
 # gen-check here too: an API change must prove the generated client is current.

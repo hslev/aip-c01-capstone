@@ -60,6 +60,8 @@
 /* `inline`: each utility reads var(--token) where it is used, so an override
    on a subtree takes effect there, not once on :root. */
 @theme inline {
+  /* `@wide:` a container with room for all columns of a Claim's fields. */
+  --container-wide: 50rem;
   --font-sans: var(--app-font-sans);
   --font-mono: var(--app-font-mono);
   --radius-sm: calc(var(--radius) - 4px);

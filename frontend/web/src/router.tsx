@@ -7,8 +7,9 @@ import {
   Outlet,
 } from "@tanstack/react-router";
 
-import { ClaimsPage } from "@/claims";
+import { ClaimsPage, ClaimsSearch } from "@/claims";
 import { PortfolioPage } from "@/portfolio";
+import { UserMenu } from "@/shared/auth";
 
 // Shown in place of a route whose loader or component throws. The error text
 // stays out of the page: it may hold internals, and is logged to the console.
@@ -26,11 +27,14 @@ function RouteError({ error }: ErrorComponentProps) {
 const rootRoute = createRootRoute({
   component: function AppLayout() {
     return (
-      <div className="mx-auto max-w-4xl p-6">
-        <nav className="mb-6 flex gap-4">
-          <Link to="/">Claims</Link>
-          <Link to="/portfolio">Portfolio</Link>
-        </nav>
+      <div className="mx-auto max-w-6xl p-6">
+        <header className="mb-6 flex items-center justify-between gap-4">
+          <nav className="flex gap-4">
+            <Link to="/">My Claims</Link>
+            <Link to="/portfolio">Portfolio</Link>
+          </nav>
+          <UserMenu />
+        </header>
         <Outlet />
       </div>
     );
@@ -40,7 +44,22 @@ const rootRoute = createRootRoute({
 const claimsRoute = createRoute({
   getParentRoute: () => rootRoute,
   path: "/",
-  component: ClaimsPage,
+  validateSearch: ClaimsSearch,
+  component: function ClaimsRoute() {
+    const { open } = claimsRoute.useSearch();
+    const navigate = claimsRoute.useNavigate();
+    return (
+      <ClaimsPage
+        openClaim={open}
+        onOpenClaim={(id) => {
+          void navigate({ search: { open: id } });
+        }}
+        onShowList={() => {
+          void navigate({ search: {} });
+        }}
+      />
+    );
+  },
 });
 
 const portfolioRoute = createRoute({

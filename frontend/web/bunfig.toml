@@ -10,5 +10,6 @@ define = { "APP_BUILD_METADATA" = '{"version":"9.9.9","commitSha":"unknown","bui
 [test]
 # A DOM (happy-dom) and Testing Library cleanup before any test file loads.
 preload = ["./test/setup.ts"]
-# Playwright journeys live in e2e/ and run under `bunx --bun playwright test`.
-pathIgnorePatterns = ["e2e/**"]
+# Playwright journeys live in e2e/ and e2e-cloud/ and run under
+# `bunx --bun playwright test`.
+pathIgnorePatterns = ["e2e/**", "e2e-cloud/**"]

@@ -1,0 +1,115 @@
+{
+  "id": "pol-027",
+  "document_kind": "proof_of_loss",
+  "layout": "shifted",
+  "noise": "none",
+  "defect": null,
+  "nfip_anchor_id": "11707921",
+  "fields": {
+    "policy_number": {
+      "value": "JG99387812",
+      "printed": "JG99387812",
+      "pii": "NFIP_POLICY_NUMBER"
+    },
+    "policyholder_name": {
+      "value": "Robert Tucker",
+      "printed": "Robert Tucker",
+      "pii": "NAME"
+    },
+    "property_street": {
+      "value": "813 Silva Viaduct Suite 455",
+      "printed": "813 Silva Viaduct Suite 455",
+      "pii": "ADDRESS"
+    },
+    "property_city": {
+      "value": "Port Kendra",
+      "printed": "Port Kendra",
+      "pii": "ADDRESS"
+    },
+    "property_state": {
+      "value": "NJ",
+      "printed": "NJ",
+      "pii": "ADDRESS"
+    },
+    "property_zip": {
+      "value": "08812",
+      "printed": "08812",
+      "pii": "ADDRESS"
+    },
+    "phone": {
+      "value": "2445550174",
+      "printed": "(244) 555-0174",
+      "pii": "PHONE"
+    },
+    "email": {
+      "value": "robert.tucker@example.net",
+      "printed": "robert.tucker@example.net",
+      "pii": "EMAIL"
+    },
+    "date_of_loss": {
+      "value": "2021-09-02",
+      "printed": "09/02/2021",
+      "pii": null
+    },
+    "cause_of_loss": {
+      "value": "surface_water_runoff",
+      "printed": "Unusual and rapid accumulation or runoff of surface waters from any source",
+      "pii": null
+    },
+    "building_type": {
+      "value": "single_family",
+      "printed": "Residential single-family dwelling",
+      "pii": null
+    },
+    "occupancy": {
+      "value": "principal_residence",
+      "printed": "Owner-occupied (principal residence)",
+      "pii": null
+    },
+    "coverage_a.amount_of_coverage": {
+      "value": "200000.00",
+      "printed": "$200,000.00",
+      "pii": null
+    },
+    "coverage_a.deductible": {
+      "value": "1250.00",
+      "printed": "$1,250.00",
+      "pii": null
+    },
+    "coverage_a.amount_claimed": {
+      "value": "13599.58",
+      "printed": "$13,599.58",
+      "pii": null
+    },
+    "coverage_b.amount_of_coverage": {
+      "value": "80000.00",
+      "printed": "$80,000.00",
+      "pii": null
+    },
+    "coverage_b.deductible": {
+      "value": "1250.00",
+      "printed": "$1,250.00",
+      "pii": null
+    },
+    "coverage_b.amount_claimed": {
+      "value": "960.36",
+      "printed": "$960.36",
+      "pii": null
+    },
+    "net_amount_claimed": {
+      "value": "14559.94",
+      "printed": "$14,559.94",
+      "pii": null
+    },
+    "signature_present": {
+      "value": "true",
+      "printed": "Signed",
+      "pii": null
+    },
+    "date_signed": {
+      "value": "2021-10-17",
+      "printed": "10/17/2021",
+      "pii": null
+    }
+  }
+}

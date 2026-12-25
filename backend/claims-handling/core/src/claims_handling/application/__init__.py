@@ -1,45 +1,266 @@
-"""Claims Handling use cases.
+"""Claims Handling use cases, their ports and the error categories they raise."""
 
-Skeleton placeholder (#43): #12 replaces it with real use cases.
-"""
+from claims_handling.application.attach_proof_of_loss import (
+    AttachedProofOfLoss,
+    AttachProofOfLoss,
+)
+from claims_handling.application.extract_fields import (
+    AbandonedExtraction,
+    ArrivedDocument,
+    CheckExtraction,
+    ExtractionRequest,
+    FinishedExtraction,
+    ReceivedUpload,
+    ReceiveUpload,
+    RecordedExtraction,
+    RecordExtraction,
+    RecordFailedExtraction,
+    StartedExtraction,
+    StartExtraction,
+)
+from claims_handling.application.get_claim import (
+    ClaimDetail,
+    ClaimRequest,
+    GetClaim,
+    GetClaimDetail,
+)
+from claims_handling.application.grant_upload import GrantUpload
+from claims_handling.application.list_claims import (
+    ClaimPage,
+    ClaimPageRequest,
+    ListClaims,
+)
+from claims_handling.application.live_updates import (
+    AnnounceState,
+    Connect,
+    Disconnect,
+    NewConnection,
+    NotifyAdjuster,
+)
+from claims_handling.application.open_claim import (
+    OpenClaim,
+    OpenClaimByForm,
+    OpenClaimByUpload,
+)
+from claims_handling.application.ports import (
+    AwaitedRun,
+    ClaimAlreadyOpenedError,
+    ClaimEvents,
+    ClaimEventsFailedError,
+    ClaimEventsUnavailableError,
+    ClaimFiles,
+    ClaimNotFoundError,
+    Claims,
+    ClaimsStoreFailedError,
+    ClaimStateChanged,
+    ClaimsUnavailableError,
+    Clock,
+    ConnectionId,
+    Connections,
+    ConnectionsFailedError,
+    ConnectionsUnavailableError,
+    DocumentLink,
+    DocumentLinks,
+    DocumentNotFoundError,
+    Documents,
+    DocumentsFailedError,
+    DocumentsUnavailableError,
+    ExtractedTexts,
+    ExtractionInterruptedError,
+    ExtractionRefusedError,
+    Extractor,
+    ExtractorFailedError,
+    ExtractorUnavailableError,
+    FinishedJob,
+    IdGenerator,
+    IngestMetrics,
+    PageCounter,
+    PiiDetector,
+    PiiDetectorFailedError,
+    PiiDetectorUnavailableError,
+    PipelineRuns,
+    PipelineRunsFailedError,
+    PipelineRunsUnavailableError,
+    RedactedCopies,
+    ReviewSignalFailedError,
+    ReviewSignals,
+    ReviewSignalUnavailableError,
+    SocketMetrics,
+    Sockets,
+    SocketsFailedError,
+    SocketsUnavailableError,
+    StaffUsers,
+    StaffUsersFailedError,
+    StaffUsersUnavailableError,
+    UnreadableResultsError,
+    UploadGrant,
+    UploadGrants,
+)
+from claims_handling.application.redact_document import (
+    RedactDocument,
+    RedactionRequest,
+)
+from claims_handling.application.submit_review import (
+    ReviewSubmission,
+    SubmitReview,
+    SubmittedReview,
+)
+from claims_handling.application.sweep_test_claims import (
+    NotATestUserError,
+    SweepRequest,
+    SweepTestClaims,
+    SweptTestClaims,
+)
 
-from dataclasses import dataclass
-from typing import TYPE_CHECKING
-
-if TYPE_CHECKING:
-    from claims_handling.domain import Money
-
-
-@dataclass(frozen=True, slots=True, kw_only=True)
-class SettlementAuthorityCheck:
-    """Command: a proposed settlement and the Adjuster's Settlement Authority."""
-
-    amount: Money
-    settlement_authority: Money
-
-
-@dataclass(frozen=True, slots=True, kw_only=True)
-class SettlementAuthorityResult:
-    """Whether a supervisor must approve the settlement."""
-
-    needs_supervisor_approval: bool
-
-
-@dataclass(frozen=True, slots=True, kw_only=True)
-class CheckSettlementAuthority:
-    """Tell whether a settlement exceeds the Adjuster's Settlement Authority."""
-
-    async def __call__(
-        self, cmd: SettlementAuthorityCheck
-    ) -> SettlementAuthorityResult:
-        """Decide on the command's amounts."""
-        return SettlementAuthorityResult(
-            needs_supervisor_approval=cmd.amount > cmd.settlement_authority
-        )
-
+# Re-exported: an entrypoint names these to call a use case or map its errors,
+# and it never imports the domain.
+from claims_handling.domain import (
+    ADJUSTER_ROLE,
+    REQUIRED_FIELDS,
+    AdjusterId,
+    Claim,
+    ClaimId,
+    ClaimsHandlingError,
+    ClaimState,
+    Conflict,
+    CrossCheckWarning,
+    ExtractionFailure,
+    FieldDecision,
+    FieldKey,
+    FieldProblem,
+    FieldValue,
+    Forbidden,
+    IncompleteReviewError,
+    InvalidInput,
+    LikelyDuplicate,
+    NotAcceptingUploadsError,
+    NotFound,
+    Redaction,
+    ReviewedField,
+    Unavailable,
+    Upload,
+    UploadId,
+    UpstreamFailed,
+    failure_named,
+)
 
 __all__ = [
-    "CheckSettlementAuthority",
-    "SettlementAuthorityCheck",
-    "SettlementAuthorityResult",
+    "ADJUSTER_ROLE",
+    "REQUIRED_FIELDS",
+    "AbandonedExtraction",
+    "AdjusterId",
+    "AnnounceState",
+    "ArrivedDocument",
+    "AttachProofOfLoss",
+    "AttachedProofOfLoss",
+    "AwaitedRun",
+    "CheckExtraction",
+    "Claim",
+    "ClaimAlreadyOpenedError",
+    "ClaimDetail",
+    "ClaimEvents",
+    "ClaimEventsFailedError",
+    "ClaimEventsUnavailableError",
+    "ClaimFiles",
+    "ClaimId",
+    "ClaimNotFoundError",
+    "ClaimPage",
+    "ClaimPageRequest",
+    "ClaimRequest",
+    "ClaimState",
+    "ClaimStateChanged",
+    "Claims",
+    "ClaimsHandlingError",
+    "ClaimsStoreFailedError",
+    "ClaimsUnavailableError",
+    "Clock",
+    "Conflict",
+    "Connect",
+    "ConnectionId",
+    "Connections",
+    "ConnectionsFailedError",
+    "ConnectionsUnavailableError",
+    "CrossCheckWarning",
+    "Disconnect",
+    "DocumentLink",
+    "DocumentLinks",
+    "DocumentNotFoundError",
+    "Documents",
+    "DocumentsFailedError",
+    "DocumentsUnavailableError",
+    "ExtractedTexts",
+    "ExtractionFailure",
+    "ExtractionInterruptedError",
+    "ExtractionRefusedError",
+    "ExtractionRequest",
+    "Extractor",
+    "ExtractorFailedError",
+    "ExtractorUnavailableError",
+    "FieldDecision",
+    "FieldKey",
+    "FieldProblem",
+    "FieldValue",
+    "FinishedExtraction",
+    "FinishedJob",
+    "Forbidden",
+    "GetClaim",
+    "GetClaimDetail",
+    "GrantUpload",
+    "IdGenerator",
+    "IncompleteReviewError",
+    "IngestMetrics",
+    "InvalidInput",
+    "LikelyDuplicate",
+    "ListClaims",
+    "NewConnection",
+    "NotATestUserError",
+    "NotAcceptingUploadsError",
+    "NotFound",
+    "NotifyAdjuster",
+    "OpenClaim",
+    "OpenClaimByForm",
+    "OpenClaimByUpload",
+    "PageCounter",
+    "PiiDetector",
+    "PiiDetectorFailedError",
+    "PiiDetectorUnavailableError",
+    "PipelineRuns",
+    "PipelineRunsFailedError",
+    "PipelineRunsUnavailableError",
+    "ReceiveUpload",
+    "ReceivedUpload",
+    "RecordExtraction",
+    "RecordFailedExtraction",
+    "RecordedExtraction",
+    "RedactDocument",
+    "RedactedCopies",
+    "Redaction",
+    "RedactionRequest",
+    "ReviewSignalFailedError",
+    "ReviewSignalUnavailableError",
+    "ReviewSignals",
+    "ReviewSubmission",
+    "ReviewedField",
+    "SocketMetrics",
+    "Sockets",
+    "SocketsFailedError",
+    "SocketsUnavailableError",
+    "StaffUsers",
+    "StaffUsersFailedError",
+    "StaffUsersUnavailableError",
+    "StartExtraction",
+    "StartedExtraction",
+    "SubmitReview",
+    "SubmittedReview",
+    "SweepRequest",
+    "SweepTestClaims",
+    "SweptTestClaims",
+    "Unavailable",
+    "UnreadableResultsError",
+    "Upload",
+    "UploadGrant",
+    "UploadGrants",
+    "UploadId",
+    "UpstreamFailed",
+    "failure_named",
 ]

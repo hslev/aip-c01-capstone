@@ -55,6 +55,9 @@ The rules every change under `infra/` is held to. Rule format, IDs and the rules
 - **`prevent-destroy`** · Stateful resources set `lifecycle { prevent_destroy = true }` (and deletion protection where the service has it), listed in the stack's `tests/destroy_guard/must_survive.txt`.
   - *Why:* a bad plan must not delete data or state.
   - *Enforced:* `assert-prevent-destroy.sh` in `//infra:test` · fixture `planted/iac-missing-prevent-destroy`
+- **`state-machine-error-names`** · A Step Functions definition is JSONata in `infra/stacks/<stack>/state_machines/<name>.asl.json`, filled by `templatefile`; its `Retry` and `Catch` name only ADR 0003's six categories or AWS's own errors, and a `Fail` state's `Error` is a category.
+  - *Why:* names are compared as text, so a misspelt one, or a leaf's, silently never matches (`docs/adr/0003-per-context-error-categories-and-category-named-step-functions-errors.md`).
+  - *Enforced:* `//:check-state-machines` in `check` and prek · fixture `planted/state-machine-unknown-error`
 - **`stack-tofu-tests`** · Every stack has `tofu test` files under `tests/` using `mock_provider` and `command = plan`; they assert the security properties the stack exists for.
   - *Why:* properties are checked offline, without credentials.
   - *Enforced:* `//infra:test` · fixture `planted/iac-tofu-test-failing-assertion`
@@ -67,12 +70,18 @@ The rules every change under `infra/` is held to. Rule format, IDs and the rules
 - **`wrap-third-party-modules`** · Third-party modules are wrapped in one of our modules and pinned to an exact version.
   - *Why:* the community modules don't cover our services, and a floating version changes infra silently.
   - *Enforced:* review
-- **`iam-gate-on-bootstrap-plan`** · A PR that can change `bootstrap` is planned in CI with the read-only plan role, and the IAM Access Analyzer gate runs on the plan JSON: a planted `iam:PassRole`-on-`*` policy must be blocked first (self-test), then `ERROR`/`SECURITY_WARNING` findings fail, and `check-no-new-access` against `infra/policies/iam-reference.json` is advisory. The apply on `main` runs the same gate before it applies.
+- **`iam-gate-on-bootstrap-plan`** · A PR that can change a deploy has every stack planned in CI with the read-only plan role, and the IAM Access Analyzer gate runs on each plan JSON: a planted `iam:PassRole`-on-`*` policy must be blocked first (self-test), then `ERROR`/`SECURITY_WARNING` findings fail, and `check-no-new-access` against `infra/policies/iam-reference.json` is advisory. The deploy on `main` runs the same gate on each stack before it applies it. A stack whose contract parameters aren't deployed yet isn't planned on the PR, which a notice says; the deploy gates it.
   - *Why:* an over-broad policy is caught before it exists, and a dead gate fails loudly instead of passing everything (#61).
   - *Enforced:* `//infra:validate-iam` in the `plan` and `apply` workflows, CI only (real AWS); not in `check`, see `gates-without-fixtures`
-- **`plan-is-required-check`** · The plan is a required check on `main` (ruleset `.github/rulesets/main.json`, beside the `ci` checks). Both workflows run on every ready (non-draft) PR or push, and their `changes` job skips the AWS job unless `repo_checks.bootstrap_paths` says the change touches what the plan builds or runs; a new input to the plan goes in its list. When `changes` can't answer, the AWS job runs (fail closed). Fork and Dependabot PRs skip the plan (no environment secrets); the apply on `main` reruns the gate.
+- **`plan-is-required-check`** · The plan is a required check on `main` (ruleset `.github/rulesets/main.json`, beside the `ci` checks). Both workflows run on every ready (non-draft) PR or push, and their `changes` job skips the AWS job unless `repo_checks.deploy_paths` says the change touches what a deploy builds or runs; a new input goes in its list. When `changes` can't answer, the AWS job runs (fail closed). Fork and Dependabot PRs skip the plan (no environment secrets); the apply on `main` reruns the gate.
   - *Why:* a required check must report on every PR, and a path-filtered workflow that never starts reports nothing, so non-infra PRs would wait forever; and a skipped required check passes, so a broken `changes` must not skip the plan.
   - *Enforced:* review; the ruleset is applied by `//infra:bootstrap:dev` stage 10
+- **`deploy-in-order`** · `infra/scripts/deploy.sh` holds the one list of stacks in the order they read each other; CI plans all of them on a PR and applies all of them on `main`, then publishes the site. Each stack is planned only after the one before it is applied, and the first failure (a failed migration included) stops the rest.
+  - *Why:* a stack planned early would be planned against values about to change, and new code must never meet an old schema.
+  - *Enforced:* the script fails when its list isn't the folders in `stacks/`; repo-checks `test_deploy_script.py`
+- **`ci-roles-never-read-data`** · The plan and apply roles get no `rds-data` action, no secret value and no object of the intake bucket or the lake, and can't delete what `prevent_destroy` keeps. Migrations run in the migrator Lambda, which the apply role invokes.
+  - *Why:* CI runs code from every merged change, so its roles must not be a way to policyholders' data.
+  - *Enforced:* `bootstrap` `tofu test` `ci_stack_policies`
 - **`iam-gate-blind-spots`** · The gate can't see two kinds of policy, so review them: a policy whose JSON is unknown at plan time (it references a resource created in the same plan), and every `aws_lambda_permission` (upstream builds its Resource as an ARN with no partition, region or account, so the vendored config leaves it out).
   - *Why:* the tool skips unknown values silently; a passing gate says nothing about them.
   - *Enforced:* review
@@ -82,10 +91,19 @@ The rules every change under `infra/` is held to. Rule format, IDs and the rules
 - **`iam-validator-pin`** · `tf-policy-validator` is pinned to an upstream commit (0.0.9 crashes on identity reference policies) and its config is vendored as `infra/policies/iam-validator.yaml` with its changes listed at the top. Move back to a PyPI pin with the first release after 0.0.9, and re-copy the config whenever the pin moves.
   - *Why:* the release on PyPI can't run our gate, and a stale config silently diverges from the tool.
   - *Enforced:* review
+- **`finding-email-content`** · A Macie finding reaches `ops-alarm` through an EventBridge rule with an execution role and an input transformer that sends only its type, severity and object key. Only findings on redacted copies and policy findings on the intake bucket are sent.
+  - *Why:* a finding also holds account, network and user details; and AWS supports no condition on EventBridge in a topic policy, so without the role any account's rule could publish.
+  - *Enforced:* `claims-handling` `tofu test` `macie`
+- **`alarms-email-only`** · An alarm notifies the `ops-alarm` topic and nothing else, treats missing data as healthy, and its description starts with the first thing to do. No alarm may notify `budget-alarm`.
+  - *Why:* any message to `budget-alarm` fires the kill switch, which stops every function.
+  - *Enforced:* `bootstrap` `tofu test` `ops_alarm` (that topic lets no alarm publish); `claims-handling` `tofu test` `observability`
+- **`traced-by-default`** · `python-lambda` turns tracing on; only `cost-guard` sets `tracing = false`. State machines set `tracing_configuration`, API Gateway stages don't set `xray_tracing_enabled`.
+  - *Why:* a run is one trace only when all of it is traced; API Gateway's own segment would hold the real URL.
+  - *Enforced:* `tofu test` of `python-lambda`, `bootstrap` and `claims-handling`
 
 ## Cost
 
-- **`spending-cap`** · The `bootstrap` stack keeps a monthly AWS Budget ($30) that emails at 50 % and 80 % actual and 100 % forecast, a Cost Anomaly Detection subscription by service, and at 100 % actual triggers `cost-guard`, which denies every project role except the deploy roles and itself.
+- **`spending-cap`** · The `bootstrap` stack keeps a monthly AWS Budget ($30) that emails at 50 % and 80 % actual and 100 % forecast, a Cost Anomaly Detection subscription by service, and at 100 % actual triggers `cost-guard`, which denies every project role except the deploy roles and itself, and then pauses Macie. No other role may change the Macie session, and `aws_macie2_account` ignores changes to `status`, so an apply never undoes a pause.
   - *Why:* a learning account has no other spend control, and budget data lags by hours, so the cap acts on its own.
   - *Enforced:* `bootstrap` `tofu test` `spending_cap`
 
@@ -113,7 +131,7 @@ Rules no tool can check. `/code-review` holds every change to them.
 - **`secrets-in-ssm`** · Secrets live in SSM `SecureString` (Secrets Manager only for the RDS-managed Aurora secret) and never in a `.tf` file, variable default or output.
   - *Why:* state files and plans are readable, and SSM standard tier costs $0.
   - *Enforced:* review
-- **`aws-managed-keys`** · Encryption uses AWS-managed or AWS-owned keys unless a service or decision requires a customer-managed key. Current ones: the budget alert topic's key (AWS Budgets can't publish to a topic encrypted with `aws/sns`) and the state bucket's key.
+- **`aws-managed-keys`** · Encryption uses AWS-managed or AWS-owned keys unless a service or decision requires a customer-managed key. Current ones: the key of the two alarm topics (AWS Budgets and CloudWatch can't publish to a topic encrypted with `aws/sns`) and the state bucket's key.
   - *Why:* customer-managed keys cost money and add key-policy surface.
   - *Enforced:* review
 - **`no-vpc`** · No VPC for Lambdas or agents; Aurora has no public endpoint and is reached only through the Data API.

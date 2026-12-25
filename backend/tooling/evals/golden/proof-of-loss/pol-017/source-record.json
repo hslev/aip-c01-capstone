@@ -1,0 +1,115 @@
+{
+  "id": "pol-017",
+  "document_kind": "proof_of_loss",
+  "layout": "handwritten",
+  "noise": "light",
+  "defect": null,
+  "nfip_anchor_id": "11855029",
+  "fields": {
+    "policy_number": {
+      "value": "GD93037126",
+      "printed": "GD93037126",
+      "pii": "NFIP_POLICY_NUMBER"
+    },
+    "policyholder_name": {
+      "value": "Michael Haynes",
+      "printed": "Michael Haynes",
+      "pii": "NAME"
+    },
+    "property_street": {
+      "value": "0689 Atkins Land",
+      "printed": "0689 Atkins Land",
+      "pii": "ADDRESS"
+    },
+    "property_city": {
+      "value": "Lake John",
+      "printed": "Lake John",
+      "pii": "ADDRESS"
+    },
+    "property_state": {
+      "value": "FL",
+      "printed": "FL",
+      "pii": "ADDRESS"
+    },
+    "property_zip": {
+      "value": "33770",
+      "printed": "33770",
+      "pii": "ADDRESS"
+    },
+    "phone": {
+      "value": "8725550120",
+      "printed": "(872) 555-0120",
+      "pii": "PHONE"
+    },
+    "email": {
+      "value": "michael.haynes@example.org",
+      "printed": "michael.haynes@example.org",
+      "pii": "EMAIL"
+    },
+    "date_of_loss": {
+      "value": "2024-09-26",
+      "printed": "09/26/2024",
+      "pii": null
+    },
+    "cause_of_loss": {
+      "value": "overflow_of_waters",
+      "printed": "Overflow of inland or tidal waters",
+      "pii": null
+    },
+    "building_type": {
+      "value": "single_family",
+      "printed": "Residential single-family dwelling",
+      "pii": null
+    },
+    "occupancy": {
+      "value": "principal_residence",
+      "printed": "Owner-occupied (principal residence)",
+      "pii": null
+    },
+    "coverage_a.amount_of_coverage": {
+      "value": "250000.00",
+      "printed": "$250,000.00",
+      "pii": null
+    },
+    "coverage_a.deductible": {
+      "value": "5000.00",
+      "printed": "$5,000.00",
+      "pii": null
+    },
+    "coverage_a.amount_claimed": {
+      "value": "237674.45",
+      "printed": "$237,674.45",
+      "pii": null
+    },
+    "coverage_b.amount_of_coverage": {
+      "value": "62000.00",
+      "printed": "$62,000.00",
+      "pii": null
+    },
+    "coverage_b.deductible": {
+      "value": "5000.00",
+      "printed": "$5,000.00",
+      "pii": null
+    },
+    "coverage_b.amount_claimed": {
+      "value": "17754.96",
+      "printed": "$17,754.96",
+      "pii": null
+    },
+    "net_amount_claimed": {
+      "value": "255429.41",
+      "printed": "$255,429.41",
+      "pii": null
+    },
+    "signature_present": {
+      "value": "true",
+      "printed": "Signed",
+      "pii": null
+    },
+    "date_signed": {
+      "value": "2024-11-15",
+      "printed": "11/15/2024",
+      "pii": null
+    }
+  }
+}

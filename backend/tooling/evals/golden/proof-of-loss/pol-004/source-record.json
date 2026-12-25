@@ -1,0 +1,119 @@
+{
+  "id": "pol-004",
+  "document_kind": "decoy",
+  "layout": "typed",
+  "noise": "none",
+  "defect": {
+    "kind": "decoy",
+    "fields": [],
+    "duplicate_of": null
+  },
+  "nfip_anchor_id": "11728893",
+  "fields": {
+    "policy_number": {
+      "value": null,
+      "printed": "MF84998753",
+      "pii": "NFIP_POLICY_NUMBER"
+    },
+    "policyholder_name": {
+      "value": null,
+      "printed": "Kevin Mcfarland",
+      "pii": "NAME"
+    },
+    "property_street": {
+      "value": null,
+      "printed": "6238 Snyder Villages",
+      "pii": "ADDRESS"
+    },
+    "property_city": {
+      "value": null,
+      "printed": "Port Stephanie",
+      "pii": "ADDRESS"
+    },
+    "property_state": {
+      "value": null,
+      "printed": "FL",
+      "pii": "ADDRESS"
+    },
+    "property_zip": {
+      "value": null,
+      "printed": "34103",
+      "pii": "ADDRESS"
+    },
+    "phone": {
+      "value": null,
+      "printed": "(785) 555-0190",
+      "pii": "PHONE"
+    },
+    "email": {
+      "value": null,
+      "printed": "kevin.mcfarland@example.com",
+      "pii": "EMAIL"
+    },
+    "date_of_loss": {
+      "value": null,
+      "printed": null,
+      "pii": null
+    },
+    "cause_of_loss": {
+      "value": null,
+      "printed": null,
+      "pii": null
+    },
+    "building_type": {
+      "value": null,
+      "printed": null,
+      "pii": null
+    },
+    "occupancy": {
+      "value": null,
+      "printed": null,
+      "pii": null
+    },
+    "coverage_a.amount_of_coverage": {
+      "value": null,
+      "printed": null,
+      "pii": null
+    },
+    "coverage_a.deductible": {
+      "value": null,
+      "printed": null,
+      "pii": null
+    },
+    "coverage_a.amount_claimed": {
+      "value": null,
+      "printed": null,
+      "pii": null
+    },
+    "coverage_b.amount_of_coverage": {
+      "value": null,
+      "printed": null,
+      "pii": null
+    },
+    "coverage_b.deductible": {
+      "value": null,
+      "printed": null,
+      "pii": null
+    },
+    "coverage_b.amount_claimed": {
+      "value": null,
+      "printed": null,
+      "pii": null
+    },
+    "net_amount_claimed": {
+      "value": null,
+      "printed": null,
+      "pii": null
+    },
+    "signature_present": {
+      "value": null,
+      "printed": null,
+      "pii": null
+    },
+    "date_signed": {
+      "value": null,
+      "printed": null,
+      "pii": null
+    }
+  }
+}

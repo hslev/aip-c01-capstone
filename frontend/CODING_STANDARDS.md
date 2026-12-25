@@ -109,7 +109,7 @@ Rules no tool can check. `/code-review` holds every change to them.
 - **`runtime-config-json`** · Runtime config comes only from `/config.json`, parsed with Zod at startup, and holds public identifiers only.
   - *Why:* one build artefact deploys to every environment, with values flowing from OpenTofu.
   - *Enforced:* review
-- **`dev-ui-bottom-right`** · Developer-only UI (the Dev Panel's collapsed button, with its sheet sliding in from the right) anchors to the bottom-right corner at every viewport; the app's sonner `<Toaster>` uses `position="top-right"`, so nothing else lands in that corner.
+- **`dev-ui-bottom-right`** · Developer-only UI (the Dev Panel's collapsed button, with its sheet sliding in from the right) anchors to the bottom-right corner at every viewport; toasts go top-right, so nothing else lands in that corner. Toasts are written by hand (`src/claims/ui/review-toast.tsx`): sonner puts a `<style>` into the page, which the production CSP blocks.
   - *Why:* developers look for dev tools bottom-right; toasts would otherwise share the corner ([ADR](../docs/adr/0006-dev-ui-bottom-right-toasts-top-right.md)).
   - *Enforced:* review
 

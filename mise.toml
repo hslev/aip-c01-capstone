@@ -23,6 +23,8 @@ fnox = "1.53.0"
 # Generated README sections for reusable infra modules (//infra:docs).
 terraform-docs = "0.25.1"
 trivy = "0.77.0"
+# Keeps the files .gitattributes lists out of Git history; set up with lfs:setup.
+git-lfs = "3.8.1"
 # Contract breaking-change check (#41); the aqua: and ubi: backends fail for it.
 "github:oasdiff/oasdiff" = "1.46.0"
 bun = "1.4.5"
@@ -30,6 +32,9 @@ bun = "1.4.5"
 "npm:shadcn" = "4.24.1"
 # Agent skills from agents.toml: run `dotagents --project install`, never `npx` (unpinned).
 "npm:@sentry/dotagents" = "3.5.0"
+# Writes and checks the Claims Handling migrations (#103). The Community build:
+# Apache-licensed and never asks for a login.
+atlas-community = "1.4.0"
 # Release versioning (#75): next version and CHANGELOG.md from conventional commits.
 git-cliff = "2.14.2"
 
@@ -82,8 +87,10 @@ run = "uv run --frozen --all-packages pytest -m cloud || [ $? -eq 5 ]"
 description = "Run this package's `integration` tests against Floci (needs Docker, or FLOCI_ENDPOINT)"
 # Pulls first, so a cold image cache doesn't eat a test's 60 s budget.
 depends = ["//:floci:pull"]
+# Two workers, not one per core: each starts its own Floci and Postgres
+# containers, and a laptop's Docker VM has about 2 GB.
 # pytest exits 5 when the package has no `integration` tests yet; that is a pass.
-run = "uv run --frozen --all-packages pytest -m integration || [ $? -eq 5 ]"
+run = "uv run --frozen --all-packages pytest -m integration --numprocesses=2 || [ $? -eq 5 ]"
 
 [monorepo.task_defaults.coverage]
 description = "Gate: >= 95 % branch coverage of domain + application at the unit tier"
@@ -128,7 +135,7 @@ description = "Every offline gate in the repo; for a change, run: mise run --aff
 # Root-only gates (whole-tree scans) are root tasks, so `depends` is safe here.
 # gen-check is a dependency of the contracts package's `check` instead, so a
 # contracts-only change runs it under --affected too.
-depends = ["scan-secrets", "zizmor", "check-agent-docs", "check-onboarding-docs", "check-versions", "check-standards", "check-adrs", "lint-root"]
+depends = ["scan-secrets", "zizmor", "check-agent-docs", "check-onboarding-docs", "check-versions", "check-standards", "check-adrs", "check-state-machines", "check-claimgen-fields", "lint-root"]
 run = '''
 if [ "${MISE_AFFECTED:-}" = 1 ]; then exit 0; fi
 exec mise run '//backend/...:check' ::: '//frontend/...:check' ::: '//infra:check'
@@ -154,6 +161,54 @@ run = [
 [tasks.scan-secrets]
 description = "Betterleaks over the working tree; any finding fails (#32)"
 run = "betterleaks fs --no-banner --no-color ."
+
+[tasks."lfs:setup"]
+description = "Set up Git LFS in this clone, beside any hooks already there; safe to rerun"
+# Not a plain `git lfs install`: it stops at the post-merge hook dotagents owns
+# (#116). This sets the filter in this clone's config only, then appends LFS's
+# line to each of its four hooks, which keeps whatever they already do.
+run = '''
+set -eu
+hooks="$(git rev-parse --git-path hooks)"
+names="pre-push post-checkout post-commit post-merge"
+for name in $names; do
+  if [ -s "$hooks/$name" ] && ! head -n 1 "$hooks/$name" | grep -Eq '^#!.*sh( |$)'; then
+    echo "lfs:setup: $hooks/$name isn't a shell script; add \`git lfs $name\` to it by hand" >&2
+    exit 1
+  fi
+done
+git lfs install --local --skip-repo
+mkdir -p "$hooks"
+for name in $names; do
+  hook="$hooks/$name"
+  if grep -qs "git lfs $name" "$hook"; then continue; fi
+  if [ ! -s "$hook" ]; then echo '#!/bin/sh' > "$hook"; fi
+  {
+    echo
+    echo "command -v git-lfs >/dev/null 2>&1 || { echo 'git-lfs is not on PATH; activate mise in this shell' >&2; exit 2; }"
+    echo "git lfs $name \"\$@\""
+  } >> "$hook"
+  chmod +x "$hook"
+done
+'''
+
+# The NFIP history (#116), run by hand from a developer's machine and never by
+# `check` or CI. When to run which: DEVS.md, "The NFIP data".
+[tasks."nfip:fetch"]
+description = "Put the pinned NFIP file in .data/: from FEMA, else from its S3 snapshot (real AWS, SSO)"
+run = "uv run --frozen --package portfolio-analytics-admin nfip fetch"
+
+[tasks."nfip:bump"]
+description = "Download FEMA's current NFIP refresh to .data/ and pin it in nfip_pin.json"
+run = "uv run --frozen --package portfolio-analytics-admin nfip bump"
+
+[tasks."nfip:sample"]
+description = "Rewrite the committed 1,000-row test sample from the pinned NFIP file in .data/"
+run = "uv run --frozen --package portfolio-analytics-admin nfip sample"
+
+[tasks."nfip:load"]
+description = "Archive the pinned NFIP file in S3, rebuild its Athena table, check its totals (real AWS, SSO)"
+run = "uv run --frozen --package portfolio-analytics-admin nfip load"
 
 # CI-only gates (#26, #32): they need full history or the network, so they sit
 # outside `check` and prek. Runnable locally with the same command CI uses.
@@ -267,6 +322,16 @@ description = "Every ADR has its header (name, description, type, kind, scope) a
 # entries are checked against every CODING_STANDARDS.md.
 run = "uv run --frozen --all-packages python -m repo_checks.adrs"
 
+[tasks.check-state-machines]
+description = "Every Retry, Catch and Fail in a Step Functions definition names an ADR 0003 category or an AWS error"
+# Always the whole tree. Rules: repo_checks/state_machines.py.
+run = "uv run --frozen --all-packages python -m repo_checks.state_machines"
+
+[tasks.check-claimgen-fields]
+description = "claimgen's ground truth and the generated blueprint name the same fields"
+# A root task, as either side can change alone: claimgen's `check` and infra's run it.
+run = "uv run --frozen --all-packages python -m claimgen.blueprint_drift infra/stacks/claims-handling/blueprints/proof-of-loss.json"
+
 [tasks.lint-imports]
 description = "Architecture gates: import-linter contracts from the root pyproject"
 # The *_tests root packages live in each package's tests/ dir, which no venv
@@ -337,7 +402,7 @@ description = "Fail if a committed generated file differs from what `gen` produc
 # also catches an uncommitted hand edit (which `gen` would silently overwrite)
 # and doesn't fail on freshly regenerated files that aren't committed yet.
 # A new `gen` task adds its output paths to GEN_PATHS.
-env = { GEN_PATHS = "backend/shared/contracts/schemas frontend/api-client/src/generated" }
+env = { GEN_PATHS = "backend/shared/contracts/schemas backend/shared/contracts/openapi frontend/api-client/src/generated infra/stacks/claims-handling/blueprints" }
 run = '''
 snapshot() { find $GEN_PATHS -type f 2>/dev/null | LC_ALL=C sort | xargs shasum; }
 before="$(snapshot)"
@@ -362,7 +427,7 @@ base="$(git merge-base HEAD "${COMPAT_BASE:-origin/main}")"
 tmp="$(mktemp -d)"
 trap 'rm -rf "$tmp"' EXIT
 status=0
-for head in backend/shared/contracts/schemas/*.json; do
+for head in backend/shared/contracts/schemas/*.json backend/shared/contracts/openapi/*.json; do
   [ -e "$head" ] || continue
   if ! git cat-file -e "$base:$head" 2>/dev/null; then
     echo "compat-check: $head is new since $base; skipped"
@@ -370,6 +435,10 @@ for head in backend/shared/contracts/schemas/*.json; do
   fi
   echo "compat-check: $head"
   git show "$base:$head" > "$tmp/base.schema.json"
+  case "$head" in */openapi/*)
+    oasdiff breaking "$tmp/base.schema.json" "$head" --fail-on WARN || status=1
+    continue ;;
+  esac
   # Event schemas become request bodies so oasdiff checks them at all.
   python -I backend/shared/contracts/scripts/wrap_as_openapi.py "$tmp/base.schema.json" "$tmp/base.json"
   python -I backend/shared/contracts/scripts/wrap_as_openapi.py "$head" "$tmp/head.json"

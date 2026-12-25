@@ -1,8 +1,9 @@
-# Bootstrap plan, a required check on every ready PR (#61). `changes` asks
-# repo_checks.bootstrap_paths whether the PR touches what the plan builds or
+# Plan of every stack, a required check on every ready PR (#61, #111). `changes`
+# asks repo_checks.deploy_paths whether the PR touches what a deploy builds or
 # runs; if not, `plan` is skipped, which a required check counts as passed.
 # `plan` assumes the read-only plan role (GitHub environment dev-plan) and runs
-# the IAM Access Analyzer gate (ERROR/SECURITY_WARNING findings fail the PR).
+# infra/scripts/deploy.sh: per stack a plan and the IAM Access Analyzer gate
+# (ERROR/SECURITY_WARNING findings fail the PR).
 # The log is public, so the account ID and alert email come from environment
 # secrets, which GitHub masks.
 #
@@ -29,14 +30,14 @@ env:
 
 jobs:
   changes:
-    name: does the PR touch bootstrap?
+    name: does the PR change a deploy?
     if: ${{ !github.event.pull_request.draft }}
     runs-on: ubuntu-latest
     timeout-minutes: 5
     permissions:
       contents: read
     outputs:
-      bootstrap: ${{ steps.diff.outputs.bootstrap }}
+      deploy: ${{ steps.diff.outputs.deploy }}
     steps:
       - uses: actions/checkout@v7.0.1
         with:
@@ -54,11 +55,13 @@ jobs:
         # Standard library only, so no venv sync. The assignment, not an echo
         # of $(...), so a crash fails the step instead of writing no answer.
         run: |
-          answer=$(PYTHONPATH=backend/tooling/repo-checks/src python -m repo_checks.bootstrap_paths "$BASE" "$HEAD")
+          answer=$(PYTHONPATH=backend/tooling/repo-checks/src python -m repo_checks.deploy_paths "$BASE" "$HEAD")
           [[ "$answer" == true || "$answer" == false ]]
-          echo "bootstrap=$answer" >> "$GITHUB_OUTPUT"
+          echo "deploy=$answer" >> "$GITHUB_OUTPUT"
 
   plan:
+    # Covers every stack. The `main` ruleset requires the check by this name, so
+    # renaming it here alone would block every PR.
     name: bootstrap plan + IAM policy gate
     needs: changes
     # Runs when `changes` says so or couldn't answer (fail closed: a skipped
@@ -69,11 +72,11 @@ jobs:
     if: >-
       !cancelled()
       && !github.event.pull_request.draft
-      && (needs.changes.result != 'success' || needs.changes.outputs.bootstrap == 'true')
+      && (needs.changes.result != 'success' || needs.changes.outputs.deploy == 'true')
       && github.event.pull_request.head.repo.full_name == github.repository
       && github.event.pull_request.user.login != 'dependabot[bot]'
     runs-on: ubuntu-latest
-    timeout-minutes: 30
+    timeout-minutes: 45
     environment: dev-plan
     permissions:
       contents: read
@@ -85,23 +88,18 @@ jobs:
       - uses: jdx/mise-action@v5.6.0
         with:
           version: ${{ env.MISE_VERSION }}
-          install_args: python uv opentofu jq
+          install_args: python uv opentofu jq bun
       - name: Assume the plan role (OIDC)
         uses: aws-actions/configure-aws-credentials@v6.3.2
         with:
           role-to-assume: ${{ vars.AWS_ROLE_ARN }}
           aws-region: us-east-1
           mask-aws-account-id: true
-      - name: tofu plan
+      - name: Plan every stack
         # The values reach only this step, not the third-party actions above.
         env:
           TF_VAR_aws_account_id: ${{ secrets.AWS_ACCOUNT_ID }}
           TF_VAR_budget_alert_email: ${{ secrets.BUDGET_ALERT_EMAIL }}
           TF_VAR_sso_permission_set_name: ${{ vars.SSO_PERMISSION_SET_NAME }}
           TF_VAR_anomaly_monitor_arn: ${{ vars.ANOMALY_MONITOR_ARN }}
-        run: |
-          mise run //infra:plan | tee plan.log
-          # Only the counts: job summaries are not masked like the log.
-          { echo "### bootstrap plan"; echo; grep -E '^(Plan:|No changes)' plan.log | sed 's/\x1b\[[0-9;]*m//g'; } >> "$GITHUB_STEP_SUMMARY"
-      - name: IAM policy gate
-        run: mise run //infra:validate-iam
+        run: mise run //infra:plan-all

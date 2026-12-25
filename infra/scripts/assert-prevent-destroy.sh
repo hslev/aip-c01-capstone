@@ -22,6 +22,10 @@ trap 'rm -rf "$scratch"' EXIT
 infra="$(cd "$(dirname "$0")/.." && pwd)"
 stack="$(pwd)"
 cp -R "$infra" "$scratch/infra"
+# Stacks also read files outside infra/ (migrations, the OpenAPI document).
+for entry in "$infra"/../*; do
+  [ "$(basename "$entry")" = infra ] || ln -s "$(cd "$(dirname "$entry")" && pwd)/$(basename "$entry")" "$scratch/"
+done
 cd "$scratch/infra/${stack#"$infra"/}"
 
 # tofu test exits 0 even when its cleanup fails, so judge by the output.

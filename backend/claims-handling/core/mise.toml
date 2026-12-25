@@ -1,10 +1,48 @@
 # Bodies come from [monorepo.task_defaults] in the root mise.toml.
 [tasks]
 fmt = {}
-lint = {}
+lint = { depends = [":lint:sql", ":migrations:validate"] }
 typecheck = {}
 test = {}
 "test:cloud" = {}
-"test:integration" = {}
+"test:integration" = { depends = ["//:floci:pull", ":migrations:drift"] }
 coverage = {}
-check = {}
+
+[tasks.check]
+# The default `check` depends plus `//:gen-check`: the blueprint is generated from
+# this package's field definition, so a change there must run it.
+depends = [
+  { task = ":lint", optional = true },
+  { task = ":typecheck", optional = true },
+  { task = ":test", optional = true },
+  { task = ":coverage", optional = true },
+  "//:lint-imports",
+  "//:root-config",
+  "//:gen-check",
+]
+
+[tasks."lint:sql"]
+description = "sqlfluff over schema.sql and the named queries (Atlas writes the migrations, so not those)"
+run = "uv run --frozen --all-packages sqlfluff lint src/claims_handling/adapters/postgres/schema.sql src/claims_handling/adapters/postgres/queries"
+
+[tasks."migrations:validate"]
+description = "Gate: every migration still matches the checksum Atlas signed it with (offline)"
+run = "atlas migrate validate --env local"
+
+[tasks."migrations:drift"]
+description = "Gate: the migrations add up to schema.sql, and the newest one destroys nothing (needs Docker)"
+run = "sh scripts/check_drift.sh"
+
+[tasks.migration]
+description = "Have Atlas write the migration for a schema.sql change (needs Docker)"
+usage = 'arg "<name>" help="What the change does, in snake_case"'
+run = 'sh scripts/atlas_dev.sh migrate diff "$usage_name"'
+
+[tasks."queries:prepare"]
+description = "Gate: Postgres can prepare every named query against the migrated schema (part of test:integration)"
+# A task of its own so its planted fixture runs one test, not the whole tier.
+run = "uv run --frozen --all-packages pytest -m integration --numprocesses=0 tests/claims_handling_tests/test_named_queries_floci.py"
+
+[tasks.gen]
+description = "Write the BDA blueprint of the field definition to infra/stacks/claims-handling/blueprints/"
+run = "uv run --frozen --all-packages python scripts/export_blueprint.py"

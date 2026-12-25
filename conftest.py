@@ -10,15 +10,18 @@ import http.client
 import os
 import shutil
 import tempfile
+import time
 import urllib.error
 import urllib.request
 import uuid
+from dataclasses import dataclass
 from pathlib import Path
 from urllib.parse import urlsplit
 
 import pytest
 import yaml
-from hypothesis import settings
+from hypothesis import given, settings
+from hypothesis import strategies as st
 
 # Unmarked tests are `unit`. Each value is that tier's per-test timeout (seconds).
 TIER_TIMEOUTS = {"integration": 60, "cloud": 300, "eval": 900}
@@ -60,6 +63,17 @@ if "CI" not in os.environ:
     settings.load_profile("dev")
 
 
+@settings(max_examples=1, database=None, deadline=None)
+@given(st.text())
+def _build_hypothesis_tables(_: str) -> None:
+    """Make Hypothesis build what it caches in `.hypothesis/`.
+
+    On a fresh checkout that is its table of all UTF-8 characters and the
+    constants of the code under test. It takes most of a second, and otherwise
+    lands inside the first property test's own 1 s budget.
+    """
+
+
 def pytest_configure(config: pytest.Config) -> None:
     """Give this run a temp root of its own, removed when the run ends.
 
@@ -80,7 +94,15 @@ def pytest_configure(config: pytest.Config) -> None:
 # tier runs.
 @pytest.hookimpl(tryfirst=True)
 def pytest_collection_modifyitems(items: list[pytest.Item]) -> None:
-    """Fail on more than one tier marker; set each tier's timeout and network."""
+    """Fail on more than one tier marker; set each tier's timeout and network.
+
+    Collection isn't timed, so what Hypothesis has to build is built here.
+    """
+    if any(
+        getattr(getattr(item, "obj", None), "is_hypothesis_test", False)
+        for item in items
+    ):
+        _build_hypothesis_tables()
     ambiguous = []
     for item in items:
         tiers = [name for name in TIER_TIMEOUTS if item.get_closest_marker(name)]
@@ -241,6 +263,77 @@ def floci(floci_endpoint: str, monkeypatch: pytest.MonkeyPatch) -> str:
     """Point boto3 at this worker's Floci (state is NOT reset); returns its URL."""
     monkeypatch.setenv("AWS_ENDPOINT_URL", floci_endpoint)
     return floci_endpoint
+
+
+@dataclass(frozen=True, slots=True, kw_only=True)
+class AuroraDatabase:
+    """What a Data API client needs to reach one database."""
+
+    cluster_arn: str
+    secret_arn: str
+    name: str
+
+
+@pytest.fixture(scope="session")
+def _aurora_cluster(
+    floci_endpoint: str, pytestconfig: pytest.Config
+) -> tuple[str, str]:
+    """One Aurora cluster per xdist worker, set up like production's (#103)."""
+    import boto3  # noqa: PLC0415 -- keep boto3 off runs that never use Floci (expires 2027-06-30)
+
+    # Session-scoped, so the per-test credential guard's env isn't there yet.
+    rds = boto3.session.Session().client(
+        "rds",
+        endpoint_url=floci_endpoint,
+        region_name=DUMMY_REGION,
+        aws_access_key_id=DUMMY_CREDENTIALS["AWS_ACCESS_KEY_ID"],
+        aws_secret_access_key=DUMMY_CREDENTIALS["AWS_SECRET_ACCESS_KEY"],
+    )
+    name = f"it-{_RUN_ID}-{uuid.uuid4().hex[:6]}"
+    cluster = rds.create_db_cluster(
+        DBClusterIdentifier=name,
+        Engine="aurora-postgresql",
+        EngineVersion="17.4",
+        DatabaseName="postgres",
+        MasterUsername="it_admin",
+        ManageMasterUserPassword=True,
+        EnableHttpEndpoint=True,
+        ServerlessV2ScalingConfiguration={"MinCapacity": 0, "MaxCapacity": 2},
+    )["DBCluster"]
+
+    # Floci runs Postgres as a sibling container; only this removes it when
+    # FLOCI_ENDPOINT names a Floci that outlives the run.
+    def delete() -> None:
+        rds.delete_db_cluster(DBClusterIdentifier=name, SkipFinalSnapshot=True)
+
+    pytestconfig.add_cleanup(delete)
+    return cluster["DBClusterArn"], cluster["MasterUserSecret"]["SecretArn"]
+
+
+@pytest.fixture
+def aurora_database(floci: str, _aurora_cluster: tuple[str, str]) -> AuroraDatabase:
+    """An empty database of this test's own, behind Floci's Data API."""
+    import boto3  # noqa: PLC0415 -- as above (expires 2027-06-30)
+
+    cluster_arn, secret_arn = _aurora_cluster
+    name = f"it_{uuid.uuid4().hex[:12]}"
+    client = boto3.session.Session().client("rds-data", endpoint_url=floci)
+    deadline = time.monotonic() + 30
+    while True:
+        try:
+            client.execute_statement(
+                resourceArn=cluster_arn,
+                secretArn=secret_arn,
+                database="postgres",
+                sql=f"CREATE DATABASE {name}",
+            )
+        except client.exceptions.ClientError:
+            if time.monotonic() > deadline:
+                raise
+            time.sleep(0.5)  # Postgres is still starting
+        else:
+            break
+    return AuroraDatabase(cluster_arn=cluster_arn, secret_arn=secret_arn, name=name)
 
 
 @pytest.fixture

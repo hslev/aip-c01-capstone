@@ -3,4 +3,32 @@
 fmt = {}
 lint = {}
 typecheck = {}
-check = {}
+test = {}
+
+[tasks.check]
+# The default `check` depends (root mise.toml task_defaults) plus the field gate.
+depends = [
+  { task = ":lint", optional = true },
+  { task = ":typecheck", optional = true },
+  { task = ":test", optional = true },
+  "//:lint-imports",
+  "//:root-config",
+  "//:check-claimgen-fields",
+]
+
+# The golden set (../evals/golden/proof-of-loss): made by hand, never by `check`.
+[tasks.sample]
+description = "Draw new golden-set anchors from the pinned NFIP file; then run `generate` (by hand)"
+usage = '''
+arg "[file]" help="NFIP Parquet file" default="../../../.data/NfipClaimsV3.parquet"
+flag "--seed <seed>" default="117"
+'''
+run = '''
+uv run --frozen --all-packages python -m claimgen sample ../evals/golden/proof-of-loss "$usage_file" \
+  --pin ../../portfolio-analytics/admin/src/portfolio_analytics_admin/nfip_pin.json --seed "$usage_seed"
+'''
+
+[tasks.generate]
+description = "Write the golden set's Source Records, documents and manifest from its anchors (by hand)"
+# --extra noise: Augraphy, which nothing else needs, so nothing else installs it.
+run = "uv run --frozen --all-packages --extra noise python -m claimgen generate ../evals/golden/proof-of-loss"

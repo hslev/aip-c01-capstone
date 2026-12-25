@@ -10,6 +10,13 @@ dev = [
     "hypothesis==6.173.0",
     "import-linter==2.17",
     "moto[server]==5.2.7",
+    # What the OpenTelemetry layer runs around our handlers: the versions it holds
+    # (infra/modules/python-lambda pins the layer).
+    "opentelemetry-instrumentation-aws-lambda==0.66b2",
+    "opentelemetry-instrumentation-botocore==0.66b2",
+    "opentelemetry-sdk==1.45.2",
+    # Reads what the golden documents and test PDFs say; the pipeline ships it too.
+    "pypdf==7.4.0",
     "pytest==9.2.0",
     "pytest-asyncio==1.5.0",
     "pytest-cov==7.1.0",
@@ -20,6 +27,8 @@ dev = [
     "pyyaml==6.0.4",
     # Linter and type checker: pinned here only, bumped together (dependabot.yml).
     "ruff==0.17.7",
+    # Lints schema.sql and the named queries (Claims Handling, #103).
+    "sqlfluff==4.6.0",
     "testcontainers-floci==0.4.0",
     # IAM Access Analyzer validator on the plan JSON (//infra:validate-iam, #61).
     # Pinned to an upstream commit: 0.0.9 (the last PyPI release) crashes on the
@@ -27,7 +36,9 @@ dev = [
     # PyPI pin once a release > 0.0.9 ships.
     "tf-policy-validator @ git+https://github.com/awslabs/terraform-iam-policy-validator@0872b5d4a9d1ecb8bc2207e64ff4dd2409a78352",
     "ty==1.4.0",
-    "types-boto3[iam,lambda]==1.44.23",
+    "types-boto3[apigatewaymanagementapi,athena,bedrock-data-automation-runtime,cognito-idp,comprehend,dynamodb,events,glue,iam,lambda,macie2,rds,rds-data,s3,sqs,ssm,stepfunctions,sts]==1.44.23",
+    # The browser's part in the tests of the live updates (#119).
+    "websockets==17.4",
 ]
 
 [tool.uv]
@@ -51,6 +62,9 @@ addopts = [
   "--numprocesses=auto",
   # Loopback only at `unit`; non-unit tiers get the network back in conftest.py.
   "--allow-hosts=127.0.0.0/8,::1",
+  # Faker's plugin builds a Faker inside each worker's first test, whether or not a
+  # test uses it: up to half a second of the `unit` budget on a busy machine.
+  "-p no:faker",
 ]
 markers = [
   "integration: real adapters against Floci (needs Docker)",
@@ -92,14 +106,28 @@ root_packages = [
   "contracts_tests",
   "claims_handling",
   "claims_handling_tests",
+  "claims_handling_api",
+  "claims_handling_api_tests",
+  "claims_handling_live",
+  "claims_handling_live_tests",
+  "claims_handling_pipeline",
+  "claims_handling_pipeline_tests",
   "portfolio_analytics",
   "portfolio_analytics_tests",
+  "portfolio_analytics_admin",
+  "portfolio_analytics_admin_tests",
   "evals",
+  "evals_tests",
   "claimgen",
+  "claimgen_tests",
   "repo_checks",
   "repo_checks_tests",
   "cost_guard",
   "cost_guard_tests",
+  "staff_users",
+  "staff_users_tests",
+  "macie_checks",
+  "macie_checks_tests",
 ]
 # Needed to forbid third-party packages (boto3, pydantic, ...) at all.
 include_external_packages = true
@@ -130,11 +158,17 @@ ancestors = [
   "capstone_platform",
   "contracts",
   "claims_handling",
+  "claims_handling_api",
+  "claims_handling_live",
+  "claims_handling_pipeline",
   "portfolio_analytics",
+  "portfolio_analytics_admin",
   "evals",
   "claimgen",
   "repo_checks",
   "cost_guard",
+  "staff_users",
+  "macie_checks",
 ]
 unmatched_ignore_imports_alerting = "error"
 
@@ -186,10 +220,16 @@ type = "forbidden"
 source_modules = ["capstone_platform", "contracts"]
 forbidden_modules = [
   "claims_handling",
+  "claims_handling_api",
+  "claims_handling_live",
+  "claims_handling_pipeline",
   "portfolio_analytics",
+  "portfolio_analytics_admin",
   "evals",
   "claimgen",
   "cost_guard",
+  "staff_users",
+  "macie_checks",
 ]
 unmatched_ignore_imports_alerting = "error"
 
@@ -214,11 +254,34 @@ layers = ["entrypoints", "adapters", "application", "domain"]
 exhaustive = true
 unmatched_ignore_imports_alerting = "error"
 
+# The admin CLI is never deployed, but it sits above its core the same way (#102).
+[[tool.importlinter.contracts]]
+name = "Portfolio Analytics deployables sit above core"
+type = "layers"
+layers = ["portfolio_analytics_admin", "portfolio_analytics"]
+unmatched_ignore_imports_alerting = "error"
+
+[[tool.importlinter.contracts]]
+name = "Claims Handling deployables sit above core"
+type = "layers"
+layers = ["claims_handling_api | claims_handling_live | claims_handling_pipeline", "claims_handling"]
+unmatched_ignore_imports_alerting = "error"
+
 [[tool.importlinter.contracts]]
 name = "Deployables call application, never domain"
 type = "forbidden"
-source_modules = ["cost_guard.entrypoints"]
-forbidden_modules = ["cost_guard.domain"]
+source_modules = [
+  "cost_guard.entrypoints",
+  "claims_handling_api",
+  "claims_handling_live",
+  "claims_handling_pipeline",
+  "portfolio_analytics_admin",
+]
+forbidden_modules = [
+  "cost_guard.domain",
+  "claims_handling.domain",
+  "portfolio_analytics.domain",
+]
 # Reaching the domain through a use case is the point; only direct imports fail.
 allow_indirect_imports = true
 unmatched_ignore_imports_alerting = "error"
@@ -227,21 +290,35 @@ unmatched_ignore_imports_alerting = "error"
 [[tool.importlinter.contracts]]
 name = "Tooling never imports a context or deployable"
 type = "forbidden"
-source_modules = ["evals", "claimgen", "cost_guard"]
-forbidden_modules = ["claims_handling", "portfolio_analytics"]
+source_modules = ["evals", "claimgen", "cost_guard", "staff_users", "macie_checks"]
+forbidden_modules = [
+  "claims_handling",
+  "claims_handling_api",
+  "claims_handling_live",
+  "claims_handling_pipeline",
+  "portfolio_analytics",
+  "portfolio_analytics_admin",
+]
 unmatched_ignore_imports_alerting = "error"
 
 [[tool.importlinter.contracts]]
 name = "Contexts and deployables never import tooling"
 type = "forbidden"
-source_modules = ["claims_handling", "portfolio_analytics"]
-forbidden_modules = ["evals", "claimgen", "cost_guard"]
+source_modules = [
+  "claims_handling",
+  "claims_handling_api",
+  "claims_handling_live",
+  "claims_handling_pipeline",
+  "portfolio_analytics",
+  "portfolio_analytics_admin",
+]
+forbidden_modules = ["evals", "claimgen", "cost_guard", "staff_users", "macie_checks"]
 unmatched_ignore_imports_alerting = "error"
 
 [[tool.importlinter.contracts]]
 name = "Tooling packages are independent"
 type = "independence"
-modules = ["evals", "claimgen", "cost_guard"]
+modules = ["evals", "claimgen", "cost_guard", "staff_users", "macie_checks"]
 unmatched_ignore_imports_alerting = "error"
 
 [[tool.importlinter.contracts]]

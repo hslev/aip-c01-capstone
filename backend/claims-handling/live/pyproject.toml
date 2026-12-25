@@ -1,0 +1,32 @@
+[project]
+name = "claims-handling-live"
+version = "0.1.0"
+description = "Claims Handling's live updates: the Lambdas of the site's WebSocket (#119)."
+requires-python = "==3.14.*"
+dependencies = [
+    "capstone-platform[telemetry]",
+    "claims-handling",
+    "contracts",
+    # Checks the ID token's signature. No other deployable has to: the REST API's
+    # tokens are checked by API Gateway itself.
+    "joserfc==1.8.0",
+    "pydantic-settings>=2.16.4",
+    "urllib3>=2",
+]
+
+# The generic `build` task smoke-imports each handler from the zip; IaC uses
+# `<module>.<attr>` as the function's handler.
+[project.entry-points."capstone.lambda"]
+authorizer = "claims_handling_live.authorizer:handler"
+connect = "claims_handling_live.connect:handler"
+disconnect = "claims_handling_live.disconnect:handler"
+notifier = "claims_handling_live.notifier:handler"
+
+[tool.uv.sources]
+capstone-platform = { workspace = true }
+claims-handling = { workspace = true }
+contracts = { workspace = true }
+
+[build-system]
+requires = ["uv_build>=0.13,<0.15"]
+build-backend = "uv_build"

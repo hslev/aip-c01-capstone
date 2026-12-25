@@ -1,0 +1,21 @@
+[project]
+name = "portfolio-analytics-admin"
+version = "0.1.0"
+description = "Local CLI that loads the pinned NFIP history into Athena (#102, #116); never deployed."
+requires-python = "==3.14.*"
+dependencies = [
+    "boto3",
+    "duckdb>=2.0.1",
+    "portfolio-analytics",
+    "pydantic-settings>=2.16.4",
+]
+
+[project.scripts]
+nfip = "portfolio_analytics_admin.cli:main"
+
+[tool.uv.sources]
+portfolio-analytics = { workspace = true }
+
+[build-system]
+requires = ["uv_build>=0.13,<0.15"]
+build-backend = "uv_build"

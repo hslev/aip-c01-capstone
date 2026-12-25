@@ -25,7 +25,7 @@ Each rule below is an import-linter contract in the root `pyproject.toml`, named
   - *Why:* the domain stays a functional core that knows nothing of I/O or delivery.
   - *Enforced:* import-linter · fixture `planted/import-linter-domain-imports-application`
 - **`contexts-independent`** · "Contexts are independent": `claims_handling` and `portfolio_analytics` never import each other.
-  - *Why:* no shared kernel; contexts talk only through `contracts` events.
+  - *Why:* no shared kernel; contexts talk only through `contracts`.
   - *Enforced:* import-linter · fixture `planted/import-linter-context-imports-context`
 - **`private-modules`** · "Private modules are imported only from their own package": `_internal/` and `_`-prefixed modules are imported only from inside their parent package; a module's interface is its `__init__.py` (with `__all__`) and its non-underscore root files.
   - *Why:* deep modules: callers depend on the interface, so the implementation can change freely.
@@ -45,9 +45,12 @@ Each rule below is an import-linter contract in the root `pyproject.toml`, named
 - **`deployables-above-core`** · "Deployable entrypoints sit above their core"; "Deployables call application, never domain": deployables sit in a layer above their context's `core` as independent siblings and never import `<ctx>.domain` directly (a tooling deployable such as `cost_guard` carries its own core, with `entrypoints` on top); each new deployable adds itself to `root_packages` and those contracts (recipe in the root `pyproject.toml`).
   - *Why:* entrypoints call use cases, so domain changes don't ripple into handlers (`docs/adr/0001-repo-structure-by-language-with-context-deployables.md`).
   - *Enforced:* import-linter · fixture `planted/import-linter-deployable-imports-domain`
-- **`tooling-isolated`** · Tooling (`evals`, `claimgen`, `cost_guard`) never imports a context or deployable, and contexts and deployables never import tooling; "Tooling packages are independent"; `claimgen` never imports `contracts`.
+- **`tooling-isolated`** · Tooling (`evals`, `claimgen`, `cost_guard`, `staff_users`, `macie_checks`) never imports a context or deployable, and contexts and deployables never import tooling; "Tooling packages are independent"; `claimgen` never imports `contracts`.
   - *Why:* evals measure what is deployed (black-box), and claimgen's Source Record stays its own model.
   - *Enforced:* import-linter · fixture `planted/import-linter-tooling-imports-context`
+- **`claimgen-fields`** · claimgen's list of field paths (`FIELD_PATHS`) and the generated blueprint name the same fields; add or rename a field in both, then run claimgen's `generate`.
+  - *Why:* claimgen keeps its own list so that Claims Handling isn't scored with its own answers; a field in only one list is extracted and never scored, or the reverse.
+  - *Enforced:* `//:check-claimgen-fields` in `check`, from claimgen's and infra's · fixture `planted/claimgen-field-drift`
 - **`import-linter-no-baseline`** · No baseline: `ignore_imports` starts empty, each entry carries an inline comment saying why, and `unmatched_ignore_imports_alerting = "error"` fails stale entries.
   - *Why:* exceptions stay visible and die with the code that needed them.
   - *Enforced:* import-linter (no fixture: see `gates-without-fixtures`)
@@ -84,6 +87,21 @@ Each rule below is an import-linter contract in the root `pyproject.toml`, named
 - **`error-category-names`** · Error category classes keep ADR 0003's names (`InvalidInput`, `NotFound`, `Conflict`, `Forbidden`, `Unavailable`, `UpstreamFailed`) without an `Error` suffix; every leaf and context base ends in `Error`. The six names are Ruff `N818`'s `extend-ignore-names`, nothing else is.
   - *Why:* callers and Step Functions match on the category names, which read as outcomes (`docs/adr/0003-per-context-error-categories-and-category-named-step-functions-errors.md`).
   - *Enforced:* Ruff `N818`, config guard · fixture `planted/ruff-select-weakened`
+
+## Database (Claims Handling)
+
+- **`migrations-signed`** · Atlas writes every migration from a `schema.sql` change (`mise run //backend/claims-handling/core:migration <name>`) and signs it in `atlas.sum`; nobody edits one by hand.
+  - *Why:* an edited migration no longer matches what other databases already ran (`docs/contexts/claims-handling/adr/0001-hand-written-sql-over-the-data-api.md`).
+  - *Enforced:* `migrations:validate` in `lint` and prek, and the migrator at deploy time · fixture `planted/migration-tampered`
+- **`schema-matches-migrations`** · `schema.sql` holds the whole schema, and the migrations add up to exactly it. The newest migration destroys nothing (expand-only within a release).
+  - *Why:* a schema change without a migration works nowhere but on paper, and the old code still runs while a migration lands.
+  - *Enforced:* `migrations:drift` before `test:integration` · fixture `planted/migration-missing`
+- **`named-queries-prepare`** · SQL lives in named queries (`queries/*.sql`, `-- name: <query>`), and each one prepares against the migrated schema.
+  - *Why:* to every other gate a query is only a string.
+  - *Enforced:* `queries:prepare`, part of `test:integration` · fixture `planted/named-query-missing-column`
+- **`sql-style`** · `schema.sql` and the named queries pass sqlfluff (Postgres dialect); generated migrations are exempt.
+  - *Why:* one style for the SQL people write.
+  - *Enforced:* `lint:sql` in `lint` and prek · fixture `planted/sqlfluff-lowercase-keyword`
 
 ## Testing (Python)
 
@@ -160,10 +178,10 @@ Rules no tool can check. `/code-review` holds every change to them.
 - **`frozen-dataclasses`** · `domain` and `application` types are `@dataclass(frozen=True, slots=True, kw_only=True)`; exceptions are the one exception (see `errors-are-kw-only-dataclasses`).
   - *Why:* immutable, cheap and unambiguous at the call site.
   - *Enforced:* review
-- **`command-in-result-out`** · Use cases take a command dataclass and return a result dataclass; conversion happens only in entrypoints (model → command) and adapters (wire ↔ domain).
-  - *Why:* the core never sees wire shapes.
+- **`command-in-result-out`** · Use cases take a command dataclass and return a result dataclass, never a bare flag or tuple; a command that would hold only one id or one domain object may be that value itself. Conversion happens only in entrypoints (model → command) and adapters (wire ↔ domain).
+  - *Why:* the core never sees wire shapes, and a bare `True` doesn't say what is true.
   - *Enforced:* review
-- **`pydantic-extra-policy`** · Inbound Pydantic models we own use `ConfigDict(frozen=True, extra="forbid")`; models of AWS events we consume use `extra="ignore"`.
+- **`pydantic-extra-policy`** · Inbound Pydantic models we own use `ConfigDict(frozen=True, extra="forbid")`; API responses, events and the AWS payloads we consume use `extra="ignore"`.
   - *Why:* reject junk in what we control, and tolerate AWS adding fields.
   - *Enforced:* review
 - **`outcomes-are-values`** · Expected business outcomes (denied, needs review, Guardrail intervened, model abstained) are return values, never exceptions; no Result library.
@@ -181,10 +199,10 @@ Rules no tool can check. `/code-review` holds every change to them.
 - **`translate-errors-once`** · No error wrapping module → module inside a context; `capstone_platform` raises only its own technical errors, which adapters translate; errors never cross contexts.
   - *Why:* each boundary translates once, and contexts talk only through events (`docs/adr/0003-per-context-error-categories-and-category-named-step-functions-errors.md`).
   - *Enforced:* review
-- **`except-exception-in-entrypoints`** · `except Exception` appears only in entrypoints, which map categories to HTTP codes (422/404/409/403/503/502, else 500) with a stable `code` and never echo exception text in a 5xx.
-  - *Why:* one mapping point, and internals never leak to clients (`docs/adr/0003-per-context-error-categories-and-category-named-step-functions-errors.md`).
+- **`except-exception-in-entrypoints`** · `except Exception` appears only in entrypoints and around a parser of untrusted files, which logs the error's class name and answers as for a bad file. Entrypoints map categories to HTTP codes (422/404/409/403/503/502, else 500) with a stable `code` and never echo exception text in a 5xx.
+  - *Why:* one mapping point, and internals never leak to clients; a stranger's bytes break a parser in ways it doesn't list (`docs/adr/0003-per-context-error-categories-and-category-named-step-functions-errors.md`).
   - *Enforced:* review
-- **`step-functions-category-errors`** · Step Functions task Lambdas re-raise through the `capstone_platform` helper as category-named errors, with the leaf name in `Cause`.
+- **`step-functions-category-errors`** · Step Functions task Lambdas re-raise through `capstone_platform.step_functions.task_error` as category-named errors, with the leaf name in `Cause`; an error no category fits is a bug and becomes `UpstreamFailed`, which nothing retries.
   - *Why:* state machines `Retry`/`Catch` on stable names (`docs/adr/0003-per-context-error-categories-and-category-named-step-functions-errors.md`).
   - *Enforced:* review
 - **`tools-return-expected-failures`** · Strands `@tool`s catch the context base error and return a structured result (`Forbidden` is never retried by rephrasing); unexpected exceptions propagate.
@@ -211,12 +229,15 @@ Rules no tool can check. `/code-review` holds every change to them.
 
 ### Python: logging, tracing, IDs and time
 
-- **`logging-layers`** · The domain never logs; `application` and `adapters` use stdlib `logging.getLogger(__name__)`; only entrypoints configure Powertools Logger.
-  - *Why:* `application` needn't import `capstone_platform`, and one place owns the log config.
+- **`logging-layers`** · The domain never logs; `application` and `adapters` use stdlib `logging.getLogger(__name__)`; only an entrypoint calls `capstone_platform.configure_logging`, once, at module scope. Messages are constant templates and values go in `extra`; a context lists the extra fields it may log in its adapters' `LOG_FIELDS`.
+  - *Why:* `application` needn't import `capstone_platform`, one place owns the log config, and its allowlist formatter drops every argument and unlisted field.
   - *Enforced:* review
-- **`otel-api-only`** · Tracing uses `opentelemetry-api` only, with spans created in `capstone_platform` and adapters.
-  - *Why:* one trace model end to end (`docs/adr/0002-opentelemetry-over-x-ray-sdk-and-powertools-tracer.md`).
+- **`otel-api-only`** · Tracing uses `opentelemetry-api` only, with spans created in `capstone_platform` and adapters. An entrypoint calls `configure_tracing` once and names the ids it works on with `annotate`: ids only, before anything can fail.
+  - *Why:* one trace model end to end, whose traces are found by id (`docs/adr/0002-opentelemetry-over-x-ray-sdk-and-powertools-tracer.md`).
   - *Enforced:* review
+- **`ten-custom-metrics`** · A custom metric is a name in its context's `Metric` enum, written through `capstone_platform.Metrics` with `service` as its only dimension. AWS's own metrics come first, and a breakdown (by kind, by route) is a Logs Insights query. Ten in the whole account.
+  - *Why:* the eleventh costs $0.30 a month, and each new dimension value is a metric of its own.
+  - *Enforced:* `claims_handling_tests/test_metrics.py` for the number; the rest: review
 - **`uuid7-ids`** · Entity IDs are UUIDv7 (`uuid.uuid7()`) from the `IdGenerator` port, typed as a `NewType` over `UUID` (e.g. `ClaimId`).
   - *Why:* time-ordered IDs index well, and `NewType` stops a `PolicyId` passing as a `ClaimId`.
   - *Enforced:* review
@@ -235,7 +256,7 @@ Rules no tool can check. `/code-review` holds every change to them.
 
 ### Security
 
-- **`telemetry-content-off`** · The Powertools Logger has a redacting formatter; GenAI content capture is off in OTel, Strands and AgentCore; Bedrock model-invocation logging is off.
+- **`telemetry-content-off`** · Every logger goes through the allowlist formatter of `capstone_platform.configure_logging`; GenAI content capture is off in OTel, Strands and AgentCore; Bedrock model-invocation logging is off.
   - *Why:* backstops for `log-allowlist`, because prompts and completions hold document content.
   - *Enforced:* review
 - **`secrets-at-cold-start`** · Secrets are fetched at cold start through Powertools Parameters, never from environment variables; no `.env` files.
@@ -283,20 +304,20 @@ Rules no tool can check. `/code-review` holds every change to them.
 
 ### Contracts and events
 
-- **`contracts-cross-context-only`** · `contracts` holds only cross-context events, one module per event, with the version in the class name (`ClaimSettledV1`).
-  - *Why:* API models aren't published language, and the class name makes the version explicit.
-  - *Enforced:* review
+- **`contracts-cross-context-only`** · `contracts` holds published languages and nothing else: cross-context events, one registered module per event with the version in the class name (`ClaimSettledV1`), and each context's public HTTP API in `contracts.<context>.api`.
+  - *Why:* a context's API is read by the gateway, the web client and the compatibility check, so its models are published like an event's; anything else here would be a shared kernel (`docs/adr/0007-contracts-holds-every-published-language.md`).
+  - *Enforced:* contracts test `test_every_module_is_a_registered_event_or_a_public_api` · fixture `planted/contracts-unpublished-module`
 - **`stable-detail-type`** · EventBridge `detail-type` stays stable, and `detail.schema_version` is a `Literal[N]` const.
   - *Why:* rules can match on the version once a v2 exists, without renaming the event.
   - *Enforced:* review
 - **`breaking-event-new-version`** · A breaking event change adds a new version class and schema file, and the producer dual-publishes until every consumer has moved; the PR deleting the old version names them.
   - *Why:* context stacks deploy independently.
   - *Enforced:* review
-- **`contracts-extra-ignore`** · Contract models use `extra="ignore"`, never `"forbid"`.
-  - *Why:* consumers are tolerant readers, so an older consumer must accept a newer producer's added field.
-  - *Enforced:* review
-- **`json-native-cents`** · Contract and API fields are JSON-native only, and money is integer cents in fields named `*_cents`, never `Decimal` or `float`.
-  - *Why:* `Decimal` constraints vanish from the exported schema, and floats round.
+- **`contracts-extra-ignore`** · Contract models use `extra="ignore"`, except API request models (named `*Request`), which use `extra="forbid"`.
+  - *Why:* consumers are tolerant readers, so an older consumer must accept a newer producer's added field; a request is the other way round, and a client's typo has to fail.
+  - *Enforced:* contracts test `test_only_requests_forbid_unknown_keys` · fixture `planted/contracts-request-ignores-unknown-keys`
+- **`json-native-cents`** · Contract and API fields are JSON-native only (a `UUID`, `date` or `datetime` travels as its string), and a typed money field is integer cents named `*_cents`, never `Decimal` or `float`. An Extracted Field's normalised value is no typed field: it stays canonical text whatever its kind, an amount as `8400.00`.
+  - *Why:* `Decimal` constraints vanish from the exported schema, and floats round; one list holds fields of every kind, so its values share one type.
   - *Enforced:* review
 - **`api-expand-contract`** · API changes follow expand → migrate → contract: add, deploy, move the frontend, then remove in a later PR.
   - *Why:* the SPA is the only client, so there's no URL versioning.
@@ -312,4 +333,4 @@ Rules no tool can check. `/code-review` holds every change to them.
   - *Enforced:* review
 - **`eval-case-cap`** · Every eval run has a case cap.
   - *Why:* evals call real models, so a run's cost must be known up front.
-  - *Enforced:* review
+  - *Enforced:* `evals run` refuses more than 40 documents; tested in `test_cli.py`

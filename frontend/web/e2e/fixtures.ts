@@ -6,7 +6,7 @@ type CspViolation = { directive: string; blockedUri: string; sample: string };
 declare global {
   // oxlint-disable-next-line typescript/consistent-type-definitions -- augmenting Window needs interface merging (expires 2027-06-30)
   interface Window {
-    cspViolations?: CspViolation[];
+    reportCspViolation?: (violation: CspViolation) => Promise<void>;
   }
 }
 
@@ -21,13 +21,18 @@ type Fixtures = {
 export const test = base.extend<Fixtures>({
   // Records `securitypolicyviolation` events from the first script on and fails
   // the test if any fired (#34 §8): the CSP is tested, not hoped for. Playwright
-  // init scripts are not subject to the page's CSP.
+  // init scripts are not subject to the page's CSP. They are reported out of the
+  // page as they happen, so a journey that navigates (signing in does) can't
+  // lose those of an earlier page.
   failOnCspViolation: [
     async ({ page }, run) => {
+      const violations: CspViolation[] = [];
+      await page.exposeFunction("reportCspViolation", (violation: CspViolation) => {
+        violations.push(violation);
+      });
       await page.addInitScript(() => {
-        window.cspViolations = [];
         document.addEventListener("securitypolicyviolation", (event) => {
-          window.cspViolations?.push({
+          void window.reportCspViolation?.({
             directive: event.violatedDirective,
             blockedUri: event.blockedURI,
             sample: event.sample,
@@ -35,7 +40,8 @@ export const test = base.extend<Fixtures>({
         });
       });
       await run(undefined);
-      const violations = await page.evaluate(() => window.cspViolations ?? []);
+      // A round trip to the page, so reports already on their way have arrived.
+      await page.evaluate(() => document.readyState);
       expect(violations, "securitypolicyviolation events (CSP violations)").toEqual([]);
     },
     { auto: true },

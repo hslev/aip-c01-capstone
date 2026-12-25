@@ -15,6 +15,9 @@ mock_provider "aws" {
   mock_resource "aws_iam_role" {
     defaults = { arn = "arn:aws:iam::123456789012:role/mock" }
   }
+  mock_resource "aws_iam_policy" {
+    defaults = { arn = "arn:aws:iam::123456789012:policy/mock" }
+  }
   mock_resource "aws_lambda_function" {
     defaults = { arn = "arn:aws:lambda:us-east-1:123456789012:function:aip-c01-capstone-dev-cost-guard" }
   }
@@ -197,7 +200,8 @@ run "cost_guard_may_only_attach_or_detach_the_deny_policy" {
   # ListRoles (no resource-level support), ListRoleTags and ListRolePolicies
   # (the legacy inline deny check on reset), Attach/DetachRolePolicy of the
   # deny policy, and Tag/UntagRole for the CostGuardDenied mark. No policy
-  # writes: PutRolePolicy could grant a project role anything.
+  # writes: PutRolePolicy could grant a project role anything. UpdateMacieSession
+  # pauses and resumes Macie (#120); DisableMacie would delete its findings.
   assert {
     condition = toset(flatten([
       for s in data.aws_iam_policy_document.cost_guard.statement : s.actions if s.effect == "Allow"
@@ -209,8 +213,9 @@ run "cost_guard_may_only_attach_or_detach_the_deny_policy" {
       "iam:DetachRolePolicy",
       "iam:TagRole",
       "iam:UntagRole",
+      "macie2:UpdateMacieSession",
     ])
-    error_message = "cost-guard's policy must grant exactly iam:ListRoles, ListRoleTags, ListRolePolicies, AttachRolePolicy, DetachRolePolicy, TagRole and UntagRole."
+    error_message = "cost-guard's policy must grant exactly iam:ListRoles, ListRoleTags, ListRolePolicies, AttachRolePolicy, DetachRolePolicy, TagRole, UntagRole and macie2:UpdateMacieSession."
   }
 
   assert {
@@ -237,7 +242,7 @@ run "cost_guard_may_only_attach_or_detach_the_deny_policy" {
     condition = alltrue(flatten([
       for s in data.aws_iam_policy_document.cost_guard.statement : [
         for r in s.resources : r == "arn:aws:iam::123456789012:role/*"
-      ] if length(setsubtract(s.actions, ["iam:ListRoles"])) > 0
+      ] if length(setsubtract(s.actions, ["iam:ListRoles", "macie2:UpdateMacieSession"])) > 0
     ]))
     error_message = "cost-guard's role actions must be limited to this account's roles."
   }

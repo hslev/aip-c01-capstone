@@ -1,0 +1,21 @@
+{
+  "job_id": "JOB_ID",
+  "job_status": "PROCESSED",
+  "semantic_modality": "DOCUMENT",
+  "output_metadata": [
+    {
+      "asset_id": 0,
+      "asset_input_path": {
+        "s3_bucket": "BUCKET",
+        "s3_key": "INPUT_KEY"
+      },
+      "segment_metadata": [
+        {
+          "standard_output_path": "s3://BUCKET/OUTPUT_PREFIX/JOB_ID/0/standard_output/0/result.json",
+          "custom_output_path": "s3://BUCKET/OUTPUT_PREFIX/JOB_ID/0/custom_output/0/result.json",
+          "custom_output_status": "MATCH"
+        }
+      ]
+    }
+  ]
+}

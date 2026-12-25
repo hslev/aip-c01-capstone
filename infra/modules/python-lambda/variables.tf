@@ -50,3 +50,9 @@ variable "settings" {
     error_message = "settings.timeout must be 1-900 seconds."
   }
 }
+
+variable "tracing" {
+  description = "Trace every invocation with OpenTelemetry (AWS's layer, X-Ray write rights). Only cost-guard opts out: the kill switch must not depend on a layer."
+  type        = bool
+  default     = true
+}

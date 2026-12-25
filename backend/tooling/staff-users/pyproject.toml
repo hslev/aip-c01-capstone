@@ -1,0 +1,17 @@
+[project]
+name = "staff-users"
+version = "0.1.0"
+description = "Admin tasks for staff users in the Cognito user pool (#108)."
+requires-python = "==3.14.*"
+dependencies = [
+    "boto3",
+]
+
+# Run them through `mise run //infra:users:create`, `//infra:users:evals-adjuster`
+# and `//infra:users:cloud-test-users`.
+[project.scripts]
+staff-users = "staff_users.cli:main"
+
+[build-system]
+requires = ["uv_build>=0.13,<0.15"]
+build-backend = "uv_build"

@@ -1,40 +1,175 @@
-"""Claims Handling domain: pure value objects and rules, no I/O.
+"""Claims Handling domain: pure value objects and rules, no I/O."""
 
-Skeleton placeholder (#43): #12 replaces it with real domain code.
-"""
+from claims_handling.domain.adjuster import ADJUSTER_ROLE, Adjuster, AdjusterId
+from claims_handling.domain.claim import (
+    Claim,
+    ClaimId,
+    ClaimState,
+    EnteredValue,
+    ExtractionFailure,
+    FieldOrigin,
+    FieldValue,
+    LossDetails,
+    NewClaim,
+    OpenedVia,
+    UploadId,
+)
+from claims_handling.domain.claim_number import ClaimNumber, MalformedClaimNumberError
+from claims_handling.domain.errors import (
+    ClaimsHandlingError,
+    Conflict,
+    FieldProblem,
+    Forbidden,
+    InvalidInput,
+    NotFound,
+    Unavailable,
+    UpstreamError,
+    UpstreamFailed,
+)
+from claims_handling.domain.extracted_field import (
+    Box,
+    ExtractedField,
+    InvalidBoxError,
+    InvalidConfidenceError,
+    Reading,
+    normalise,
+    read_fields,
+)
+from claims_handling.domain.field_definition import (
+    FIELD_DEFINITIONS,
+    FORM_ORDER,
+    Choice,
+    FieldDefinition,
+    FieldKey,
+    FieldKind,
+)
+from claims_handling.domain.likely_duplicate import LikelyDuplicate
+from claims_handling.domain.opening import Opening, OpeningKey
+from claims_handling.domain.policy_number import (
+    MalformedPolicyNumberError,
+    PolicyNumber,
+)
+from claims_handling.domain.proof_of_loss import (
+    Extraction,
+    FailedExtraction,
+    IntakePrefix,
+    NotAcceptingUploadsError,
+    NotAPdfError,
+    NotAProofOfLossError,
+    OverwrittenDocumentError,
+    Receipt,
+    Replacement,
+    TooManyPagesError,
+    UnknownDocumentKeyError,
+    Upload,
+    failure_named,
+    is_pdf,
+)
+from claims_handling.domain.redaction import (
+    InvalidPiiSpanError,
+    PiiSpan,
+    RedactedText,
+    Redaction,
+    find_read_values,
+    mask_pii,
+)
+from claims_handling.domain.region import REGION_CODES, Region, UnknownRegionError
+from claims_handling.domain.review import (
+    REQUIRED_FIELDS,
+    CrossCheck,
+    CrossCheckWarning,
+    Decision,
+    FieldDecision,
+    IncompleteReviewError,
+    NotAwaitingReviewError,
+    Review,
+    ReviewedField,
+    UnacknowledgedDuplicateError,
+    ValueOrigin,
+    cross_check,
+    review_fields,
+    standing_value,
+)
 
-from dataclasses import dataclass
-from typing import override
-
-
-class ClaimsHandlingError(Exception):
-    """Category root of every Claims Handling error (ADR 0003); never raised bare."""
-
-
-class InvalidInput(ClaimsHandlingError, ValueError):
-    """Category: the caller sent something the context can't accept (API 422)."""
-
-
-@dataclass(kw_only=True)
-class NegativeAmountError(InvalidInput):
-    """A Money amount below zero. The amount stays out of the message."""
-
-    @override
-    def __str__(self) -> str:
-        """Say what was wrong without echoing the value."""
-        return "Money cannot be negative"
-
-
-@dataclass(frozen=True, slots=True, kw_only=True, order=True)
-class Money:
-    """A non-negative amount in US cents; amounts compare by value."""
-
-    cents: int
-
-    def __post_init__(self) -> None:
-        """Reject negative amounts."""
-        if self.cents < 0:
-            raise NegativeAmountError
-
-
-__all__ = ["ClaimsHandlingError", "InvalidInput", "Money", "NegativeAmountError"]
+__all__ = [
+    "ADJUSTER_ROLE",
+    "FIELD_DEFINITIONS",
+    "FORM_ORDER",
+    "REGION_CODES",
+    "REQUIRED_FIELDS",
+    "Adjuster",
+    "AdjusterId",
+    "Box",
+    "Choice",
+    "Claim",
+    "ClaimId",
+    "ClaimNumber",
+    "ClaimState",
+    "ClaimsHandlingError",
+    "Conflict",
+    "CrossCheck",
+    "CrossCheckWarning",
+    "Decision",
+    "EnteredValue",
+    "ExtractedField",
+    "Extraction",
+    "ExtractionFailure",
+    "FailedExtraction",
+    "FieldDecision",
+    "FieldDefinition",
+    "FieldKey",
+    "FieldKind",
+    "FieldOrigin",
+    "FieldProblem",
+    "FieldValue",
+    "Forbidden",
+    "IncompleteReviewError",
+    "IntakePrefix",
+    "InvalidBoxError",
+    "InvalidConfidenceError",
+    "InvalidInput",
+    "InvalidPiiSpanError",
+    "LikelyDuplicate",
+    "LossDetails",
+    "MalformedClaimNumberError",
+    "MalformedPolicyNumberError",
+    "NewClaim",
+    "NotAPdfError",
+    "NotAProofOfLossError",
+    "NotAcceptingUploadsError",
+    "NotAwaitingReviewError",
+    "NotFound",
+    "OpenedVia",
+    "Opening",
+    "OpeningKey",
+    "OverwrittenDocumentError",
+    "PiiSpan",
+    "PolicyNumber",
+    "Reading",
+    "Receipt",
+    "RedactedText",
+    "Redaction",
+    "Region",
+    "Replacement",
+    "Review",
+    "ReviewedField",
+    "TooManyPagesError",
+    "UnacknowledgedDuplicateError",
+    "Unavailable",
+    "UnknownDocumentKeyError",
+    "UnknownRegionError",
+    "Upload",
+    "UploadId",
+    "UpstreamError",
+    "UpstreamFailed",
+    "ValueOrigin",
+    "cross_check",
+    "failure_named",
+    "find_read_values",
+    "is_pdf",
+    "mask_pii",
+    "normalise",
+    "read_fields",
+    "review_fields",
+    "standing_value",
+]

@@ -1,0 +1,4 @@
+# Resources that must have lifecycle { prevent_destroy = true }, one address
+# per line. Checked by infra/scripts/assert-prevent-destroy.sh.
+aws_cognito_user_pool.staff
+aws_macie2_account.this

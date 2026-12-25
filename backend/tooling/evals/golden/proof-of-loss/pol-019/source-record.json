@@ -1,0 +1,115 @@
+{
+  "id": "pol-019",
+  "document_kind": "proof_of_loss",
+  "layout": "handwritten",
+  "noise": "light",
+  "defect": null,
+  "nfip_anchor_id": "11791371",
+  "fields": {
+    "policy_number": {
+      "value": "TH56664645",
+      "printed": "TH56664645",
+      "pii": "NFIP_POLICY_NUMBER"
+    },
+    "policyholder_name": {
+      "value": "Victoria Stokes",
+      "printed": "Victoria Stokes",
+      "pii": "NAME"
+    },
+    "property_street": {
+      "value": "45205 James Underpass Suite 842",
+      "printed": "45205 James Underpass Suite 842",
+      "pii": "ADDRESS"
+    },
+    "property_city": {
+      "value": "Jeromeside",
+      "printed": "Jeromeside",
+      "pii": "ADDRESS"
+    },
+    "property_state": {
+      "value": "FL",
+      "printed": "FL",
+      "pii": "ADDRESS"
+    },
+    "property_zip": {
+      "value": "33629",
+      "printed": "33629",
+      "pii": "ADDRESS"
+    },
+    "phone": {
+      "value": "7205550190",
+      "printed": "(720) 555-0190",
+      "pii": "PHONE"
+    },
+    "email": {
+      "value": "victoria.stokes@example.com",
+      "printed": "victoria.stokes@example.com",
+      "pii": "EMAIL"
+    },
+    "date_of_loss": {
+      "value": "2023-08-30",
+      "printed": "08/30/2023",
+      "pii": null
+    },
+    "cause_of_loss": {
+      "value": "surface_water_runoff",
+      "printed": "Unusual and rapid accumulation or runoff of surface waters from any source",
+      "pii": null
+    },
+    "building_type": {
+      "value": "single_family",
+      "printed": "Residential single-family dwelling",
+      "pii": null
+    },
+    "occupancy": {
+      "value": "principal_residence",
+      "printed": "Owner-occupied (principal residence)",
+      "pii": null
+    },
+    "coverage_a.amount_of_coverage": {
+      "value": "250000.00",
+      "printed": "$250,000.00",
+      "pii": null
+    },
+    "coverage_a.deductible": {
+      "value": "2000.00",
+      "printed": "$2,000.00",
+      "pii": null
+    },
+    "coverage_a.amount_claimed": {
+      "value": "122985.38",
+      "printed": "$122,985.38",
+      "pii": null
+    },
+    "coverage_b.amount_of_coverage": {
+      "value": "84000.00",
+      "printed": "$84,000.00",
+      "pii": null
+    },
+    "coverage_b.deductible": {
+      "value": "2000.00",
+      "printed": "$2,000.00",
+      "pii": null
+    },
+    "coverage_b.amount_claimed": {
+      "value": "45419.00",
+      "printed": "$45,419.00",
+      "pii": null
+    },
+    "net_amount_claimed": {
+      "value": "168404.38",
+      "printed": "$168,404.38",
+      "pii": null
+    },
+    "signature_present": {
+      "value": "true",
+      "printed": "Signed",
+      "pii": null
+    },
+    "date_signed": {
+      "value": "2023-10-02",
+      "printed": "10/02/2023",
+      "pii": null
+    }
+  }
+}

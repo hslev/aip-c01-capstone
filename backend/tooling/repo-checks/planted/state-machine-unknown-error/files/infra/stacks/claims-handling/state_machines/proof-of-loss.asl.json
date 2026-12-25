@@ -1,0 +1,246 @@
+{
+  "Comment": "One uploaded Proof of Loss, from its arrival to a Claim that waits for review. Holds ids and object keys only: a field's value would stay in the history for 90 days.",
+  "QueryLanguage": "JSONata",
+  "StartAt": "ReceiveUpload",
+  "TimeoutSeconds": 3600,
+  "States": {
+    "ReceiveUpload": {
+      "Comment": "The guard: only the run that takes the Claim's current upload carries on, also when it is retried or redriven.",
+      "Type": "Task",
+      "Resource": "arn:aws:states:::lambda:invoke",
+      "Arguments": {
+        "FunctionName": "${receive_upload_arn}",
+        "Payload": {
+          "key": "{% $states.input.key %}",
+          "version_id": "{% $states.input.version_id %}",
+          "etag": "{% $states.input.etag %}",
+          "execution_arn": "{% $states.context.Execution.Id %}"
+        }
+      },
+      "Retry": [
+        {
+          "ErrorEquals": [
+            "ClaimsUnavailableError"
+          ],
+          "IntervalSeconds": 5,
+          "BackoffRate": 2,
+          "MaxAttempts": 5,
+          "JitterStrategy": "FULL"
+        },
+        {
+          "ErrorEquals": [
+            "Lambda.ServiceException",
+            "Lambda.AWSLambdaException",
+            "Lambda.SdkClientException",
+            "Lambda.TooManyRequestsException"
+          ],
+          "IntervalSeconds": 2,
+          "BackoffRate": 2,
+          "MaxAttempts": 4,
+          "JitterStrategy": "FULL"
+        }
+      ],
+      "Assign": {
+        "claim_id": "{% $states.result.Payload.claim_id %}",
+        "upload_id": "{% $states.result.Payload.upload_id %}",
+        "version_id": "{% $states.input.version_id %}",
+        "checks": 0,
+        "restarts": 0
+      },
+      "Output": {
+        "is_current": "{% $states.result.Payload.is_current %}"
+      },
+      "Next": "IsCurrent"
+    },
+    "IsCurrent": {
+      "Type": "Choice",
+      "Choices": [
+        {
+          "Condition": "{% $states.input.is_current %}",
+          "Next": "StartExtraction"
+        }
+      ],
+      "Default": "Stale"
+    },
+    "Stale": {
+      "Comment": "An event delivered twice, or an upload that no longer counts.",
+      "Type": "Succeed"
+    },
+    "StartExtraction": {
+      "Comment": "Checks that it is a short PDF, then pays for reading it.",
+      "Type": "Task",
+      "Resource": "arn:aws:states:::lambda:invoke",
+      "Arguments": {
+        "FunctionName": "${start_extraction_arn}",
+        "Payload": {
+          "claim_id": "{% $claim_id %}",
+          "upload_id": "{% $upload_id %}",
+          "version_id": "{% $version_id %}",
+          "attempt": "{% $restarts %}"
+        }
+      },
+      "Retry": [
+        {
+          "ErrorEquals": [
+            "Unavailable"
+          ],
+          "IntervalSeconds": 2,
+          "BackoffRate": 2,
+          "MaxAttempts": 3,
+          "JitterStrategy": "FULL"
+        },
+        {
+          "ErrorEquals": [
+            "Lambda.ServiceException",
+            "Lambda.AWSLambdaException",
+            "Lambda.SdkClientException",
+            "Lambda.TooManyRequestsException"
+          ],
+          "IntervalSeconds": 2,
+          "BackoffRate": 2,
+          "MaxAttempts": 4,
+          "JitterStrategy": "FULL"
+        }
+      ],
+      "Assign": {
+        "job_id": "{% $states.result.Payload.job_id %}"
+      },
+      "Output": {},
+      "Next": "WaitForExtraction"
+    },
+    "WaitForExtraction": {
+      "Type": "Wait",
+      "Seconds": 10,
+      "Next": "CheckExtraction"
+    },
+    "CheckExtraction": {
+      "Comment": "Gives the key of the results, or null while the job runs.",
+      "Type": "Task",
+      "Resource": "arn:aws:states:::lambda:invoke",
+      "Arguments": {
+        "FunctionName": "${check_extraction_arn}",
+        "Payload": {
+          "claim_id": "{% $claim_id %}",
+          "upload_id": "{% $upload_id %}",
+          "job_id": "{% $job_id %}"
+        }
+      },
+      "Retry": [
+        {
+          "ErrorEquals": [
+            "Unavailable"
+          ],
+          "IntervalSeconds": 2,
+          "BackoffRate": 2,
+          "MaxAttempts": 3,
+          "JitterStrategy": "FULL"
+        },
+        {
+          "ErrorEquals": [
+            "Lambda.ServiceException",
+            "Lambda.AWSLambdaException",
+            "Lambda.SdkClientException",
+            "Lambda.TooManyRequestsException"
+          ],
+          "IntervalSeconds": 2,
+          "BackoffRate": 2,
+          "MaxAttempts": 4,
+          "JitterStrategy": "FULL"
+        }
+      ],
+      "Catch": [
+        {
+          "ErrorEquals": [
+            "Unavailable"
+          ],
+          "Assign": {
+            "restarts": "{% $restarts + 1 %}",
+            "checks": 0
+          },
+          "Output": {},
+          "Next": "MayRestart"
+        }
+      ],
+      "Assign": {
+        "checks": "{% $checks + 1 %}"
+      },
+      "Output": {
+        "results_key": "{% $states.result.Payload.results_key %}"
+      },
+      "Next": "IsExtracted"
+    },
+    "IsExtracted": {
+      "Type": "Choice",
+      "Choices": [
+        {
+          "Condition": "{% $states.input.results_key != null %}",
+          "Next": "RecordExtraction"
+        },
+        {
+          "Condition": "{% $checks < 60 %}",
+          "Next": "WaitForExtraction"
+        }
+      ],
+      "Default": "ExtractionTimedOut"
+    },
+    "MayRestart": {
+      "Comment": "A job that died of BDA's own fault gets one more.",
+      "Type": "Choice",
+      "Choices": [
+        {
+          "Condition": "{% $restarts <= 1 %}",
+          "Next": "StartExtraction"
+        }
+      ],
+      "Default": "ExtractionUnavailable"
+    },
+    "ExtractionTimedOut": {
+      "Type": "Fail",
+      "Error": "UpstreamFailed",
+      "Cause": "ExtractionTimedOut"
+    },
+    "ExtractionUnavailable": {
+      "Type": "Fail",
+      "Error": "Unavailable",
+      "Cause": "ExtractionUnavailable"
+    },
+    "RecordExtraction": {
+      "Comment": "Stores every field and moves the Claim to Awaiting Review, all or nothing.",
+      "Type": "Task",
+      "Resource": "arn:aws:states:::lambda:invoke",
+      "Arguments": {
+        "FunctionName": "${record_extraction_arn}",
+        "Payload": {
+          "claim_id": "{% $claim_id %}",
+          "upload_id": "{% $upload_id %}",
+          "results_key": "{% $states.input.results_key %}"
+        }
+      },
+      "Retry": [
+        {
+          "ErrorEquals": [
+            "Unavailable"
+          ],
+          "IntervalSeconds": 5,
+          "BackoffRate": 2,
+          "MaxAttempts": 5,
+          "JitterStrategy": "FULL"
+        },
+        {
+          "ErrorEquals": [
+            "Lambda.ServiceException",
+            "Lambda.AWSLambdaException",
+            "Lambda.SdkClientException",
+            "Lambda.TooManyRequestsException"
+          ],
+          "IntervalSeconds": 2,
+          "BackoffRate": 2,
+          "MaxAttempts": 4,
+          "JitterStrategy": "FULL"
+        }
+      ],
+      "Output": {},
+      "End": true
+    }
+  }
+}

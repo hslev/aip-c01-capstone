@@ -1,0 +1,119 @@
+{
+  "id": "pol-036",
+  "document_kind": "proof_of_loss",
+  "layout": "shifted",
+  "noise": "heavy",
+  "defect": {
+    "kind": "likely_duplicate",
+    "fields": [],
+    "duplicate_of": "pol-002"
+  },
+  "nfip_anchor_id": "11872834",
+  "fields": {
+    "policy_number": {
+      "value": "UJ48543118",
+      "printed": "UJ48543118",
+      "pii": "NFIP_POLICY_NUMBER"
+    },
+    "policyholder_name": {
+      "value": "James Nelson",
+      "printed": "James Nelson",
+      "pii": "NAME"
+    },
+    "property_street": {
+      "value": "38845 Molina Streets",
+      "printed": "38845 Molina Streets",
+      "pii": "ADDRESS"
+    },
+    "property_city": {
+      "value": "Stevenschester",
+      "printed": "Stevenschester",
+      "pii": "ADDRESS"
+    },
+    "property_state": {
+      "value": "FL",
+      "printed": "FL",
+      "pii": "ADDRESS"
+    },
+    "property_zip": {
+      "value": "34242",
+      "printed": "34242",
+      "pii": "ADDRESS"
+    },
+    "phone": {
+      "value": "3965550130",
+      "printed": "(396) 555-0130",
+      "pii": "PHONE"
+    },
+    "email": {
+      "value": "james.nelson@example.net",
+      "printed": "james.nelson@example.net",
+      "pii": "EMAIL"
+    },
+    "date_of_loss": {
+      "value": "2024-09-26",
+      "printed": "09/26/2024",
+      "pii": null
+    },
+    "cause_of_loss": {
+      "value": "surface_water_runoff",
+      "printed": "Unusual and rapid accumulation or runoff of surface waters from any source",
+      "pii": null
+    },
+    "building_type": {
+      "value": "single_family",
+      "printed": "Residential single-family dwelling",
+      "pii": null
+    },
+    "occupancy": {
+      "value": "principal_residence",
+      "printed": "Owner-occupied (principal residence)",
+      "pii": null
+    },
+    "coverage_a.amount_of_coverage": {
+      "value": "99000.00",
+      "printed": "$99,000.00",
+      "pii": null
+    },
+    "coverage_a.deductible": {
+      "value": "5000.00",
+      "printed": "$5,000.00",
+      "pii": null
+    },
+    "coverage_a.amount_claimed": {
+      "value": "49179.75",
+      "printed": "$49,179.75",
+      "pii": null
+    },
+    "coverage_b.amount_of_coverage": {
+      "value": "9000.00",
+      "printed": "$9,000.00",
+      "pii": null
+    },
+    "coverage_b.deductible": {
+      "value": "2000.00",
+      "printed": "$2,000.00",
+      "pii": null
+    },
+    "coverage_b.amount_claimed": {
+      "value": "5250.42",
+      "printed": "$5,250.42",
+      "pii": null
+    },
+    "net_amount_claimed": {
+      "value": "54430.17",
+      "printed": "$54,430.17",
+      "pii": null
+    },
+    "signature_present": {
+      "value": "true",
+      "printed": "Signed",
+      "pii": null
+    },
+    "date_signed": {
+      "value": "2024-10-27",
+      "printed": "10/27/2024",
+      "pii": null
+    }
+  }
+}

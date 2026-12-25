@@ -1,0 +1,365 @@
+# Offline: what CI may do with the stacks after bootstrap, planned against a mocked
+# AWS provider. Expected values come from the spec (#107) and ticket #111, not from the
+# stack's locals.
+
+mock_provider "aws" {
+  # aws_iam_policy validates its JSON at plan; a mocked random string fails that.
+  # Assertions read the documents' statements, not this JSON.
+  mock_data "aws_iam_policy_document" {
+    defaults = { json = "{}" }
+  }
+  # Attributes the provider validates as ARNs need ARN-shaped mock values.
+  mock_resource "aws_sns_topic" {
+    defaults = { arn = "arn:aws:sns:us-east-1:123456789012:mock" }
+  }
+  mock_resource "aws_iam_role" {
+    defaults = { arn = "arn:aws:iam::123456789012:role/mock" }
+  }
+  mock_resource "aws_iam_policy" {
+    defaults = { arn = "arn:aws:iam::123456789012:policy/mock" }
+  }
+}
+
+# Inputs: tests/terraform.tfvars (shared by every test file).
+
+run "ci_never_reads_business_data_or_a_password" {
+  command = plan
+
+  assert {
+    condition = alltrue(flatten([
+      for doc in concat(
+        [data.aws_iam_policy_document.ci_plan, data.aws_iam_policy_document.ci_apply],
+        values(data.aws_iam_policy_document.ci_stack),
+        ) : [
+        for s in doc.statement : [
+          for a in s.actions :
+          !startswith(a, "rds-data:")
+          && !contains(["secretsmanager:GetSecretValue", "athena:StartQueryExecution", "dynamodb:GetItem", "dynamodb:Scan", "dynamodb:Query", "sqs:ReceiveMessage"], a)
+        ]
+      ]
+    ]))
+    error_message = "The plan and apply roles must not read a database, a queue, a table or a secret (#107)."
+  }
+
+  # Objects: OpenTofu's state and the public site's files, and nothing else.
+  assert {
+    condition = alltrue(flatten([
+      for doc in concat(
+        [data.aws_iam_policy_document.ci_plan, data.aws_iam_policy_document.ci_apply],
+        values(data.aws_iam_policy_document.ci_stack),
+        ) : [
+        for s in doc.statement : [
+          for r in s.resources :
+          startswith(r, "arn:aws:s3:::aip-c01-capstone-dev-tfstate-123456789012/")
+          || r == "arn:aws:s3:::aip-c01-capstone-dev-web-site-123456789012/*"
+        ] if anytrue([for a in s.actions : can(regex("^s3:(Get|Put|Delete)Object", a))])
+      ]
+    ]))
+    error_message = "CI must not touch an object of the intake bucket, the lake or Athena's results."
+  }
+
+  assert {
+    condition = alltrue(flatten([
+      for doc in values(data.aws_iam_policy_document.ci_stack) : [
+        for s in doc.statement : [
+          for r in s.resources :
+          contains(["bootstrap", "foundation", "claims-handling", "web"], split("/", trimprefix(r, "arn:aws:ssm:us-east-1:123456789012:parameter/aip-c01-capstone/dev/"))[0])
+        ] if contains(s.actions, "ssm:GetParameter") || contains(s.actions, "ssm:PutParameter")
+      ]
+    ]))
+    error_message = "CI may use the stacks' contracts only: evals/ holds the test users' passwords."
+  }
+}
+
+run "ci_finds_the_intake_bucket_whatever_its_name_ends_in" {
+  command = plan
+
+  assert {
+    condition = alltrue([
+      for action in ["s3:GetBucketPolicy", "s3:CreateBucket", "s3:PutBucketCORS"] : contains(flatten([
+        for doc in values(data.aws_iam_policy_document.ci_stack) : [
+          for s in doc.statement : s.resources if contains(s.actions, action)
+        ]
+      ]), "arn:aws:s3:::aip-c01-capstone-dev-claims-intake-*")
+    ])
+    error_message = "The bucket's name is public on the site, so CI's rights must not depend on the account id in it."
+  }
+}
+
+# The same names are in claims-handling's tests (names.tftest.hcl): change both.
+run "ci_manages_the_claims_database_under_its_real_name" {
+  command = plan
+
+  assert {
+    condition = alltrue(flatten([
+      for action in ["rds:DescribeDBClusters", "rds:CreateDBCluster"] : [
+        for name in ["cluster:aip-c01-capstone-dev-claims-handling", "db:aip-c01-capstone-dev-claims-handling-*"] : contains(flatten([
+          for doc in values(data.aws_iam_policy_document.ci_stack) : [
+            for s in doc.statement : s.resources if contains(s.actions, action)
+          ]
+        ]), "arn:aws:rds:us-east-1:123456789012:${name}")
+      ]
+    ]))
+    error_message = "CI's rights must name the cluster and instance claims-handling creates."
+  }
+}
+
+run "the_plan_role_gets_read_policies_only" {
+  command = plan
+
+  assert {
+    condition = toset([
+      for a in values(aws_iam_role_policy_attachment.ci_stack) : a.role
+    ]) == toset(["aip-c01-capstone-dev-ci-plan", "aip-c01-capstone-dev-ci-apply"])
+    error_message = "Only the plan and apply roles get these policies, never the test-runner."
+  }
+
+  assert {
+    condition = alltrue(flatten([
+      for key, a in aws_iam_role_policy_attachment.ci_stack : [
+        for s in data.aws_iam_policy_document.ci_stack[split("/", key)[1]].statement : [
+          for action in s.actions :
+          can(regex("^[a-z0-9-]+:(Get|List|Describe)", action))
+          || contains(["apigateway:GET", "states:ValidateStateMachineDefinition"], action)
+        ]
+      ] if a.role == "aip-c01-capstone-dev-ci-plan"
+    ]))
+    error_message = "A pull request's plan must not be able to change anything."
+  }
+}
+
+run "ci_cannot_delete_what_must_survive" {
+  command = plan
+
+  assert {
+    condition = length(setintersection(
+      toset([
+        "cognito-idp:DeleteUserPool",
+        "rds:DeleteDBCluster",
+        "s3:DeleteBucket",
+        "s3:DeleteObjectVersion",
+        "glue:DeleteDatabase",
+        "glue:DeleteTable",
+        "athena:DeleteWorkGroup",
+        # Deletes every finding and setting.
+        "macie2:DisableMacie",
+      ]),
+      toset(flatten([for doc in values(data.aws_iam_policy_document.ci_stack) : [for s in doc.statement : s.actions]])),
+    )) == 0
+    error_message = "The users, the Claims, the documents and the lake must survive a bad apply."
+  }
+}
+
+run "ci_starts_the_migrator_and_no_other_function" {
+  command = plan
+
+  assert {
+    condition = toset(flatten([
+      for doc in concat([data.aws_iam_policy_document.ci_plan, data.aws_iam_policy_document.ci_apply], values(data.aws_iam_policy_document.ci_stack)) : [
+        for s in doc.statement : s.resources if contains(s.actions, "lambda:InvokeFunction")
+      ]
+      ])) == toset([
+      "arn:aws:lambda:us-east-1:123456789012:function:aip-c01-capstone-dev-claims-handling-migrator",
+      "arn:aws:lambda:us-east-1:123456789012:function:aip-c01-capstone-dev-claims-handling-migrator:*",
+    ])
+    error_message = "Apply must be able to run the migrator, and only that."
+  }
+}
+
+run "ci_rights_are_narrow_where_the_service_allows_it" {
+  command = plan
+
+  assert {
+    condition = alltrue(flatten([
+      for doc in values(data.aws_iam_policy_document.ci_stack) : [
+        for s in doc.statement : [for a in s.actions : !strcontains(a, "*")]
+      ]
+    ]))
+    error_message = "CI policies must not use * in actions (#32)."
+  }
+
+  # The Service Authorization Reference lists no resource type for these.
+  assert {
+    condition = length(setsubtract(
+      toset(flatten([
+        for doc in values(data.aws_iam_policy_document.ci_stack) : [
+          for s in doc.statement : s.actions if contains(s.resources, "*")
+        ]
+      ])),
+      toset([
+        "bedrock:CreateBlueprint",
+        "cloudfront:CreateDistribution",
+        "cloudfront:CreateFunction",
+        "cloudfront:CreateOriginAccessControl",
+        "cloudfront:CreateOriginRequestPolicy",
+        "cloudfront:CreateResponseHeadersPolicy",
+        "cloudfront:ListCachePolicies",
+        "cognito-idp:CreateUserPool",
+        "cognito-idp:DescribeUserPoolDomain",
+        "macie2:DescribeBuckets",
+        "macie2:EnableMacie",
+        "macie2:GetAutomatedDiscoveryConfiguration",
+        "macie2:GetClassificationScope",
+        "macie2:GetMacieSession",
+        "macie2:GetSensitivityInspectionTemplate",
+        "macie2:UpdateAutomatedDiscoveryConfiguration",
+        "macie2:UpdateClassificationScope",
+        "macie2:UpdateSensitivityInspectionTemplate",
+        "s3:ListAllMyBuckets",
+        "ssm:DescribeParameters",
+        "states:ValidateStateMachineDefinition",
+      ]),
+    )) == 0
+    error_message = "A `*` resource is only for actions that support nothing narrower."
+  }
+
+  assert {
+    condition = alltrue(flatten([
+      for doc in values(data.aws_iam_policy_document.ci_stack) : [
+        for s in doc.statement : anytrue([
+          for c in s.condition :
+          c.variable == "iam:PassedToService"
+          && toset(c.values) == toset(["apigateway.amazonaws.com", "events.amazonaws.com", "states.amazonaws.com"])
+        ]) if contains(s.actions, "iam:PassRole")
+      ]
+    ]))
+    error_message = "Every iam:PassRole must name the services the stacks hand a role to (#32)."
+  }
+
+  # AdministratorAccess on one project role would undo everything above.
+  assert {
+    condition = alltrue(flatten([
+      for doc in values(data.aws_iam_policy_document.ci_stack) : [
+        for s in doc.statement : anytrue([
+          for c in s.condition :
+          c.variable == "iam:PolicyARN" && toset(c.values) == toset([
+            "arn:aws:iam::123456789012:policy/aip-c01-capstone-dev-ci-*",
+          ])
+        ]) if contains(s.actions, "iam:AttachRolePolicy")
+      ]
+    ]))
+    error_message = "CI may attach its own policies only, and none of AWS's (#32)."
+  }
+}
+
+# Cloud tests sign in as the test users with their passwords.
+run "the_test_runner_can_sign_in_to_this_projects_pool" {
+  command = plan
+
+  assert {
+    condition = anytrue([
+      for s in data.aws_iam_policy_document.ci_test_runner.statement :
+      s.actions == toset(["cognito-idp:AdminInitiateAuth"])
+      && s.resources == toset(["arn:aws:cognito-idp:us-east-1:123456789012:userpool/*"])
+      && toset([for c in s.condition : "${c.variable}=${join(",", c.values)}"]) == toset([
+        "aws:ResourceTag/Project=aip-c01-capstone", "aws:ResourceTag/Environment=dev",
+      ])
+    ])
+    error_message = "The test-runner must be able to sign a test user in, in this environment's pool only."
+  }
+}
+
+run "ci_can_give_a_function_the_tracing_layer_and_manage_alarms" {
+  command = plan
+
+  assert {
+    condition = {
+      for sid, s in { for s in data.aws_iam_policy_document.ci_stack["manage-observability"].statement : s.sid => s } : sid => s.resources
+      } == {
+      AlarmsManage     = toset(["arn:aws:cloudwatch:us-east-1:123456789012:alarm:aip-c01-capstone-dev-*"])
+      DashboardsManage = toset(["arn:aws:cloudwatch::123456789012:dashboard/aip-c01-capstone-dev-*"])
+      TracingLayerUse  = toset(["arn:aws:lambda:us-east-1:615299751070:layer:AWSOpenTelemetryDistroPython:*"])
+    }
+    error_message = "Apply needs the project's alarms and dashboards, and AWS's layer."
+  }
+}
+
+# Live updates (#119).
+run "ci_can_manage_the_websocket_and_what_becomes_of_a_failed_event" {
+  command = plan
+
+  assert {
+    condition = alltrue([
+      for action in ["apigateway:GET", "apigateway:POST", "apigateway:PATCH", "apigateway:PUT", "apigateway:DELETE"] : length(setsubtract(
+        ["arn:aws:apigateway:us-east-1::/apis", "arn:aws:apigateway:us-east-1::/apis/*"],
+        toset(flatten([
+          for doc in values(data.aws_iam_policy_document.ci_stack) : [for s in doc.statement : s.resources if contains(s.actions, action)]
+        ])),
+      )) == 0
+    ])
+    error_message = "A WebSocket API is under /apis, not under /restapis."
+  }
+
+  assert {
+    condition = alltrue([
+      for action in ["Get", "Put", "Update", "Delete"] : toset(flatten([
+        for doc in values(data.aws_iam_policy_document.ci_stack) : [
+          for s in doc.statement : s.resources if contains(s.actions, "lambda:${action}FunctionEventInvokeConfig")
+        ]
+      ])) == toset(["arn:aws:lambda:us-east-1:123456789012:function:aip-c01-capstone-dev-*"])
+    ])
+    error_message = "CI must manage where a failed event of this project's functions goes, and of no others."
+  }
+}
+
+# Macie (#120). cost-guard pauses it at the budget cap; a deploy must leave it paused.
+run "ci_can_set_macie_up_but_never_undo_a_pause" {
+  command = plan
+
+  assert {
+    condition = !contains(flatten([
+      for doc in concat(
+        [data.aws_iam_policy_document.ci_plan, data.aws_iam_policy_document.ci_apply],
+        values(data.aws_iam_policy_document.ci_stack),
+      ) : [for s in doc.statement : s.actions]
+    ]), "macie2:UpdateMacieSession")
+    error_message = "Only cost-guard may pause Macie or turn it back on."
+  }
+
+  assert {
+    condition = alltrue([
+      for action in ["Create", "Delete", "Get"] : toset(flatten([
+        for doc in values(data.aws_iam_policy_document.ci_stack) : [
+          for s in doc.statement : s.resources if contains(s.actions, "macie2:${action}CustomDataIdentifier")
+        ]
+      ])) == toset(["arn:aws:macie2:us-east-1:123456789012:custom-data-identifier/*"])
+    ])
+    error_message = "CI must manage the identifier for our policy numbers, and no other kind of Macie resource."
+  }
+
+  # Macie refuses to leave out a bucket it doesn't know, so configuring asks it first.
+  assert {
+    condition = alltrue(flatten([
+      for doc in values(data.aws_iam_policy_document.ci_stack) : [
+        for s in doc.statement : contains(s.actions, "macie2:DescribeBuckets")
+        if contains(s.actions, "macie2:UpdateClassificationScope")
+      ]
+    ]))
+    error_message = "Apply must be able to read which buckets Macie knows."
+  }
+
+  # The provider looks the login page's style up by listing the pool's clients.
+  assert {
+    condition = alltrue(flatten([
+      for doc in values(data.aws_iam_policy_document.ci_stack) : [
+        for s in doc.statement : contains(s.actions, "cognito-idp:ListUserPoolClients")
+        if contains(s.actions, "cognito-idp:DescribeManagedLoginBrandingByClient")
+      ]
+    ]))
+    error_message = "A plan must be able to refresh the login page's style."
+  }
+
+  # Turning Macie on for the first time creates its service-linked role.
+  assert {
+    condition = anytrue(flatten([
+      for doc in values(data.aws_iam_policy_document.ci_stack) : [
+        for s in doc.statement :
+        s.resources == toset(["arn:aws:iam::123456789012:role/aws-service-role/macie.amazonaws.com/AWSServiceRoleForAmazonMacie"])
+        && one(s.condition).variable == "iam:AWSServiceName"
+        && one(s.condition).values == tolist(["macie.amazonaws.com"])
+        if contains(s.actions, "iam:CreateServiceLinkedRole")
+      ]
+    ]))
+    error_message = "Apply must be able to create Macie's own role, and only that one for Macie."
+  }
+}

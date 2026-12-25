@@ -1,0 +1,70 @@
+{
+  "Entities": [
+    {
+      "Score": 0.9997451305389404,
+      "Type": "NAME",
+      "BeginOffset": 293,
+      "EndOffset": 308
+    },
+    {
+      "Score": 0.9958369135856628,
+      "Type": "ADDRESS",
+      "BeginOffset": 357,
+      "EndOffset": 377
+    },
+    {
+      "Score": 0.9995064735412598,
+      "Type": "ADDRESS",
+      "BeginOffset": 407,
+      "EndOffset": 418
+    },
+    {
+      "Score": 0.9915390610694885,
+      "Type": "ADDRESS",
+      "BeginOffset": 428,
+      "EndOffset": 432
+    },
+    {
+      "Score": 0.9989398121833801,
+      "Type": "ADDRESS",
+      "BeginOffset": 440,
+      "EndOffset": 447
+    },
+    {
+      "Score": 0.9994944334030151,
+      "Type": "DATE_TIME",
+      "BeginOffset": 466,
+      "EndOffset": 476
+    },
+    {
+      "Score": 0.999930739402771,
+      "Type": "EMAIL",
+      "BeginOffset": 559,
+      "EndOffset": 586
+    },
+    {
+      "Score": 0.9999281167984009,
+      "Type": "EMAIL",
+      "BeginOffset": 589,
+      "EndOffset": 616
+    },
+    {
+      "Score": 0.9996581077575684,
+      "Type": "PHONE",
+      "BeginOffset": 633,
+      "EndOffset": 647
+    },
+    {
+      "Score": 0.9997496008872986,
+      "Type": "DATE_TIME",
+      "BeginOffset": 2494,
+      "EndOffset": 2504
+    },
+    {
+      "Score": 0.999178409576416,
+      "Type": "NAME",
+      "BeginOffset": 2522,
+      "EndOffset": 2537
+    }
+  ]
+}

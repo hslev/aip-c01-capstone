@@ -15,6 +15,9 @@ mock_provider "aws" {
   mock_resource "aws_iam_role" {
     defaults = { arn = "arn:aws:iam::123456789012:role/mock" }
   }
+  mock_resource "aws_iam_policy" {
+    defaults = { arn = "arn:aws:iam::123456789012:policy/mock" }
+  }
 }
 
 # Inputs: tests/terraform.tfvars (shared by every test file).
@@ -245,6 +248,8 @@ run "test_runner_can_invoke_and_touch_test_data_but_not_deploy" {
           "states:StartExecution",
           "states:StartSyncExecution",
           "states:StopExecution",
+          # Cloud tests sign in as test users (#111).
+          "cognito-idp:AdminInitiateAuth",
         ], a)
         || (
           contains(["s3:PutObject", "s3:PutObjectTagging", "s3:DeleteObject"], a)
@@ -253,6 +258,26 @@ run "test_runner_can_invoke_and_touch_test_data_but_not_deploy" {
       ] if s.effect == "Allow"
     ]))
     error_message = "The test-runner may only read, invoke, and write or delete test-runs/ data."
+  }
+
+  # The review's cloud test finds its Claim's run in the list (#113).
+  assert {
+    condition = [
+      for s in data.aws_iam_policy_document.ci_test_runner.statement : s.resources
+      if contains(s.actions, "states:ListExecutions")
+    ] == [toset(["arn:aws:states:us-east-1:123456789012:stateMachine:aip-c01-capstone-dev-*"])]
+    error_message = "The test-runner must list the runs of this project's state machines, and no others."
+  }
+
+  # The pipeline's cloud test reads its Redacted Copy (#115).
+  assert {
+    condition = toset(flatten([
+      for s in data.aws_iam_policy_document.ci_test_runner.statement : s.resources if contains(s.actions, "s3:GetObject")
+      ])) == toset([
+      "arn:aws:s3:::aip-c01-capstone-dev-*/test-runs/*",
+      "arn:aws:s3:::aip-c01-capstone-dev-claims-intake-*/redacted/*",
+    ])
+    error_message = "Of a Policyholder's files the test-runner may read the redacted copies only."
   }
 
   assert {

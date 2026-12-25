@@ -57,6 +57,9 @@ jobs:
       - name: check
         env:
           BASE_REF: ${{ github.base_ref }}
+          # Each Python task starts a test worker per core. With mise's usual eight
+          # tasks at once, unit tests starve on the runner and pass their 1 s limit.
+          MISE_JOBS: "2"
           # `tflint --init` fetches plugin releases from the GitHub API;
           # anonymous calls share the runner IP's 60/h limit and 403'd (#66).
           GITHUB_TOKEN: ${{ github.token }}

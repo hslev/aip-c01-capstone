@@ -14,6 +14,7 @@ from cost_guard.entrypoints import (
 )
 
 from .iam_roles import create_deny_policy, create_role, is_denied, put_legacy_deny
+from .macie_api import MacieApi, serve_macie
 
 if TYPE_CHECKING:
     from collections.abc import Iterator
@@ -36,6 +37,14 @@ _BUDGET_ALARM = {
         {"EventSource": "aws:sns", "Sns": {"Message": "AWS Budget Notification"}}
     ]
 }
+
+
+@pytest.fixture(autouse=True)
+def macie(monkeypatch: pytest.MonkeyPatch, moto: str) -> Iterator[MacieApi]:  # noqa: ARG001 -- moto sets the endpoints this one overrides (expires 2027-12-31)
+    """The account's Macie; moto has no call that pauses it."""
+    with serve_macie() as api:
+        monkeypatch.setenv("AWS_ENDPOINT_URL_MACIE2", api.url)
+        yield api
 
 
 @pytest.fixture
@@ -87,6 +96,33 @@ def test_reset_after_engage_works_on_the_same_warm_handler(
 
     assert result["action"] == "reset"
     assert not is_denied(iam, "claims-intake", _DENY_POLICY_ARN)
+
+
+def test_the_alarm_pauses_macie_and_the_reset_resumes_it(
+    handler: CostGuardHandler, macie: MacieApi
+) -> None:
+    """Macie bills by the day whatever the roles may do, so the cap covers it too."""
+    handler(_BUDGET_ALARM, None)
+    after_the_alarm = macie.status
+
+    handler({"action": "reset"}, None)
+
+    assert (after_the_alarm, macie.status) == ("PAUSED", "ENABLED")
+
+
+def test_a_failed_pause_fails_the_run_after_the_roles_are_denied(
+    handler: CostGuardHandler, iam: IAMClient, macie: MacieApi
+) -> None:
+    """Lambda retries a run that raises; the operator learns it was only Macie."""
+    create_role(iam, "claims-intake", tags={"Project": "capstone"})
+    macie.behaviour = "no-right"
+
+    with pytest.raises(
+        KillSwitchIncompleteError, match=r"^cost-guard engage left undone: Macie$"
+    ):
+        handler(_BUDGET_ALARM, None)
+
+    assert is_denied(iam, "claims-intake", _DENY_POLICY_ARN)
 
 
 def test_a_blocked_role_fails_the_run_naming_the_role_and_why(

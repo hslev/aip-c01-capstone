@@ -1,12 +1,23 @@
 [project]
 name = "claimgen"
 version = "0.1.0"
-description = "Synthetic Claim generator with its own Source Record model (placeholder, #39)."
+description = "Synthetic Proofs of Loss with their own Source Record model (#98, #110)."
 requires-python = "==3.14.*"
-dependencies = ["capstone-platform"]
+dependencies = [
+    "duckdb>=2.0.1",
+    # Exact: another release may draw other names, and so change every Source Record.
+    "faker==40.69.0",
+    # Exact: still 0.3.x, and changing fast (#98).
+    "pdf-oxide==0.3.78",
+    "pydantic==2.14.4",
+    "typst>=0.15.2",
+]
 
-[tool.uv.sources]
-capstone-platform = { workspace = true }
+[project.optional-dependencies]
+# Scan noise, for `generate` only: it brings numba, SciPy and OpenCV.
+noise = [
+    "augraphy==8.2.6",
+]
 
 [build-system]
 requires = ["uv_build>=0.13,<0.15"]

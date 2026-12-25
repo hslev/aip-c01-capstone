@@ -15,9 +15,11 @@ No modules.
 | [aws_iam_role.this](https://registry.terraform.io/providers/hashicorp/aws/latest/docs/resources/iam_role) | resource |
 | [aws_iam_role_policy.function](https://registry.terraform.io/providers/hashicorp/aws/latest/docs/resources/iam_role_policy) | resource |
 | [aws_iam_role_policy.logs](https://registry.terraform.io/providers/hashicorp/aws/latest/docs/resources/iam_role_policy) | resource |
+| [aws_iam_role_policy.tracing](https://registry.terraform.io/providers/hashicorp/aws/latest/docs/resources/iam_role_policy) | resource |
 | [aws_lambda_function.this](https://registry.terraform.io/providers/hashicorp/aws/latest/docs/resources/lambda_function) | resource |
 | [aws_iam_policy_document.assume](https://registry.terraform.io/providers/hashicorp/aws/latest/docs/data-sources/iam_policy_document) | data source |
 | [aws_iam_policy_document.logs](https://registry.terraform.io/providers/hashicorp/aws/latest/docs/data-sources/iam_policy_document) | data source |
+| [aws_iam_policy_document.tracing](https://registry.terraform.io/providers/hashicorp/aws/latest/docs/data-sources/iam_policy_document) | data source |
 
 ## Inputs
 
@@ -29,6 +31,7 @@ No modules.
 | policy_json | The function's own rights (an aws_iam_policy_document's json). Log writing is added by the module. | `string` | n/a | yes |
 | environment_variables | Non-secret settings for the function. | `map(string)` | `{}` | no |
 | settings | Sizing. Log retention is fixed at 30 days. | <pre>object({<br/>    timeout     = optional(number, 30)<br/>    memory_size = optional(number, 256)<br/>  })</pre> | `{}` | no |
+| tracing | Trace every invocation with OpenTelemetry (AWS's layer, X-Ray write rights). Only cost-guard opts out: the kill switch must not depend on a layer. | `bool` | `true` | no |
 
 ## Outputs
 
@@ -39,8 +42,10 @@ No modules.
 | function_arn | Lambda function ARN (unqualified). |
 | function_name | Lambda function name. |
 | handler | Handler the function runs. |
+| layers | Layers the function runs with: the OpenTelemetry layer, or none. |
 | role_arn | Execution role ARN. |
 | role_name | Execution role name. |
 | runtime | Lambda runtime. |
 | source_code_hash | Hash of the deployed zip. |
+| tracing_mode | X-Ray mode: Active when traced. |
 <!-- END_TF_DOCS -->

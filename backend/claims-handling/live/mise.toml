@@ -1,0 +1,13 @@
+# Bodies come from [monorepo.task_defaults] in the root mise.toml.
+[tasks]
+fmt = {}
+lint = {}
+typecheck = {}
+test = {}
+"test:integration" = { depends = ["//:floci:pull", ":build:floci"] }
+build = {}
+check = {}
+
+[tasks."build:floci"]
+description = "Build this package's zip for a Lambda in Floci: same closure, this machine's processor"
+run = "uv run --frozen --all-packages python -m repo_checks.deployable_zip . --for-this-machine"

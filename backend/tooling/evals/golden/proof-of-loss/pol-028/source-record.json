@@ -1,0 +1,121 @@
+{
+  "id": "pol-028",
+  "document_kind": "proof_of_loss",
+  "layout": "shifted",
+  "noise": "none",
+  "defect": {
+    "kind": "missing",
+    "fields": [
+      "policy_number"
+    ],
+    "duplicate_of": null
+  },
+  "nfip_anchor_id": "11909063",
+  "fields": {
+    "policy_number": {
+      "value": null,
+      "printed": null,
+      "pii": "NFIP_POLICY_NUMBER"
+    },
+    "policyholder_name": {
+      "value": "Gregory Holland",
+      "printed": "Gregory Holland",
+      "pii": "NAME"
+    },
+    "property_street": {
+      "value": "679 Noah Lake Apt. 403",
+      "printed": "679 Noah Lake Apt. 403",
+      "pii": "ADDRESS"
+    },
+    "property_city": {
+      "value": "Gentryhaven",
+      "printed": "Gentryhaven",
+      "pii": "ADDRESS"
+    },
+    "property_state": {
+      "value": "KY",
+      "printed": "KY",
+      "pii": "ADDRESS"
+    },
+    "property_zip": {
+      "value": "42003",
+      "printed": "42003",
+      "pii": "ADDRESS"
+    },
+    "phone": {
+      "value": "5055550182",
+      "printed": "(505) 555-0182",
+      "pii": "PHONE"
+    },
+    "email": {
+      "value": "gregory.holland@example.com",
+      "printed": "gregory.holland@example.com",
+      "pii": "EMAIL"
+    },
+    "date_of_loss": {
+      "value": "2025-04-05",
+      "printed": "04/05/2025",
+      "pii": null
+    },
+    "cause_of_loss": {
+      "value": "surface_water_runoff",
+      "printed": "Unusual and rapid accumulation or runoff of surface waters from any source",
+      "pii": null
+    },
+    "building_type": {
+      "value": "single_family",
+      "printed": "Residential single-family dwelling",
+      "pii": null
+    },
+    "occupancy": {
+      "value": "principal_residence",
+      "printed": "Owner-occupied (principal residence)",
+      "pii": null
+    },
+    "coverage_a.amount_of_coverage": {
+      "value": "201000.00",
+      "printed": "$201,000.00",
+      "pii": null
+    },
+    "coverage_a.deductible": {
+      "value": "1250.00",
+      "printed": "$1,250.00",
+      "pii": null
+    },
+    "coverage_a.amount_claimed": {
+      "value": "102830.82",
+      "printed": "$102,830.82",
+      "pii": null
+    },
+    "coverage_b.amount_of_coverage": {
+      "value": "59000.00",
+      "printed": "$59,000.00",
+      "pii": null
+    },
+    "coverage_b.deductible": {
+      "value": "1000.00",
+      "printed": "$1,000.00",
+      "pii": null
+    },
+    "coverage_b.amount_claimed": {
+      "value": "59000.00",
+      "printed": "$59,000.00",
+      "pii": null
+    },
+    "net_amount_claimed": {
+      "value": "161830.82",
+      "printed": "$161,830.82",
+      "pii": null
+    },
+    "signature_present": {
+      "value": "true",
+      "printed": "Signed",
+      "pii": null
+    },
+    "date_signed": {
+      "value": "2025-05-10",
+      "printed": "05/10/2025",
+      "pii": null
+    }
+  }
+}

@@ -1,6 +1,7 @@
 # The kill switch (#37): budget at 100 % actual -> SNS (budget.tf) -> cost-guard,
 # which attaches the managed deny-all policy below to every role tagged
-# Project=<project>, except the deploy roles and itself. Code:
+# Project=<project>, except the deploy roles and itself, and then pauses Macie
+# (#120), which bills by the day under no role of ours. Code:
 # backend/tooling/cost-guard (#55). The only way back: the manual reset,
 # `mise run //infra:cost-guard:reset`.
 
@@ -102,6 +103,15 @@ data "aws_iam_policy_document" "cost_guard" {
       values   = [var.project]
     }
   }
+
+  # Not DisableMacie, which deletes the findings and the settings.
+  statement {
+    sid     = "PauseAndResumeMacie"
+    effect  = "Allow"
+    actions = ["macie2:UpdateMacieSession"]
+    # macie2:UpdateMacieSession supports no resource-level permissions.
+    resources = ["*"]
+  }
 }
 
 module "cost_guard" {
@@ -125,8 +135,12 @@ module "cost_guard" {
     COST_GUARD_DENY_POLICY_ARN = local.cost_guard_deny_policy_arn
   }
 
-  # Botocore times out at 3 s connect / 10 s read with 3 attempts (#55).
+  # Botocore times out at 3 s connect / 10 s read with 3 attempts (#55). Macie comes
+  # last and gets 2 attempts of at most 7 s.
   settings = { timeout = 60 }
+
+  # The kill switch must start whatever happens to a layer.
+  tracing = false
 }
 
 resource "aws_sns_topic_subscription" "cost_guard" {
