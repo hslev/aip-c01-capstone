@@ -253,11 +253,10 @@ async def test_a_field_bda_could_not_find_has_no_reading(
     extractor: BdaExtractor, s3: S3Client
 ) -> None:
     """It says so with empty text, or leaves a group out."""
-    _store_results(
-        s3, inference_result={"email": "", "phone": None}, explainability_info=[{}]
-    )
+    found = {"email": "", "phone": None, "policy_number": "FL10000001"}
+    _store_results(s3, inference_result=found, explainability_info=[{}])
 
-    assert await extractor.read(RESULTS) == {}
+    assert set(await extractor.read(RESULTS)) == {FieldKey.POLICY_NUMBER}
 
 
 async def test_a_place_off_the_page_is_left_out_and_the_field_stays(
@@ -309,6 +308,31 @@ async def test_a_document_the_blueprint_does_not_fit_is_no_proof_of_loss(
 
     with pytest.raises(NotAProofOfLossError):
         await extractor.read(RESULTS)
+    with pytest.raises(NotAProofOfLossError):
+        await extractor.read_text(RESULTS)
+
+
+@pytest.mark.parametrize("is_signed", [False, True])
+async def test_a_match_without_any_field_is_no_proof_of_loss_either(
+    extractor: BdaExtractor, s3: S3Client, *, is_signed: bool
+) -> None:
+    """BDA matched an invoice, sure of it, and judged only whether it was signed."""
+    found = {
+        "email": "",
+        "coverage_a": {"deductible": ""},
+        "signature_present": is_signed,
+    }
+    _store_results(
+        s3,
+        inference_result=found,
+        explainability_info=[{"signature_present": {"confidence": 0.926}}],
+    )
+    page = {"page_index": 0, "representation": {"markdown": "INVOICE"}}
+    _store_text(s3, {"pages": [page]})
+
+    with pytest.raises(NotAProofOfLossError):
+        await extractor.read(RESULTS)
+    # Nor may its text be redacted, which costs money and leaves a copy.
     with pytest.raises(NotAProofOfLossError):
         await extractor.read_text(RESULTS)
 

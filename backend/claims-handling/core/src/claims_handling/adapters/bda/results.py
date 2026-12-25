@@ -14,6 +14,7 @@ from typing import TYPE_CHECKING, Any
 from claims_handling.domain import (
     FIELD_DEFINITIONS,
     Box,
+    FieldKey,
     InvalidBoxError,
     NotAProofOfLossError,
     Reading,
@@ -21,8 +22,6 @@ from claims_handling.domain import (
 
 if TYPE_CHECKING:
     from collections.abc import Iterable, Iterator, Mapping, Sequence
-
-    from claims_handling.domain import FieldKey
 
 
 def find_outputs(metadata: Mapping[str, Any]) -> Mapping[str, Any]:
@@ -39,7 +38,12 @@ def find_outputs(metadata: Mapping[str, Any]) -> Mapping[str, Any]:
 
 
 def read_custom_output(output: Mapping[str, Any]) -> dict[FieldKey, Reading]:
-    """One reading per field that BDA found something for."""
+    """One reading per field that BDA found something for.
+
+    Raises:
+        NotAProofOfLossError: it found none. BDA reports a match with the project's
+            only blueprint, at confidence 1, for a contractor's invoice too.
+    """
     values = output["inference_result"]
     explained = output["explainability_info"][0]
     readings: dict[FieldKey, Reading] = {}
@@ -55,6 +59,9 @@ def read_custom_output(output: Mapping[str, Any]) -> dict[FieldKey, Reading]:
             confidence=None if confidence is None else Decimal(str(confidence)),
             boxes=tuple(_boxes(info.get("geometry") or ())),
         )
+    # Any document at all is signed or not, so that one says nothing.
+    if not readings.keys() - {FieldKey.SIGNATURE_PRESENT}:
+        raise NotAProofOfLossError
     return readings
 
 
