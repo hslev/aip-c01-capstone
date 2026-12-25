@@ -34,7 +34,7 @@ description = "Gate: the migrations add up to schema.sql (needs Docker)"
 run = "sh scripts/check_drift.sh"
 
 [tasks."migrations:expand-only"]
-description = "Gate: the newest migration destroys nothing and can't fail on existing rows (needs Docker)"
+description = "Gate: Atlas finds nothing destructive or data-dependent in the newest migration (needs Docker)"
 run = "sh scripts/lint_newest_migration.sh"
 
 [tasks.migration]

@@ -227,7 +227,7 @@ aws s3 rm "s3://$bucket/redacted/macie-test/finding.txt"
 
 CloudWatch emails the alert address when something needs a person, and the email says what to do first. The dashboard `<project>-<env>-claims-handling` in the CloudWatch console shows the rest. All of this needs your SSO session.
 
-**Pipeline run failed.** Find the failed run in the Step Functions console and read which step failed and with which error. It is usually `ReceiveUpload` or `RecordFailure`: the steps in between catch their failures, a timeout included, so the Claim still reaches Review, if need be without fields. Only `States.Runtime` and `States.DataLimitExceeded` can fail the run in any other Lambda step, because their `States.ALL` [doesn't match those two](https://docs.aws.amazon.com/step-functions/latest/dg/concepts-error-handling.html). The step's log line `step failed` names the exception. Fix the cause, then redrive the run:
+**Pipeline run failed.** Find the failed run in the Step Functions console and read which step failed and with which error. It is usually `ReceiveUpload` or `RecordFailure`: the steps in between catch their failures, a timeout included, so the Claim still reaches Review, if need be without fields. Only `States.Runtime` and `States.DataLimitExceeded` can fail the run in any other Lambda step, because their `States.ALL` [doesn't match those two](https://docs.aws.amazon.com/step-functions/latest/dg/concepts-error-handling.html). If the step's Lambda failed, its log line `step failed` names the exception; those two errors come from Step Functions itself, so only the console shows them. Fix the cause, then redrive the run:
 
 ```sh
 aws stepfunctions redrive-execution --execution-arn "<the run's ARN>"

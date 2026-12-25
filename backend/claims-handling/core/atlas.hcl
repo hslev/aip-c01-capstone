@@ -17,7 +17,7 @@ variable "dev_url" {
 variable "allow_data_dependent" {
   type        = bool
   default     = false
-  description = "Only warn about a change that existing rows can break; scripts/lint_newest_migration.sh sets it for one shipped migration."
+  description = "Only warn about data-dependent changes; scripts/lint_newest_migration.sh sets it for one shipped migration."
 }
 
 env "local" {
@@ -32,7 +32,7 @@ env "local" {
     destructive {
       error = true
     }
-    # A NOT NULL column without a default, for one.
+    # Changes that may fail on existing rows: a NOT NULL column without a default, for one.
     data_depend {
       error = !var.allow_data_dependent
     }

@@ -1,12 +1,13 @@
 #!/bin/sh
-# Fail when the newest migration isn't expand-only: when it destroys something, or
-# makes a change that existing rows can break. MIGRATIONS_DIR points the planted
-# fixtures at a folder of their own, which no later migration can make stale.
+# Fail when Atlas finds that the newest migration isn't expand-only: that it destroys
+# something, or that existing rows can break it. Atlas doesn't find everything: a new
+# CHECK or a changed column type passes. MIGRATIONS_DIR points the planted fixtures at
+# a folder of their own, which no later migration can make stale.
 set -eu
 migrations="${MIGRATIONS_DIR:-src/claims_handling/adapters/postgres/migrations}"
-# It adds a NOT NULL column without a default, but shipped together with the initial
-# schema, so no table had rows. A signed migration is never edited, so it can't carry
-# Atlas's own `nolint`. Only the newest is linted: delete this once there is a newer one.
+# A signed migration is never edited, so it can't carry Atlas's own `nolint`. Only the
+# newest is linted: delete this once there is a newer one.
+# MF103 -- its NOT NULL column shipped with the initial schema, before any rows (expires 2027-06-30)
 accepted=20261224010943_one_claim_per_request.sql
 
 allow=false
