@@ -3,7 +3,7 @@
 from dataclasses import dataclass
 from typing import TYPE_CHECKING
 
-from claims_handling.domain import Redaction, mask_pii
+from claims_handling.domain import Redaction, find_read_values, mask_pii
 
 if TYPE_CHECKING:
     from claims_handling.application.ports import (
@@ -39,7 +39,13 @@ class RedactDocument:
         Raises:
             NotAProofOfLossError: it is some other document; nothing was paid.
         """
+        readings = await self.texts.read(cmd.results_key)
         text = await self.texts.read_text(cmd.results_key)
-        redacted = mask_pii(text, await self.detector.detect(text))
+        # Each finds what the other overlooks.
+        found = (
+            *await self.detector.detect(text),
+            *find_read_values(text, readings),
+        )
+        redacted = mask_pii(text, found)
         key = await self.copies.store(cmd.upload, redacted.text)
         return Redaction(key=key, counts=redacted.counts)

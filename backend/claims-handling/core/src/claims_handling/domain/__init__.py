@@ -70,6 +70,7 @@ from claims_handling.domain.redaction import (
     PiiSpan,
     RedactedText,
     Redaction,
+    find_read_values,
     mask_pii,
 )
 from claims_handling.domain.region import REGION_CODES, Region, UnknownRegionError
@@ -164,6 +165,7 @@ __all__ = [
     "ValueOrigin",
     "cross_check",
     "failure_named",
+    "find_read_values",
     "is_pdf",
     "mask_pii",
     "normalise",

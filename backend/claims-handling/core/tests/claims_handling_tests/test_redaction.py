@@ -4,7 +4,15 @@ import pytest
 from hypothesis import given
 from hypothesis import strategies as st
 
-from claims_handling.domain import InvalidPiiSpanError, PiiSpan, RedactedText, mask_pii
+from claims_handling.domain import (
+    FieldKey,
+    InvalidPiiSpanError,
+    PiiSpan,
+    Reading,
+    RedactedText,
+    find_read_values,
+    mask_pii,
+)
 
 
 def _span(text: str, value: str, kind: str) -> PiiSpan:
@@ -143,6 +151,53 @@ def test_a_policy_number_taken_for_something_else_is_masked_whole() -> None:
 def test_what_only_resembles_a_policy_number_stays(text: str) -> None:
     """Above all dates: two letters and eight digits is also "on" and a day."""
     assert mask_pii(text, []) == RedactedText(text=text, counts={})
+
+
+def _mask_read(text: str, values: dict[FieldKey, str]) -> RedactedText:
+    readings = {key: Reading(raw=raw, confidence=None) for key, raw in values.items()}
+    return mask_pii(text, find_read_values(text, readings))
+
+
+@pytest.mark.parametrize(
+    ("text", "key", "raw", "masked"),
+    [
+        # Two that got through on the Golden Set's noisy scans.
+        ("NO.93184747 [X]", FieldKey.POLICY_NUMBER, "93184747", "NO.[POLICY_NUMBER]"),
+        ("**STATE: FL**", FieldKey.PROPERTY_STATE, "FL", "**STATE: [ADDRESS]**"),
+        ("ANN LEE signed", FieldKey.POLICYHOLDER_NAME, "Ann Lee", "[NAME] signed"),
+        ("(806) 555-0195", FieldKey.PHONE, "806.555.0195", "([PHONE]"),
+        ("ann@ example.com", FieldKey.EMAIL, "ann@example.com", "[EMAIL]"),
+        ("5 Oak\n**Lane**", FieldKey.PROPERTY_STREET, "5 Oak Lane", "[ADDRESS]**"),
+        ("Lake Todd, Lake Todd", FieldKey.PROPERTY_CITY, "Lake Todd", "[ADDRESS], "),
+        ("ZIP 20002", FieldKey.PROPERTY_ZIP, "20002", "ZIP [ADDRESS]"),
+    ],
+)
+def test_a_value_read_as_a_personal_field_goes_wherever_it_stands(
+    text: str, key: FieldKey, raw: str, masked: str
+) -> None:
+    """The detector overlooks some, above all in the text of a bad scan."""
+    assert _mask_read(text, {key: raw}).text.startswith(masked)
+
+
+@pytest.mark.parametrize(
+    ("text", "key", "raw"),
+    [
+        ("Loss on 09/26/2024", FieldKey.DATE_OF_LOSS, "09/26/2024"),
+        ("Paid $5,000.00", FieldKey.NET_AMOUNT_CLAIMED, "$5,000.00"),
+        # Parts of a word, and a state's code that is a word when written small.
+        ("FLOOD of 1200023", FieldKey.PROPERTY_ZIP, "20002"),
+        ("FLOOD", FieldKey.PROPERTY_STATE, "FL"),
+        ("water in the house", FieldKey.PROPERTY_STATE, "IN"),
+        # Nothing to look for, and a tick.
+        ("a - b", FieldKey.POLICYHOLDER_NAME, "-"),
+        ("[X] Initial", FieldKey.POLICYHOLDER_NAME, "X"),
+    ],
+)
+def test_what_is_no_personal_field_or_only_looks_like_one_stays(
+    text: str, key: FieldKey, raw: str
+) -> None:
+    """The text is of use for what happened, when, and for how much."""
+    assert _mask_read(text, {key: raw}) == RedactedText(text=text, counts={})
 
 
 @given(data=st.data(), text=st.text(alphabet="abc \n", min_size=1, max_size=40))

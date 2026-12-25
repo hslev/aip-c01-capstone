@@ -6,14 +6,24 @@ from typing import TYPE_CHECKING, Protocol, override
 from claims_handling.domain import Unavailable, UpstreamFailed
 
 if TYPE_CHECKING:
-    from claims_handling.domain import (
-        PiiSpan,
-        Upload,
-    )
+    from collections.abc import Mapping
+
+    from claims_handling.domain import FieldKey, PiiSpan, Reading, Upload
 
 
 class ExtractedTexts(Protocol):
-    """The whole text of each document an extractor has read."""
+    """What an extractor has read of each document: its fields and its whole text."""
+
+    async def read(self, results_key: str) -> Mapping[FieldKey, Reading]:
+        """What the document says, without the fields it doesn't have.
+
+        Raises:
+            NotAProofOfLossError: it is some other document.
+            UnreadableResultsError: the results are malformed.
+            ExtractorUnavailableError: try again in seconds.
+            ExtractorFailedError: trying again won't help.
+        """
+        ...
 
     async def read_text(self, results_key: str) -> str:
         """Every page in order, with its lines; never empty.

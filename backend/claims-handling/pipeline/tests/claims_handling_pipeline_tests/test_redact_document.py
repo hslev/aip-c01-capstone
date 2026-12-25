@@ -14,7 +14,7 @@ from claims_handling.application import (
     Upload,
     UploadId,
 )
-from claims_handling.domain import PiiSpan
+from claims_handling.domain import FieldKey, PiiSpan, Reading
 from claims_handling_pipeline.redact_document import redact_document
 from claims_handling_pipeline.task import TaskHandler
 
@@ -32,6 +32,10 @@ class Document:
         """Nothing is stored yet."""
         self.is_detector_up = is_detector_up
         self.stored: str | None = None
+
+    async def read(self, results_key: str) -> dict[FieldKey, Reading]:  # noqa: ARG002 -- the port's signature (expires 2027-12-31)
+        """None of her details were read as a field."""
+        return {}
 
     async def read_text(self, results_key: str) -> str:  # noqa: ARG002 -- the port's signature (expires 2027-12-31)
         """The whole text."""

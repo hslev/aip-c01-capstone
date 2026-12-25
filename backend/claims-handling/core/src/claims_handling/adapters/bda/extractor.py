@@ -126,8 +126,6 @@ class BdaExtractor:
 
     async def read_text(self, results_key: str) -> str:
         """Follow the job's metadata to the words of the document."""
-        # Only the fields tell whether it is a Proof of Loss.
-        await self.read(results_key)
         text = await self._follow(
             results_key, "standard_output_path", read_standard_output
         )

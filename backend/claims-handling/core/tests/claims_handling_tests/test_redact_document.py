@@ -12,8 +12,10 @@ from claims_handling.application import (
 )
 from claims_handling.domain import (
     ClaimId,
+    FieldKey,
     NotAProofOfLossError,
     PiiSpan,
+    Reading,
     Redaction,
     Upload,
     UploadId,
@@ -25,15 +27,28 @@ TEXT = "Leslie Guerrero, PN38311873, lost it all on 09/26/2024."
 class Document:
     """Implements ``ExtractedTexts`` with one document."""
 
-    def __init__(self, text: str = "", *, failure: Exception | None = None) -> None:
-        """Say ``text``, or fail with ``failure``."""
+    def __init__(
+        self,
+        text: str = "",
+        *,
+        fields: dict[FieldKey, str] | None = None,
+        failure: Exception | None = None,
+    ) -> None:
+        """Say ``text`` and ``fields``, or fail with ``failure``."""
         self.text = text
+        self.fields = {} if fields is None else fields
         self.failure = failure
+
+    async def read(self, results_key: str) -> dict[FieldKey, Reading]:  # noqa: ARG002 -- the port's signature (expires 2027-12-31)
+        """The fields, whatever the results."""
+        if self.failure is not None:
+            raise self.failure
+        return {
+            key: Reading(raw=raw, confidence=None) for key, raw in self.fields.items()
+        }
 
     async def read_text(self, results_key: str) -> str:  # noqa: ARG002 -- the port's signature (expires 2027-12-31)
         """The text, whatever the results."""
-        if self.failure is not None:
-            raise self.failure
         return self.text
 
 
@@ -103,6 +118,19 @@ async def test_the_redacted_copy_is_stored_and_only_counts_come_back(
     assert detector.calls == 1
 
 
+async def test_a_detail_the_detector_overlooks_is_masked_if_it_was_read_as_a_field(
+    upload: Upload,
+) -> None:
+    """The extraction had read each one that got through on the Golden Set."""
+    copies = Copies()
+    document = Document("STATE: FL", fields={FieldKey.PROPERTY_STATE: "FL"})
+    redact = RedactDocument(texts=document, detector=Detector(), copies=copies)
+
+    await redact(RedactionRequest(upload=upload, results_key="extraction/x"))
+
+    assert copies.stored == {upload.redacted_key: "STATE: [ADDRESS]"}
+
+
 async def test_no_copy_is_left_when_the_details_could_not_be_found(
     upload: Upload,
 ) -> None:
@@ -120,8 +148,8 @@ async def test_no_copy_is_left_when_the_details_could_not_be_found(
     assert copies.stored == {}
 
 
-async def test_nothing_is_paid_for_a_document_without_a_text(upload: Upload) -> None:
-    """Something else than a Proof of Loss: its fields fail to be read next."""
+async def test_nothing_is_paid_for_some_other_document(upload: Upload) -> None:
+    """Something else than a Proof of Loss: it goes to Review without fields."""
     detector = Detector()
     redact = RedactDocument(
         texts=Document(failure=NotAProofOfLossError()),

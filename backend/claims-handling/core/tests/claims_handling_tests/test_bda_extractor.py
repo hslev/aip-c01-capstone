@@ -327,14 +327,9 @@ async def test_a_match_without_any_field_is_no_proof_of_loss_either(
         inference_result=found,
         explainability_info=[{"signature_present": {"confidence": 0.926}}],
     )
-    page = {"page_index": 0, "representation": {"markdown": "INVOICE"}}
-    _store_text(s3, {"pages": [page]})
 
     with pytest.raises(NotAProofOfLossError):
         await extractor.read(RESULTS)
-    # Nor may its text be redacted, which costs money and leaves a copy.
-    with pytest.raises(NotAProofOfLossError):
-        await extractor.read_text(RESULTS)
 
 
 @pytest.mark.parametrize("body", [b"not json", b"[]", b"{}"])
