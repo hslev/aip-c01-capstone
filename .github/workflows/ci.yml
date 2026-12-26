@@ -37,7 +37,7 @@ jobs:
           # --affected diffs against the base branch.
           fetch-depth: 0
           persist-credentials: false
-      - uses: jdx/mise-action@v5.6.0
+      - uses: jdx/mise-action@v5.6.2
         with:
           version: ${{ env.MISE_VERSION }}
       - name: Cache Playwright browsers
@@ -83,7 +83,7 @@ jobs:
         with:
           fetch-depth: 0
           persist-credentials: false
-      - uses: jdx/mise-action@v5.6.0
+      - uses: jdx/mise-action@v5.6.2
         with:
           version: ${{ env.MISE_VERSION }}
       - name: test:integration
@@ -110,7 +110,7 @@ jobs:
         with:
           fetch-depth: 0
           persist-credentials: false
-      - uses: jdx/mise-action@v5.6.0
+      - uses: jdx/mise-action@v5.6.2
         with:
           version: ${{ env.MISE_VERSION }}
           install_args: betterleaks
@@ -127,7 +127,7 @@ jobs:
       - uses: actions/checkout@v7.0.1
         with:
           persist-credentials: false
-      - uses: jdx/mise-action@v5.6.0
+      - uses: jdx/mise-action@v5.6.2
         with:
           version: ${{ env.MISE_VERSION }}
           install_args: python uv bun
@@ -144,7 +144,7 @@ jobs:
       - uses: actions/checkout@v7.0.1
         with:
           persist-credentials: false
-      - uses: jdx/mise-action@v5.6.0
+      - uses: jdx/mise-action@v5.6.2
         with:
           version: ${{ env.MISE_VERSION }}
           install_args: zizmor
@@ -168,7 +168,7 @@ jobs:
           # compat-check diffs against the merge-base with the base branch.
           fetch-depth: 0
           persist-credentials: false
-      - uses: jdx/mise-action@v5.6.0
+      - uses: jdx/mise-action@v5.6.2
         with:
           version: ${{ env.MISE_VERSION }}
           install_args: python github:oasdiff/oasdiff
