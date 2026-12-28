@@ -90,7 +90,7 @@ jobs:
           version: ${{ env.MISE_VERSION }}
           install_args: python uv opentofu jq bun
       - name: Assume the plan role (OIDC)
-        uses: aws-actions/configure-aws-credentials@v6.3.2
+        uses: aws-actions/configure-aws-credentials@v6.3.3
         with:
           role-to-assume: ${{ vars.AWS_ROLE_ARN }}
           aws-region: us-east-1
