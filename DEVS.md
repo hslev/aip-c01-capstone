@@ -222,7 +222,7 @@ Sign in on the `dev` site with your developer login, open the Dev Panel and choo
 
 - The page says "Signing in as Adjuster (TX)…" while it waits for the token.
 - **"Couldn't sign in as Adjuster (TX)"** names the reason and the command that repairs a broken test user. **Try again** asks once more, and **Back to myself** gives up. The app never carries on as you instead.
-- The token is only in the tab's memory. The app asks for it again after a reload, and a few minutes before it expires, with your own sign-in each time. The tab stores only which Persona you chose.
+- The token is only in the tab's memory. The app asks for it again after a reload, and a few minutes before it expires, with your own sign-in each time. If the service can't answer then, the app asks every 30 seconds until the token has expired, and after that a few times within seconds. Only then do you see "Couldn't sign in". The tab stores only which Persona you chose.
 - When your own sign-in runs out, you get the sign-in page. Sign in again and you are back to the Persona.
 - **Sign out** ends your own sign-in, also while you are a Persona, and the tab forgets the Persona.
 - If the Persona section shows an explanation instead of the list, you aren't signed in with a developer login. `prod` has no Persona section at all.

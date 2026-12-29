@@ -127,47 +127,147 @@ test("after a failed switch, Back to myself needs no token service", async ({ pa
   expect(await stored(page)).toEqual({});
 });
 
-// A session as a Persona lasts as long as the developer's own, not one token's hour.
-test("the Persona's token is renewed before it expires, and a failed renewal gets a second chance", async ({
-  page,
-}) => {
+// A developer becomes "Adjuster (FL)", whose tokens last 15 minutes and are renewed after 10.
+// So short that the developer's own token outlives all of them.
+async function becomeForMinutes(page: Page) {
   await page.clock.install();
-  await useFakeCognito(page, { user: "developer" });
+  // A connection that holds, so that nothing but a click asks for a token.
+  await page.routeWebSocket("**/ws", () => {});
   const claims = await serveFakeClaims(page);
-  // Short, so that the developer's own token outlives all of them.
   const service = await servePersonaTokens(page, { lifetimeSeconds: 900 });
   await signIn(page);
   await choose(page, "Adjuster (FL)");
   await expect(signedInAs(page, "Adjuster (FL)")).toBeVisible();
+  await expect(page.getByText("You have no claims yet.")).toBeVisible();
   const [own = ""] = tokensOf(service.requests);
+  claims.requests.length = 0;
+  return { claims, service, own };
+}
+
+async function askForClaims(page: Page): Promise<void> {
+  await page.getByRole("link", { name: "Portfolio" }).click();
+  await page.getByRole("link", { name: "My Claims" }).click();
+}
+
+function couldNotSignIn(page: Page) {
+  return page.getByRole("heading", { name: "Couldn't sign in as Adjuster (FL)" });
+}
+
+// A session as a Persona lasts as long as the developer's own, not one token's hour.
+test("the Persona's token is renewed before it expires, and a failed renewal is tried until it works", async ({
+  page,
+}) => {
+  await useFakeCognito(page, { user: "developer" });
+  const { claims, service, own } = await becomeForMinutes(page);
+  const latest = (): string | undefined => tokensOf(claims.requests).at(-1);
 
   await page.clock.fastForward("10:01");
   await expect.poll(() => service.issued.length).toBe(2);
-  await expect(page.getByText("You have no claims yet.")).toBeVisible();
-  claims.requests.length = 0;
-  await page.getByRole("link", { name: "Portfolio" }).click();
-  await page.getByRole("link", { name: "My Claims" }).click();
-  await expect.poll(() => tokensOf(claims.requests)).toEqual([service.issued[1]]);
+  await askForClaims(page);
+  await expect.poll(latest).toBe(service.issued[1]);
 
   // The renewal fails while the old token still works: nobody is disturbed.
   service.fail("Unavailable");
   await page.clock.fastForward("10:01");
   await expect.poll(() => service.requests.length).toBe(3);
-  await page.getByRole("link", { name: "Portfolio" }).click();
-  await page.getByRole("link", { name: "My Claims" }).click();
+  await page.clock.fastForward("00:31");
+  await expect.poll(() => service.requests.length).toBe(4);
+  claims.requests.length = 0;
+  await askForClaims(page);
   await expect(page.getByText("You have no claims yet.")).toBeVisible();
-  expect(new Set(tokensOf(claims.requests))).toEqual(new Set([service.issued[1]]));
+  await expect.poll(latest).toBe(service.issued[1]);
 
-  // Once it has expired there is no going on, least of all as the developer.
+  // It is back before the old token expires, and nobody had to do anything.
+  service.fail(null);
+  await page.clock.fastForward("00:31");
+  await expect.poll(() => service.issued.length).toBe(3);
   await page.clock.fastForward("05:00");
-  await page.getByRole("link", { name: "Portfolio" }).click();
-  await page.getByRole("link", { name: "My Claims" }).click();
-  await expect(
-    page.getByRole("heading", { name: "Couldn't sign in as Adjuster (FL)" }),
-  ).toBeVisible();
-  await expect(devPanelButton(page)).toContainText("Adjuster (FL): failed");
+  await askForClaims(page);
+  await expect.poll(latest).toBe(service.issued[2]);
+  expect(new Set(tokensOf(claims.requests))).toEqual(new Set(service.issued.slice(1)));
   expect(new Set(tokensOf(service.requests))).toEqual(new Set([own]));
-  expect(tokensOf(claims.requests)).not.toContain(own);
+});
+
+// A laptop wakes up before its network does. The failure page would cost what was typed.
+test("a token service that is away for a moment after the token expired disturbs nobody", async ({
+  page,
+}) => {
+  await useFakeCognito(page, { user: "developer" });
+  const { claims, service, own } = await becomeForMinutes(page);
+  service.fail("Unavailable");
+  await page.clock.fastForward("16:00");
+
+  await askForClaims(page);
+  // The first request, the renewal on waking up, and the click's.
+  await expect.poll(() => service.requests.length).toBeGreaterThan(2);
+  await expect(couldNotSignIn(page)).toBeHidden();
+  expect(tokensOf(claims.requests)).toEqual([]);
+  service.fail(null);
+
+  await expect.poll(() => claims.requests.length).toBeGreaterThan(0);
+  expect(new Set(tokensOf(claims.requests))).toEqual(new Set([service.issued[1]]));
+  await expect(page.getByText("You have no claims yet.")).toBeVisible();
+  await expect(signedInAs(page, "Adjuster (FL)")).toBeVisible();
+  expect(new Set(tokensOf(service.requests))).toEqual(new Set([own]));
+});
+
+// Nobody should look at "Signing in as…" for minutes.
+test("a token service that hangs isn't asked again", async ({ page }) => {
+  await page.clock.install();
+  await useFakeCognito(page, { user: "developer" });
+  await serveFakeClaims(page);
+  const service = await servePersonaTokens(page);
+  await signIn(page);
+  await expect(signedInAs(page, "Dee Developer")).toBeVisible();
+  const answer = service.hold();
+  await choose(page, "Adjuster (FL)");
+  await expect.poll(() => service.requests.length).toBe(1);
+  service.fail("Unavailable");
+
+  await page.clock.fastForward("00:30");
+  answer();
+
+  await expect(couldNotSignIn(page)).toBeVisible();
+  expect(service.requests).toHaveLength(1);
+});
+
+// Without a token there is no going on, least of all as the developer.
+test("a token service that stays away after the token expired ends in the failure page", async ({
+  page,
+}) => {
+  await useFakeCognito(page, { user: "developer" });
+  const { claims, service, own } = await becomeForMinutes(page);
+  service.fail("Unavailable");
+  await page.clock.fastForward("16:00");
+
+  await askForClaims(page);
+
+  await expect(couldNotSignIn(page)).toBeVisible({ timeout: 15_000 });
+  await expect(devPanelButton(page)).toContainText("Adjuster (FL): failed");
+  // A few tries, and then only Try again asks again.
+  const tries = service.requests.length;
+  expect(tries).toBeLessThanOrEqual(6);
+  await page.clock.fastForward("02:00");
+  await expect(couldNotSignIn(page)).toBeVisible();
+  expect(service.requests).toHaveLength(tries);
+  expect(new Set(tokensOf(service.requests))).toEqual(new Set([own]));
+  expect(tokensOf(claims.requests)).toEqual([]);
+});
+
+// Waiting can't repair a test user, so the developer learns at once what does.
+test("a broken test user is reported at once when the token has expired", async ({ page }) => {
+  await useFakeCognito(page, { user: "developer" });
+  const { claims, service } = await becomeForMinutes(page);
+  service.fail("UpstreamFailed");
+  await page.clock.fastForward("16:00");
+
+  await askForClaims(page);
+
+  await expect(couldNotSignIn(page)).toBeVisible();
+  await expect(page.getByRole("alert")).toHaveText("This Persona's test user can't sign in.");
+  // The first request, the renewal on waking up, and the click's.
+  expect(service.requests.length).toBeLessThanOrEqual(3);
+  expect(tokensOf(claims.requests)).toEqual([]);
 });
 
 // A refresh keeps the Persona, but never its token.
