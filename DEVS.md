@@ -84,6 +84,7 @@ cd frontend/web && bunx --no-install vite     # http://localhost:5173
 A fresh tab is signed in as "Developer", a developer login with no staff role. So **My Claims says that only Adjusters can work on Claims: that's not a bug.** To see Claims, open the Dev Panel (the button at the bottom right), and choose a Persona, such as "Adjuster (FL)", in its first section. The tab reloads at the same address as that Persona, and the fakes allow, hide and refuse what its role should see. The two Adjusters have different sample Claims.
 
 - Each tab keeps its own Persona, also over a refresh, so you can compare two of them side by side.
+- With the panel closed, its button and the tab's title still name the Persona. The button's colour is the role's, which the info button in the section explains.
 - "Myself (Developer)" in the same list, or **Sign out**, takes you back to "Developer".
 - It is an imitation: it proves nothing about the real APIs.
 

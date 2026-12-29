@@ -1,23 +1,44 @@
 import { cn } from "cn";
 import { Wrench, X } from "lucide-react";
 import { Dialog } from "radix-ui";
-import { type ComponentProps, useState } from "react";
+import { type ComponentProps, useState, useSyncExternalStore } from "react";
 
 import { type AppConfig, appMetadata } from "@/shared/config";
 import { buttonVariants } from "@/shared/ui/button";
 
 import { DevPanelProvider } from "./dev-panel-context";
 import { DevPanelSections } from "./dev-panel-sections";
-import type { DevTool } from "./dev-tool";
+import type { DevPanelButton, DevTool } from "./dev-tool";
 
 // Loaded only through the gate's dynamic import(); never import it statically.
 
-type OpenButtonProps = ComponentProps<"button"> & { environment: AppConfig["environment"] };
+const UNLABELLED: NonNullable<DevTool["button"]> = {
+  current: () => null,
+  onChange: () => () => {},
+};
+
+// Reads the label and the classes one by one: they are strings, so a tool may return a
+// new object each time without making React render for ever.
+function useToolButton(tools: readonly DevTool[]): DevPanelButton | null {
+  const { current, onChange } =
+    tools.find(({ button }) => button !== undefined)?.button ?? UNLABELLED;
+  const label = useSyncExternalStore(onChange, () => current()?.label);
+  const className = useSyncExternalStore(onChange, () => current()?.className);
+  if (label === undefined) {
+    return null;
+  }
+  return className === undefined ? { label } : { label, className };
+}
+
+type OpenButtonProps = ComponentProps<"button"> & {
+  environment: AppConfig["environment"];
+  label: string | undefined;
+};
 
 // Spreads its props so `Dialog.Trigger asChild` can add onClick, aria-expanded,
 // data-state and the ref. Never name a prop `style` here: Radix's Slot would
 // merge it into an inline style attribute, which the CSP blocks.
-function OpenButton({ environment, className, ...props }: OpenButtonProps) {
+function OpenButton({ environment, label, className, ...props }: OpenButtonProps) {
   return (
     <button
       type="button"
@@ -29,12 +50,16 @@ function OpenButton({ environment, className, ...props }: OpenButtonProps) {
       {...props}
     >
       <Wrench className="size-4" aria-hidden />
-      {/* Text, not aria-label, so the visible badge and version stay part of the name. */}
+      {/* Text, not aria-label, so the visible badge and label stay part of the name. */}
       <span className="sr-only">Open Dev Panel</span>
       <span className="hidden rounded bg-amber-400 px-1.5 py-0.5 font-semibold text-amber-950 uppercase sm:inline">
         {environment}
       </span>
-      <span className="hidden font-mono sm:inline">v{appMetadata.version}</span>
+      {label === undefined ? (
+        <span className="hidden font-mono sm:inline">v{appMetadata.version}</span>
+      ) : (
+        <span>{label}</span>
+      )}
     </button>
   );
 }
@@ -84,6 +109,7 @@ export type DevPanelShellProps = { config: AppConfig; tools: readonly DevTool[] 
 // Each tool's Overlay mounts outside the Dialog, so it stays while the sheet is closed.
 export function DevPanelShell({ config, tools }: DevPanelShellProps) {
   const [open, setOpen] = useState(false);
+  const button = useToolButton(tools);
   return (
     <DevPanelProvider value={{ config }}>
       {tools.map(({ id, Overlay: ToolOverlay }) =>
@@ -92,7 +118,11 @@ export function DevPanelShell({ config, tools }: DevPanelShellProps) {
       <Dialog.Root open={open} onOpenChange={setOpen} modal={false}>
         <div className="fixed right-4 bottom-4 z-40">
           <Dialog.Trigger asChild>
-            <OpenButton environment={config.environment} />
+            <OpenButton
+              environment={config.environment}
+              label={button?.label}
+              className={button?.className}
+            />
           </Dialog.Trigger>
         </div>
         <Dialog.Portal>

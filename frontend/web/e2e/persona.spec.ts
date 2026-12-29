@@ -110,6 +110,8 @@ test("signing out forgets the Persona", async ({ page }) => {
 
   await page.getByRole("button", { name: "Sign out" }).click();
   await expect(page.getByRole("button", { name: "Sign in" })).toBeVisible();
+  await expect(page).toHaveTitle("AIP-C01 Capstone");
+  await expect(page.getByRole("button", { name: "Open Dev Panel" })).toContainText("Myself");
   expect(await stored(page)).toEqual({});
   await page.getByRole("button", { name: "Sign in" }).click();
 
@@ -161,6 +163,123 @@ test("Dev Settings survive a switch", async ({ page }) => {
   await expect(build).toHaveAttribute("aria-expanded", "false");
 });
 
+const TITLE = "AIP-C01 Capstone";
+
+// What each role must look like, as the hue that a colour has on the colour wheel.
+const HUES = {
+  blue: [190, 250],
+  violet: [251, 290],
+  green: [130, 175],
+  red: [335, 360],
+} as const;
+
+const LOOKS = [
+  ["Adjuster (FL)", "blue"],
+  ["Adjuster (TX)", "blue"],
+  ["Claims Supervisor (FL)", "violet"],
+  ["Analyst", "green"],
+  ["Admin", "red"],
+] as const;
+
+// The hue of an element's background, or null if it has none. The canvas turns whatever
+// notation the browser reports into red, green and blue.
+function backgroundHue(element: Locator): Promise<number | null> {
+  return element.evaluate((el) => {
+    const context = document.createElement("canvas").getContext("2d");
+    if (context === null) {
+      throw new Error("no canvas");
+    }
+    context.fillStyle = getComputedStyle(el).backgroundColor;
+    context.fillRect(0, 0, 1, 1);
+    const [r = 0, g = 0, b = 0, alpha = 0] = context.getImageData(0, 0, 1, 1).data;
+    const max = Math.max(r, g, b);
+    const range = max - Math.min(r, g, b);
+    if (alpha === 0 || range === 0) {
+      return null;
+    }
+    const sextant =
+      max === r ? (g - b) / range : max === g ? (b - r) / range + 2 : (r - g) / range + 4;
+    return (sextant * 60 + 360) % 360;
+  });
+}
+
+async function expectHue(element: Locator, colour: keyof typeof HUES): Promise<void> {
+  const [from, to] = HUES[colour];
+  // Polled, because the button fades from one colour to the next.
+  await expect.poll(() => backgroundHue(element)).toBeGreaterThanOrEqual(from);
+  await expect.poll(() => backgroundHue(element)).toBeLessThanOrEqual(to);
+}
+
+function dot(page: Page, name: string): Locator {
+  return personaSection(page).getByRole("button", { name }).locator("[aria-hidden]").first();
+}
+
+// Nobody should mistake whose view they look at, whatever their colour scheme.
+for (const colorScheme of ["light", "dark"] as const) {
+  test(`role colours, the button and the tab title say who you are in ${colorScheme}`, async ({
+    page,
+    expectNoSeriousA11yViolations,
+  }) => {
+    // Six reloads, each checked with axe.
+    test.slow();
+    await page.emulateMedia({ colorScheme });
+    await page.goto("/");
+    const button = page.getByRole("button", { name: "Open Dev Panel" });
+    await expect(button).toHaveText(/local\s*Myself$/u);
+    await expect(page).toHaveTitle(TITLE);
+    expect(await backgroundHue(button)).toBeNull();
+
+    await openPanel(page);
+    expect(await backgroundHue(dot(page, "Myself"))).toBeNull();
+    for (const [name, colour] of LOOKS) {
+      // oxlint-disable-next-line no-await-in-loop -- one page, one step after the other (expires 2027-06-30)
+      await expectHue(dot(page, name), colour);
+    }
+    await page.keyboard.press("Escape");
+
+    for (const [name, colour] of LOOKS) {
+      /* oxlint-disable no-await-in-loop -- one page, one step after the other (expires 2027-06-30) */
+      await choose(page, name);
+      await expect(button).toContainText(name);
+      await expect(page).toHaveTitle(`${name} · ${TITLE}`);
+      await expectHue(button, colour);
+      await expectNoSeriousA11yViolations();
+      /* oxlint-enable no-await-in-loop */
+    }
+  });
+
+  test(`the legend works by keyboard in ${colorScheme}`, async ({
+    page,
+    expectNoSeriousA11yViolations,
+  }) => {
+    await page.emulateMedia({ colorScheme });
+    await page.goto("/");
+    await openPanel(page);
+    const info = page.getByRole("button", { name: "What the colours mean" });
+    const legend = page.getByRole("dialog", { name: "What the colours mean" });
+
+    await info.focus();
+    await page.keyboard.press("Enter");
+    await expect(legend).toContainText("Claims Supervisor");
+    await expectNoSeriousA11yViolations();
+
+    await page.keyboard.press("Escape");
+    await expect(legend).toBeHidden();
+    await expect(personaSection(page)).toBeVisible();
+    await expect(info).toBeFocused();
+  });
+}
+
+// The reminder matters as much on a phone, where the badge has no room.
+test("the button names the Persona on a narrow screen", async ({ page }) => {
+  await page.setViewportSize({ width: 320, height: 640 });
+  await page.goto("/");
+  await choose(page, "Claims Supervisor (FL)");
+
+  const button = page.getByRole("button", { name: "Open Dev Panel" });
+  await expect(button.getByText("Claims Supervisor (FL)")).toBeInViewport({ ratio: 1 });
+});
+
 // Runs in the page. Reading the id would stop the app from starting.
 function storePersonaThatMustNotBeRead(): void {
   sessionStorage.setItem("persona", "adjuster-fl");
@@ -187,6 +306,8 @@ for (const environment of ["dev", "prod"] as const) {
       await expect(devPanel).toHaveCount(0);
       return;
     }
+    // Nobody can switch here, so the button names the build, not a Persona.
+    await expect(devPanel).toContainText(/v\d+\.\d+\.\d+$/u);
     await devPanel.click();
     await expect(page.getByRole("button", { name: "Build & environment" })).toBeVisible();
     await expect(page.getByRole("button", { name: "Persona" })).toHaveCount(0);
