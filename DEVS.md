@@ -86,7 +86,7 @@ A fresh tab is signed in as "Developer", a developer login with no staff role. S
 - Each tab keeps its own Persona, also over a refresh, so you can compare two of them side by side.
 - With the panel closed, its button and the tab's title still name the Persona. The button's colour is the role's, which the info button in the section explains.
 - "Myself (Developer)" in the same list, or **Sign out**, takes you back to "Developer".
-- It is an imitation: it proves nothing about the real APIs.
+- It is an imitation: it proves nothing about the real APIs. The deployed `dev` site can do it [with real test users](#switch-persona-on-the-deployed-site).
 
 The Personas are defined in [personas.json](frontend/web/src/shared/persona/personas.json) and nowhere else: `staff-users` reads it through a symlink, and the [`dev-tools` stack](#the-dev-tools-stack) reads it too. What a role may do in a feature is up to that feature's fake, which gets the `caller` (see [fake-claims-api.ts](frontend/web/src/claims/api/fake-claims-api.ts)).
 
@@ -182,7 +182,7 @@ mise run //infra:users:cloud-test-users      # a second Adjuster, an Analyst and
 mise run //infra:users:personas              # one test user per Persona, only in dev
 mise run //backend/tooling/staff-users:test:cloud
 mise run //backend/claims-handling/api:test:cloud   # opens Claims by form and by upload through the site, listens on its WebSocket, and leaves the Claims there
-mise run //frontend/web:test:cloud           # signs in to the site as the Analyst in a real browser
+mise run //frontend/web:test:cloud           # signs in to the site in a real browser, as the Analyst and as a developer who switches Persona
 ```
 
 Cognito emails a user made with `users:create` a temporary password, which they replace the first time they sign in. The email may land in spam, and the password works for 7 days. **Until that first sign-in, Forgot password doesn't work:** the page says that it sent a code, to an address that may look wrong, and no code ever arrives. That is Cognito hiding who has an account. Send a new invitation instead. `users:evals-adjuster` and `users:cloud-test-users` make test users, the second only in `dev`: they send no email, and they keep the passwords in SSM as SecureStrings. Running either again gives its users new passwords. `mise run test:cloud` runs the backend's cloud tests only, so run the browser one yourself.
@@ -214,7 +214,28 @@ mise run //infra:users:create --username ada-dev --email ada@example.com --name 
 
 A user has one role. So running this for a user who is an Adjuster takes that role away: use a separate username. The change counts from their next sign-in.
 
-The service needs the Personas' users, so run `mise run //infra:users:personas` once. If it answers `502`, a Persona's user or password is missing or wrong, and the same command repairs it. Every request leaves one line in the log group `/aws/lambda/<project>-dev-persona-tokens`, with who asked for which Persona and the outcome, and never a token or a password.
+The service needs the Personas' users, so run `mise run //infra:users:personas` once. If it answers `502`, a Persona's user or password is missing or wrong, and the same command repairs it. Every request leaves one line in the log group `/aws/lambda/<project>-dev-dev-tools-persona-tokens`, with who asked for which Persona and the outcome, and never a token or a password.
+
+##### Switch Persona on the deployed site
+
+Sign in on the `dev` site with your developer login, open the Dev Panel and choose a Persona, as on your machine. The difference is that here you become a real test user: the tab gets that user's own token, and the APIs and the live updates enforce its role and Region. **A Claim you open or review as a Persona is a real one in `dev`**, until the sweeper deletes it.
+
+- The page says "Signing in as Adjuster (TX)…" while it waits for the token.
+- **"Couldn't sign in as Adjuster (TX)"** names the reason and the command that repairs a broken test user. **Try again** asks once more, and **Back to myself** gives up. The app never carries on as you instead.
+- The token is only in the tab's memory. The app asks for it again after a reload, and a few minutes before it expires, with your own sign-in each time. The tab stores only which Persona you chose.
+- When your own sign-in runs out, you get the sign-in page. Sign in again and you are back to the Persona.
+- **Sign out** ends your own sign-in, also while you are a Persona, and the tab forgets the Persona.
+- If the Persona section shows an explanation instead of the list, you aren't signed in with a developer login. `prod` has no Persona section at all.
+
+After a change to any of this, run the browser test by hand. It signs in on the site as `test-developer`, becomes "Adjuster (FL)", then "Analyst", and goes back. It opens no Claim:
+
+```sh
+mise run //frontend/web:test:cloud
+```
+
+It needs `users:cloud-test-users` and `users:personas` to have run once, and the `dev-tools` and `web` stacks and the app to be deployed. It runs the Analyst's sign-in test too.
+
+##### Check the token service
 
 After a change to the service, check by hand that it still refuses everyone else (CI doesn't run this one):
 
