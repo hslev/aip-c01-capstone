@@ -1,7 +1,8 @@
 """``staff-users``: create staff users, and the users tests and evals sign in as.
 
 Run it as ``mise run //infra:users:create``, ``//infra:users:resend-invitation``,
-``//infra:users:evals-adjuster`` or ``//infra:users:cloud-test-users``.
+``//infra:users:evals-adjuster``, ``//infra:users:cloud-test-users`` or
+``//infra:users:personas``.
 Needs the applied foundation stack and credentials that may manage the user pool
 (the owner's SSO role).
 """
@@ -20,6 +21,7 @@ from staff_users.directory import (
     StaffDirectory,
     StaffUser,
 )
+from staff_users.personas import persona_users
 from staff_users.regions import REGIONS
 
 if TYPE_CHECKING:
@@ -58,6 +60,9 @@ _CLOUD_TEST_USERS = (
     ),
 )
 
+# Personas exist for developers, so their users may never exist anywhere else.
+_ONLY_IN_DEV = frozenset({"personas"})
+
 
 def _arguments(argv: list[str] | None) -> argparse.Namespace:
     parser = argparse.ArgumentParser(prog="staff-users", description=__doc__)
@@ -95,12 +100,25 @@ def _arguments(argv: list[str] | None) -> argparse.Namespace:
         help="create the second Adjuster and the Analyst that cloud tests sign in as,"
         " or give them new passwords",
     )
+    commands.add_parser(
+        "personas",
+        help="create or repair the test user of every Persona, and give all of them"
+        " new passwords; only in dev",
+    )
     return parser.parse_args(argv)
 
 
 def _new_password() -> str:
     # The suffix covers every character class the pool's password policy asks for.
     return f"{secrets.token_urlsafe(32)}aA1-"
+
+
+def _machine_users(command: str) -> tuple[tuple[StaffUser, str], ...]:
+    if command == "evals-adjuster":
+        return (_EVALS_ADJUSTER,)
+    if command == "cloud-test-users":
+        return _CLOUD_TEST_USERS
+    return persona_users()
 
 
 def _run(arguments: argparse.Namespace, ssm: SSMClient, users: StaffDirectory) -> str:
@@ -121,13 +139,8 @@ def _run(arguments: argparse.Namespace, ssm: SSMClient, users: StaffDirectory) -
         return f"Cognito emailed {arguments.username} a new temporary password"
 
     prefix = f"/{arguments.project}/{arguments.environment}"
-    machine_users = (
-        (_EVALS_ADJUSTER,)
-        if arguments.command == "evals-adjuster"
-        else _CLOUD_TEST_USERS
-    )
     done: list[str] = []
-    for user, key in machine_users:
+    for user, key in _machine_users(arguments.command):
         parameter = f"{prefix}/{key}"
         users.save(user, invite=False)
         password = _new_password()
@@ -144,8 +157,14 @@ def _run(arguments: argparse.Namespace, ssm: SSMClient, users: StaffDirectory) -
 
 
 def main(argv: list[str] | None = None) -> int:
-    """Run one task and print what changed; 1 if AWS refused it."""
+    """Run one task and print what changed; 1 if we or AWS refused it."""
     arguments = _arguments(argv)
+    if arguments.command in _ONLY_IN_DEV and arguments.environment != "dev":
+        print(  # noqa: T201 -- CLI output (expires 2027-12-31)
+            f"{arguments.command} runs only in dev, not in {arguments.environment}",
+            file=sys.stderr,
+        )
+        return 1
     session = boto3.session.Session()
     pool_parameter = (
         f"/{arguments.project}/{arguments.environment}/foundation/user-pool-id"
