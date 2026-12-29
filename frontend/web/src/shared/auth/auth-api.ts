@@ -2,7 +2,11 @@ import { createApiContext } from "@/shared/api";
 
 // Who is signed in, for display only: what a user may do is decided by the
 // APIs from the token, never by the browser.
-export type StaffUser = { readonly displayName: string };
+export type StaffUser = {
+  readonly displayName: string;
+  // The Cognito groups in their token. The fakes have none.
+  readonly groups?: readonly string[];
+};
 
 // Signing staff in and out. The Cognito adapter implements it on the deployed
 // site; a fake backs component tests and the local demo mode.

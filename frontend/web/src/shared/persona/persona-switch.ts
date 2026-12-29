@@ -1,86 +1,60 @@
-import { type Persona, PERSONAS } from "./personas";
+import type { ApiFailure } from "@/shared/api";
 
-const STORAGE_KEY = "persona";
+import { createListeners } from "./listeners";
+import type { Persona } from "./personas";
+import { readStoredPersona } from "./stored-persona";
+
+// Why there is no token for the Persona. "NotConfigured": config.json has no address.
+export type PersonaFailure = ApiFailure["kind"] | "NotConfigured";
+
+export type PersonaStatus =
+  // Yourself, or a Persona the app can be used as.
+  | { readonly kind: "ready" }
+  | { readonly kind: "waiting" }
+  | { readonly kind: "failed"; readonly failure: PersonaFailure }
+  // The developer's own sign-in is gone, and with it the way to a Persona's token.
+  | { readonly kind: "signedOut" };
+
+export const READY: PersonaStatus = { kind: "ready" };
 
 export type PersonaSwitch = {
-  // Whoever uses the app as no Persona.
-  readonly ownName: string;
+  // Whether a Persona is only imitated by fakes, or a real user of the real APIs.
+  readonly isImitation: boolean;
+  // Whoever uses the app as no Persona; null while nobody is signed in who may switch.
+  readonly ownName: () => string | null;
   // The Persona this tab works as; null is yourself.
   readonly current: () => Persona | null;
-  // Calls back when `current` changes without a reload, until the function it returns is called.
+  readonly status: () => PersonaStatus;
+  // Calls back when any of these change without a reload, until the function it returns
+  // is called.
   readonly onChange: (listener: () => void) => () => void;
-  // Reloads the tab as this Persona, or as yourself. The reload is what clears everything
-  // that belongs to whoever you were.
   readonly become: (persona: Persona | null) => void;
-  // For signing out: the next sign-in is as yourself.
-  readonly forget: () => void;
+  // After a failure.
+  readonly retry: () => void;
 };
 
-function storedPersona(): Persona | null {
-  const id = sessionStorage.getItem(STORAGE_KEY);
-  return PERSONAS.find((persona) => persona.id === id) ?? null;
-}
-
-function store(persona: Persona | null): void {
-  if (persona === null) {
-    sessionStorage.removeItem(STORAGE_KEY);
-  } else {
-    sessionStorage.setItem(STORAGE_KEY, persona.id);
-  }
-}
-
-// Stores the Persona only as the page really goes away. The browser asks first if a Review
-// would be lost, and whoever stays must not turn into the Persona at some later refresh.
-function reloadAs(persona: Persona | null, attempt: AbortController): void {
-  const { signal } = attempt;
-  let hasBegun = false;
-  addEventListener(
-    "beforeunload",
-    () => {
-      // The first is this reload's own. Another one means that it was called off.
-      if (hasBegun) {
-        attempt.abort();
-      }
-      hasBegun = true;
-    },
-    { signal },
-  );
-  addEventListener(
-    "pagehide",
-    () => {
-      store(persona);
-    },
-    { signal },
-  );
-  location.reload();
-}
-
-// Create one only where switching is allowed: this is all that reads the stored id.
-export function createPersonaSwitch({ ownName }: { ownName: string }): PersonaSwitch {
-  let current = storedPersona();
-  let attempt = new AbortController();
-  const listeners = new Set<() => void>();
+// For fakes, which need no sign-in and so never wait or fail. `forget` is for signing
+// out: the next sign-in is as yourself.
+export function createPersonaSwitch({
+  ownName,
+}: {
+  ownName: string;
+}): PersonaSwitch & { readonly forget: () => void } {
+  const stored = readStoredPersona();
+  const { onChange, notify } = createListeners();
+  let current = stored.persona;
   return {
-    ownName,
+    isImitation: true,
+    ownName: () => ownName,
     current: () => current,
-    onChange: (listener) => {
-      listeners.add(listener);
-      return () => {
-        listeners.delete(listener);
-      };
-    },
-    become: (persona) => {
-      attempt.abort();
-      attempt = new AbortController();
-      reloadAs(persona, attempt);
-    },
+    status: () => READY,
+    onChange,
+    become: stored.become,
+    retry: () => {},
     forget: () => {
-      attempt.abort();
-      store(null);
+      stored.clear();
       current = null;
-      for (const listener of listeners) {
-        listener();
-      }
+      notify();
     },
   };
 }

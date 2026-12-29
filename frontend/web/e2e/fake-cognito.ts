@@ -21,7 +21,7 @@ function encode(value: unknown): string {
   return Buffer.from(JSON.stringify(value)).toString("base64url");
 }
 
-function fakeJwt(claims: Record<string, unknown>): string {
+export function fakeJwt(claims: Record<string, unknown>): string {
   const now = Math.floor(Date.now() / 1000);
   const payload = { iat: now, exp: now + 3600, origin_jti: "session-1", ...claims };
   return `${encode({ alg: "RS256", kid: "fake" })}.${encode(payload)}.c2lnbmF0dXJl`;
@@ -32,26 +32,53 @@ function page(heading: string, link: URL): string {
   return `<!doctype html><title>${heading}</title><h1>${heading}</h1><a href="${href}">Continue</a>`;
 }
 
-// The deployed site's API and WebSocket share its origin. Config takes only https and
-// wss URLs, and the CSP's 'self' covers both on the page's own host and port.
-function siteUrls(request: Request): { apiUrl: string; liveUrl: string } {
+// Who signs in: an Adjuster, or a developer login, which has no staff role.
+const USERS = {
+  adjuster: { "cognito:username": "ada", name: "Ada Adjuster", "cognito:groups": ["adjuster"] },
+  developer: { "cognito:username": "dev", name: "Dee Developer", "cognito:groups": ["developer"] },
+} as const;
+
+// The deployed site's API, dev tools and WebSocket share its origin. Config takes only https and
+// wss URLs, and the CSP's 'self' covers them on the page's own host and port.
+function siteUrls(request: Request): { apiUrl: string; liveUrl: string; devToolsUrl: string } {
   const { host } = new URL(request.url());
-  return { apiUrl: `https://${host}/api`, liveUrl: `wss://${host}/ws` };
+  return {
+    apiUrl: `https://${host}/api`,
+    liveUrl: `wss://${host}/ws`,
+    devToolsUrl: `https://${host}/dev-tools`,
+  };
+}
+
+function serveConfig(
+  browserPage: Page,
+  { environment, hasDevTools }: { environment: "dev" | "prod"; hasDevTools: boolean },
+): Promise<unknown> {
+  return browserPage.route("**/config.json", (route) => {
+    const { devToolsUrl, ...urls } = siteUrls(route.request());
+    return route.fulfill({
+      json: { ...devConfig, environment, ...urls, ...(hasDevTools ? { devToolsUrl } : {}) },
+    });
+  });
 }
 
 // Serves the config of a deployed environment, which selects the real sign-in,
 // and answers for Cognito. Call it before the first `page.goto`.
 export async function useFakeCognito(
   browserPage: Page,
-  { environment = "dev" }: { environment?: "dev" | "prod" } = {},
+  {
+    environment = "dev",
+    user = "adjuster",
+    hasDevTools = true,
+  }: {
+    environment?: "dev" | "prod";
+    user?: keyof typeof USERS;
+    // Whether config.json says where the dev tools are.
+    hasDevTools?: boolean;
+  } = {},
 ): Promise<FakeCognito> {
   const seen: FakeCognito = { authorizeRequests: [], tokenRequests: [], revokeRequests: [] };
 
-  await browserPage.route("**/config.json", (route) =>
-    route.fulfill({
-      json: { ...devConfig, environment, ...siteUrls(route.request()) },
-    }),
-  );
+  await serveConfig(browserPage, { environment, hasDevTools });
   await browserPage.route(`${AUTH_ORIGIN}/oauth2/authorize?*`, (route) => {
     const url = new URL(route.request().url());
     seen.authorizeRequests.push(url);
@@ -65,8 +92,8 @@ export async function useFakeCognito(
     return route.fulfill({
       headers: { "access-control-allow-origin": "*" },
       json: {
-        id_token: fakeJwt({ "cognito:username": "ada", name: "Ada Adjuster" }),
-        access_token: fakeJwt({ sub: "user-1", username: "ada" }),
+        id_token: fakeJwt(USERS[user]),
+        access_token: fakeJwt({ sub: "user-1", username: USERS[user]["cognito:username"] }),
         refresh_token: "refresh-token",
         token_type: "Bearer",
         expires_in: 3600,

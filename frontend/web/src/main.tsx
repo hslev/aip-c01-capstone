@@ -11,9 +11,10 @@ import { ClaimsProvider, createHttpClaimsApi } from "@/claims";
 import { createDemo } from "@/demo";
 import { router } from "@/router";
 import { createQueryClient } from "@/shared/api";
-import { AuthApiProvider, AuthGate, createCognitoAuthApi } from "@/shared/auth";
+import { type AuthApi, AuthApiProvider, AuthGate, createCognitoAuthApi } from "@/shared/auth";
 import { loadConfig } from "@/shared/config";
 import { DevPanelGate } from "@/shared/dev-panel";
+import { createPersonaSession, PersonaGate, type PersonaSwitch } from "@/shared/persona";
 
 const rootElement = document.querySelector("#root");
 if (rootElement === null) {
@@ -24,7 +25,16 @@ if (rootElement === null) {
 const config = await loadConfig();
 
 const demo = config.environment === "local" ? createDemo() : null;
-const authApi = demo?.authApi ?? createCognitoAuthApi(config.cognito, globalThis.location.origin);
+
+// The real sign-in. Only in `dev` may a developer also become a Persona.
+function createDeployedSignIn(): { authApi: AuthApi; personaSwitch: PersonaSwitch | null } {
+  const own = createCognitoAuthApi(config.cognito, globalThis.location.origin);
+  return config.environment === "dev"
+    ? createPersonaSession({ own, devToolsUrl: config.devToolsUrl })
+    : { authApi: own, personaSwitch: null };
+}
+
+const { authApi, personaSwitch } = demo ?? createDeployedSignIn();
 const claimsApi =
   demo?.claimsApi ??
   createHttpClaimsApi({
@@ -32,9 +42,8 @@ const claimsApi =
     liveUrl: config.liveUrl,
     idToken: authApi.idToken,
   });
-// Only demo mode can switch Persona so far.
-const personaSwitch = demo?.personaSwitch ?? null;
 const queryClient = createQueryClient();
+const app = <RouterProvider router={router} />;
 
 createRoot(rootElement).render(
   <StrictMode>
@@ -43,9 +52,13 @@ createRoot(rootElement).render(
       <AuthApiProvider api={authApi}>
         <ClaimsProvider api={claimsApi}>
           <AuthGate>
-            <RouterProvider router={router} />
+            {personaSwitch === null ? (
+              app
+            ) : (
+              <PersonaGate personaSwitch={personaSwitch}>{app}</PersonaGate>
+            )}
           </AuthGate>
-          {/* Beside the router, so it renders last and is the last Tab stop. */}
+          {/* Beside the gates, so it is there on their pages too. It renders last and is the last Tab stop. */}
           <DevPanelGate
             config={config}
             loadTools={async () => (await import("@/dev-tools")).createDevTools({ personaSwitch })}

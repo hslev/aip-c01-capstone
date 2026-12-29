@@ -2,8 +2,9 @@ import { expect, test } from "bun:test";
 import { act, fireEvent, screen, within } from "@testing-library/react";
 
 import { createDevTools } from "@/dev-tools";
+import { createFakeAuthApi } from "@/shared/auth";
 import { DevPanelGate } from "@/shared/dev-panel";
-import { createPersonaSwitch, type PersonaSwitch } from "@/shared/persona";
+import { createPersonaSession, createPersonaSwitch, type PersonaSwitch } from "@/shared/persona";
 
 import { testConfig } from "../../../test/config";
 import { renderWithQueryClient } from "../../../test/render";
@@ -147,4 +148,56 @@ test("without a way to switch there is no Persona section", async () => {
 
   expect(screen.getByRole("button", { name: "Build & environment" })).toBeDefined();
   expect(screen.queryByRole("button", { name: "Persona" })).toBeNull();
+});
+
+// Deployed `dev` without a token service, so becoming a Persona always fails there.
+function deployedSession(group: string | null) {
+  const user = { displayName: "Dee", groups: group === null ? [] : [group] };
+  const own = createFakeAuthApi({ user, signedIn: group !== null });
+  return createPersonaSession({ own, devToolsUrl: undefined });
+}
+
+// The two environments prove different things, and the panel mustn't promise too much.
+test("in deployed dev a developer gets the list, and is told that the user is real", async () => {
+  const { authApi, personaSwitch } = deployedSession("developer");
+  await authApi.currentUser();
+  await openPanel(personaSwitch);
+
+  expect(currentRows()).toEqual([expect.stringContaining("Myself (Dee)")]);
+  expect(
+    screen.getByText("A real test user: the APIs enforce its access. Switching reloads this tab."),
+  ).toBeDefined();
+});
+
+// A list that always fails would be worse than knowing whom to ask.
+test.each([["adjuster"], [null]])(
+  "in the group %p there is an explanation instead of the list, and the button as without Personas",
+  async (group) => {
+    sessionStorage.setItem("persona", "adjuster-tx");
+    const { authApi, personaSwitch } = deployedSession(group);
+    await authApi.currentUser();
+    const button = await renderPanel(personaSwitch);
+    expect(button.textContent).toMatch(/^Open Dev Panellocalv\d/u);
+    fireEvent.click(button);
+
+    const section = screen.getByRole("region", { name: "Persona" });
+    expect(within(section).getByText("mise run //infra:users:create")).toBeDefined();
+    expect(within(section).queryAllByRole("button")).toEqual([]);
+  },
+);
+
+// The one thing that must never happen: the app going on as the developer.
+test("a failed Persona is named on the button, and no token is handed out", async () => {
+  sessionStorage.setItem("persona", "adjuster-tx");
+  const { authApi, personaSwitch } = deployedSession("developer");
+  const button = await renderPanel(personaSwitch);
+
+  // Also for a caller who comes before anybody has looked who is signed in.
+  const tokens = await act(() => Promise.allSettled([authApi.idToken(), authApi.idToken()]));
+
+  expect(tokens.map(({ status }) => status)).toEqual(["rejected", "rejected"]);
+  // Nor to one who comes once it has failed.
+  const [later] = await Promise.allSettled([authApi.idToken()]);
+  expect(later.status).toBe("rejected");
+  expect(button.textContent).toBe("Open Dev PanellocalAdjuster (TX): failed");
 });

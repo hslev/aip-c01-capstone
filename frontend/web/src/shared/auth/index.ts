@@ -6,4 +6,5 @@ export { AuthApiProvider } from "./auth-api";
 export { AuthGate } from "./auth-gate";
 export { createCognitoAuthApi } from "./cognito-auth-api";
 export { createFakeAuthApi } from "./fake-auth-api";
+export { useCheckSession } from "./use-auth";
 export { UserMenu } from "./user-menu";

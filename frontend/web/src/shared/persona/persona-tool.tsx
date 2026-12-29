@@ -71,12 +71,14 @@ function Fact({ label, value }: { label: string; value: string }) {
 
 function PersonaRow({
   persona,
-  personaSwitch: { ownName, become },
+  ownName,
+  become,
   isCurrent,
 }: {
   // null is yourself: choosing it is the way back.
   persona: Persona | null;
-  personaSwitch: PersonaSwitch;
+  ownName: string;
+  become: PersonaSwitch["become"];
   isCurrent: boolean;
 }) {
   return (
@@ -102,10 +104,16 @@ function PersonaRow({
   );
 }
 
-function buttonOf(persona: Persona | null): DevPanelButton {
-  return persona === null
-    ? { label: "Myself" }
-    : { label: persona.displayName, className: ROLE_LOOK[persona.role].button };
+// null while nobody can switch, so the button stays as it is without this tool.
+function buttonOf({ ownName, current, status }: PersonaSwitch): DevPanelButton | null {
+  const persona = current();
+  if (persona === null) {
+    return ownName() === null ? null : { label: "Myself" };
+  }
+  return {
+    label: status().kind === "failed" ? `${persona.displayName}: failed` : persona.displayName,
+    className: ROLE_LOOK[persona.role].button,
+  };
 }
 
 // Starts the tab's title with the Persona, and puts the title back for yourself.
@@ -122,49 +130,77 @@ function useTabTitle(persona: Persona | null): void {
   }, [persona]);
 }
 
+// Instead of the list, for staff who can't switch and for somebody not signed in.
+function NoDeveloperLogin() {
+  return (
+    <p className="text-muted-foreground">
+      Only a developer login can use the app as a Persona. Somebody with access to the AWS account
+      creates one, with the role <code className="font-mono text-foreground">developer</code>:{" "}
+      <code className="font-mono text-foreground">mise run //infra:users:create</code>
+    </p>
+  );
+}
+
+function useCurrent({ onChange, current }: PersonaSwitch): Persona | null {
+  return useSyncExternalStore(onChange, current);
+}
+
+function PersonaList({
+  personaSwitch,
+  ownName,
+}: {
+  personaSwitch: PersonaSwitch;
+  ownName: string;
+}) {
+  const current = useCurrent(personaSwitch);
+  return (
+    <>
+      <div className="mb-1 flex items-center justify-between">
+        <span className="text-muted-foreground">Use the app as</span>
+        <RoleLegend />
+      </div>
+      <ul className="-mx-2">
+        {[null, ...PERSONAS].map((persona) => (
+          <li key={persona?.id ?? "myself"}>
+            <PersonaRow
+              persona={persona}
+              ownName={ownName}
+              become={personaSwitch.become}
+              isCurrent={persona === current}
+            />
+          </li>
+        ))}
+      </ul>
+      <p className="mt-3 text-xs text-muted-foreground">
+        {personaSwitch.isImitation
+          ? "An imitation with sample data: it proves nothing about the real APIs."
+          : "A real test user: the APIs enforce its access."}{" "}
+        Switching reloads this tab.
+      </p>
+    </>
+  );
+}
+
 // The Dev Panel section that says who you are and makes you somebody else.
 export function createPersonaTool(personaSwitch: PersonaSwitch): DevTool {
-  function useCurrent(): Persona | null {
-    return useSyncExternalStore(personaSwitch.onChange, personaSwitch.current);
-  }
+  const { onChange } = personaSwitch;
   return {
     id: "persona",
     title: "Persona",
     icon: UserRound,
     defaultOpen: true,
-    button: {
-      current: () => buttonOf(personaSwitch.current()),
-      onChange: personaSwitch.onChange,
-    },
+    button: { current: () => buttonOf(personaSwitch), onChange },
     // No overlay to see, but mounted while the panel is closed, as the title needs.
     Overlay: function PersonaTabTitle() {
-      useTabTitle(useCurrent());
+      useTabTitle(useCurrent(personaSwitch));
       return null;
     },
     Body: function PersonaBody() {
-      const current = useCurrent();
-      return (
-        <>
-          <div className="mb-1 flex items-center justify-between">
-            <span className="text-muted-foreground">Use the app as</span>
-            <RoleLegend />
-          </div>
-          <ul className="-mx-2">
-            {[null, ...PERSONAS].map((persona) => (
-              <li key={persona?.id ?? "myself"}>
-                <PersonaRow
-                  persona={persona}
-                  personaSwitch={personaSwitch}
-                  isCurrent={persona === current}
-                />
-              </li>
-            ))}
-          </ul>
-          <p className="mt-3 text-xs text-muted-foreground">
-            An imitation with sample data: it proves nothing about the real APIs. Switching reloads
-            this tab.
-          </p>
-        </>
+      const ownName = useSyncExternalStore(onChange, personaSwitch.ownName);
+      return ownName === null ? (
+        <NoDeveloperLogin />
+      ) : (
+        <PersonaList personaSwitch={personaSwitch} ownName={ownName} />
       );
     },
   };

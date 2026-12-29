@@ -2,36 +2,21 @@ import type { Locator, Page } from "@playwright/test";
 
 import { useFakeCognito } from "./fake-cognito";
 import { expect, test } from "./fixtures";
+import {
+  choose,
+  devPanelButton,
+  openPanel,
+  personaSection,
+  REFUSAL,
+  signedInAs,
+  stored,
+} from "./persona-steps";
 
 // Switching Persona in demo mode, from a fresh tab each time: these journeys store no
 // Persona beforehand.
 
-const REFUSAL = /^Only Adjusters can work on Claims/u;
-
-function personaSection(page: Page): Locator {
-  return page.getByRole("region", { name: "Persona" });
-}
-
-async function openPanel(page: Page): Promise<void> {
-  await page.getByRole("button", { name: "Open Dev Panel" }).click();
-  await expect(personaSection(page)).toBeVisible();
-}
-
-async function choose(page: Page, name: string): Promise<void> {
-  await openPanel(page);
-  await personaSection(page).getByRole("button", { name }).click();
-}
-
-function signedInAs(page: Page, name: string): Locator {
-  return page.getByRole("banner").getByText(name, { exact: true });
-}
-
 function claim(page: Page, sequence: number): Locator {
   return page.getByRole("row", { name: new RegExp(`CLM-2026-00000${sequence}`, "u") });
-}
-
-function stored(page: Page): Promise<Record<string, string>> {
-  return page.evaluate(() => Object.fromEntries(Object.entries<string>(sessionStorage)));
 }
 
 // The main path: a fresh tab has no staff role, one click gives it one, one takes it back.
@@ -111,7 +96,7 @@ test("signing out forgets the Persona", async ({ page }) => {
   await page.getByRole("button", { name: "Sign out" }).click();
   await expect(page.getByRole("button", { name: "Sign in" })).toBeVisible();
   await expect(page).toHaveTitle("AIP-C01 Capstone");
-  await expect(page.getByRole("button", { name: "Open Dev Panel" })).toContainText("Myself");
+  await expect(devPanelButton(page)).toContainText("Myself");
   expect(await stored(page)).toEqual({});
   await page.getByRole("button", { name: "Sign in" }).click();
 
@@ -224,7 +209,7 @@ for (const colorScheme of ["light", "dark"] as const) {
     test.slow();
     await page.emulateMedia({ colorScheme });
     await page.goto("/");
-    const button = page.getByRole("button", { name: "Open Dev Panel" });
+    const button = devPanelButton(page);
     await expect(button).toHaveText(/local\s*Myself$/u);
     await expect(page).toHaveTitle(TITLE);
     expect(await backgroundHue(button)).toBeNull();
@@ -276,7 +261,7 @@ test("the button names the Persona on a narrow screen", async ({ page }) => {
   await page.goto("/");
   await choose(page, "Claims Supervisor (FL)");
 
-  const button = page.getByRole("button", { name: "Open Dev Panel" });
+  const button = devPanelButton(page);
   await expect(button.getByText("Claims Supervisor (FL)")).toBeInViewport({ ratio: 1 });
 });
 
@@ -293,23 +278,12 @@ function storePersonaThatMustNotBeRead(): void {
   };
 }
 
-// A stored id must count for nothing on a deployed site, least of all in `prod`.
-for (const environment of ["dev", "prod"] as const) {
-  test(`a stored Persona is ignored in ${environment}`, async ({ page }) => {
-    await useFakeCognito(page, { environment });
-    await page.addInitScript(storePersonaThatMustNotBeRead);
-    await page.goto("/");
+// A stored id must count for nothing in `prod`.
+test("a stored Persona is never read in prod", async ({ page }) => {
+  await useFakeCognito(page, { environment: "prod" });
+  await page.addInitScript(storePersonaThatMustNotBeRead);
+  await page.goto("/");
 
-    await expect(page.getByRole("button", { name: "Sign in" })).toBeVisible();
-    const devPanel = page.getByRole("button", { name: "Open Dev Panel" });
-    if (environment === "prod") {
-      await expect(devPanel).toHaveCount(0);
-      return;
-    }
-    // Nobody can switch here, so the button names the build, not a Persona.
-    await expect(devPanel).toContainText(/v\d+\.\d+\.\d+$/u);
-    await devPanel.click();
-    await expect(page.getByRole("button", { name: "Build & environment" })).toBeVisible();
-    await expect(page.getByRole("button", { name: "Persona" })).toHaveCount(0);
-  });
-}
+  await expect(page.getByRole("button", { name: "Sign in" })).toBeVisible();
+  await expect(devPanelButton(page)).toHaveCount(0);
+});
