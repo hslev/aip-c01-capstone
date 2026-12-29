@@ -334,8 +334,8 @@ run = "uv run --frozen --all-packages python -m claimgen.blueprint_drift infra/s
 
 [tasks.check-swept-personas]
 description = "The sweeper of test Claims names the test user of every Persona"
-# A root task, as either side can change alone: staff-users' and the core's `check` run
-# it, and prek does when the web app's Persona file changes.
+# A root task, as either side can change alone: staff-users', the core's and the
+# web app's `check` run it, and prek does when the web app's Persona file changes.
 run = "uv run --frozen --all-packages python -m staff_users.swept_personas backend/claims-handling/core/src/claims_handling/application/sweep_test_claims.py"
 
 [tasks.lint-imports]

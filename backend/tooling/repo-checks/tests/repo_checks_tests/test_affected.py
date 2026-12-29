@@ -71,6 +71,20 @@ def test_contracts_change_runs_the_generated_files_gate() -> None:
     assert "[//:gen-check]" in result.output
 
 
+def test_a_change_to_the_personas_alone_checks_that_the_sweeper_names_them() -> None:
+    """The file belongs to the web app, whose `check` is all that such a PR runs."""
+    with scratch_repo(committed=True) as repo:
+        changed = repo.path / "frontend/web/src/shared/persona/personas.json"
+        changed.write_text(changed.read_text() + "\n")
+
+        result = repo.run(
+            "--dry-run", "--affected", "--affected-base", "HEAD", "//...:check"
+        )
+
+    assert result.exit_code == 0, result.output
+    assert "[//:check-swept-personas]" in result.output
+
+
 def test_root_only_change_selects_every_project_check() -> None:
     """A root file (shared config, docs) can break any gate, so every area re-runs."""
     with scratch_repo(committed=True) as repo:

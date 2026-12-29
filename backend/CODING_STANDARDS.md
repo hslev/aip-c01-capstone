@@ -53,7 +53,7 @@ Each rule below is an import-linter contract in the root `pyproject.toml`, named
   - *Enforced:* `//:check-claimgen-fields` in `check`, from claimgen's and infra's · fixture `planted/claimgen-field-drift`
 - **`personas-swept`** · Every Persona's username (`persona-<id>`) is written out in the sweeper's `TEST_USERNAMES`; add a Persona to `personas.json` and to that list.
   - *Why:* the list stays hand-written so that a mistake elsewhere can't delete a real Adjuster's Claims; a Persona missing from it leaves Claims in `dev` that nobody notices.
-  - *Enforced:* `//:check-swept-personas` in `check`, from staff-users' and Claims Handling core's, and prek · fixture `planted/persona-not-swept`
+  - *Enforced:* `//:check-swept-personas` in `check`, from staff-users', Claims Handling core's and the web app's, and prek · fixture `planted/persona-not-swept`
 - **`import-linter-no-baseline`** · No baseline: `ignore_imports` starts empty, each entry carries an inline comment saying why, and `unmatched_ignore_imports_alerting = "error"` fails stale entries.
   - *Why:* exceptions stay visible and die with the code that needed them.
   - *Enforced:* import-linter (no fixture: see `gates-without-fixtures`)
