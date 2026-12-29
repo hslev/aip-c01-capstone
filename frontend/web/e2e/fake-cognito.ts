@@ -41,12 +41,15 @@ function siteUrls(request: Request): { apiUrl: string; liveUrl: string } {
 
 // Serves the config of a deployed environment, which selects the real sign-in,
 // and answers for Cognito. Call it before the first `page.goto`.
-export async function useFakeCognito(browserPage: Page): Promise<FakeCognito> {
+export async function useFakeCognito(
+  browserPage: Page,
+  { environment = "dev" }: { environment?: "dev" | "prod" } = {},
+): Promise<FakeCognito> {
   const seen: FakeCognito = { authorizeRequests: [], tokenRequests: [], revokeRequests: [] };
 
   await browserPage.route("**/config.json", (route) =>
     route.fulfill({
-      json: { ...devConfig, environment: "dev", ...siteUrls(route.request()) },
+      json: { ...devConfig, environment, ...siteUrls(route.request()) },
     }),
   );
   await browserPage.route(`${AUTH_ORIGIN}/oauth2/authorize?*`, (route) => {

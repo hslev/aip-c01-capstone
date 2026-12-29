@@ -44,7 +44,7 @@ const READ_FIELDS: readonly (readonly [FieldKey, string | null, string | null, n
   ["date_signed", "10/19/2026", "2026-10-19", 0.95],
 ];
 
-const EXTRACTED_FIELDS: readonly ClaimField[] = READ_FIELDS.map(
+export const EXTRACTED_FIELDS: readonly ClaimField[] = READ_FIELDS.map(
   ([field, raw, normalised, confidence], line) => ({
     field,
     origin: "extraction",

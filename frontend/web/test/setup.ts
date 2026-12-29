@@ -8,9 +8,10 @@ GlobalRegistrator.register();
 
 const { cleanup } = await import("@testing-library/react");
 
-// Unmount whatever a test rendered and forget stored Dev Settings, so tests
+// Unmount whatever a test rendered and forget Dev Settings and the Persona, so tests
 // never see each other's DOM or state.
 afterEach(() => {
   cleanup();
   localStorage.clear();
+  sessionStorage.clear();
 });

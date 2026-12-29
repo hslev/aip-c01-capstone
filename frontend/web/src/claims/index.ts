@@ -10,5 +10,6 @@ export { claimId, uploadId } from "./api/claims-api";
 export { ClaimsProvider } from "./claims-provider";
 export { ClaimsSearch } from "./claims-search";
 export { createFakeClaimsApi, type FakeClaim } from "./api/fake-claims-api";
+export { SAMPLE_CLAIMS } from "./api/sample-claims";
 export { createHttpClaimsApi } from "./api/http-claims-api";
 export { ClaimsPage } from "./ui/claims-page";

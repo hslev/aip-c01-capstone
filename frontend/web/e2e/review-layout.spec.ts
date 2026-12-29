@@ -1,11 +1,12 @@
 import type { Page } from "@playwright/test";
 
+import { openDemo } from "./claims-steps";
 import { expect, test } from "./fixtures";
 
 // Demo mode, whose made-up document has a text or a choice of every kind.
 async function openWholeReview(page: Page, viewport: { width: number; height: number }) {
   await page.setViewportSize(viewport);
-  await page.goto("/?open=demo-1");
+  await openDemo(page, { path: "/?open=demo-1" });
   await page.getByRole("button", { name: "All (21)" }).click();
 }
 
