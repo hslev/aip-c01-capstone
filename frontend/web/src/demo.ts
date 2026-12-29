@@ -1,10 +1,10 @@
 import { type ClaimsApi, createFakeClaimsApi, SAMPLE_CLAIMS } from "@/claims";
-import { type AuthApi, type Caller, createFakeAuthApi } from "@/shared/auth";
+import { type AuthApi, type Caller, callerId, createFakeAuthApi } from "@/shared/auth";
 import { createPersonaSwitch, type PersonaSwitch } from "@/shared/persona";
 
 // A developer login: signed in, but without a staff role, so every api refuses it.
 const DEVELOPER: Caller = {
-  id: "developer",
+  id: callerId("developer"),
   displayName: "Developer",
   role: null,
   region: null,

@@ -8,7 +8,7 @@ import {
   type ReviewSubmission,
 } from "@/claims";
 import { failureOf } from "@/shared/api";
-import type { Caller, StaffRole } from "@/shared/auth";
+import { type Caller, callerId, type StaffRole } from "@/shared/auth";
 
 const PROOF_OF_LOSS = new File(["%PDF-1.7"], "proof-of-loss.pdf");
 const DETAILS = { policyNumber: "FL12345678", dateOfLoss: "2026-04-30", region: "FL" } as const;
@@ -19,13 +19,13 @@ const REVIEW: ReviewSubmission = {
 };
 
 function caller(role: StaffRole | null, id = "ada"): Caller {
-  return { id, displayName: "Ada", role, region: "FL" };
+  return { id: callerId(id), displayName: "Ada", role, region: "FL" };
 }
 
 function claimOf(owner: string, id: string): FakeClaim {
   return {
     id,
-    owner,
+    owner: callerId(owner),
     claimNumber: `CLM-2026-${id}`,
     state: "awaiting_review",
     policyholderName: "Pat Holder",

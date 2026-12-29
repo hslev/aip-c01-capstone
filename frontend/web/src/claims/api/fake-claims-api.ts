@@ -1,5 +1,5 @@
 import { ApiError } from "@/shared/api";
-import type { Caller } from "@/shared/auth";
+import type { Caller, CallerId } from "@/shared/auth";
 
 import {
   type ClaimDetail,
@@ -98,7 +98,7 @@ export type FakeClaim = Omit<ClaimSummary, "id" | "likelyDuplicate"> &
   Partial<Omit<ClaimDetail, "id">> & {
     id: string;
     // The id of the Adjuster it belongs to. Counts only for a fake with a `caller`.
-    owner?: string;
+    owner?: CallerId;
   };
 
 function detailOf({ id, ...claim }: Omit<FakeClaim, "owner">): ClaimDetail {
@@ -115,7 +115,7 @@ function detailOf({ id, ...claim }: Omit<FakeClaim, "owner">): ClaimDetail {
 // The Claims themselves, newest first. Shows a caller only their own.
 function createStore(claims: readonly FakeClaim[], caller: Caller | undefined) {
   // Beside the Claims, because the real API never says whose a Claim is.
-  const owners = new Map<ClaimId, string | undefined>();
+  const owners = new Map<ClaimId, CallerId | undefined>();
   let all: readonly ClaimDetail[] = claims.map(({ owner, ...claim }) => {
     owners.set(claimId(claim.id), owner);
     return detailOf(claim);

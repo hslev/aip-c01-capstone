@@ -9,7 +9,10 @@ import personasJson from "./personas.json" with { type: "json" };
 const PersonaSchema = z
   .strictObject({
     // Part of a user name and of a parameter's path in deployed `dev`.
-    id: z.string().regex(/^[a-z]+(?:-[a-z]+)*$/u),
+    id: z
+      .string()
+      .regex(/^[a-z]+(?:-[a-z]+)*$/u)
+      .brand<"CallerId">(),
     displayName: z.string().min(1),
     role: z.enum(STAFF_ROLES),
     region: z.string().regex(/^[A-Z]{2}$/u),

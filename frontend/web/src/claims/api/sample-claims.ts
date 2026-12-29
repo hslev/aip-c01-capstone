@@ -1,3 +1,5 @@
+import { callerId } from "@/shared/auth";
+
 import type { ClaimField, FieldKey } from "./claims-api";
 import { EXTRACTED_FIELDS, type FakeClaim } from "./fake-claims-api";
 
@@ -17,11 +19,11 @@ function novaks(read: ClaimField): ClaimField {
 const NOVAK_FIELDS: readonly ClaimField[] = EXTRACTED_FIELDS.map(novaks);
 
 // What demo mode starts with, newest first. The owners are Personas
-// (src/shared/persona/personas.json).
+// (src/shared/persona/personas.json), which the test beside this file checks.
 export const SAMPLE_CLAIMS: readonly FakeClaim[] = [
   {
     id: "demo-3",
-    owner: "adjuster-tx",
+    owner: callerId("adjuster-tx"),
     claimNumber: "CLM-2026-000003",
     state: "awaiting_review",
     policyholderName: "Marisol Vance",
@@ -29,7 +31,7 @@ export const SAMPLE_CLAIMS: readonly FakeClaim[] = [
   },
   {
     id: "demo-2",
-    owner: "adjuster-fl",
+    owner: callerId("adjuster-fl"),
     claimNumber: "CLM-2026-000002",
     state: "reviewed",
     policyholderName: "Ida Novak",
@@ -43,7 +45,7 @@ export const SAMPLE_CLAIMS: readonly FakeClaim[] = [
   },
   {
     id: "demo-1",
-    owner: "adjuster-fl",
+    owner: callerId("adjuster-fl"),
     claimNumber: "CLM-2026-000001",
     state: "awaiting_review",
     policyholderName: "Marisol Vance",
