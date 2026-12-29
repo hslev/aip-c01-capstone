@@ -20,7 +20,14 @@ if TYPE_CHECKING:
 # Each run starts a few dozen short processes: past the 1 s unit budget.
 pytestmark = pytest.mark.timeout(60)
 
-STACKS = ["bootstrap", "foundation", "claims-handling", "portfolio-analytics", "web"]
+STACKS = [
+    "bootstrap",
+    "foundation",
+    "claims-handling",
+    "portfolio-analytics",
+    "dev-tools",
+    "web",
+]
 SITE = "https://d111.cloudfront.net"
 
 _MISE = """\

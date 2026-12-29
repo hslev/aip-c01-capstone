@@ -7,12 +7,14 @@ import { RouterProvider } from "@tanstack/react-router";
 import { StrictMode } from "react";
 import { createRoot } from "react-dom/client";
 
-import { ClaimsProvider, createFakeClaimsApi, createHttpClaimsApi } from "@/claims";
+import { ClaimsProvider, createHttpClaimsApi } from "@/claims";
+import { createDemo } from "@/demo";
 import { router } from "@/router";
 import { createQueryClient } from "@/shared/api";
-import { AuthApiProvider, AuthGate, createCognitoAuthApi, createFakeAuthApi } from "@/shared/auth";
+import { type AuthApi, AuthApiProvider, AuthGate, createCognitoAuthApi } from "@/shared/auth";
 import { loadConfig } from "@/shared/config";
 import { DevPanelGate } from "@/shared/dev-panel";
+import { createPersonaSession, PersonaGate, type PersonaSwitch } from "@/shared/persona";
 
 const rootElement = document.querySelector("#root");
 if (rootElement === null) {
@@ -22,30 +24,26 @@ if (rootElement === null) {
 // Fails startup loudly if config.json is missing or malformed.
 const config = await loadConfig();
 
-// Demo mode: `local` has no Cognito, so it starts signed in with sample data.
-const isDemo = config.environment === "local";
-const authApi = isDemo
-  ? createFakeAuthApi({ user: { displayName: "Demo Adjuster" }, signedIn: true })
-  : createCognitoAuthApi(config.cognito, globalThis.location.origin);
+const demo = config.environment === "local" ? createDemo() : null;
 
-const claimsApi = isDemo
-  ? createFakeClaimsApi({
-      claims: [
-        {
-          id: "demo-1",
-          claimNumber: "CLM-2026-000001",
-          state: "awaiting_review",
-          policyholderName: "Demo Policyholder",
-        },
-      ],
-      readMs: 1500,
-    })
-  : createHttpClaimsApi({
-      baseUrl: config.apiUrl,
-      liveUrl: config.liveUrl,
-      idToken: authApi.idToken,
-    });
+// The real sign-in. Only in `dev` may a developer also become a Persona.
+function createDeployedSignIn(): { authApi: AuthApi; personaSwitch: PersonaSwitch | null } {
+  const own = createCognitoAuthApi(config.cognito, globalThis.location.origin);
+  return config.environment === "dev"
+    ? createPersonaSession({ own, devToolsUrl: config.devToolsUrl })
+    : { authApi: own, personaSwitch: null };
+}
+
+const { authApi, personaSwitch } = demo ?? createDeployedSignIn();
+const claimsApi =
+  demo?.claimsApi ??
+  createHttpClaimsApi({
+    baseUrl: config.apiUrl,
+    liveUrl: config.liveUrl,
+    idToken: authApi.idToken,
+  });
 const queryClient = createQueryClient();
+const app = <RouterProvider router={router} />;
 
 createRoot(rootElement).render(
   <StrictMode>
@@ -54,12 +52,16 @@ createRoot(rootElement).render(
       <AuthApiProvider api={authApi}>
         <ClaimsProvider api={claimsApi}>
           <AuthGate>
-            <RouterProvider router={router} />
+            {personaSwitch === null ? (
+              app
+            ) : (
+              <PersonaGate personaSwitch={personaSwitch}>{app}</PersonaGate>
+            )}
           </AuthGate>
-          {/* Beside the router, so it renders last and is the last Tab stop. */}
+          {/* Beside the gates, so it is there on their pages too. It renders last and is the last Tab stop. */}
           <DevPanelGate
             config={config}
-            loadTools={async () => (await import("@/dev-tools")).devTools}
+            loadTools={async () => (await import("@/dev-tools")).createDevTools({ personaSwitch })}
           />
         </ClaimsProvider>
       </AuthApiProvider>

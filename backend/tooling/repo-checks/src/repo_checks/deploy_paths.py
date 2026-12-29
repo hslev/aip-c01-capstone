@@ -25,10 +25,12 @@ _FOLDERS = (
     "backend/tooling/cost-guard/",
     # Sets what Macie reads, right after claims-handling is applied.
     "backend/tooling/macie-checks/",
+    # The dev-tools stack's Lambda.
+    "backend/tooling/persona-tokens/",
     # The Lambda zips: the context's own packages and the shared ones they import.
     "backend/claims-handling/",
     "backend/shared/",
-    # The site.
+    # The site. Its personas.json is also an input of the dev-tools stack.
     "frontend/",
     # The zip build and the IAM gate's ignore list.
     "backend/tooling/repo-checks/",

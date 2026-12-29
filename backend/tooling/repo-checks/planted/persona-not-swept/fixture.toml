@@ -1,0 +1,4 @@
+task = "//:check-swept-personas"
+rule = "personas-swept"
+why = "a new Persona's user is in no list of the sweeper's, so the Claims it opens in dev would pile up unnoticed"
+hook = "check-swept-personas"

@@ -40,6 +40,15 @@ override_module {
   }
 }
 
+# What the dev-tools stack would publish.
+override_module {
+  target = module.dev_tools
+  outputs = {
+    api_domain = "mockdevtools.execute-api.us-east-1.amazonaws.com"
+    api_stage  = "dev-tools"
+  }
+}
+
 # Inputs: tests/terraform.tfvars (shared by every test file).
 
 run "the_bucket_is_private" {
@@ -196,6 +205,7 @@ run "the_app_gets_this_environments_config" {
       environment = "dev"
       apiUrl      = "https://dmock.cloudfront.net/api"
       liveUrl     = "wss://dmock.cloudfront.net/ws"
+      devToolsUrl = "https://dmock.cloudfront.net/dev-tools"
       cognito = {
         userPoolId       = "us-east-1_mockpool"
         userPoolClientId = "mock-web-client"
@@ -333,5 +343,32 @@ run "the_websocket_is_served_from_the_sites_origin" {
   assert {
     condition     = length(aws_cloudfront_distribution.site.logging_config) == 0
     error_message = "With logging on, somebody has to check first that no log can hold the handshake's headers."
+  }
+}
+
+run "the_dev_tools_are_served_from_the_sites_origin" {
+  command = plan
+
+  assert {
+    condition = (
+      aws_cloudfront_distribution.site.ordered_cache_behavior[2].path_pattern == "/dev-tools/*"
+      && aws_cloudfront_distribution.site.ordered_cache_behavior[2].target_origin_id == "dev-tools"
+      && contains([
+        for o in aws_cloudfront_distribution.site.origin :
+        "${o.origin_id} ${o.domain_name}"
+      ], "dev-tools mockdevtools.execute-api.us-east-1.amazonaws.com")
+    )
+    error_message = "/dev-tools/* must go to the dev-tools stack's API, whose stage has that name."
+  }
+
+  # The answer is another user's token.
+  assert {
+    condition = (
+      aws_cloudfront_distribution.site.ordered_cache_behavior[2].cache_policy_id == data.aws_cloudfront_cache_policy.caching_disabled.id
+      && aws_cloudfront_distribution.site.ordered_cache_behavior[2].viewer_protocol_policy == "https-only"
+      && aws_cloudfront_distribution.site.ordered_cache_behavior[2].origin_request_policy_id == aws_cloudfront_origin_request_policy.api.id
+      && contains(aws_cloudfront_distribution.site.ordered_cache_behavior[2].allowed_methods, "POST")
+    )
+    error_message = "A token must travel over TLS and never be cached, and the developer's own must reach the gateway."
   }
 }

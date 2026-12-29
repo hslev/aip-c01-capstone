@@ -45,12 +45,15 @@ Each rule below is an import-linter contract in the root `pyproject.toml`, named
 - **`deployables-above-core`** · "Deployable entrypoints sit above their core"; "Deployables call application, never domain": deployables sit in a layer above their context's `core` as independent siblings and never import `<ctx>.domain` directly (a tooling deployable such as `cost_guard` carries its own core, with `entrypoints` on top); each new deployable adds itself to `root_packages` and those contracts (recipe in the root `pyproject.toml`).
   - *Why:* entrypoints call use cases, so domain changes don't ripple into handlers (`docs/adr/0001-repo-structure-by-language-with-context-deployables.md`).
   - *Enforced:* import-linter · fixture `planted/import-linter-deployable-imports-domain`
-- **`tooling-isolated`** · Tooling (`evals`, `claimgen`, `cost_guard`, `staff_users`, `macie_checks`) never imports a context or deployable, and contexts and deployables never import tooling; "Tooling packages are independent"; `claimgen` never imports `contracts`.
+- **`tooling-isolated`** · Tooling (`evals`, `claimgen`, `cost_guard`, `staff_users`, `macie_checks`, `persona_tokens`) never imports a context or deployable, and contexts and deployables never import tooling; "Tooling packages are independent"; `claimgen` never imports `contracts`.
   - *Why:* evals measure what is deployed (black-box), and claimgen's Source Record stays its own model.
   - *Enforced:* import-linter · fixture `planted/import-linter-tooling-imports-context`
 - **`claimgen-fields`** · claimgen's list of field paths (`FIELD_PATHS`) and the generated blueprint name the same fields; add or rename a field in both, then run claimgen's `generate`.
   - *Why:* claimgen keeps its own list so that Claims Handling isn't scored with its own answers; a field in only one list is extracted and never scored, or the reverse.
   - *Enforced:* `//:check-claimgen-fields` in `check`, from claimgen's and infra's · fixture `planted/claimgen-field-drift`
+- **`personas-swept`** · Every Persona's username (`persona-<id>`) is written out in the sweeper's `TEST_USERNAMES`; add a Persona to `personas.json` and to that list.
+  - *Why:* the list stays hand-written so that a mistake elsewhere can't delete a real Adjuster's Claims; a Persona missing from it leaves Claims in `dev` that nobody notices.
+  - *Enforced:* `//:check-swept-personas` in `check`, from staff-users', Claims Handling core's and the web app's, and prek · fixture `planted/persona-not-swept`
 - **`import-linter-no-baseline`** · No baseline: `ignore_imports` starts empty, each entry carries an inline comment saying why, and `unmatched_ignore_imports_alerting = "error"` fails stale entries.
   - *Why:* exceptions stay visible and die with the code that needed them.
   - *Enforced:* import-linter (no fixture: see `gates-without-fixtures`)
@@ -262,8 +265,8 @@ Rules no tool can check. `/code-review` holds every change to them.
 - **`telemetry-content-off`** · Every logger goes through the allowlist formatter of `capstone_platform.configure_logging`; GenAI content capture is off in OTel, Strands and AgentCore; Bedrock model-invocation logging is off.
   - *Why:* backstops for `log-allowlist`, because prompts and completions hold document content.
   - *Enforced:* review
-- **`secrets-at-cold-start`** · Secrets are fetched at cold start through Powertools Parameters, never from environment variables; no `.env` files.
-  - *Why:* environment variables show up in consoles, logs and crash dumps.
+- **`secrets-at-cold-start`** · Secrets are fetched at cold start through Powertools Parameters, never from environment variables; no `.env` files. One exception: `persona_tokens` reads a Persona's password from SSM on every request.
+  - *Why:* environment variables show up in consoles, logs and crash dumps. `mise run //infra:users:personas` replaces the passwords while functions are warm, and one that kept the old password would fail until AWS retired it.
   - *Enforced:* review
 - **`validate-every-boundary`** · Every boundary validates: API Gateway request validator and body-size limit, Pydantic `extra="forbid"`, presigned POST size and content-type conditions, magic bytes and page count before BDA, consumed events in the anti-corruption adapter.
   - *Why:* each boundary trusts nothing from the one before.

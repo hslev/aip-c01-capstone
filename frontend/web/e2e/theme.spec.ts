@@ -1,5 +1,6 @@
 import type { Page } from "@playwright/test";
 
+import { openDemo } from "./claims-steps";
 import { expect, test } from "./fixtures";
 
 // The app theme (#86): shadcn's neutral tokens follow the OS colour scheme
@@ -21,7 +22,7 @@ async function pinScheme(page: Page, scheme: Scheme): Promise<void> {
 
 async function openClaims(page: Page, scheme: Scheme): Promise<void> {
   await page.emulateMedia({ colorScheme: scheme });
-  await page.goto("/");
+  await openDemo(page);
   await expect(page.getByRole("heading", { name: "My Claims" })).toBeVisible();
 }
 

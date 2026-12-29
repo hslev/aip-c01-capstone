@@ -5,7 +5,7 @@ import type { Locator } from "@playwright/test";
 import { expect, test } from "./fixtures";
 
 // The Dev Panel (#87): in local (the fake config) a button in the bottom-right
-// corner shows the build's version and opens a non-modal side sheet. Running
+// corner says who you are and opens a non-modal side sheet. Running
 // under the production CSP also proves the lazy shell chunk loads under it.
 
 const version = readFileSync(new URL("../../../VERSION", import.meta.url), "utf8").trim();
@@ -39,7 +39,7 @@ test("a developer opens and closes the Dev Panel from the bottom-right corner", 
   await page.goto("/");
   const button = page.getByRole("button", { name: "Open Dev Panel" });
   const sheet = page.getByRole("dialog", { name: "Dev Panel" });
-  await expect(button).toContainText(`v${version}`);
+  await expect(button).toContainText("Myself");
 
   const box = await button.boundingBox();
   const viewport = page.viewportSize();

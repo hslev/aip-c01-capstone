@@ -1,10 +1,10 @@
 import { expect, test } from "bun:test";
 import { useQueryClient } from "@tanstack/react-query";
-import { fireEvent, screen } from "@testing-library/react";
+import { act, fireEvent, screen } from "@testing-library/react";
 import { Bug, Gauge, Palette } from "lucide-react";
 import { Component, type ReactNode } from "react";
 
-import { type DevTool, DevPanelGate } from "@/shared/dev-panel";
+import { type DevPanelButton, type DevTool, DevPanelGate } from "@/shared/dev-panel";
 
 import { testConfig } from "../../../test/config";
 import { renderWithQueryClient } from "../../../test/render";
@@ -125,6 +125,56 @@ test("a Dev Tool's Overlay is mounted while the sheet is closed", async () => {
 
   expect(await screen.findByText("overlay on")).toBeDefined();
   expect(screen.queryByRole("dialog")).toBeNull();
+});
+
+async function findPanelButton(devTools: DevTool[]): Promise<HTMLElement> {
+  renderWithQueryClient(<DevPanelGate config={localConfig} loadTools={async () => devTools} />);
+  return screen.findByRole("button", { name: /^Open Dev Panel/ });
+}
+
+// Developers read the build off the closed panel unless a tool has something better to say.
+test("without a Dev Tool that labels it, the Dev Panel button shows the version", async () => {
+  const button = await findPanelButton(tools);
+
+  expect(button.textContent).toBe("Open Dev Panellocalv9.9.9");
+});
+
+// The label may change without a reload, and go away: then the button is as it was.
+test("a Dev Tool labels and colours the Dev Panel button for as long as it wants to", async () => {
+  let shown: DevPanelButton | null = { label: "Recording", className: "bg-red-700" };
+  const listeners = new Set<() => void>();
+  const show = (next: DevPanelButton | null): void => {
+    act(() => {
+      shown = next;
+      for (const listener of listeners) {
+        listener();
+      }
+    });
+  };
+  const button = await findPanelButton([
+    fakeTool("silent", "Silent tool"),
+    fakeTool("recorder", "Recorder tool", {
+      button: {
+        // A new object each time, as a tool may well return.
+        current: () => (shown === null ? null : { ...shown }),
+        onChange: (listener) => {
+          listeners.add(listener);
+          return () => {
+            listeners.delete(listener);
+          };
+        },
+      },
+    }),
+  ]);
+  expect(button.textContent).toBe("Open Dev PanellocalRecording");
+  expect(button.classList.contains("bg-red-700")).toBe(true);
+
+  show({ label: "Paused" });
+  expect(button.textContent).toBe("Open Dev PanellocalPaused");
+  expect(button.classList.contains("bg-red-700")).toBe(false);
+
+  show(null);
+  expect(button.textContent).toBe("Open Dev Panellocalv9.9.9");
 });
 
 // The Dev Panel keeps its own Dev Settings under a reserved id; a tool taking

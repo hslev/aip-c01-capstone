@@ -17,6 +17,8 @@ Developer tooling, not domain language: they stay out of both context glossaries
 - **Dev Panel**: the developer-only sheet behind a bottom-right button, enabled by the runtime config's environment (never in prod).
 - **Dev Tool**: one section of the **Dev Panel**, plugged in through its contract.
 - **Dev Settings**: a **Dev Tool**'s per-browser state, kept in localStorage across reloads.
+- **Persona**: a ready-made staff identity (one role, one Region) that a developer uses the app as, chosen in a **Dev Tool**.
+- **Developer login**: a sign-in with no staff role that may switch to a **Persona**: in deployed `dev` a member of the `developer` Cognito group, in `local` a fake. Never in `prod`.
 - **Golden Set**: the committed synthetic documents that evals are scored on, each with its **Source Record**, made by claimgen from fixed anchors and a fixed seed.
 - **Source Record**: claimgen's ground truth for one synthetic **Proof of Loss**: the true value of every field, which fields carry PII and of what kind, and any defect injected on purpose.
 - **Eval Run**: one collect pass of the **Golden Set** over the deployed dev stack, recorded and then scored. A *smoke* run takes nine documents, a *full* run all of them.

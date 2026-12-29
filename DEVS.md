@@ -72,6 +72,24 @@ The planted-violation fixtures in [backend/tooling/repo-checks/planted/](backend
 
 Optional: if you use a coding agent, install the agent skills pinned in `agents.toml` with `dotagents --project install`.
 
+#### The web app on your machine
+
+The web app runs without AWS: in the `local` environment its sign-in and its APIs are fakes with sample data, which start afresh on every reload.
+
+```sh
+mise run //frontend/web:install
+cd frontend/web && bunx --no-install vite     # http://localhost:5173
+```
+
+A fresh tab is signed in as "Developer", a developer login with no staff role. So **My Claims says that only Adjusters can work on Claims: that's not a bug.** To see Claims, open the Dev Panel (the button at the bottom right), and choose a Persona, such as "Adjuster (FL)", in its first section. The tab reloads at the same address as that Persona, and the fakes allow, hide and refuse what its role should see. The two Adjusters have different sample Claims.
+
+- Each tab keeps its own Persona, also over a refresh, so you can compare two of them side by side.
+- With the panel closed, its button and the tab's title still name the Persona. The button's colour is the role's, which the info button in the section explains.
+- "Myself (Developer)" in the same list, or **Sign out**, takes you back to "Developer".
+- It is an imitation: it proves nothing about the real APIs. The deployed `dev` site can do it [with real test users](#switch-persona-on-the-deployed-site).
+
+The Personas are defined in [personas.json](frontend/web/src/shared/persona/personas.json) and nowhere else: `staff-users` reads it through a symlink, and the [`dev-tools` stack](#the-dev-tools-stack) reads it too. What a role may do in a feature is up to that feature's fake, which gets the `caller` (see [fake-claims-api.ts](frontend/web/src/claims/api/fake-claims-api.ts)).
+
 ### Level 2: local AWS (Floci)
 
 **What it unlocks:** the `integration` test tier, which runs adapters against an emulated AWS instead of moto.
@@ -137,12 +155,13 @@ mise run test:cloud                         # cloud tests against the deployed d
 
 CI can do everything here except the first step and the users. `bootstrap` creates the roles CI works with, so someone with SSO applies it first (`mise run //infra:bootstrap:dev`). After that, either let the `apply` workflow run, or do the same from your machine with `MISE_ENV=dev mise run //infra:deploy`, or stack by stack as below.
 
-`plan` and `apply` take a stack name. The order is `foundation` (Cognito), `claims-handling` (the database and the API), then `web` (CloudFront), because each reads what the ones before it published. `portfolio-analytics` goes before `web` too, and has [its own section](#the-nfip-data). `foundation` also needs something back from `web`: Cognito sends users back only to an origin it knows. So the first time, `foundation` is applied twice:
+`plan` and `apply` take a stack name. The order is `foundation` (Cognito), `claims-handling` (the database and the API), then `web` (CloudFront), because each reads what the ones before it published. `portfolio-analytics` and `dev-tools` go before `web` too, and have their own sections: [the NFIP data](#the-nfip-data) and [the dev-tools stack](#the-dev-tools-stack). `foundation` also needs something back from `web`: Cognito sends users back only to an origin it knows. So the first time, `foundation` is applied twice:
 
 ```sh
 export MISE_ENV=dev
 mise run //infra:plan foundation && mise run //infra:apply foundation
 mise run //infra:plan claims-handling && mise run //infra:validate-iam stacks/claims-handling/plan.json && mise run //infra:apply claims-handling
+mise run //infra:plan dev-tools && mise run //infra:validate-iam stacks/dev-tools/plan.json && mise run //infra:apply dev-tools
 mise run //infra:plan web && mise run //infra:validate-iam stacks/web/plan.json && mise run //infra:apply web
 mise run //infra:web:publish                 # builds the app, uploads it, prints the site's URL
 # Put that URL into web_origins in infra/stacks/foundation/envs/dev.tfvars and commit it, then:
@@ -159,17 +178,72 @@ Nobody can sign themselves up. Create users with a role and a Region (a two-lett
 mise run //infra:users:create --username ada --email ada@example.com --name "Ada Adjuster" --role adjuster --region TX
 mise run //infra:users:resend-invitation --username ada   # a new temporary password, if ada never signed in
 mise run //infra:users:evals-adjuster        # the user that cloud tests and evals sign in as
-mise run //infra:users:cloud-test-users      # a second Adjuster and an Analyst, for the tests of who sees what
+mise run //infra:users:cloud-test-users      # a second Adjuster, an Analyst and a developer, for the tests of who may do what
+mise run //infra:users:personas              # one test user per Persona, only in dev
 mise run //backend/tooling/staff-users:test:cloud
 mise run //backend/claims-handling/api:test:cloud   # opens Claims by form and by upload through the site, listens on its WebSocket, and leaves the Claims there
-mise run //frontend/web:test:cloud           # signs in to the site as the Analyst in a real browser
+mise run //frontend/web:test:cloud           # signs in to the site in a real browser, as the Analyst and as a developer who switches Persona
 ```
 
-Cognito emails a user made with `users:create` a temporary password, which they replace the first time they sign in. The email may land in spam, and the password works for 7 days. **Until that first sign-in, Forgot password doesn't work:** the page says that it sent a code, to an address that may look wrong, and no code ever arrives. That is Cognito hiding who has an account. Send a new invitation instead. `users:evals-adjuster` and `users:cloud-test-users` make test users: they send no email, and they keep the passwords in SSM as SecureStrings. Running either again gives its users new passwords. `mise run test:cloud` runs the backend's cloud tests only, so run the browser one yourself.
+Cognito emails a user made with `users:create` a temporary password, which they replace the first time they sign in. The email may land in spam, and the password works for 7 days. **Until that first sign-in, Forgot password doesn't work:** the page says that it sent a code, to an address that may look wrong, and no code ever arrives. That is Cognito hiding who has an account. Send a new invitation instead. `users:evals-adjuster` and `users:cloud-test-users` make test users, the second only in `dev`: they send no email, and they keep the passwords in SSM as SecureStrings. Running either again gives its users new passwords. `mise run test:cloud` runs the backend's cloud tests only, so run the browser one yourself.
 
-The `cloud` tests that follow each deploy sign in as these test users, and fail until both tasks have run once in the account.
+`users:personas` gives each Persona in [personas.json](frontend/web/src/shared/persona/personas.json) its own user, `persona-<id>`, with the Persona's name, role and Region. It sends no email, shows no password, and refuses any environment but `dev`. Each password is a SecureString in SSM, at `/aip-c01-capstone/dev/personas/<id>/password`: nobody needs to read or type one. **Run it again:**
 
-Test Claims don't pile up: every day at 07:00 UTC the sweeper Lambda deletes the Claims that test users such as `evals-adjuster` opened more than 24 hours ago, with their rows and files. Test users are the ones named in `TEST_USERNAMES` in [sweep_test_claims.py](backend/claims-handling/core/src/claims_handling/application/sweep_test_claims.py); a new one has to be added there. It never touches anyone else's. A Claim that still awaits its Review has a state machine run waiting for it, which the sweeper stops first. An Eval Run starts the same Lambda with `{"owner": "evals-adjuster"}`, which removes that user's Claims whatever their age.
+- **when a password has leaked**: it gives all the Personas new ones, and the old ones stop working at once. It doesn't end a sign-in somebody already made with an old one: that lasts until its tokens expire;
+- after a Persona was added or changed: it creates missing users and corrects changed ones. The deploy of `dev-tools` lets the token service hand out a new one. Also add a new one's username to `TEST_USERNAMES` (see below), which `mise run check-swept-personas` checks;
+- when a Persona's user was changed or deleted by hand.
+
+A Persona removed from the file keeps its Cognito user and its password in SSM. Delete both by hand.
+
+The `cloud` tests that follow each deploy sign in as these test users, and fail until `users:evals-adjuster` and `users:cloud-test-users` have run once in the account. `users:cloud-test-users` needs the `dev-tools` stack, which has the `developer` group: without it, the command fails at its last user, `test-developer`. Run it again once the stack is applied.
+
+Test Claims don't pile up: every day at 07:00 UTC the sweeper Lambda deletes the Claims that test users such as `evals-adjuster` and the Personas' opened more than 24 hours ago, with their rows and files. Test users are the ones named in `TEST_USERNAMES` in [sweep_test_claims.py](backend/claims-handling/core/src/claims_handling/application/sweep_test_claims.py); a new one has to be added there. It never touches anyone else's. A Claim that still awaits its Review has a state machine run waiting for it, which the sweeper stops first. An Eval Run starts the same Lambda with `{"owner": "evals-adjuster"}`, which removes that user's Claims whatever their age.
+
+#### The dev-tools stack
+
+[infra/stacks/dev-tools](infra/stacks/dev-tools/) holds everything that may exist only in `dev`. It refuses any other environment for good, which [ADR 0008](docs/adr/0008-dev-only-infrastructure-in-one-stack.md) explains. It has two things:
+
+- **The `developer` group.** Who is in it may become any Persona. It is not a staff role: the APIs refuse a developer until they have become a Persona.
+- **The Persona token service**, at `POST /dev-tools/persona-token` on the site's own address. It takes a Persona's id and answers with that Persona's ID token and when it expires. It serves only a developer who signed in on the site itself, so a Persona's token can't get the next one. The code is in [persona-tokens](backend/tooling/persona-tokens/).
+
+**To get a developer login**, create one with your own email address. `--region` is required for every user, but means nothing for a developer:
+
+```sh
+mise run //infra:users:create --username ada-dev --email ada@example.com --name "Ada Developer" --role developer --region TX
+```
+
+A user has one role. So running this for a user who is an Adjuster takes that role away: use a separate username. The change counts from their next sign-in.
+
+The service needs the Personas' users, so run `mise run //infra:users:personas` once. If it answers `502`, a Persona's user or password is missing or wrong, and the same command repairs it. Every request leaves one line in the log group `/aws/lambda/<project>-dev-dev-tools-persona-tokens`, with who asked for which Persona and the outcome, and never a token or a password.
+
+##### Switch Persona on the deployed site
+
+Sign in on the `dev` site with your developer login, open the Dev Panel and choose a Persona, as on your machine. The difference is that here you become a real test user: the tab gets that user's own token, and the APIs and the live updates enforce its role and Region. **A Claim you open or review as a Persona is a real one in `dev`**, until the sweeper deletes it.
+
+- The page says "Signing in as Adjuster (TX)…" while it waits for the token.
+- **"Couldn't sign in as Adjuster (TX)"** names the reason and the command that repairs a broken test user. **Try again** asks once more, and **Back to myself** gives up. The app never carries on as you instead.
+- The token is only in the tab's memory. The app asks for it again after a reload, and a few minutes before it expires, with your own sign-in each time. If the service can't answer then, the app asks every 30 seconds until the token has expired, and after that a few times within seconds. Only then do you see "Couldn't sign in". The tab stores only which Persona you chose.
+- When your own sign-in runs out, you get the sign-in page. Sign in again and you are back to the Persona.
+- **Sign out** ends your own sign-in, also while you are a Persona, and the tab forgets the Persona.
+- If the Persona section shows an explanation instead of the list, you aren't signed in with a developer login. `prod` has no Persona section at all.
+
+After a change to any of this, run the browser test by hand. It signs in on the site as `test-developer`, becomes "Adjuster (FL)", then "Analyst", and goes back. It opens no Claim:
+
+```sh
+mise run //frontend/web:test:cloud
+```
+
+It needs `users:cloud-test-users` and `users:personas` to have run once, and the `dev-tools` and `web` stacks and the app to be deployed. It runs the Analyst's sign-in test too.
+
+##### Check the token service
+
+After a change to the service, check by hand that it still refuses everyone else (CI doesn't run this one):
+
+```sh
+mise run //backend/tooling/persona-tokens:test:cloud
+```
+
+When `prod` is created, its deploy has to leave this stack out, and `web` needs a switch for it. Comments in [deploy.sh](infra/scripts/deploy.sh) and [web's dev_tools.tf](infra/stacks/web/dev_tools.tf) say how.
 
 #### Deploy the document pipeline
 
@@ -359,12 +433,12 @@ Triggers: every push to `main`, which in practice means every merged PR. It asks
 The job runs `mise run //infra:deploy`:
 
 1. Build the site, so a build that fails changes nothing in AWS.
-2. For `bootstrap`, `foundation`, `claims-handling`, `portfolio-analytics` and `web`, in that order: plan, run the IAM gate on that exact plan, apply the saved plan. The next stack is planned only then, because it reads what this one published. Database migrations run inside the `claims-handling` apply, before the code that needs them. After that apply, `//infra:macie:configure` sets which bucket Macie reads.
+2. For `bootstrap`, `foundation`, `claims-handling`, `portfolio-analytics`, `dev-tools` and `web`, in that order: plan, run the IAM gate on that exact plan, apply the saved plan. The next stack is planned only then, because it reads what this one published. Database migrations run inside the `claims-handling` apply, before the code that needs them. After that apply, `//infra:macie:configure` sets which bucket Macie reads.
 3. Publish the site.
 
 The first failure stops everything after it. So a failed migration leaves the old API code and the old site running. Deploys queue one after another and are never cancelled halfway.
 
-Then `cloud tests against dev` runs in the `dev-test` environment, signed in as the test users: sign-in, Claims by form and one by upload, who may see which Claims, and a check that the site serves the commit that was merged. The job fetches the one golden document it uploads from Git LFS. CI never runs the other `cloud` tests: the browser's is run by hand, the cost-guard's denies every project role and pauses Macie for a while, and the portfolio's needs the NFIP data, which CI doesn't load. The job waits while an Eval Run in CI goes on, which can take an hour, because both sign in as `evals-adjuster`.
+Then `cloud tests against dev` runs in the `dev-test` environment, signed in as the test users: sign-in, Claims by form and one by upload, who may see which Claims, and a check that the site serves the commit that was merged. The job fetches the one golden document it uploads from Git LFS. CI never runs the other `cloud` tests: the browser's and the Persona token service's are run by hand, the cost-guard's denies every project role and pauses Macie for a while, and the portfolio's needs the NFIP data, which CI doesn't load. The job waits while an Eval Run in CI goes on, which can take an hour, because both sign in as `evals-adjuster`.
 
 #### When a deploy fails
 

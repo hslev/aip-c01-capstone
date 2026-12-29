@@ -16,9 +16,12 @@ def pool(moto: str) -> Pool:
     return deploy_pool()
 
 
-def _create(*, role: str = "adjuster", region: str = "TX") -> int:
+def _create(
+    *, role: str = "adjuster", region: str = "TX", environment: str = "dev"
+) -> int:
     return main(
         [
+            f"--environment={environment}",
             "create",
             "--username=ada",
             "--email=ada@example.com",
@@ -59,6 +62,36 @@ def test_running_it_again_moves_the_user_to_the_new_role_and_region(pool: Pool) 
 
     assert pool.roles_of("ada") == ["claims-supervisor"]
     assert pool.attributes_of("ada")["custom:region"] == "PR"
+
+
+def test_a_developer_has_no_staff_role(pool: Pool) -> None:
+    """They get one only by becoming a Persona, so the APIs refuse them until then."""
+    _create(role="adjuster")
+
+    assert _create(role="developer") == 0
+
+    assert pool.roles_of("ada") == ["developer"]
+
+
+def test_a_developer_is_never_created_outside_dev(
+    pool: Pool, capsys: pytest.CaptureFixture[str]
+) -> None:
+    """Only `dev` has the group and the service; the name must not even be tried."""
+    pool.publish_as("prod")
+
+    assert _create(role="developer", environment="prod") == 1
+
+    assert pool.cognito.list_users(UserPoolId=pool.pool_id)["Users"] == []
+    assert "runs only in dev, not in prod" in capsys.readouterr().err
+
+
+def test_staff_are_created_in_any_environment(pool: Pool) -> None:
+    """The refusal is about the role, not about the command."""
+    pool.publish_as("prod")
+
+    assert _create(role="adjuster", environment="prod") == 0
+
+    assert pool.roles_of("ada") == ["adjuster"]
 
 
 @pytest.mark.parametrize(

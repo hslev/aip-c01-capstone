@@ -47,3 +47,12 @@ test("a config.json with an unknown environment is rejected at startup", async (
 
   expect(await rejectionOf(loadConfig(serving(unknownEnvironment)))).toContain("environment");
 });
+
+test("the dev tools' address is optional, but must be https", async () => {
+  // Only `dev` has one; a developer's own token is sent to it.
+  const devToolsUrl = "https://site.example/dev-tools";
+  expect(await loadConfig(serving({ ...valid, devToolsUrl }))).toEqual({ ...valid, devToolsUrl });
+
+  const insecure = { ...valid, devToolsUrl: "http://site.example/dev-tools" };
+  expect(await rejectionOf(loadConfig(serving(insecure)))).toContain("devToolsUrl");
+});

@@ -1,0 +1,23 @@
+[project]
+name = "persona-tokens"
+version = "0.1.0"
+description = "Dev only: hands a developer the ID token of a Persona's test user (#145)."
+requires-python = "==3.14.*"
+dependencies = [
+    "boto3",
+    "capstone-platform[telemetry]",
+    "pydantic==2.14.4",
+    "pydantic-settings>=2.16.4",
+]
+
+# The generic `build` task smoke-imports the handler from the zip; IaC uses
+# `<module>.<attr>` as the function's handler.
+[project.entry-points."capstone.lambda"]
+handler = "persona_tokens.entrypoints.handler:handler"
+
+[tool.uv.sources]
+capstone-platform = { workspace = true }
+
+[build-system]
+requires = ["uv_build>=0.13,<0.15"]
+build-backend = "uv_build"

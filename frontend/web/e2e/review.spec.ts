@@ -1,6 +1,6 @@
 import type { Page } from "@playwright/test";
 
-import { openUploadTab, PROOF_OF_LOSS, signIn } from "./claims-steps";
+import { openDemo, openUploadTab, PROOF_OF_LOSS, signIn } from "./claims-steps";
 import { serveFakeClaims } from "./fake-claims-server";
 import { useFakeCognito } from "./fake-cognito";
 import { expect, test } from "./fixtures";
@@ -120,10 +120,10 @@ test("an adjuster reviews one Claim after the other with the keyboard", async ({
   expectNoSeriousA11yViolations,
 }) => {
   await page.clock.install();
-  await page.goto("/");
+  await openDemo(page);
   await openUploadTab(page);
   await page.getByLabel("Choose a Proof of Loss").setInputFiles(PROOF_OF_LOSS);
-  const uploaded = page.getByRole("heading", { name: /^CLM-\d{4}-000002$/u });
+  const uploaded = page.getByRole("heading", { name: /^CLM-\d{4}-000004$/u });
   await expect(uploaded).toBeFocused();
   await expect(page.getByText("1 of 2 awaiting review")).toBeVisible();
 
@@ -134,7 +134,7 @@ test("an adjuster reviews one Claim after the other with the keyboard", async ({
   await reviewByKeyboard(page);
 
   await expect(page.getByRole("heading", { name: "CLM-2026-000001" })).toBeFocused();
-  const message = page.getByText(/000002 is now Reviewed\. This is the next Claim\./u);
+  const message = page.getByText(/000004 is now Reviewed\. This is the next Claim\./u);
   await expect(message).toBeVisible();
   await expectNoSeriousA11yViolations();
   // It stays for 8 s. The scan above takes seconds of them on a slow machine.
@@ -155,10 +155,10 @@ test("an adjuster reviews one Claim after the other with the keyboard", async ({
 test("Back, Forward and a saved link lead to the Claim, and closing the tab asks first", async ({
   page,
 }) => {
-  await page.goto("/");
+  await openDemo(page);
   // Anywhere on the row, not only on the number: the link lies over all of it, which is
   // why Playwright wouldn't click the cell itself.
-  await page.getByRole("cell", { name: "Demo Policyholder" }).click({ force: true });
+  await page.getByRole("cell", { name: "Marisol Vance" }).click({ force: true });
   const claim = page.getByRole("heading", { name: "CLM-2026-000001" });
   await expect(claim).toBeFocused();
   await page.getByRole("button", { name: "Accept Phone" }).click();

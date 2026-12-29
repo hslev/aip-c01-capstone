@@ -63,11 +63,28 @@ run "ci_never_reads_business_data_or_a_password" {
       for doc in values(data.aws_iam_policy_document.ci_stack) : [
         for s in doc.statement : [
           for r in s.resources :
-          contains(["bootstrap", "foundation", "claims-handling", "web"], split("/", trimprefix(r, "arn:aws:ssm:us-east-1:123456789012:parameter/aip-c01-capstone/dev/"))[0])
+          contains(["bootstrap", "foundation", "claims-handling", "dev-tools", "web"], split("/", trimprefix(r, "arn:aws:ssm:us-east-1:123456789012:parameter/aip-c01-capstone/dev/"))[0])
         ] if contains(s.actions, "ssm:GetParameter") || contains(s.actions, "ssm:PutParameter")
       ]
     ]))
-    error_message = "CI may use the stacks' contracts only: evals/ holds the test users' passwords."
+    error_message = "CI may use the stacks' contracts only: evals/ and personas/ hold the test users' passwords."
+  }
+}
+
+# The dev-tools stack has no policies of its own: its other resources are of kinds and
+# names that foundation and claims-handling need already.
+run "ci_can_publish_the_dev_tools_contract" {
+  command = plan
+
+  assert {
+    condition = alltrue([
+      for action in ["ssm:GetParameter", "ssm:PutParameter"] : contains(flatten([
+        for doc in values(data.aws_iam_policy_document.ci_stack) : [
+          for s in doc.statement : s.resources if contains(s.actions, action)
+        ]
+      ]), "arn:aws:ssm:us-east-1:123456789012:parameter/aip-c01-capstone/dev/dev-tools/*")
+    ])
+    error_message = "CI must write the dev-tools stack's contract and read it for the web stack."
   }
 }
 

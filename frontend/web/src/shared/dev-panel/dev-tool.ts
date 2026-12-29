@@ -1,6 +1,14 @@
 import type { LucideIcon } from "lucide-react";
 import type { ComponentType } from "react";
 
+// What the Dev Panel's button shows instead of the version.
+export type DevPanelButton = {
+  // Shown on every screen width, so it must say everything that the colour does.
+  label: string;
+  // Tailwind classes for background and text, also on hover; the normal look without.
+  className?: string;
+};
+
 // The contract every Dev Panel section plugs into. Tools are listed in the
 // root dev-tools.ts, which the gate loads lazily together with the shell.
 export type DevTool = {
@@ -15,6 +23,13 @@ export type DevTool = {
   Body: ComponentType;
   // Mounted all the time the Dev Panel is enabled, so it outlives the closed sheet.
   Overlay?: ComponentType;
+  // Labels and colours the Dev Panel's button. The first tool in the list that has this wins.
+  button?: {
+    // null leaves the button as it is without a tool, with the version.
+    current: () => DevPanelButton | null;
+    // Calls back when `current` changes, until the function it returns is called.
+    onChange: (listener: () => void) => () => void;
+  };
 };
 
 // The Dev Panel's name, shared by the localStorage prefix of every Dev Setting

@@ -11,8 +11,8 @@ locals {
   ci_policy_arn_prefix = "arn:aws:iam::${var.aws_account_id}:policy/${local.name_prefix}-ci-"
 
   parameter_arn_prefix = "arn:aws:ssm:${local.account_arn_part}:parameter/${var.project}/${var.environment}"
-  # Not all of the environment's: evals/ holds passwords.
-  contract_parameter_arns = [for stack in ["bootstrap", "foundation", "claims-handling", "web"] : "${local.parameter_arn_prefix}/${stack}/*"]
+  # Not all of the environment's: evals/ and personas/ hold passwords.
+  contract_parameter_arns = [for stack in ["bootstrap", "foundation", "claims-handling", "dev-tools", "web"] : "${local.parameter_arn_prefix}/${stack}/*"]
 
   user_pool_arns = ["arn:aws:cognito-idp:${local.account_arn_part}:userpool/*"]
   # Each stack picks its own prefix in its locals.tf; this one adds its name.

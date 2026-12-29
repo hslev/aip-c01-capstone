@@ -10,7 +10,8 @@ coverage = {}
 
 [tasks.check]
 # The default `check` depends plus `//:gen-check`: the blueprint is generated from
-# this package's field definition, so a change there must run it.
+# this package's field definition, so a change there must run it. The sweeper's list of
+# test users is in this package too.
 depends = [
   { task = ":lint", optional = true },
   { task = ":typecheck", optional = true },
@@ -19,6 +20,7 @@ depends = [
   "//:lint-imports",
   "//:root-config",
   "//:gen-check",
+  "//:check-swept-personas",
 ]
 
 [tasks."lint:sql"]

@@ -30,6 +30,14 @@ class Pool:
         )
         return [group["GroupName"] for group in response["Groups"]]
 
+    def publish_as(self, environment: str) -> None:
+        """Make this the user pool of another environment too."""
+        self.ssm.put_parameter(
+            Name=f"/aip-c01-capstone/{environment}/foundation/user-pool-id",
+            Value=self.pool_id,
+            Type="String",
+        )
+
     def attributes_of(self, username: str) -> Mapping[str, str]:
         """The user's attributes, without Cognito's own `sub`."""
         user = self.cognito.admin_get_user(Username=username, UserPoolId=self.pool_id)
@@ -41,7 +49,10 @@ class Pool:
 
 
 def deploy_pool() -> Pool:
-    """Create what infra/stacks/foundation creates, as far as these tasks see it."""
+    """Create what the foundation stack creates, as far as these tasks see it.
+
+    And the `developer` group, which the dev-tools stack adds to the pool.
+    """
     session = boto3.session.Session()
     cognito = session.client("cognito-idp")
     ssm = session.client("ssm")
@@ -60,7 +71,7 @@ def deploy_pool() -> Pool:
         },
         Schema=[{"Name": "region", "AttributeDataType": "String", "Mutable": True}],
     )["UserPool"]["Id"]
-    for role in ("adjuster", "claims-supervisor", "analyst", "admin"):
+    for role in ("adjuster", "claims-supervisor", "analyst", "admin", "developer"):
         cognito.create_group(GroupName=role, UserPoolId=pool_id)
     client_id = cognito.create_user_pool_client(
         UserPoolId=pool_id,

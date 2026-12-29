@@ -2,9 +2,17 @@ import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 
 import { useAuthApi } from "./auth-api";
 
+const CURRENT_USER = ["auth", "current-user"] as const;
+
 export function useCurrentUser() {
   const api = useAuthApi();
-  return useQuery({ queryKey: ["auth", "current-user"], queryFn: api.currentUser });
+  return useQuery({ queryKey: CURRENT_USER, queryFn: api.currentUser });
+}
+
+// For whoever finds out that the session has ended: the AuthGate then asks again.
+export function useCheckSession(): () => Promise<void> {
+  const queryClient = useQueryClient();
+  return () => queryClient.resetQueries({ queryKey: CURRENT_USER });
 }
 
 export function useSignIn() {

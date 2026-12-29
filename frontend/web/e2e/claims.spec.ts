@@ -1,6 +1,6 @@
 import type { Page, Request } from "@playwright/test";
 
-import { openUploadTab, PROOF_OF_LOSS, signIn } from "./claims-steps";
+import { openDemo, openUploadTab, PROOF_OF_LOSS, signIn } from "./claims-steps";
 import { serveFakeClaims } from "./fake-claims-server";
 import { useFakeCognito } from "./fake-cognito";
 import { expect, test } from "./fixtures";
@@ -15,24 +15,24 @@ async function openByForm(page: Page): Promise<void> {
 }
 
 // Demo mode: the production build, served with the production CSP and the local
-// config.json, starts signed in and shows the fake api's claims. The fixture
+// config.json, starts signed in and shows the Persona's sample Claims. The fixture
 // fails the test on any CSP violation; `expectNoSeriousA11yViolations` runs axe.
 test("an adjuster sees My Claims on the start page", async ({
   page,
   expectNoSeriousA11yViolations,
 }) => {
-  await page.goto("/");
+  await openDemo(page);
 
   await expect(page.getByRole("heading", { name: "My Claims" })).toBeVisible();
-  await expect(page.getByRole("row", { name: /Demo Policyholder/u })).toBeVisible();
+  await expect(page.getByRole("row", { name: /Marisol Vance/u })).toBeVisible();
   await expectNoSeriousA11yViolations();
 });
 
 // A row's link is stretched over its row. In Safari it once covered the whole page: every
 // click opened a Claim, also the one on Sign out.
 test("only a click on its row opens a Claim", async ({ page }) => {
-  await page.goto("/");
-  const row = page.getByRole("row", { name: /Demo Policyholder/u });
+  await openDemo(page);
+  const row = page.getByRole("row", { name: /Marisol Vance/u });
   await expect(row).toBeVisible();
 
   await page.getByRole("heading", { name: "My Claims" }).click();
@@ -51,7 +51,7 @@ test("an adjuster opens a Claim by form, with the keyboard at hand", async ({
   page,
   expectNoSeriousA11yViolations,
 }) => {
-  await page.goto("/");
+  await openDemo(page);
   const newClaim = page.getByRole("button", { name: "New Claim" });
   const dialog = page.getByRole("dialog", { name: "New Claim" });
   await newClaim.click();
@@ -70,7 +70,7 @@ test("an adjuster opens a Claim by form, with the keyboard at hand", async ({
   await openByForm(page);
 
   await expect(dialog).toBeHidden();
-  await expect(page.getByRole("row", { name: /CLM-\d{4}-000002/u })).toContainText("Opened");
+  await expect(page.getByRole("row", { name: /CLM-\d{4}-000004/u })).toContainText("Opened");
   await expectNoSeriousA11yViolations();
 });
 
@@ -100,14 +100,14 @@ test("an adjuster uploads a Proof of Loss and reads its fields", async ({
   page,
   expectNoSeriousA11yViolations,
 }) => {
-  await page.goto("/");
+  await openDemo(page);
   await openUploadTab(page);
   await expectNoSeriousA11yViolations();
 
   await page.getByLabel("Choose a Proof of Loss").setInputFiles(PROOF_OF_LOSS);
 
   await expect(page.getByText("Extracting…")).toBeVisible();
-  await expect(page.getByRole("heading", { name: /^CLM-\d{4}-000002$/u })).toBeVisible();
+  await expect(page.getByRole("heading", { name: /^CLM-\d{4}-000004$/u })).toBeVisible();
   await expect(page).toHaveURL(/\?open=/u);
   await expect(page.getByLabel("Email", { exact: true })).toHaveValue("marisol.vance@example.com");
   await expectNoSeriousA11yViolations();

@@ -5,4 +5,14 @@ lint = {}
 typecheck = {}
 test = {}
 "test:cloud" = {}
-check = {}
+
+[tasks.check]
+# The default `check` depends (root mise.toml task_defaults) plus the Persona gate.
+depends = [
+  { task = ":lint", optional = true },
+  { task = ":typecheck", optional = true },
+  { task = ":test", optional = true },
+  "//:lint-imports",
+  "//:root-config",
+  "//:check-swept-personas",
+]

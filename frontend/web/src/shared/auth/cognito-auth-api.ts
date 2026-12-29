@@ -40,6 +40,10 @@ function configureAmplify(
   );
 }
 
+function groupsIn(claim: unknown): string[] {
+  return Array.isArray(claim) ? claim.filter((group) => typeof group === "string") : [];
+}
+
 // Staff sign-in through Cognito managed login: authorization code with PKCE.
 // `Amplify.configure` also finishes a sign-in in progress (`?code=` in the URL),
 // so create this once, at startup.
@@ -67,7 +71,10 @@ export function createCognitoAuthApi(cognito: AppConfig["cognito"], origin: stri
         history.replaceState(null, "", returnPath.take() ?? "/");
       }
       const name = claims["name"] ?? claims["cognito:username"];
-      return { displayName: typeof name === "string" ? name : "Signed in" };
+      return {
+        displayName: typeof name === "string" ? name : "Signed in",
+        groups: groupsIn(claims["cognito:groups"]),
+      };
     },
     // The ID token, not the access token: the APIs' authorizers accept no other.
     // Both carry the role, but only this one has an `aud` and the user's Region.
