@@ -7,6 +7,7 @@ from datetime import UTC, datetime
 from typing import TYPE_CHECKING, Protocol
 
 from persona_tokens.errors import (
+    MalformedRequestError,
     NotADeveloperError,
     OtherClientError,
     UnknownPersonaError,
@@ -61,19 +62,25 @@ class IssuePersonaToken:
     passwords: Passwords
     staff: Staff
 
-    def __call__(self, persona_id: str, *, caller: Caller) -> PersonaToken:
+    def __call__(self, persona_id: str | None, *, caller: Caller) -> PersonaToken:
         """Sign in as the Persona's user, for a developer signed in on the site.
+
+        ``persona_id`` is None if the request couldn't be understood. The caller is
+        judged first, so nobody else learns what a request has to look like.
 
         Raises:
             NotADeveloperError: the caller isn't in the group.
             OtherClientError: their token is from another app client. The Personas'
                 own tokens are, and so are the tokens of evals and cloud tests.
+            MalformedRequestError: there is no id.
             UnknownPersonaError: the id isn't one of the Personas'.
         """
         if DEVELOPER_GROUP not in caller.groups:
             raise NotADeveloperError
         if caller.client_id != self.web_client_id:
             raise OtherClientError
+        if persona_id is None:
+            raise MalformedRequestError
         if persona_id not in self.persona_ids:
             raise UnknownPersonaError
         # On every request, although `secrets-at-cold-start` has secrets fetched once:

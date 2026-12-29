@@ -116,6 +116,18 @@ def test_nobody_else_gets_a_token(
     assert _problem(service(event, None)) == (HTTPStatus.FORBIDDEN, "Forbidden")
 
 
+@pytest.mark.parametrize("raw", ["", "{", '{"persona_id": 1}'])
+def test_who_asks_is_judged_before_what_they_ask(
+    service: PersonaTokenHandler, logs: io.StringIO, raw: str
+) -> None:
+    """Someone who may not ask at all learns nothing about how to ask."""
+    event = asking_for(raw=raw, claims={**DEVELOPER, "cognito:groups": "adjuster"})
+
+    assert _problem(service(event, None)) == (HTTPStatus.FORBIDDEN, "Forbidden")
+    (line,) = _lines(logs)
+    assert (line["outcome"], line["error_leaf"]) == ("Forbidden", "NotADeveloperError")
+
+
 def test_a_token_without_groups_is_refused(service: PersonaTokenHandler) -> None:
     """Cognito leaves the claim out for a user who is in no group."""
     claims = {name: DEVELOPER[name] for name in ("sub", "aud")}
@@ -151,6 +163,15 @@ def test_only_the_five_personas_can_be_asked_for(
 def test_a_malformed_request_is_refused(service: PersonaTokenHandler, raw: str) -> None:
     """Not an internal error: the caller can fix it."""
     answer = service(asking_for(raw=raw), None)
+
+    assert _problem(answer) == (HTTPStatus.UNPROCESSABLE_ENTITY, "InvalidInput")
+
+
+def test_a_body_that_isnt_what_the_gateway_says_is_malformed(
+    service: PersonaTokenHandler,
+) -> None:
+    """Not an internal error, which would put a stack trace in the log."""
+    answer = service({**asking_for(raw="a"), "isBase64Encoded": True}, None)
 
     assert _problem(answer) == (HTTPStatus.UNPROCESSABLE_ENTITY, "InvalidInput")
 

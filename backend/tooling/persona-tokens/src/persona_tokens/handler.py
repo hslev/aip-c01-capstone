@@ -6,12 +6,11 @@ from base64 import b64decode
 from http import HTTPStatus
 from typing import TYPE_CHECKING, Any
 
-from pydantic import BaseModel, ConfigDict, ValidationError
+from pydantic import BaseModel, ConfigDict
 
 from capstone_platform import configure_logging
 from capstone_platform.tracing import configure_tracing, trace_id
 from persona_tokens.compose import compose
-from persona_tokens.errors import MalformedRequestError
 from persona_tokens.issue import Caller
 from persona_tokens.problems import problem_for
 from persona_tokens.settings import Settings
@@ -92,7 +91,7 @@ class PersonaTokenHandler:
         line["sub"] = caller.sub
         if self._issue is None:
             self._issue = self._build()
-        persona_id = _request_in(event).persona_id
+        persona_id = _persona_id_in(event)
         # Any other text could be anything: a name, or a pasted password.
         if persona_id in self._issue.persona_ids:
             line["persona_id"] = persona_id
@@ -111,15 +110,19 @@ def _caller_of(event: Mapping[str, Any]) -> Caller:
     )
 
 
-def _request_in(event: Mapping[str, Any]) -> PersonaTokenRequest:
+def _persona_id_in(event: Mapping[str, Any]) -> str | None:
+    """The id asked for, or None if the body is malformed.
+
+    That isn't an error yet: the use case judges the caller first.
+    """
     body = event.get("body") or ""
     try:
-        return PersonaTokenRequest.model_validate_json(
+        request = PersonaTokenRequest.model_validate_json(
             b64decode(body) if event.get("isBase64Encoded") else body
         )
-    except ValidationError:
-        # From None: the library's message quotes the body.
-        raise MalformedRequestError from None
+    except ValueError:  # pydantic's and base64's errors are both one
+        return None
+    return request.persona_id
 
 
 def _body_of(token: PersonaToken) -> dict[str, object]:
