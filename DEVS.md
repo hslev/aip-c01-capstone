@@ -87,7 +87,7 @@ A fresh tab is signed in as "Developer", a developer login with no staff role. S
 - "Myself (Developer)" in the same list, or **Sign out**, takes you back to "Developer".
 - It is an imitation: it proves nothing about the real APIs.
 
-The Personas are defined in [personas.json](frontend/web/src/shared/persona/personas.json) and nowhere else. What a role may do in a feature is up to that feature's fake, which gets the `caller` (see [fake-claims-api.ts](frontend/web/src/claims/api/fake-claims-api.ts)).
+The Personas are defined in [personas.json](frontend/web/src/shared/persona/personas.json) and nowhere else (`staff-users` reads it through a symlink). What a role may do in a feature is up to that feature's fake, which gets the `caller` (see [fake-claims-api.ts](frontend/web/src/claims/api/fake-claims-api.ts)).
 
 ### Level 2: local AWS (Floci)
 
@@ -177,6 +177,7 @@ mise run //infra:users:create --username ada --email ada@example.com --name "Ada
 mise run //infra:users:resend-invitation --username ada   # a new temporary password, if ada never signed in
 mise run //infra:users:evals-adjuster        # the user that cloud tests and evals sign in as
 mise run //infra:users:cloud-test-users      # a second Adjuster and an Analyst, for the tests of who sees what
+mise run //infra:users:personas              # one test user per Persona, only in dev
 mise run //backend/tooling/staff-users:test:cloud
 mise run //backend/claims-handling/api:test:cloud   # opens Claims by form and by upload through the site, listens on its WebSocket, and leaves the Claims there
 mise run //frontend/web:test:cloud           # signs in to the site as the Analyst in a real browser
@@ -184,9 +185,17 @@ mise run //frontend/web:test:cloud           # signs in to the site as the Analy
 
 Cognito emails a user made with `users:create` a temporary password, which they replace the first time they sign in. The email may land in spam, and the password works for 7 days. **Until that first sign-in, Forgot password doesn't work:** the page says that it sent a code, to an address that may look wrong, and no code ever arrives. That is Cognito hiding who has an account. Send a new invitation instead. `users:evals-adjuster` and `users:cloud-test-users` make test users: they send no email, and they keep the passwords in SSM as SecureStrings. Running either again gives its users new passwords. `mise run test:cloud` runs the backend's cloud tests only, so run the browser one yourself.
 
-The `cloud` tests that follow each deploy sign in as these test users, and fail until both tasks have run once in the account.
+`users:personas` gives each Persona in [personas.json](frontend/web/src/shared/persona/personas.json) its own user, `persona-<id>`, with the Persona's name, role and Region. It sends no email, shows no password, and refuses any environment but `dev`. Each password is a SecureString in SSM, at `/aip-c01-capstone/dev/personas/<id>/password`: nobody needs to read or type one. **Run it again:**
 
-Test Claims don't pile up: every day at 07:00 UTC the sweeper Lambda deletes the Claims that test users such as `evals-adjuster` opened more than 24 hours ago, with their rows and files. Test users are the ones named in `TEST_USERNAMES` in [sweep_test_claims.py](backend/claims-handling/core/src/claims_handling/application/sweep_test_claims.py); a new one has to be added there. It never touches anyone else's. A Claim that still awaits its Review has a state machine run waiting for it, which the sweeper stops first. An Eval Run starts the same Lambda with `{"owner": "evals-adjuster"}`, which removes that user's Claims whatever their age.
+- **when a password has leaked**: it gives all the Personas new ones, and the old ones stop working at once. It doesn't end a sign-in somebody already made with an old one: that lasts until its tokens expire;
+- after a Persona was added or changed: it creates missing users and corrects changed ones. Also add a new one's username to `TEST_USERNAMES` (see below), which `mise run check-swept-personas` checks;
+- when a Persona's user was changed or deleted by hand.
+
+A Persona removed from the file keeps its Cognito user and its password in SSM. Delete both by hand.
+
+The `cloud` tests that follow each deploy sign in as these test users, and fail until `users:evals-adjuster` and `users:cloud-test-users` have run once in the account.
+
+Test Claims don't pile up: every day at 07:00 UTC the sweeper Lambda deletes the Claims that test users such as `evals-adjuster` and the Personas' opened more than 24 hours ago, with their rows and files. Test users are the ones named in `TEST_USERNAMES` in [sweep_test_claims.py](backend/claims-handling/core/src/claims_handling/application/sweep_test_claims.py); a new one has to be added there. It never touches anyone else's. A Claim that still awaits its Review has a state machine run waiting for it, which the sweeper stops first. An Eval Run starts the same Lambda with `{"owner": "evals-adjuster"}`, which removes that user's Claims whatever their age.
 
 #### Deploy the document pipeline
 
