@@ -74,7 +74,7 @@ jobs:
           mise x -- git lfs install --local --skip-repo
           mise x -- git lfs pull --include="backend/tooling/evals/golden/**"
       - name: Assume the test-runner role (OIDC)
-        uses: aws-actions/configure-aws-credentials@v6.3.2
+        uses: aws-actions/configure-aws-credentials@v6.3.3
         with:
           role-to-assume: ${{ vars.AWS_ROLE_ARN }}
           aws-region: us-east-1
