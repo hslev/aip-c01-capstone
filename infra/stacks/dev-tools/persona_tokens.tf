@@ -17,7 +17,9 @@ module "persona_tokens" {
     PERSONA_TOKENS_WEB_CLIENT_ID     = module.foundation.web_client_id
     PERSONA_TOKENS_MACHINE_CLIENT_ID = module.foundation.machine_client_id
     PERSONA_TOKENS_PERSONA_IDS       = jsonencode(local.persona_ids)
+    PERSONA_TOKENS_USERNAME_PREFIX   = local.username_prefix
     PERSONA_TOKENS_PASSWORD_PREFIX   = local.password_prefix
+    PERSONA_TOKENS_DEVELOPER_GROUP   = aws_cognito_user_group.developer.name
   }
 
   # Above the 20 s its two calls may take, below the gateway's 29 s.

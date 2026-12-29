@@ -48,7 +48,9 @@ def service(
     service = PersonaTokenHandler(
         build=lambda: IssuePersonaToken(
             web_client_id=WEB_CLIENT,
+            developer_group="developer",
             persona_ids=frozenset(PERSONA_IDS),
+            username_prefix="persona-",
             passwords=passwords,
             staff=staff,
         )

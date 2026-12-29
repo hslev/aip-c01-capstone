@@ -5,9 +5,6 @@ from typing import override
 
 from persona_tokens.domain.errors import Forbidden
 
-# The Cognito group in infra/stacks/dev-tools.
-DEVELOPER_GROUP = "developer"
-
 
 @dataclass(frozen=True, slots=True, kw_only=True)
 class Caller:
@@ -40,7 +37,7 @@ class OtherClientError(Forbidden):
         return f"{self.sub} didn't sign in on the site"
 
 
-def require_developer(caller: Caller, *, web_client_id: str) -> None:
+def require_developer(caller: Caller, *, group: str, web_client_id: str) -> None:
     """Let only a developer pass who signed in on the site.
 
     Raises:
@@ -48,7 +45,7 @@ def require_developer(caller: Caller, *, web_client_id: str) -> None:
         OtherClientError: their token is from another app client. The Personas'
             own tokens are, and so are the tokens of evals and cloud tests.
     """
-    if DEVELOPER_GROUP not in caller.groups:
+    if group not in caller.groups:
         raise NotADeveloperError(sub=caller.sub)
     if caller.client_id != web_client_id:
         raise OtherClientError(sub=caller.sub)

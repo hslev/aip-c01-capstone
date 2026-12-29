@@ -46,7 +46,10 @@ class IssuePersonaToken:
     """Give a Persona's token to a developer who asks for it."""
 
     web_client_id: str
+    developer_group: str
     persona_ids: Collection[str]
+    # What `users:personas` puts before the id.
+    username_prefix: str
     passwords: Passwords
     staff: Staff
 
@@ -61,7 +64,9 @@ class IssuePersonaToken:
             NotSetUpError: the Persona's user can't sign in until it is repaired.
             BusyError: the passwords or the pool can't be reached right now.
         """
-        require_developer(cmd.caller, web_client_id=self.web_client_id)
+        require_developer(
+            cmd.caller, group=self.developer_group, web_client_id=self.web_client_id
+        )
         if cmd.persona_id is None:
             raise MalformedRequestError
         if cmd.persona_id not in self.persona_ids:
@@ -70,4 +75,6 @@ class IssuePersonaToken:
         # `users:personas` replaces the passwords, and a warm function that kept the
         # old one would fail until AWS happens to retire it.
         password = await self.passwords.password_of(cmd.persona_id)
-        return await self.staff.token_of(f"persona-{cmd.persona_id}", password=password)
+        return await self.staff.token_of(
+            f"{self.username_prefix}{cmd.persona_id}", password=password
+        )

@@ -74,6 +74,8 @@ def pool_id(
         "MACHINE_CLIENT_ID": client.get("ClientId", ""),
         # As the stack's jsonencode writes them.
         "PERSONA_IDS": '["analyst","admin"]',
+        "USERNAME_PREFIX": "persona-",
+        "DEVELOPER_GROUP": "developer",
         "PASSWORD_PREFIX": "/aip-c01-capstone/dev/personas",
     }.items():
         monkeypatch.setenv(f"PERSONA_TOKENS_{name}", value)

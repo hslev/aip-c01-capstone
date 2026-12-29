@@ -2,6 +2,7 @@
 
 ``personas.json`` beside this module is a symlink to the file the Dev Panel reads, so
 that there is no second list. Only the Persona token service signs in as these users.
+Its stack, infra/stacks/dev-tools, tells it how they and their parameters are named.
 """
 
 import json

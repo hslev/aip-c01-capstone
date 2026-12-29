@@ -21,7 +21,9 @@ def compose(settings: Settings) -> IssuePersonaToken:
     session = boto3.session.Session(region_name=settings.region)
     return IssuePersonaToken(
         web_client_id=settings.web_client_id,
+        developer_group=settings.developer_group,
         persona_ids=settings.persona_ids,
+        username_prefix=settings.username_prefix,
         passwords=SsmPasswords(
             client=connect_to_ssm(session), prefix=settings.password_prefix
         ),

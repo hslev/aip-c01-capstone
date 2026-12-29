@@ -9,7 +9,8 @@ from staff_users.cli import main
 from .user_pool import Pool, deploy_pool
 
 # Written out from the spec (#141), not read from the Persona file: these names and
-# parameters are what the sweeper and the token service rely on.
+# parameters are what the sweeper and the token service rely on. The service gets both
+# prefixes from infra/stacks/dev-tools/locals.tf, so change them there too.
 PERSONAS = {
     "persona-adjuster-fl": ("Adjuster (FL)", "adjuster", "FL"),
     "persona-adjuster-tx": ("Adjuster (TX)", "adjuster", "TX"),

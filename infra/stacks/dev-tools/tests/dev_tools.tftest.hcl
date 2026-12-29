@@ -57,7 +57,7 @@ run "a_developer_is_a_cognito_group_in_foundations_pool" {
       aws_cognito_user_group.developer.name == "developer"
       && aws_cognito_user_group.developer.user_pool_id == "us-east-1_mockpool"
     )
-    error_message = "The function and users:create both name the group `developer`."
+    error_message = "staff-users and the web app name the group `developer` too, each in code with a test of its own; change them together."
   }
 
   assert {
@@ -103,9 +103,11 @@ run "the_function_knows_whom_to_serve" {
       PERSONA_TOKENS_WEB_CLIENT_ID     = "mock-web-client"
       PERSONA_TOKENS_MACHINE_CLIENT_ID = "mock-machine-client"
       PERSONA_TOKENS_PERSONA_IDS       = "[\"adjuster-fl\",\"adjuster-tx\",\"supervisor-fl\",\"analyst\",\"admin\"]"
+      PERSONA_TOKENS_USERNAME_PREFIX   = "persona-"
       PERSONA_TOKENS_PASSWORD_PREFIX   = "/aip-c01-capstone/dev/personas"
+      PERSONA_TOKENS_DEVELOPER_GROUP   = "developer"
     }
-    error_message = "The names and values must match the package's Settings, and none may be a secret."
+    error_message = "The names and values must match the package's Settings, and none may be a secret. staff-users' own test pins the same two prefixes: `users:personas` makes the users and the parameters."
   }
 
   assert {
