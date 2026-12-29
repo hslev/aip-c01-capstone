@@ -1,4 +1,5 @@
 import { ApiError } from "@/shared/api";
+import type { Caller } from "@/shared/auth";
 
 import {
   type ClaimDetail,
@@ -94,9 +95,13 @@ const NOTHING_KNOWN = {
 
 // A Claim beyond extraction has the fields of the made-up document, unless given.
 export type FakeClaim = Omit<ClaimSummary, "id" | "likelyDuplicate"> &
-  Partial<Omit<ClaimDetail, "id">> & { id: string };
+  Partial<Omit<ClaimDetail, "id">> & {
+    id: string;
+    // The id of the Adjuster it belongs to. Counts only for a fake with a `caller`.
+    owner?: string;
+  };
 
-function detailOf({ id, ...claim }: FakeClaim): ClaimDetail {
+function detailOf({ id, ...claim }: Omit<FakeClaim, "owner">): ClaimDetail {
   const isRead = claim.state === "awaiting_review" || claim.state === "reviewed";
   const document = { uploadId: uploadId(`upload-of-${id}`), fields: EXTRACTED_FIELDS };
   return {
@@ -107,13 +112,22 @@ function detailOf({ id, ...claim }: FakeClaim): ClaimDetail {
   };
 }
 
-// The Claims themselves, newest first.
-function createStore(claims: readonly FakeClaim[]) {
-  let all: readonly ClaimDetail[] = claims.map(detailOf);
+// The Claims themselves, newest first. Shows a caller only their own.
+function createStore(claims: readonly FakeClaim[], caller: Caller | undefined) {
+  // Beside the Claims, because the real API never says whose a Claim is.
+  const owners = new Map<ClaimId, string | undefined>();
+  let all: readonly ClaimDetail[] = claims.map(({ owner, ...claim }) => {
+    owners.set(claimId(claim.id), owner);
+    return detailOf(claim);
+  });
   const idsByKey = new Map<string, ClaimId>();
 
+  function isVisible({ id }: ClaimDetail): boolean {
+    return caller === undefined || owners.get(id) === caller.id;
+  }
+
   function find(id: ClaimId): ClaimDetail {
-    const claim = all.find((c) => c.id === id);
+    const claim = all.find((c) => c.id === id && isVisible(c));
     if (claim === undefined) {
       throw new ApiError({ kind: "NotFound" });
     }
@@ -121,7 +135,7 @@ function createStore(claims: readonly FakeClaim[]) {
   }
 
   return {
-    list: () => all,
+    list: () => all.filter(isVisible),
     find,
     change: (id: ClaimId, changes: Partial<ClaimDetail>): void => {
       all = all.map((c) => (c.id === id ? { ...c, ...changes } : c));
@@ -141,6 +155,7 @@ function createStore(claims: readonly FakeClaim[]) {
         ...details,
       };
       idsByKey.set(idempotencyKey, opened.id);
+      owners.set(opened.id, caller?.id);
       all = [opened, ...all];
       return opened;
     },
@@ -221,20 +236,37 @@ function createUploadDesk(store: ReturnType<typeof createStore>) {
   };
 }
 
-// In-memory claims api for component tests, the faked Playwright journeys and
-// demo mode (#33): fakes instead of request interception, so no MSW. `claims`
-// are the Claims already there, newest first. An uploaded document has been read
-// after `readMs`.
-export function createFakeClaimsApi({
-  claims = [],
-  pageSize = DEFAULT_PAGE_SIZE,
-  readMs = 10,
-}: {
+async function refuse(): Promise<never> {
+  return Promise.reject(new ApiError({ kind: "Forbidden" }));
+}
+
+// What anybody but an Adjuster gets. The real WebSocket refuses them too, so they hear nothing.
+const REFUSING_API: ClaimsApi = {
+  listClaims: refuse,
+  openClaimByForm: refuse,
+  openClaimByUpload: refuse,
+  attachDocument: refuse,
+  uploadDocument: refuse,
+  getClaim: refuse,
+  getDocument: refuse,
+  submitReview: refuse,
+  onClaimsChanged: () => () => {},
+};
+
+type FakeClaimsOptions = {
   claims?: readonly FakeClaim[];
   pageSize?: number;
   readMs?: number;
-} = {}): ClaimsApi {
-  const store = createStore(claims);
+  caller?: Caller;
+};
+
+function createAnsweringApi({
+  claims = [],
+  pageSize = DEFAULT_PAGE_SIZE,
+  readMs = 10,
+  caller,
+}: FakeClaimsOptions): ClaimsApi {
+  const store = createStore(claims, caller);
   const documents = createReader(store, readMs);
   const uploads = createUploadDesk(store);
 
@@ -270,6 +302,18 @@ export function createFakeClaimsApi({
     },
     onClaimsChanged: documents.onDone,
   };
+}
+
+// In-memory claims api for component tests, the faked Playwright journeys and
+// demo mode (#33): fakes instead of request interception, so no MSW. `claims`
+// are the Claims already there, newest first. An uploaded document has been read
+// after `readMs`. With a `caller`, the api's own access rules apply; without one,
+// nothing is checked.
+export function createFakeClaimsApi(options: FakeClaimsOptions = {}): ClaimsApi {
+  const { caller } = options;
+  return caller === undefined || caller.role === "adjuster"
+    ? createAnsweringApi(options)
+    : REFUSING_API;
 }
 
 function toSummary({
