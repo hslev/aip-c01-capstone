@@ -11,12 +11,14 @@ their group.
 import argparse
 import secrets
 import sys
+from dataclasses import dataclass
 from typing import TYPE_CHECKING
 
 import boto3
 from botocore.exceptions import BotoCoreError, ClientError
 
 from staff_users.directory import (
+    DEVELOPER,
     ROLES,
     NotInvitableError,
     StaffDirectory,
@@ -26,6 +28,8 @@ from staff_users.personas import persona_users
 from staff_users.regions import REGIONS
 
 if TYPE_CHECKING:
+    from collections.abc import Callable
+
     from types_boto3_ssm import SSMClient
 
 # Each user a machine signs in as, and where its password is kept below
@@ -65,7 +69,7 @@ _CLOUD_TEST_USERS = (
         StaffUser(
             username="test-developer",
             name="Test Developer",
-            role="developer",
+            role=DEVELOPER,
             region="FL",
             email="test-developer@example.com",
         ),
@@ -73,9 +77,39 @@ _CLOUD_TEST_USERS = (
     ),
 )
 
-# Personas exist for developers, and one of the cloud tests' users is a developer:
-# neither may ever exist anywhere else.
-_ONLY_IN_DEV = frozenset({"cloud-test-users", "personas"})
+
+@dataclass(frozen=True, slots=True, kw_only=True)
+class _MachineUsers:
+    """A command that makes or repairs users and gives all of them new passwords."""
+
+    help: str
+    users: Callable[[], tuple[tuple[StaffUser, str], ...]]
+    only_in_dev: bool
+
+
+# The one list of these commands: the parser, the check for `dev` and the run read it,
+# so none of them can take a new command for another one.
+_MACHINE_USERS = {
+    "evals-adjuster": _MachineUsers(
+        help="create the evals user, or give it a new password",
+        users=lambda: (_EVALS_ADJUSTER,),
+        only_in_dev=False,
+    ),
+    "cloud-test-users": _MachineUsers(
+        help="create the second Adjuster, the Analyst and the developer that cloud"
+        " tests sign in as, or give them new passwords; only in dev",
+        users=lambda: _CLOUD_TEST_USERS,
+        # One of them is a developer, who may never exist anywhere else.
+        only_in_dev=True,
+    ),
+    "personas": _MachineUsers(
+        help="create or repair the test user of every Persona, and give all of them"
+        " new passwords; only in dev",
+        users=persona_users,
+        # Personas exist for developers.
+        only_in_dev=True,
+    ),
+}
 
 
 def _arguments(argv: list[str] | None) -> argparse.Namespace:
@@ -107,43 +141,24 @@ def _arguments(argv: list[str] | None) -> argparse.Namespace:
     )
     resend.add_argument("--username", required=True)
 
-    commands.add_parser(
-        "evals-adjuster",
-        help="create the evals user, or give it a new password",
-    )
-    commands.add_parser(
-        "cloud-test-users",
-        help="create the second Adjuster, the Analyst and the developer that cloud"
-        " tests sign in as, or give them new passwords; only in dev",
-    )
-    commands.add_parser(
-        "personas",
-        help="create or repair the test user of every Persona, and give all of them"
-        " new passwords; only in dev",
-    )
+    for name, command in _MACHINE_USERS.items():
+        commands.add_parser(name, help=command.help)
     return parser.parse_args(argv)
 
 
 def _only_in_dev(arguments: argparse.Namespace) -> str | None:
     """What was asked for that may exist only in `dev`, if anything."""
-    if arguments.command in _ONLY_IN_DEV:
-        return f"{arguments.command}"
-    if arguments.command == "create" and arguments.role == "developer":
-        return "create --role developer"
-    return None
+    if arguments.command == "create":
+        return "create --role developer" if arguments.role == DEVELOPER else None
+    if arguments.command == "resend-invitation":
+        return None
+    only_in_dev = _MACHINE_USERS[arguments.command].only_in_dev
+    return str(arguments.command) if only_in_dev else None
 
 
 def _new_password() -> str:
     # The suffix covers every character class the pool's password policy asks for.
     return f"{secrets.token_urlsafe(32)}aA1-"
-
-
-def _machine_users(command: str) -> tuple[tuple[StaffUser, str], ...]:
-    if command == "evals-adjuster":
-        return (_EVALS_ADJUSTER,)
-    if command == "cloud-test-users":
-        return _CLOUD_TEST_USERS
-    return persona_users()
 
 
 def _run(arguments: argparse.Namespace, ssm: SSMClient, users: StaffDirectory) -> str:
@@ -165,7 +180,7 @@ def _run(arguments: argparse.Namespace, ssm: SSMClient, users: StaffDirectory) -
 
     prefix = f"/{arguments.project}/{arguments.environment}"
     done: list[str] = []
-    for user, key in _machine_users(arguments.command):
+    for user, key in _MACHINE_USERS[arguments.command].users():
         parameter = f"{prefix}/{key}"
         users.save(user, invite=False)
         password = _new_password()
