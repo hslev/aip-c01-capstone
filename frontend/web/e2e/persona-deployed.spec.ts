@@ -1,4 +1,4 @@
-import type { Page } from "@playwright/test";
+import type { Page, Request } from "@playwright/test";
 
 import { signIn } from "./claims-steps";
 import { serveFakeClaims } from "./fake-claims-server";
@@ -21,6 +21,37 @@ function tokensOf(requests: readonly { headers: () => Record<string, string> }[]
   return requests.map((request) => request.headers()["authorization"] ?? "");
 }
 
+// Waits until the page has the answer to the last of `count` requests. One that has only
+// been sent says nothing yet about what the page will do next.
+async function answered(requests: readonly Request[], count: number): Promise<void> {
+  await expect.poll(() => requests.length).toBe(count);
+  const response = await requests.at(-1)?.response();
+  await response?.finished();
+}
+
+// When its socket opens, the page asks for the Claims again. At a moment of its own, that
+// would end up among the requests that a journey counts, so each socket waits for `open`.
+async function holdSockets(page: Page, claims: { readonly requests: readonly Request[] }) {
+  // By the token that the page sent.
+  const held = new Map<string, () => void>();
+  await page.routeWebSocket("**/ws", (socket) => {
+    const { promise, resolve } = Promise.withResolvers<void>();
+    held.set(socket.protocols()[1] ?? "", resolve);
+    return promise;
+  });
+  return {
+    tokens: () => [...held.keys()],
+    // Returns once the page has its Claims again and asks for nothing more by itself.
+    open: async (token: string): Promise<void> => {
+      await expect(page.getByText("You have no claims yet.")).toBeVisible();
+      await expect.poll(() => held.has(token)).toBe(true);
+      const before = claims.requests.length;
+      held.get(token)?.();
+      await answered(claims.requests, before + 1);
+    },
+  };
+}
+
 // Every token that a page could have left behind.
 async function storedTokens(page: Page): Promise<string> {
   const storages = await page.evaluate(() => JSON.stringify([localStorage, sessionStorage]));
@@ -35,10 +66,7 @@ test("a developer becomes a Persona, whose token every API gets, and goes back",
   await useFakeCognito(page, { user: "developer" });
   const claims = await serveFakeClaims(page);
   const service = await servePersonaTokens(page);
-  const sockets: string[] = [];
-  await page.routeWebSocket("**/ws", (socket) => {
-    sockets.push(socket.protocols()[1] ?? "");
-  });
+  const sockets = await holdSockets(page, claims);
   await signIn(page);
   await expect(signedInAs(page, "Dee Developer")).toBeVisible();
   await expect(devPanelButton(page)).toContainText("Myself");
@@ -47,9 +75,10 @@ test("a developer becomes a Persona, whose token every API gets, and goes back",
     "A real test user: the APIs enforce its access. Switching reloads this tab.",
   );
   await expectNoSeriousA11yViolations();
+  await expect.poll(() => claims.requests.length).toBeGreaterThan(0);
   const [own = ""] = tokensOf(claims.requests);
+  await sockets.open(own);
   claims.requests.length = 0;
-  sockets.length = 0;
   const answer = service.hold();
 
   await personaSection(page).getByRole("button", { name: "Adjuster (TX)" }).click();
@@ -60,13 +89,13 @@ test("a developer becomes a Persona, whose token every API gets, and goes back",
 
   await expect(signedInAs(page, "Adjuster (TX)")).toBeVisible();
   await expect(page).toHaveTitle("Adjuster (TX) · AIP-C01 Capstone");
-  await expect(page.getByText("You have no claims yet.")).toBeVisible();
-  await expect.poll(() => sockets.length).toBeGreaterThan(0);
+  await sockets.open(service.issued[0] ?? "");
   expect(service.requests).toHaveLength(1);
   expect(tokensOf(service.requests)).toEqual([own]);
   expect(service.requests[0]?.postDataJSON()).toEqual({ persona_id: "adjuster-tx" });
   const [token = ""] = service.issued;
-  expect(new Set([...tokensOf(claims.requests), ...sockets])).toEqual(new Set([token]));
+  expect(new Set(tokensOf(claims.requests))).toEqual(new Set([token]));
+  expect(sockets.tokens()).toEqual([own, token]);
   expect(await stored(page)).toEqual({ persona: "adjuster-tx" });
   expect(await storedTokens(page)).not.toContain(token);
 
@@ -87,6 +116,8 @@ test("a failed switch says so, and Try again finishes it", async ({
   const service = await servePersonaTokens(page);
   await signIn(page);
   await expect(signedInAs(page, "Dee Developer")).toBeVisible();
+  // The developer's own requests are over.
+  await expect(page.getByText("You have no claims yet.")).toBeVisible();
   claims.requests.length = 0;
   service.fail("UpstreamFailed");
 
@@ -131,14 +162,14 @@ test("after a failed switch, Back to myself needs no token service", async ({ pa
 // So short that the developer's own token outlives all of them.
 async function becomeForMinutes(page: Page) {
   await page.clock.install();
-  // A connection that holds, so that nothing but a click asks for a token.
-  await page.routeWebSocket("**/ws", () => {});
   const claims = await serveFakeClaims(page);
+  // A connection that holds, so that nothing but a click asks for a token.
+  const sockets = await holdSockets(page, claims);
   const service = await servePersonaTokens(page, { lifetimeSeconds: 900 });
   await signIn(page);
   await choose(page, "Adjuster (FL)");
   await expect(signedInAs(page, "Adjuster (FL)")).toBeVisible();
-  await expect(page.getByText("You have no claims yet.")).toBeVisible();
+  await sockets.open(service.issued[0] ?? "");
   const [own = ""] = tokensOf(service.requests);
   claims.requests.length = 0;
   return { claims, service, own };
@@ -162,16 +193,16 @@ test("the Persona's token is renewed before it expires, and a failed renewal is 
   const latest = (): string | undefined => tokensOf(claims.requests).at(-1);
 
   await page.clock.fastForward("10:01");
-  await expect.poll(() => service.issued.length).toBe(2);
+  await answered(service.requests, 2);
   await askForClaims(page);
   await expect.poll(latest).toBe(service.issued[1]);
 
   // The renewal fails while the old token still works: nobody is disturbed.
   service.fail("Unavailable");
   await page.clock.fastForward("10:01");
-  await expect.poll(() => service.requests.length).toBe(3);
+  await answered(service.requests, 3);
   await page.clock.fastForward("00:31");
-  await expect.poll(() => service.requests.length).toBe(4);
+  await answered(service.requests, 4);
   claims.requests.length = 0;
   await askForClaims(page);
   await expect(page.getByText("You have no claims yet.")).toBeVisible();
@@ -180,7 +211,7 @@ test("the Persona's token is renewed before it expires, and a failed renewal is 
   // It is back before the old token expires, and nobody had to do anything.
   service.fail(null);
   await page.clock.fastForward("00:31");
-  await expect.poll(() => service.issued.length).toBe(3);
+  await answered(service.requests, 5);
   await page.clock.fastForward("05:00");
   await askForClaims(page);
   await expect.poll(latest).toBe(service.issued[2]);
