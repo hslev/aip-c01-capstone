@@ -136,6 +136,19 @@ resource "aws_cloudfront_distribution" "site" {
     }
   }
 
+  # What the Dev Panel calls, only in dev (dev_tools.tf). No origin path, as above.
+  origin {
+    origin_id   = "dev-tools"
+    domain_name = module.dev_tools.api_domain
+
+    custom_origin_config {
+      http_port              = 80
+      https_port             = 443
+      origin_protocol_policy = "https-only"
+      origin_ssl_protocols   = ["TLSv1.2"]
+    }
+  }
+
   # The API on the site's own origin, so it needs no CORS. Every answer belongs to
   # one caller, so nothing is cached.
   ordered_cache_behavior {
@@ -162,6 +175,20 @@ resource "aws_cloudfront_distribution" "site" {
     compress                 = false
     cache_policy_id          = data.aws_cloudfront_cache_policy.caching_disabled.id
     origin_request_policy_id = aws_cloudfront_origin_request_policy.api.id
+  }
+
+  # The dev tools, like the API: no CORS, and the answer is a token, so no cache. With
+  # POST, CloudFront takes all seven methods or none; the gateway knows only one.
+  ordered_cache_behavior {
+    path_pattern               = "/${module.dev_tools.api_stage}/*"
+    target_origin_id           = "dev-tools"
+    allowed_methods            = ["GET", "HEAD", "OPTIONS", "PUT", "POST", "PATCH", "DELETE"]
+    cached_methods             = ["GET", "HEAD"]
+    viewer_protocol_policy     = "https-only"
+    compress                   = true
+    cache_policy_id            = data.aws_cloudfront_cache_policy.caching_disabled.id
+    origin_request_policy_id   = aws_cloudfront_origin_request_policy.api.id
+    response_headers_policy_id = aws_cloudfront_response_headers_policy.site.id
   }
 
   # Where CloudFront caches, it keeps an origin's error for 10 s by default, so one
