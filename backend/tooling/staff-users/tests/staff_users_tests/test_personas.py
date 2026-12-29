@@ -81,11 +81,7 @@ def test_running_it_outside_dev_changes_nothing(
     pool: Pool, capsys: pytest.CaptureFixture[str]
 ) -> None:
     """A Persona's user in `prod` would be a way in that no real person owns."""
-    pool.ssm.put_parameter(
-        Name="/aip-c01-capstone/prod/foundation/user-pool-id",
-        Value=pool.pool_id,
-        Type="String",
-    )
+    pool.publish_as("prod")
 
     assert main(["--environment=prod", "personas"]) == 1
 

@@ -7,8 +7,9 @@ if TYPE_CHECKING:
     from types_boto3_cognito_idp import CognitoIdentityProviderClient
     from types_boto3_cognito_idp.type_defs import AttributeTypeTypeDef
 
-# The groups in infra/stacks/foundation/user_pool.tf.
-ROLES = ("adjuster", "claims-supervisor", "analyst", "admin")
+# The staff roles are the groups in infra/stacks/foundation/user_pool.tf. `developer` is
+# no staff role: its group is in infra/stacks/dev-tools, so it exists only in `dev`.
+ROLES = ("adjuster", "claims-supervisor", "analyst", "admin", "developer")
 
 
 @dataclass(frozen=True, slots=True, kw_only=True)

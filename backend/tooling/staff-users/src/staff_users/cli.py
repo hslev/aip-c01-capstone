@@ -4,7 +4,8 @@ Run it as ``mise run //infra:users:create``, ``//infra:users:resend-invitation``
 ``//infra:users:evals-adjuster``, ``//infra:users:cloud-test-users`` or
 ``//infra:users:personas``.
 Needs the applied foundation stack and credentials that may manage the user pool
-(the owner's SSO role).
+(the owner's SSO role). A developer also needs the applied dev-tools stack, which has
+their group.
 """
 
 import argparse
@@ -58,10 +59,23 @@ _CLOUD_TEST_USERS = (
         ),
         "evals/analyst-password",
     ),
+    # Last, so that the others are ready even where the dev-tools stack, which has
+    # the `developer` group, isn't applied yet.
+    (
+        StaffUser(
+            username="test-developer",
+            name="Test Developer",
+            role="developer",
+            region="FL",
+            email="test-developer@example.com",
+        ),
+        "evals/developer-password",
+    ),
 )
 
-# Personas exist for developers, so their users may never exist anywhere else.
-_ONLY_IN_DEV = frozenset({"personas"})
+# Personas exist for developers, and one of the cloud tests' users is a developer:
+# neither may ever exist anywhere else.
+_ONLY_IN_DEV = frozenset({"cloud-test-users", "personas"})
 
 
 def _arguments(argv: list[str] | None) -> argparse.Namespace:
@@ -76,7 +90,9 @@ def _arguments(argv: list[str] | None) -> argparse.Namespace:
     create.add_argument("--username", required=True)
     create.add_argument("--email", required=True, help="where the invitation goes")
     create.add_argument("--name", required=True, help="shown in the app")
-    create.add_argument("--role", required=True, choices=ROLES)
+    create.add_argument(
+        "--role", required=True, choices=ROLES, help="developer only in dev"
+    )
     create.add_argument(
         "--region",
         required=True,
@@ -97,8 +113,8 @@ def _arguments(argv: list[str] | None) -> argparse.Namespace:
     )
     commands.add_parser(
         "cloud-test-users",
-        help="create the second Adjuster and the Analyst that cloud tests sign in as,"
-        " or give them new passwords",
+        help="create the second Adjuster, the Analyst and the developer that cloud"
+        " tests sign in as, or give them new passwords; only in dev",
     )
     commands.add_parser(
         "personas",
@@ -106,6 +122,15 @@ def _arguments(argv: list[str] | None) -> argparse.Namespace:
         " new passwords; only in dev",
     )
     return parser.parse_args(argv)
+
+
+def _only_in_dev(arguments: argparse.Namespace) -> str | None:
+    """What was asked for that may exist only in `dev`, if anything."""
+    if arguments.command in _ONLY_IN_DEV:
+        return f"{arguments.command}"
+    if arguments.command == "create" and arguments.role == "developer":
+        return "create --role developer"
+    return None
 
 
 def _new_password() -> str:
@@ -159,9 +184,10 @@ def _run(arguments: argparse.Namespace, ssm: SSMClient, users: StaffDirectory) -
 def main(argv: list[str] | None = None) -> int:
     """Run one task and print what changed; 1 if we or AWS refused it."""
     arguments = _arguments(argv)
-    if arguments.command in _ONLY_IN_DEV and arguments.environment != "dev":
+    only_in_dev = _only_in_dev(arguments)
+    if only_in_dev is not None and arguments.environment != "dev":
         print(  # noqa: T201 -- CLI output (expires 2027-12-31)
-            f"{arguments.command} runs only in dev, not in {arguments.environment}",
+            f"{only_in_dev} runs only in dev, not in {arguments.environment}",
             file=sys.stderr,
         )
         return 1

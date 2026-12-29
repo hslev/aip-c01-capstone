@@ -1,4 +1,4 @@
-"""The second Adjuster and the Analyst that `cloud` tests sign in as (#109)."""
+"""The users besides the evals Adjuster that `cloud` tests sign in as (#109, #145)."""
 
 import pytest
 
@@ -9,6 +9,7 @@ from .user_pool import Pool, deploy_pool
 
 SECOND_ADJUSTER = ("test-second-adjuster", "evals/second-adjuster-password")
 ANALYST = ("test-analyst", "evals/analyst-password")
+DEVELOPER = ("test-developer", "evals/developer-password")
 
 
 @pytest.fixture
@@ -27,7 +28,8 @@ def _password(pool: Pool, key: str) -> str:
 
 
 @pytest.mark.parametrize(
-    ("user", "role"), [(SECOND_ADJUSTER, "adjuster"), (ANALYST, "analyst")]
+    ("user", "role"),
+    [(SECOND_ADJUSTER, "adjuster"), (ANALYST, "analyst"), (DEVELOPER, "developer")],
 )
 def test_each_signs_in_with_its_stored_password_and_its_one_role(
     pool: Pool, user: tuple[str, str], role: str
@@ -47,7 +49,7 @@ def test_each_signs_in_with_its_stored_password_and_its_one_role(
     assert pool.roles_of(username) == [role]
 
 
-@pytest.mark.parametrize("username", [SECOND_ADJUSTER[0], ANALYST[0]])
+@pytest.mark.parametrize("username", [SECOND_ADJUSTER[0], ANALYST[0], DEVELOPER[0]])
 def test_each_is_plainly_a_test_user_nobody_can_be_mailed_as(
     pool: Pool, username: str
 ) -> None:
@@ -59,12 +61,24 @@ def test_each_is_plainly_a_test_user_nobody_can_be_mailed_as(
     assert attributes["email"] == f"{username}@example.com"
 
 
+def test_outside_dev_nobody_is_created(
+    pool: Pool, capsys: pytest.CaptureFixture[str]
+) -> None:
+    """One of them is a developer, who may exist nowhere else."""
+    pool.publish_as("prod")
+
+    assert main(["--environment=prod", "cloud-test-users"]) == 1
+
+    assert pool.cognito.list_users(UserPoolId=pool.pool_id)["Users"] == []
+    assert "runs only in dev, not in prod" in capsys.readouterr().err
+
+
 def test_no_password_is_printed(pool: Pool, capsys: pytest.CaptureFixture[str]) -> None:
     """Terminal scrollback and CI logs outlive the passwords."""
     main(["cloud-test-users"])
 
     printed = capsys.readouterr()
-    for _, key in (SECOND_ADJUSTER, ANALYST):
+    for _, key in (SECOND_ADJUSTER, ANALYST, DEVELOPER):
         assert _password(pool, key) not in printed.out + printed.err
 
 

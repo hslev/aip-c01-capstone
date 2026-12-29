@@ -24,10 +24,11 @@ if TYPE_CHECKING:
 TEST_USERNAMES = (
     # `mise run //infra:users:evals-adjuster`
     "evals-adjuster",
-    # `mise run //infra:users:cloud-test-users`. The API refuses the Analyst, but the
-    # test of that would open a Claim if it ever stopped.
+    # `mise run //infra:users:cloud-test-users`. The API refuses the Analyst and
+    # the developer, but a test of that would open a Claim if it ever stopped.
     "test-second-adjuster",
     "test-analyst",
+    "test-developer",
     # `mise run //infra:users:personas`. Written out like the rest, never read from the
     # Persona file; `mise run check-swept-personas` fails if one is missing. Those with
     # no right to open a Claim are here in case a bug ever lets them.

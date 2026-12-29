@@ -159,7 +159,7 @@ uv run --frozen --package macie-checks macie-checks verify-redacted --bucket "$b
 '''
 
 [tasks."users:create"]
-description = "Create a staff user with one role and a Region, or change an existing one's: --username --email --name --role --region (real AWS, SSO credentials)"
+description = "Create a staff user with one role and a Region, or change an existing one's; a developer only in dev: --username --email --name --role --region (real AWS, SSO credentials)"
 # mise appends the arguments to this line; `-- --help` lists the roles.
 run = 'uv run --frozen --package staff-users staff-users --environment "${TF_VAR_environment:-dev}" create'
 
@@ -172,7 +172,7 @@ description = "Create the evals-adjuster user, or give it a new password, kept a
 run = 'uv run --frozen --package staff-users staff-users --environment "${TF_VAR_environment:-dev}" evals-adjuster'
 
 [tasks."users:cloud-test-users"]
-description = "Create the second Adjuster and the Analyst of the cloud tests, or give them new passwords, kept as SSM SecureStrings (real AWS, SSO credentials)"
+description = "Create the second Adjuster, the Analyst and the developer of the cloud tests, or give them new passwords, kept as SSM SecureStrings; only in dev (real AWS, SSO credentials)"
 run = 'uv run --frozen --package staff-users staff-users --environment "${TF_VAR_environment:-dev}" cloud-test-users'
 
 [tasks."users:personas"]
