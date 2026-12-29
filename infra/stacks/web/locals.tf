@@ -29,6 +29,8 @@ locals {
     apiUrl = "${local.site_url}/${module.claims_handling.api_stage}"
     # The WebSocket, for the same reason.
     liveUrl = "wss://${aws_cloudfront_distribution.site.domain_name}/${module.claims_handling.socket_stage}"
+    # The Persona token service's. Only in dev, like the module (dev_tools.tf).
+    devToolsUrl = "${local.site_url}/${module.dev_tools.api_stage}"
     cognito = {
       userPoolId       = module.foundation.user_pool_id
       userPoolClientId = module.foundation.web_client_id

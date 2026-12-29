@@ -205,6 +205,7 @@ run "the_app_gets_this_environments_config" {
       environment = "dev"
       apiUrl      = "https://dmock.cloudfront.net/api"
       liveUrl     = "wss://dmock.cloudfront.net/ws"
+      devToolsUrl = "https://dmock.cloudfront.net/dev-tools"
       cognito = {
         userPoolId       = "us-east-1_mockpool"
         userPoolClientId = "mock-web-client"

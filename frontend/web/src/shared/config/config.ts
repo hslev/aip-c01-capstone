@@ -11,6 +11,8 @@ const AppConfigSchema = z.object({
   apiUrl: z.url({ protocol: /^https$/ }),
   // The WebSocket for live updates.
   liveUrl: z.url({ protocol: /^wss$/ }),
+  // Where the Dev Panel's own service is; only the `dev` environment has one.
+  devToolsUrl: z.url({ protocol: /^https$/ }).optional(),
   cognito: z.object({
     userPoolId: z.string().min(1),
     userPoolClientId: z.string().min(1),
