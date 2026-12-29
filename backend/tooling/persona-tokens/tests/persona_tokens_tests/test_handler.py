@@ -8,8 +8,9 @@ from http import HTTPStatus
 from typing import TYPE_CHECKING, Any
 
 import pytest
+from opentelemetry.sdk.trace import Span, TracerProvider
 
-from persona_tokens.application import BusyError, IssuePersonaToken, NotSetUpError
+from persona_tokens.application import IssuePersonaToken
 from persona_tokens.entrypoints import PersonaTokenHandler
 
 from .fakes import (
@@ -24,7 +25,7 @@ from .fakes import (
 )
 
 if TYPE_CHECKING:
-    from collections.abc import Iterator
+    from collections.abc import Callable, Iterator
 
 
 @pytest.fixture
@@ -78,7 +79,9 @@ def test_a_developer_gets_the_personas_id_token_and_its_expiry(
 
     assert answer["statusCode"] == HTTPStatus.OK
     assert json.loads(answer["body"]) == {
-        "id_token": id_token({"cognito:username": f"persona-{persona_id}"}),
+        "id_token": id_token(
+            {"cognito:username": f"persona-{persona_id}", "exp": 1798549200}
+        ),
         "expires_at": "2026-12-29T13:00:00Z",
     }
     assert answer["headers"] == {
@@ -188,45 +191,65 @@ def test_a_body_the_gateway_encoded_is_read(service: PersonaTokenHandler) -> Non
     assert answer["statusCode"] == HTTPStatus.OK
 
 
+def _go_down(_passwords: InMemoryPasswords, staff: InMemoryStaff) -> None:
+    staff.is_down = True
+
+
+def _lose_a_password(passwords: InMemoryPasswords, _staff: InMemoryStaff) -> None:
+    del passwords.stored["admin"]
+
+
+def _change_a_password(_passwords: InMemoryPasswords, staff: InMemoryStaff) -> None:
+    staff.passwords["persona-admin"] = "another"
+
+
+def _break(_passwords: InMemoryPasswords, staff: InMemoryStaff) -> None:
+    staff.failure = RuntimeError("secret")
+
+
 @pytest.mark.parametrize(
-    ("failure", "status", "category"),
+    ("happen", "status", "category", "dependency"),
     [
         pytest.param(
-            BusyError(dependency="cognito"),
-            HTTPStatus.SERVICE_UNAVAILABLE,
-            "Unavailable",
+            _go_down, HTTPStatus.SERVICE_UNAVAILABLE, "Unavailable", "cognito"
         ),
+        pytest.param(_lose_a_password, HTTPStatus.BAD_GATEWAY, "UpstreamFailed", "ssm"),
         pytest.param(
-            NotSetUpError(dependency="cognito"),
-            HTTPStatus.BAD_GATEWAY,
-            "UpstreamFailed",
+            _change_a_password, HTTPStatus.BAD_GATEWAY, "UpstreamFailed", "cognito"
         ),
-        pytest.param(
-            RuntimeError("secret"), HTTPStatus.INTERNAL_SERVER_ERROR, "about:blank"
-        ),
+        pytest.param(_break, HTTPStatus.INTERNAL_SERVER_ERROR, "about:blank", None),
     ],
 )
-def test_a_failed_sign_in_says_whether_trying_again_can_help(
+def test_a_failed_sign_in_says_whether_trying_again_can_help(  # noqa: PLR0913 -- three are what differs per case (expires 2027-12-31)
     service: PersonaTokenHandler,
+    passwords: InMemoryPasswords,
     staff: InMemoryStaff,
-    failure: Exception,
+    logs: io.StringIO,
+    *,
+    happen: Callable[[InMemoryPasswords, InMemoryStaff], None],
     status: HTTPStatus,
     category: str,
+    dependency: str | None,
 ) -> None:
-    """The site offers "Try again", which can't create a missing test user."""
-    staff.failure = failure
+    """The site offers "Try again", which can't create a missing test user.
 
-    answer = service(asking_for(), None)
+    Which of the two services it was is for the log only.
+    """
+    happen(passwords, staff)
+
+    answer = service(asking_for("admin"), None)
 
     assert _problem(answer) == (status, category)
     assert "secret" not in answer["body"]
+    (line,) = _lines(logs)
+    assert line.get("dependency") == dependency
 
 
 def test_a_missing_test_user_names_the_task_that_creates_it(
     service: PersonaTokenHandler, passwords: InMemoryPasswords
 ) -> None:
     """The likeliest failure in a new environment."""
-    passwords.failure = NotSetUpError(dependency="cognito")
+    passwords.stored.clear()
 
     answer = service(asking_for(), None)
 
@@ -340,7 +363,7 @@ def test_neither_a_token_nor_a_password_is_logged(
     event = asking_for("admin")
 
     issued = json.loads(service(event, None)["body"])["id_token"]
-    staff.failure = NotSetUpError(dependency="cognito")
+    staff.passwords.clear()
     service(event, None)
 
     written = logs.getvalue()
@@ -349,3 +372,41 @@ def test_neither_a_token_nor_a_password_is_logged(
     for secret in planted:
         assert secret not in written
     assert "Dana" not in written
+
+
+@pytest.fixture
+def span() -> Iterator[Span]:
+    """The span that the OpenTelemetry layer opens around the handler."""
+    tracer = TracerProvider(shutdown_on_exit=False).get_tracer("layer")
+    with tracer.start_as_current_span("handler") as span:
+        assert isinstance(span, Span)
+        yield span
+
+
+@pytest.mark.parametrize(
+    ("event", "searchable"),
+    [
+        pytest.param(asking_for("analyst"), {"persona_id": "analyst"}, id="issued"),
+        pytest.param(
+            asking_for("analyst", claims={**DEVELOPER, "cognito:groups": "adjuster"}),
+            {"persona_id": "analyst"},
+            id="refused",
+        ),
+        # Traces hold ids only, and this could be a name or a password.
+        pytest.param(asking_for("dana@example.com"), {}, id="unknown Persona"),
+    ],
+)
+def test_a_trace_is_found_by_the_persona(
+    service: PersonaTokenHandler,
+    span: Span,
+    event: dict[str, Any],
+    searchable: dict[str, object],
+) -> None:
+    """Also when the request is refused, which is the one someone looks for."""
+    service(event, None)
+
+    attributes = dict(span.attributes or {})
+    names = attributes.get("aws.xray.annotations", ())
+    assert isinstance(names, tuple)
+    assert {str(name): attributes[str(name)] for name in names} == searchable
+    assert "dana@example.com" not in str(attributes)

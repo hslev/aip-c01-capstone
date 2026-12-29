@@ -5,7 +5,7 @@ import json
 from datetime import UTC, datetime
 from typing import TYPE_CHECKING, Any
 
-from persona_tokens.application import PersonaToken
+from persona_tokens.application import BusyError, NotSetUpError, PersonaToken
 
 if TYPE_CHECKING:
     from collections.abc import Mapping
@@ -39,12 +39,18 @@ class InMemoryPasswords:
         self.stored = {
             persona_id: f"planted-password-{persona_id}" for persona_id in PERSONA_IDS
         }
+        self.is_down = False
+        # What no port promises: a bug, or an answer nobody expected.
         self.failure: Exception | None = None
 
     async def password_of(self, persona_id: str) -> str:
         """The password as it is now."""
         if self.failure is not None:
             raise self.failure
+        if self.is_down:
+            raise BusyError(dependency="ssm")
+        if persona_id not in self.stored:
+            raise NotSetUpError(dependency="ssm")
         return self.stored[persona_id]
 
 
@@ -58,15 +64,29 @@ class InMemoryStaff:
             for persona_id in PERSONA_IDS
         }
         self.expires_at = datetime(2026, 12, 29, 13, tzinfo=UTC)
+        self.with_temporary_password: set[str] = set()
+        self.is_down = False
+        # What no port promises: a bug, or an answer nobody expected.
         self.failure: Exception | None = None
 
     async def token_of(self, username: str, *, password: str) -> PersonaToken:
         """Sign the user in."""
         if self.failure is not None:
             raise self.failure
-        assert self.passwords[username] == password
+        if self.is_down:
+            raise BusyError(dependency="cognito")
+        if (
+            self.passwords.get(username) != password
+            or username in self.with_temporary_password
+        ):
+            raise NotSetUpError(dependency="cognito")
         return PersonaToken(
-            id_token=id_token({"cognito:username": username}),
+            id_token=id_token(
+                {
+                    "cognito:username": username,
+                    "exp": int(self.expires_at.timestamp()),
+                }
+            ),
             expires_at=self.expires_at,
         )
 

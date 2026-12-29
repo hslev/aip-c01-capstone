@@ -9,8 +9,8 @@ from typing import TYPE_CHECKING, Any
 from pydantic import BaseModel, ConfigDict
 
 from capstone_platform import HandlerRunner, configure_logging
-from capstone_platform.tracing import configure_tracing, trace_id
-from persona_tokens.application import Caller, IssuePersonaTokenCommand
+from capstone_platform.tracing import annotate, configure_tracing, trace_id
+from persona_tokens.application import Caller, IssuePersonaTokenCommand, UpstreamError
 from persona_tokens.entrypoints.compose import compose
 from persona_tokens.entrypoints.problems import problem_for
 from persona_tokens.entrypoints.settings import Settings
@@ -65,6 +65,8 @@ class PersonaTokenHandler:
         except Exception as error:  # noqa: BLE001 -- Lambda would print an uncaught error's message (expires 2027-12-31)
             problem = problem_for(error)
             status = HTTPStatus(problem["status"])
+            if isinstance(error, UpstreamError):
+                line["dependency"] = error.dependency
             _log.log(
                 logging.ERROR if status.is_server_error else logging.INFO,
                 "request handled",
@@ -99,8 +101,9 @@ class PersonaTokenHandler:
             self._issue = self._build()
         persona_id = _persona_id_in(event)
         # Any other text could be anything: a name, or a pasted password.
-        if persona_id in self._issue.persona_ids:
+        if persona_id is not None and persona_id in self._issue.persona_ids:
             line["persona_id"] = persona_id
+            annotate(persona_id=persona_id)
         return await self._issue(
             IssuePersonaTokenCommand(persona_id=persona_id, caller=caller)
         )

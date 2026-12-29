@@ -1,4 +1,7 @@
-"""Signing a Persona's user in, against moto's user pool and parameters."""
+"""Signing a Persona's user in as the deployed function does, and AWS being busy.
+
+Behaviour shared with the fakes lives in ``test_ports_contract.py``.
+"""
 
 import base64
 import json
@@ -15,7 +18,6 @@ from persona_tokens.application import (
     BusyError,
     Caller,
     IssuePersonaTokenCommand,
-    NotSetUpError,
 )
 from persona_tokens.entrypoints import Settings, compose
 
@@ -118,45 +120,10 @@ async def test_a_new_password_works_at_once(
     assert (await issue(_become("analyst"))).id_token
 
 
-@pytest.mark.usefixtures("pool_id")
-async def test_without_a_stored_password_the_persona_is_not_set_up() -> None:
-    """`users:personas` hasn't run since this Persona was added."""
-    with pytest.raises(NotSetUpError):
-        await compose(Settings())(_become("admin"))
-
-
-async def test_a_user_who_cant_sign_in_is_not_set_up(
-    cognito: CognitoIdentityProviderClient, ssm: SSMClient, pool_id: str
-) -> None:
-    """The same task repairs a deleted user and a password that no longer fits."""
-    issue = compose(Settings())
-    ssm.put_parameter(
-        Name=PARAMETER, Value=f"not-{PASSWORD}", Type="SecureString", Overwrite=True
-    )
-    with pytest.raises(NotSetUpError):
-        await issue(_become("analyst"))
-
-    cognito.admin_delete_user(UserPoolId=pool_id, Username="persona-analyst")
-    with pytest.raises(NotSetUpError):
-        await issue(_become("analyst"))
-
-
-async def test_a_temporary_password_is_not_set_up(
-    cognito: CognitoIdentityProviderClient, pool_id: str
-) -> None:
-    """Cognito then answers with a challenge and no token."""
-    cognito.admin_set_user_password(
-        UserPoolId=pool_id,
-        Username="persona-analyst",
-        Password=PASSWORD,
-        Permanent=False,
-    )
-
-    with pytest.raises(NotSetUpError):
-        await compose(Settings())(_become("analyst"))
-
-
-# The codes in the two services' API references.
+# Stubbed, because no fake can show this: which codes mean "busy" is the adapter's own
+# knowledge, and moto neither throttles nor answers 5xx on request. The codes are those
+# in the two services' API references.
+@pytest.mark.timeout(30)  # the first client of a run loads botocore's service model
 @pytest.mark.parametrize(
     ("code", "status"),
     [("ThrottlingException", 400), ("InternalServerError", 500)],
@@ -171,12 +138,13 @@ async def test_a_busy_ssm_is_worth_another_try(code: str, status: int) -> None:
             await SsmPasswords(client=client, prefix="/personas").password_of("analyst")
 
 
+@pytest.mark.timeout(30)  # as above
 @pytest.mark.parametrize(
     ("code", "status"),
     [("TooManyRequestsException", 400), ("InternalErrorException", 500)],
 )
 async def test_a_busy_cognito_is_worth_another_try(code: str, status: int) -> None:
-    """As above."""
+    """Or the site would tell the developer to repair a user who is fine."""
     client = boto3.session.Session().client("cognito-idp")
     with Stubber(client) as stubber:
         stubber.add_client_error("admin_initiate_auth", code, http_status_code=status)
@@ -185,11 +153,3 @@ async def test_a_busy_cognito_is_worth_another_try(code: str, status: int) -> No
             await CognitoStaff(
                 client=client, user_pool_id="us-east-1_pool", client_id="client"
             ).token_of("persona-analyst", password=PASSWORD)
-
-
-async def test_an_unreachable_aws_is_worth_another_try() -> None:
-    """The endpoint every offline test gets refuses connections."""
-    client = boto3.session.Session().client("ssm")
-
-    with pytest.raises(BusyError):
-        await SsmPasswords(client=client, prefix="/personas").password_of("analyst")
