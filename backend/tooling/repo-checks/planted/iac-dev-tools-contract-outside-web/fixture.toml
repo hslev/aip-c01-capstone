@@ -1,0 +1,3 @@
+why = "Only the web stack reads what may exist only in dev"
+task = "//infra:lint"
+rule = "opa_deny_dev_tools_contract_outside_web"

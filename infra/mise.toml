@@ -82,7 +82,7 @@ run = "scripts/deploy.sh deploy"
 description = "tofu plan a stack (default bootstrap) against the dev account; writes stacks/<stack>/plan.tfplan and plan.json (real AWS, MISE_ENV=dev)"
 usage = 'arg "[stack]" help="folder under stacks/" default="bootstrap"'
 # bootstrap plans the cost-guard zip (source_code_hash), so it is built first; a
-# context stack plans its own deployables, built below.
+# context stack and dev-tools plan their own deployables, built below.
 depends = ["//backend/tooling/cost-guard:build"]
 # cd, not `dir`: a templated task dir makes `--affected` create the scratch
 # venv after printing its JSON (repo-checks' test_affected).
@@ -90,6 +90,7 @@ run = '''
 : "${TF_VAR_environment:?run with MISE_ENV=dev}"
 case "${usage_stack:?}" in
   claims-handling) mise run '//backend/claims-handling/...:build' ;;
+  dev-tools) mise run //backend/tooling/persona-tokens:build ;;
 esac
 cd "stacks/$usage_stack"
 tofu init -lockfile=readonly

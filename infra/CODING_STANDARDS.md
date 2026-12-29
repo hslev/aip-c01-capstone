@@ -25,9 +25,12 @@ The rules every change under `infra/` is held to. Rule format, IDs and the rules
 - **`ssm-contract-modules`** · Stacks never use `terraform_remote_state` or look up OpenTofu-managed resources by name or tag; a producer writes SSM parameters under `/<project>/<env>/<stack>/<key>` and consumers read its data-only `<stack>-contract` module.
   - *Why:* the contract module is the stack's published interface; consumers need `ssm:GetParameter`, not read access to another stack's state.
   - *Enforced:* `opa_deny_terraform_remote_state`; lookups: review · fixture `planted/iac-terraform-remote-state`
-- **`one-way-stack-wiring`** · Context stacks read only `foundation-contract`; only the `web` stack reads a context's contract.
-  - *Why:* wiring stays one-way: `bootstrap` → `foundation` → contexts → `web`.
-  - *Enforced:* `opa_deny_context_reads_non_foundation_contract`, `opa_deny_context_contract_outside_web` · fixture `planted/iac-context-reads-other-contract` · fixture `planted/iac-context-contract-outside-web`
+- **`one-way-stack-wiring`** · Context stacks read only `foundation-contract`; only the `web` stack reads a context's contract or `dev-tools-contract`.
+  - *Why:* wiring stays one-way: `bootstrap` → `foundation` → contexts → `dev-tools` → `web`.
+  - *Enforced:* `opa_deny_context_reads_non_foundation_contract`, `opa_deny_context_contract_outside_web`, `opa_deny_dev_tools_contract_outside_web` · fixture `planted/iac-context-reads-other-contract` · fixture `planted/iac-context-contract-outside-web` · fixture `planted/iac-dev-tools-contract-outside-web`
+- **`dev-only-in-dev-tools`** · Anything that may exist only in `dev` lives in the `dev-tools` stack, whose `environment` accepts only `dev`.
+  - *Why:* a switch per resource reaches `prod` the day one is forgotten; a whole stack that refuses can't (`docs/adr/0008-dev-only-infrastructure-in-one-stack.md`).
+  - *Enforced:* `tofu test` (`dev_tools_never_exist_outside_dev`) for the stack; what belongs in it: review
 - **`deep-modules`** · A module is a deep concept (`python-lambda`, `agent-runtime`, ...), never a wrapper around one resource; otherwise inline the resources in the stack, grouped by concern. Modules declare no providers.
   - *Why:* a thin wrapper adds an interface without hiding anything.
   - *Enforced:* review

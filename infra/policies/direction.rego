@@ -45,6 +45,15 @@ deny_context_contract_outside_web contains issue if {
 	issue := tflint.issue(sprintf("Only the web stack may read %s (#37)", [contract]), call.config.source.range)
 }
 
+# Rule dev-tools-contract-outside-web: only the web stack reads what may exist only in
+# dev. Any other stack that did would stop working in prod.
+deny_dev_tools_contract_outside_web contains issue if {
+	some call in terraform.module_calls({"source": "string"}, {})
+	module_name(call.config.source.value) == "dev-tools-contract"
+	stack_of(call.decl_range.filename) != "web"
+	issue := tflint.issue("Only the web stack may read dev-tools-contract (#145)", call.config.source.range)
+}
+
 # Rule role-inline-policy-block: an inline role policy is its own
 # aws_iam_role_policy. The IAM gate (#61) skips aws_iam_role's inline_policy,
 # which a plan fills with the deployed text, so a block there goes unchecked.

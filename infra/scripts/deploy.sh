@@ -17,7 +17,10 @@ mode=${1:-}
 [[ "$mode" == plan || "$mode" == deploy ]] || { echo "usage: deploy.sh plan|deploy" >&2; exit 2; }
 : "${TF_VAR_environment:?run with MISE_ENV=dev}"
 
-stacks=(bootstrap foundation claims-handling portfolio-analytics web)
+# dev-tools exists only in dev and refuses any other environment, for good. When prod is
+# created, leave it out of that deploy, and give web, which reads its contract, an "only
+# in dev" switch (stacks/web/dev_tools.tf).
+stacks=(bootstrap foundation claims-handling portfolio-analytics dev-tools web)
 log=$(mktemp)
 trap 'rm -f "$log"' EXIT
 
