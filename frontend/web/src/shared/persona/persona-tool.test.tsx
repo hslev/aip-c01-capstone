@@ -8,14 +8,18 @@ import { createPersonaSwitch, type PersonaSwitch } from "@/shared/persona";
 import { testConfig } from "../../../test/config";
 import { renderWithQueryClient } from "../../../test/render";
 
-async function openPanel(personaSwitch: PersonaSwitch | null): Promise<void> {
+function renderPanel(personaSwitch: PersonaSwitch | null): Promise<HTMLElement> {
   renderWithQueryClient(
     <DevPanelGate
       config={testConfig({ environment: "local" })}
       loadTools={async () => createDevTools({ personaSwitch })}
     />,
   );
-  fireEvent.click(await screen.findByRole("button", { name: /^Open Dev Panel/ }));
+  return screen.findByRole("button", { name: /^Open Dev Panel/ });
+}
+
+async function openPanel(personaSwitch: PersonaSwitch | null): Promise<void> {
+  fireEvent.click(await renderPanel(personaSwitch));
 }
 
 function openPanelAs(storedId: string | null): Promise<void> {
@@ -27,7 +31,9 @@ function openPanelAs(storedId: string | null): Promise<void> {
 
 function rows(): HTMLElement[] {
   const section = screen.getByRole("region", { name: "Persona" });
-  return within(section).getAllByRole("button");
+  return within(section)
+    .getAllByRole("listitem")
+    .map((item) => within(item).getByRole("button"));
 }
 
 function currentRows(): string[] {
@@ -83,6 +89,56 @@ test("a forgotten Persona is no longer the current one", async () => {
 
   expect(currentRows()).toEqual([expect.stringContaining("Myself")]);
   expect(sessionStorage).toHaveLength(0);
+});
+
+// With the panel closed, the button is what says whose view this is.
+test("the closed Dev Panel's button names the Persona until it is forgotten", async () => {
+  sessionStorage.setItem("persona", "adjuster-tx");
+  const personaSwitch = createPersonaSwitch({ ownName: "Developer" });
+  const button = await renderPanel(personaSwitch);
+  expect(button.textContent).toBe("Open Dev PanellocalAdjuster (TX)");
+
+  act(() => {
+    personaSwitch.forget();
+  });
+
+  expect(button.textContent).toBe("Open Dev PanellocalMyself");
+});
+
+// Several tabs side by side are told apart by their titles.
+test("the tab's title starts with the Persona, and is unchanged as yourself", async () => {
+  document.title = "AIP-C01 Capstone";
+  sessionStorage.setItem("persona", "adjuster-tx");
+  const personaSwitch = createPersonaSwitch({ ownName: "Developer" });
+  await renderPanel(personaSwitch);
+  expect(document.title).toBe("Adjuster (TX) · AIP-C01 Capstone");
+
+  act(() => {
+    personaSwitch.forget();
+  });
+
+  expect(document.title).toBe("AIP-C01 Capstone");
+});
+
+// Nobody should have to remember the colours. Escape must not cost them the panel too.
+test("a legend explains the colours, and Escape closes it but not the panel", async () => {
+  await openPanelAs(null);
+  const info = screen.getByRole("button", { name: "What the colours mean" });
+  expect(screen.queryByRole("dialog", { name: "What the colours mean" })).toBeNull();
+
+  fireEvent.click(info);
+
+  const legend = screen.getByRole("dialog", { name: "What the colours mean" });
+  expect(
+    within(legend)
+      .getAllByRole("listitem")
+      .map((item) => item.textContent),
+  ).toEqual(["Myself: no staff role", "Adjuster", "Claims Supervisor", "Analyst", "Admin"]);
+
+  fireEvent.keyDown(legend, { key: "Escape" });
+
+  expect(screen.queryByRole("dialog", { name: "What the colours mean" })).toBeNull();
+  expect(screen.getByRole("dialog", { name: "Dev Panel" })).toBeDefined();
 });
 
 // Where nobody can switch there is nothing to show.
