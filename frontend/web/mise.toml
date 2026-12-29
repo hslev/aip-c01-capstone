@@ -84,3 +84,9 @@ printf '%s\n' "$out" | grep -Eq '\(([1-9][0-9]*) modules' || {
 
 [tasks.check]
 depends = [":lint", ":typecheck", ":build", ":depcruise", ":test", ":test:e2e", "//:root-config"]
+
+# PROTOTYPE (#138), throwaway branch only: the built app under the production CSP.
+[tasks."prototype:persona"]
+description = "PROTOTYPE: the Persona Dev Tool on the built app, on port 4138"
+depends = [":install"]
+run = "bunx --no-install vite build && bunx --no-install vite preview --port 4138 --strictPort"

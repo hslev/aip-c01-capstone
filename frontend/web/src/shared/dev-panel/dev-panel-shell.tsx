@@ -6,6 +6,8 @@ import { type ComponentProps, useState } from "react";
 import { type AppConfig, appMetadata } from "@/shared/config";
 import { buttonVariants } from "@/shared/ui/button";
 
+import { buttonColour, buttonLabel, PersonaPill } from "@/shared/persona-prototype/variants";
+
 import { DevPanelProvider } from "./dev-panel-context";
 import { DevPanelSections } from "./dev-panel-sections";
 import type { DevTool } from "./dev-tool";
@@ -24,6 +26,7 @@ function OpenButton({ environment, className, ...props }: OpenButtonProps) {
       className={cn(
         buttonVariants(),
         "rounded-full px-2.5 text-xs shadow-lg active:scale-95 has-[>svg]:px-2.5 sm:pr-3",
+        buttonColour,
         className,
       )}
       {...props}
@@ -34,7 +37,11 @@ function OpenButton({ environment, className, ...props }: OpenButtonProps) {
       <span className="hidden rounded bg-amber-400 px-1.5 py-0.5 font-semibold text-amber-950 uppercase sm:inline">
         {environment}
       </span>
-      <span className="hidden font-mono sm:inline">v{appMetadata.version}</span>
+      {buttonLabel === null ? (
+        <span className="hidden font-mono sm:inline">v{appMetadata.version}</span>
+      ) : (
+        <span>{buttonLabel}</span>
+      )}
     </button>
   );
 }
@@ -90,7 +97,8 @@ export function DevPanelShell({ config, tools }: DevPanelShellProps) {
         ToolOverlay === undefined ? null : <ToolOverlay key={id} />,
       )}
       <Dialog.Root open={open} onOpenChange={setOpen} modal={false}>
-        <div className="fixed right-4 bottom-4 z-40">
+        <div className="fixed right-4 bottom-4 z-40 flex items-center gap-2">
+          <PersonaPill />
           <Dialog.Trigger asChild>
             <OpenButton environment={config.environment} />
           </Dialog.Trigger>
