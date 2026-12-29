@@ -72,6 +72,23 @@ The planted-violation fixtures in [backend/tooling/repo-checks/planted/](backend
 
 Optional: if you use a coding agent, install the agent skills pinned in `agents.toml` with `dotagents --project install`.
 
+#### The web app on your machine
+
+The web app runs without AWS: in the `local` environment its sign-in and its APIs are fakes with sample data, which start afresh on every reload.
+
+```sh
+mise run //frontend/web:install
+cd frontend/web && bunx --no-install vite     # http://localhost:5173
+```
+
+A fresh tab is signed in as "Developer", a developer login with no staff role. So **My Claims says that only Adjusters can work on Claims: that's not a bug.** To see Claims, open the Dev Panel (the button at the bottom right), and choose a Persona, such as "Adjuster (FL)", in its first section. The tab reloads at the same address as that Persona, and the fakes allow, hide and refuse what its role should see. The two Adjusters have different sample Claims.
+
+- Each tab keeps its own Persona, also over a refresh, so you can compare two of them side by side.
+- "Myself (Developer)" in the same list, or **Sign out**, takes you back to "Developer".
+- It is an imitation: it proves nothing about the real APIs.
+
+The Personas are defined in [personas.json](frontend/web/src/shared/persona/personas.json) and nowhere else. What a role may do in a feature is up to that feature's fake, which gets the `caller` (see [fake-claims-api.ts](frontend/web/src/claims/api/fake-claims-api.ts)).
+
 ### Level 2: local AWS (Floci)
 
 **What it unlocks:** the `integration` test tier, which runs adapters against an emulated AWS instead of moto.
