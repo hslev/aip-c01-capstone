@@ -1,0 +1,13 @@
+[
+  { "id": "adjuster-fl", "displayName": "Adjuster (FL)", "role": "adjuster", "region": "FL" },
+  { "id": "adjuster-tx", "displayName": "Adjuster (TX)", "role": "adjuster", "region": "TX" },
+  {
+    "id": "supervisor-fl",
+    "displayName": "Claims Supervisor (FL)",
+    "role": "claims-supervisor",
+    "region": "FL"
+  },
+  { "id": "analyst", "displayName": "Analyst", "role": "analyst", "region": "FL" },
+  { "id": "admin", "displayName": "Admin", "role": "admin", "region": "FL" },
+  { "id": "adjuster-pr", "displayName": "Adjuster (PR)", "role": "adjuster", "region": "PR" }
+]

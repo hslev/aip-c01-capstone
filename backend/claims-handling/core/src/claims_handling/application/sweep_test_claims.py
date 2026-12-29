@@ -1,4 +1,4 @@
-"""Removing the Claims that ``cloud`` tests leave behind."""
+"""Removing the Claims that ``cloud`` tests and Personas leave behind."""
 
 from dataclasses import dataclass
 from datetime import timedelta
@@ -28,6 +28,14 @@ TEST_USERNAMES = (
     # test of that would open a Claim if it ever stopped.
     "test-second-adjuster",
     "test-analyst",
+    # `mise run //infra:users:personas`. Written out like the rest, never read from the
+    # Persona file; `mise run check-swept-personas` fails if one is missing. Those with
+    # no right to open a Claim are here in case a bug ever lets them.
+    "persona-adjuster-fl",
+    "persona-adjuster-tx",
+    "persona-supervisor-fl",
+    "persona-analyst",
+    "persona-admin",
 )
 _KEPT_FOR = timedelta(hours=24)
 
