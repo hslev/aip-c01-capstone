@@ -265,8 +265,8 @@ Rules no tool can check. `/code-review` holds every change to them.
 - **`telemetry-content-off`** · Every logger goes through the allowlist formatter of `capstone_platform.configure_logging`; GenAI content capture is off in OTel, Strands and AgentCore; Bedrock model-invocation logging is off.
   - *Why:* backstops for `log-allowlist`, because prompts and completions hold document content.
   - *Enforced:* review
-- **`secrets-at-cold-start`** · Secrets are fetched at cold start through Powertools Parameters, never from environment variables; no `.env` files.
-  - *Why:* environment variables show up in consoles, logs and crash dumps.
+- **`secrets-at-cold-start`** · Secrets are fetched at cold start through Powertools Parameters, never from environment variables; no `.env` files. One exception: `persona_tokens` reads a Persona's password from SSM on every request.
+  - *Why:* environment variables show up in consoles, logs and crash dumps. `mise run //infra:users:personas` replaces the passwords while functions are warm, and one that kept the old password would fail until AWS retired it.
   - *Enforced:* review
 - **`validate-every-boundary`** · Every boundary validates: API Gateway request validator and body-size limit, Pydantic `extra="forbid"`, presigned POST size and content-type conditions, magic bytes and page count before BDA, consumed events in the anti-corruption adapter.
   - *Why:* each boundary trusts nothing from the one before.
