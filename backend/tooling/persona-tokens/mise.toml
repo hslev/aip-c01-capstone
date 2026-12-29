@@ -4,6 +4,7 @@ fmt = {}
 lint = {}
 typecheck = {}
 test = {}
+coverage = {}
 "test:cloud" = {}
 build = {}
 check = {}

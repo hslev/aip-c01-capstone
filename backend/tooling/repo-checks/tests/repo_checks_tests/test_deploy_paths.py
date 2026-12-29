@@ -18,7 +18,7 @@ from repo_checks.deploy_paths import main, touches_deploy
         # Run after claims-handling is applied.
         ["backend/tooling/macie-checks/src/macie_checks/discovery.py"],
         # Zipped into the dev-tools stack's Lambda.
-        ["backend/tooling/persona-tokens/src/persona_tokens/issue.py"],
+        ["backend/tooling/persona-tokens/src/persona_tokens/application/issue.py"],
         # The dev-tools stack gives the Lambda its list of Personas from this file.
         ["frontend/web/src/shared/persona/personas.json"],
         ["uv.lock"],

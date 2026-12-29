@@ -1,4 +1,4 @@
-"""The Persona token Lambda: ``persona_tokens.handler.handler``."""
+"""The Persona token Lambda: ``persona_tokens.entrypoints.handler.handler``."""
 
 import json
 import logging
@@ -8,17 +8,17 @@ from typing import TYPE_CHECKING, Any
 
 from pydantic import BaseModel, ConfigDict
 
-from capstone_platform import configure_logging
+from capstone_platform import HandlerRunner, configure_logging
 from capstone_platform.tracing import configure_tracing, trace_id
-from persona_tokens.compose import compose
-from persona_tokens.issue import Caller
-from persona_tokens.problems import problem_for
-from persona_tokens.settings import Settings
+from persona_tokens.application import Caller, IssuePersonaTokenCommand
+from persona_tokens.entrypoints.compose import compose
+from persona_tokens.entrypoints.problems import problem_for
+from persona_tokens.entrypoints.settings import Settings
 
 if TYPE_CHECKING:
     from collections.abc import Callable, Mapping
 
-    from persona_tokens.issue import IssuePersonaToken, PersonaToken
+    from persona_tokens.application import IssuePersonaToken, PersonaToken
 
 
 _log = logging.getLogger(__name__)
@@ -47,6 +47,8 @@ class PersonaTokenHandler:
     def __init__(self, *, build: Callable[[], IssuePersonaToken]) -> None:
         """Keep ``build``: the first request pays for it, inside the catch-all."""
         self._build = build
+        # One request at a time, and its two calls follow each other.
+        self._runner = HandlerRunner(max_workers=1)
         self._issue: IssuePersonaToken | None = None
 
     def __call__(self, event: Mapping[str, Any], _context: object) -> dict[str, Any]:
@@ -59,7 +61,7 @@ class PersonaTokenHandler:
             "request_id": event["requestContext"].get("requestId"),
         }
         try:
-            token = self._token_for(event, line)
+            token = self._runner.run(self._token_for(event, line))
         except Exception as error:  # noqa: BLE001 -- Lambda would print an uncaught error's message (expires 2027-12-31)
             problem = problem_for(error)
             status = HTTPStatus(problem["status"])
@@ -83,7 +85,11 @@ class PersonaTokenHandler:
             HTTPStatus.OK, _body_of(token), content_type="application/json"
         )
 
-    def _token_for(
+    def close(self) -> None:
+        """Shut the event loop down (tests only)."""
+        self._runner.close()
+
+    async def _token_for(
         self, event: Mapping[str, Any], line: dict[str, object]
     ) -> PersonaToken:
         """Answer the request, adding what it finds out on the way to ``line``."""
@@ -95,7 +101,9 @@ class PersonaTokenHandler:
         # Any other text could be anything: a name, or a pasted password.
         if persona_id in self._issue.persona_ids:
             line["persona_id"] = persona_id
-        return self._issue(persona_id, caller=caller)
+        return await self._issue(
+            IssuePersonaTokenCommand(persona_id=persona_id, caller=caller)
+        )
 
 
 def _caller_of(event: Mapping[str, Any]) -> Caller:

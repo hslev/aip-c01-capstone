@@ -5,13 +5,12 @@ import io
 import json
 import logging
 from http import HTTPStatus
-from typing import Any
+from typing import TYPE_CHECKING, Any
 
 import pytest
 
-from persona_tokens.errors import BusyError, NotSetUpError
-from persona_tokens.handler import PersonaTokenHandler
-from persona_tokens.issue import IssuePersonaToken
+from persona_tokens.application import BusyError, IssuePersonaToken, NotSetUpError
+from persona_tokens.entrypoints import PersonaTokenHandler
 
 from .fakes import (
     DEVELOPER,
@@ -21,7 +20,11 @@ from .fakes import (
     InMemoryPasswords,
     InMemoryStaff,
     asking_for,
+    id_token,
 )
+
+if TYPE_CHECKING:
+    from collections.abc import Iterator
 
 
 @pytest.fixture
@@ -37,9 +40,11 @@ def staff() -> InMemoryStaff:
 
 
 @pytest.fixture
-def service(passwords: InMemoryPasswords, staff: InMemoryStaff) -> PersonaTokenHandler:
+def service(
+    passwords: InMemoryPasswords, staff: InMemoryStaff
+) -> Iterator[PersonaTokenHandler]:
     """The function, on fakes."""
-    return PersonaTokenHandler(
+    service = PersonaTokenHandler(
         build=lambda: IssuePersonaToken(
             web_client_id=WEB_CLIENT,
             persona_ids=frozenset(PERSONA_IDS),
@@ -47,6 +52,8 @@ def service(passwords: InMemoryPasswords, staff: InMemoryStaff) -> PersonaTokenH
             staff=staff,
         )
     )
+    yield service
+    service.close()
 
 
 @pytest.fixture
@@ -64,18 +71,14 @@ def logs(monkeypatch: pytest.MonkeyPatch) -> io.StringIO:
 
 @pytest.mark.parametrize("persona_id", PERSONA_IDS)
 def test_a_developer_gets_the_personas_id_token_and_its_expiry(
-    service: PersonaTokenHandler, staff: InMemoryStaff, persona_id: str
+    service: PersonaTokenHandler, persona_id: str
 ) -> None:
     """Nothing else: a refresh token would outlive the browser tab by days."""
-    expected = staff.id_token_of(
-        f"persona-{persona_id}", password=f"planted-password-{persona_id}"
-    )
-
     answer = service(asking_for(persona_id), None)
 
     assert answer["statusCode"] == HTTPStatus.OK
     assert json.loads(answer["body"]) == {
-        "id_token": expected,
+        "id_token": id_token({"cognito:username": f"persona-{persona_id}"}),
         "expires_at": "2026-12-29T13:00:00Z",
     }
     assert answer["headers"] == {
@@ -188,8 +191,16 @@ def test_a_body_the_gateway_encoded_is_read(service: PersonaTokenHandler) -> Non
 @pytest.mark.parametrize(
     ("failure", "status", "category"),
     [
-        pytest.param(BusyError(), HTTPStatus.SERVICE_UNAVAILABLE, "Unavailable"),
-        pytest.param(NotSetUpError(), HTTPStatus.BAD_GATEWAY, "UpstreamFailed"),
+        pytest.param(
+            BusyError(dependency="cognito"),
+            HTTPStatus.SERVICE_UNAVAILABLE,
+            "Unavailable",
+        ),
+        pytest.param(
+            NotSetUpError(dependency="cognito"),
+            HTTPStatus.BAD_GATEWAY,
+            "UpstreamFailed",
+        ),
         pytest.param(
             RuntimeError("secret"), HTTPStatus.INTERNAL_SERVER_ERROR, "about:blank"
         ),
@@ -215,7 +226,7 @@ def test_a_missing_test_user_names_the_task_that_creates_it(
     service: PersonaTokenHandler, passwords: InMemoryPasswords
 ) -> None:
     """The likeliest failure in a new environment."""
-    passwords.failure = NotSetUpError()
+    passwords.failure = NotSetUpError(dependency="cognito")
 
     answer = service(asking_for(), None)
 
@@ -229,7 +240,9 @@ def test_a_failed_start_is_an_answer_too() -> None:
         message = "secret"
         raise RuntimeError(message)
 
-    answer = PersonaTokenHandler(build=build)(asking_for(), None)
+    service = PersonaTokenHandler(build=build)
+    answer = service(asking_for(), None)
+    service.close()
 
     assert _problem(answer) == (HTTPStatus.INTERNAL_SERVER_ERROR, "about:blank")
 
@@ -327,7 +340,7 @@ def test_neither_a_token_nor_a_password_is_logged(
     event = asking_for("admin")
 
     issued = json.loads(service(event, None)["body"])["id_token"]
-    staff.failure = NotSetUpError()
+    staff.failure = NotSetUpError(dependency="cognito")
     service(event, None)
 
     written = logs.getvalue()

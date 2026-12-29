@@ -4,16 +4,16 @@ from typing import TYPE_CHECKING
 
 import boto3
 
-from persona_tokens.issue import IssuePersonaToken
-from persona_tokens.sign_in import (
+from persona_tokens.adapters import (
     CognitoStaff,
     SsmPasswords,
     connect_to_cognito,
     connect_to_ssm,
 )
+from persona_tokens.application import IssuePersonaToken
 
 if TYPE_CHECKING:
-    from persona_tokens.settings import Settings
+    from persona_tokens.entrypoints.settings import Settings
 
 
 def compose(settings: Settings) -> IssuePersonaToken:

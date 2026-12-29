@@ -109,7 +109,7 @@ run "the_function_knows_whom_to_serve" {
   }
 
   assert {
-    condition     = module.persona_tokens.handler == "persona_tokens.handler.handler"
+    condition     = module.persona_tokens.handler == "persona_tokens.entrypoints.handler.handler"
     error_message = "The function must run the handler the package declares."
   }
 }

@@ -7,7 +7,7 @@ this service stays out of the published contracts.
 from http import HTTPStatus
 from typing import TypedDict
 
-from persona_tokens.errors import (
+from persona_tokens.application import (
     Forbidden,
     InvalidInput,
     NotFound,

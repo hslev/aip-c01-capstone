@@ -10,11 +10,14 @@ import boto3
 import pytest
 from botocore.stub import Stubber
 
-from persona_tokens.compose import compose
-from persona_tokens.errors import BusyError, NotSetUpError
-from persona_tokens.issue import Caller
-from persona_tokens.settings import Settings
-from persona_tokens.sign_in import CognitoStaff, SsmPasswords
+from persona_tokens.adapters import CognitoStaff, SsmPasswords
+from persona_tokens.application import (
+    BusyError,
+    Caller,
+    IssuePersonaTokenCommand,
+    NotSetUpError,
+)
+from persona_tokens.entrypoints import Settings, compose
 
 if TYPE_CHECKING:
     from types_boto3_cognito_idp import CognitoIdentityProviderClient
@@ -26,6 +29,10 @@ PASSWORD = f"{secrets.token_urlsafe()}aA1-"
 DEVELOPER = Caller(
     sub="developer-sub", groups=frozenset({"developer"}), client_id="web-client-id"
 )
+
+
+def _become(persona_id: str) -> IssuePersonaTokenCommand:
+    return IssuePersonaTokenCommand(persona_id=persona_id, caller=DEVELOPER)
 
 
 @pytest.fixture
@@ -87,9 +94,9 @@ def _set_password(
 
 
 @pytest.mark.usefixtures("pool_id")
-def test_the_token_is_the_personas_id_token_with_its_own_expiry() -> None:
+async def test_the_token_is_the_personas_id_token_with_its_own_expiry() -> None:
     """Cognito answers with three tokens, and only this one names the Persona."""
-    issued = compose(Settings())("analyst", caller=DEVELOPER)
+    issued = await compose(Settings())(_become("analyst"))
 
     payload = issued.id_token.split(".")[1]
     claims = json.loads(base64.urlsafe_b64decode(payload + "=" * (-len(payload) % 4)))
@@ -99,26 +106,26 @@ def test_the_token_is_the_personas_id_token_with_its_own_expiry() -> None:
     assert issued.expires_at - datetime.now(UTC) > timedelta(minutes=5)
 
 
-def test_a_new_password_works_at_once(
+async def test_a_new_password_works_at_once(
     cognito: CognitoIdentityProviderClient, ssm: SSMClient, pool_id: str
 ) -> None:
     """Rerunning `users:personas` must not break the functions already running."""
     issue = compose(Settings())
-    issue("analyst", caller=DEVELOPER)
+    await issue(_become("analyst"))
 
     _set_password(cognito, ssm, pool_id, f"{PASSWORD}2")
 
-    assert issue("analyst", caller=DEVELOPER).id_token
+    assert (await issue(_become("analyst"))).id_token
 
 
 @pytest.mark.usefixtures("pool_id")
-def test_without_a_stored_password_the_persona_is_not_set_up() -> None:
+async def test_without_a_stored_password_the_persona_is_not_set_up() -> None:
     """`users:personas` hasn't run since this Persona was added."""
     with pytest.raises(NotSetUpError):
-        compose(Settings())("admin", caller=DEVELOPER)
+        await compose(Settings())(_become("admin"))
 
 
-def test_a_user_who_cant_sign_in_is_not_set_up(
+async def test_a_user_who_cant_sign_in_is_not_set_up(
     cognito: CognitoIdentityProviderClient, ssm: SSMClient, pool_id: str
 ) -> None:
     """The same task repairs a deleted user and a password that no longer fits."""
@@ -127,14 +134,14 @@ def test_a_user_who_cant_sign_in_is_not_set_up(
         Name=PARAMETER, Value=f"not-{PASSWORD}", Type="SecureString", Overwrite=True
     )
     with pytest.raises(NotSetUpError):
-        issue("analyst", caller=DEVELOPER)
+        await issue(_become("analyst"))
 
     cognito.admin_delete_user(UserPoolId=pool_id, Username="persona-analyst")
     with pytest.raises(NotSetUpError):
-        issue("analyst", caller=DEVELOPER)
+        await issue(_become("analyst"))
 
 
-def test_a_temporary_password_is_not_set_up(
+async def test_a_temporary_password_is_not_set_up(
     cognito: CognitoIdentityProviderClient, pool_id: str
 ) -> None:
     """Cognito then answers with a challenge and no token."""
@@ -146,7 +153,7 @@ def test_a_temporary_password_is_not_set_up(
     )
 
     with pytest.raises(NotSetUpError):
-        compose(Settings())("analyst", caller=DEVELOPER)
+        await compose(Settings())(_become("analyst"))
 
 
 # The codes in the two services' API references.
@@ -154,35 +161,35 @@ def test_a_temporary_password_is_not_set_up(
     ("code", "status"),
     [("ThrottlingException", 400), ("InternalServerError", 500)],
 )
-def test_a_busy_ssm_is_worth_another_try(code: str, status: int) -> None:
+async def test_a_busy_ssm_is_worth_another_try(code: str, status: int) -> None:
     """Only these: a missing right, for one, stays the bug it is."""
     client = boto3.session.Session().client("ssm")
     with Stubber(client) as stubber:
         stubber.add_client_error("get_parameter", code, http_status_code=status)
 
         with pytest.raises(BusyError):
-            SsmPasswords(client=client, prefix="/personas").password_of("analyst")
+            await SsmPasswords(client=client, prefix="/personas").password_of("analyst")
 
 
 @pytest.mark.parametrize(
     ("code", "status"),
     [("TooManyRequestsException", 400), ("InternalErrorException", 500)],
 )
-def test_a_busy_cognito_is_worth_another_try(code: str, status: int) -> None:
+async def test_a_busy_cognito_is_worth_another_try(code: str, status: int) -> None:
     """As above."""
     client = boto3.session.Session().client("cognito-idp")
     with Stubber(client) as stubber:
         stubber.add_client_error("admin_initiate_auth", code, http_status_code=status)
 
         with pytest.raises(BusyError):
-            CognitoStaff(
+            await CognitoStaff(
                 client=client, user_pool_id="us-east-1_pool", client_id="client"
-            ).id_token_of("persona-analyst", password=PASSWORD)
+            ).token_of("persona-analyst", password=PASSWORD)
 
 
-def test_an_unreachable_aws_is_worth_another_try() -> None:
+async def test_an_unreachable_aws_is_worth_another_try() -> None:
     """The endpoint every offline test gets refuses connections."""
     client = boto3.session.Session().client("ssm")
 
     with pytest.raises(BusyError):
-        SsmPasswords(client=client, prefix="/personas").password_of("analyst")
+        await SsmPasswords(client=client, prefix="/personas").password_of("analyst")

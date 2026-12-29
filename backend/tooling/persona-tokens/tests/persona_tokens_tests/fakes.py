@@ -2,7 +2,10 @@
 
 import base64
 import json
+from datetime import UTC, datetime
 from typing import TYPE_CHECKING, Any
+
+from persona_tokens.application import PersonaToken
 
 if TYPE_CHECKING:
     from collections.abc import Mapping
@@ -38,7 +41,7 @@ class InMemoryPasswords:
         }
         self.failure: Exception | None = None
 
-    def password_of(self, persona_id: str) -> str:
+    async def password_of(self, persona_id: str) -> str:
         """The password as it is now."""
         if self.failure is not None:
             raise self.failure
@@ -54,16 +57,18 @@ class InMemoryStaff:
             f"persona-{persona_id}": f"planted-password-{persona_id}"
             for persona_id in PERSONA_IDS
         }
-        # 2026-12-29T13:00:00Z
-        self.claims: dict[str, object] = {"exp": 1798549200}
+        self.expires_at = datetime(2026, 12, 29, 13, tzinfo=UTC)
         self.failure: Exception | None = None
 
-    def id_token_of(self, username: str, *, password: str) -> str:
+    async def token_of(self, username: str, *, password: str) -> PersonaToken:
         """Sign the user in."""
         if self.failure is not None:
             raise self.failure
         assert self.passwords[username] == password
-        return id_token({"cognito:username": username, **self.claims})
+        return PersonaToken(
+            id_token=id_token({"cognito:username": username}),
+            expires_at=self.expires_at,
+        )
 
 
 def asking_for(

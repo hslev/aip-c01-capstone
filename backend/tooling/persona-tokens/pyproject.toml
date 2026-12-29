@@ -13,7 +13,7 @@ dependencies = [
 # The generic `build` task smoke-imports the handler from the zip; IaC uses
 # `<module>.<attr>` as the function's handler.
 [project.entry-points."capstone.lambda"]
-handler = "persona_tokens.handler:handler"
+handler = "persona_tokens.entrypoints.handler:handler"
 
 [tool.uv.sources]
 capstone-platform = { workspace = true }

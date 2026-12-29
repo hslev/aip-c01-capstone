@@ -5,7 +5,7 @@ module "persona_tokens" {
   source = "../../modules/python-lambda"
 
   name    = "${local.name_prefix}-persona-tokens"
-  handler = "persona_tokens.handler.handler"
+  handler = "persona_tokens.entrypoints.handler.handler"
   artifact = {
     filename = var.persona_tokens_zip
     # try(): tflint evaluates the default path without the zip being built.
