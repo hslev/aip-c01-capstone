@@ -5,11 +5,12 @@ import { useNavigate, useSearch } from "@tanstack/react-router";
 import { useState } from "react";
 
 import { PrototypeSwitcher } from "@/shared/prototype-switcher";
-import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/shared/ui/tabs";
+import { Tabs, TabsContent } from "@/shared/ui/tabs";
 
 import type { ClaimDetail, FieldKey } from "../../hooks/use-claim";
+import { LifecycleTabs, stepsOfReviewed } from "./lifecycle";
 import { ShowFieldContext } from "./parts";
-import { ReviewedFieldsView } from "./reviewed-fields-view";
+import { DocumentPages, ReviewedFieldsView } from "./reviewed-fields-view";
 import { type Scenario, SCENARIOS, type Sim, useSettlementSim } from "./use-settlement-sim";
 import { NAME as A_NAME, VariantA } from "./variant-a-sheet";
 import { NAME as B_NAME, VariantB } from "./variant-b-report";
@@ -39,7 +40,7 @@ export function PrototypeSettlement({ claim }: { claim: ClaimDetail }) {
         claim={inScenario(claim, scenario)}
         variant={variant}
         scenario={scenario}
-        isOnFields={search.view === "fields"}
+        view={search.view === "fields" || search.view === "document" ? search.view : "settlement"}
         onView={(view, replace) => {
           set({ view }, replace);
         }}
@@ -94,38 +95,20 @@ function inScenario(claim: ClaimDetail, scenario: Scenario): ClaimDetail {
   };
 }
 
-// Seen from the other view too, so that nobody has to go and look whether a run is done.
-function statusOf(sim: Sim): string | null {
-  if (sim.run !== null) return "Preparing…";
-  if (sim.isLocked) return "Proposed";
-  if (sim.isOutdated) return "Outdated";
-  if (sim.failure !== null && !sim.isByHand) return "Needs attention";
-  const open = sim.settlement?.leftOut.length ?? 0;
-  return open > 0 ? `${open} Undetermined` : null;
-}
-
-export function TabStatus({ children }: { children: string }) {
-  return (
-    <span className="rounded-full bg-amber-100 px-2 py-0.5 text-xs text-amber-900 dark:bg-amber-950 dark:text-amber-200">
-      {children}
-    </span>
-  );
-}
-
-const TAB = "flex-none px-1 text-base";
+type View = "document" | "fields" | "settlement";
 
 function Flow({
   claim,
   variant,
   scenario,
-  isOnFields,
+  view,
   onView,
 }: {
   claim: ClaimDetail;
   variant: string;
   scenario: Scenario;
-  isOnFields: boolean;
-  onView: (view: "fields" | "settlement", replace: boolean) => void;
+  view: View;
+  onView: (view: View, replace: boolean) => void;
 }) {
   const sim = useSettlementSim(scenario);
   const [selected, setSelected] = useState<FieldKey | null>(null);
@@ -140,8 +123,6 @@ function Flow({
     if (hasReport) setStep("report");
   }
   const settlementTab = variant === "B" ? step : "settlement";
-  const status = statusOf(sim);
-  const badge = status !== null && <TabStatus>{status}</TabStatus>;
   return (
     <ShowFieldContext
       value={(field) => {
@@ -152,32 +133,24 @@ function Flow({
       }}
     >
       <Tabs
-        value={isOnFields ? "fields" : settlementTab}
+        value={view === "settlement" ? settlementTab : view}
         onValueChange={(tab) => {
           if (tab === "items" || tab === "report") setStep(tab);
-          onView(tab === "fields" ? "fields" : "settlement", true);
+          onView(tab === "fields" || tab === "document" ? tab : "settlement", true);
         }}
         className="gap-5"
       >
-        <TabsList variant="line" className="w-full justify-start gap-6 border-b">
-          <TabsTrigger value="fields" className={TAB}>
-            Reviewed fields
-          </TabsTrigger>
-          {variant === "B" ? (
-            <>
-              <TabsTrigger value="items" className={TAB}>
-                Damaged Items ({sim.items.length})
-              </TabsTrigger>
-              <TabsTrigger value="report" className={TAB} disabled={!hasReport}>
-                {sim.isLocked ? "Proposed Settlement" : "Recommendation"} {badge}
-              </TabsTrigger>
-            </>
-          ) : (
-            <TabsTrigger value="settlement" className={TAB}>
-              Settlement {badge}
-            </TabsTrigger>
-          )}
-        </TabsList>
+        <LifecycleTabs steps={stepsOfReviewed(claim, variant, sim)} />
+        <TabsContent value="document">
+          <DocumentPages
+            claim={claim}
+            onPick={(field) => {
+              setSelected(field);
+              setJumps(jumps + 1);
+              onView("fields", false);
+            }}
+          />
+        </TabsContent>
         {/* Both stay in place, so that a half-typed item is still there on the way back. */}
         <TabsContent value="fields" forceMount className="data-[state=inactive]:hidden">
           <ReviewedFieldsView
@@ -185,7 +158,7 @@ function Flow({
             selected={selected}
             onSelect={setSelected}
             jumps={jumps}
-            isShown={isOnFields}
+            isShown={view === "fields"}
           />
         </TabsContent>
         {variant === "B" ? (

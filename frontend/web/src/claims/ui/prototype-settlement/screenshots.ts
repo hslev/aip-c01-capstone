@@ -16,7 +16,7 @@ page.on("pageerror", (e) => {
 
 async function shot(name: string, query: string, act?: (p: Page) => Promise<void>) {
   if (!name.startsWith(filter)) return;
-  await page.goto(`${BASE}?open=demo-2&${query}`);
+  await page.goto(`${BASE}?${query.startsWith("open=") ? "" : "open=demo-2&"}${query}`);
   await page.waitForLoadState("networkidle");
   await page.addStyleTag({
     content:
@@ -74,4 +74,6 @@ await shot("fields-warnings", "variant=A&scenario=warnings&view=fields", (p) =>
   p.locator('[data-field="signature_present"]').click(),
 );
 await shot("fields-from-fact", "variant=B&scenario=ready", click("$250,000"));
+await shot("path-document", "variant=A&view=document");
+await shot("path-review", "open=demo-1&variant=A");
 await browser.close();

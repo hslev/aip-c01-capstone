@@ -1,7 +1,5 @@
-import { Link } from "@tanstack/react-router";
+import { Link, useSearch } from "@tanstack/react-router";
 import { type ReactNode, useEffect, useRef } from "react";
-
-import { Badge } from "@/shared/ui/badge";
 
 import { type ClaimDetail, useClaim } from "../hooks/use-claim";
 import type { ApiFailure, ClaimId, ClaimSummary } from "../hooks/use-claims";
@@ -11,7 +9,7 @@ import { ClaimReview } from "./claim-review";
 import { DuplicateHint } from "./duplicate-hint";
 import { failureText, WAKING_TEXT } from "./failure-text";
 import { PrototypeSettlement } from "./prototype-settlement";
-import { STATE_NAMES } from "./state-names";
+import { LifecyclePath, stepsBeforeReviewed } from "./prototype-settlement/lifecycle";
 
 // The id comes from the address bar, so a malformed one is as wrong as an unknown one.
 function openingFailureText(failure: ApiFailure): string {
@@ -102,6 +100,7 @@ export function ClaimPage({
   onReviewed: OnReviewed;
 }) {
   const { claim, failure, isLoading, isWaiting, isBeingRead } = useClaim(id);
+  const { variant }: { variant?: string } = useSearch({ strict: false });
 
   return (
     <section className="flex flex-col gap-4">
@@ -111,8 +110,11 @@ export function ClaimPage({
         {claim !== undefined && takesDocument(claim) && (
           <AttachDocument key={claim.id} claim={claim} />
         )}
-        {claim !== undefined && <Badge variant="secondary">{STATE_NAMES[claim.state]}</Badge>}
       </div>
+      {/* PROTOTYPE (#161): a Reviewed Claim has the same path, to click on. */}
+      {claim !== undefined && claim.state !== "reviewed" && (
+        <LifecyclePath steps={stepsBeforeReviewed(claim, variant ?? "A")} />
+      )}
       {/* Always there, so a screen reader announces each change of its text. */}
       <output className="text-sm empty:hidden">
         {isLoading && (isWaiting ? WAKING_TEXT : "Loading the Claim…")}

@@ -214,13 +214,13 @@ function Page({
   pdf,
   page,
   claim,
-  look,
+  onSelect,
   group,
 }: {
   pdf: Pdf;
   page: number;
   claim: ClaimDetail;
-  look: Lookup;
+  onSelect: (field: FieldKey) => void;
   group: readonly FieldKey[];
 }) {
   const [area] = useState(() => fullPage(page));
@@ -250,7 +250,7 @@ function Page({
                     height: `${box.height * 100}%`,
                   }}
                   onClick={() => {
-                    look.onSelect(field);
+                    onSelect(field);
                   }}
                 />
               ))
@@ -318,12 +318,38 @@ function DocumentPanel({ claim, look }: { claim: ClaimDetail; look: Lookup }) {
             pdf={pdf}
             page={turned.page}
             claim={claim}
-            look={look}
+            onSelect={look.onSelect}
             group={group}
           />
         </div>
       )}
     </aside>
+  );
+}
+
+const NO_FIELDS: readonly FieldKey[] = [];
+
+// The document itself, large enough to read. A value leads to what the Review made of it.
+export function DocumentPages({
+  claim,
+  onPick,
+}: {
+  claim: ClaimDetail;
+  onPick: (field: FieldKey) => void;
+}) {
+  const { document: pdf, hasFailed } = useClaimDocument(claim);
+  return (
+    <div className="mx-auto flex max-w-3xl flex-col gap-3 pb-20 text-sm">
+      <p className="text-muted-foreground">
+        {hasFailed
+          ? "The document can't be shown."
+          : "As it was sent. Click a value to see what the Review made of it."}
+      </p>
+      {pdf !== undefined &&
+        Array.from({ length: pdf.pageCount }, (_, i) => (
+          <Page key={i} pdf={pdf} page={i + 1} claim={claim} onSelect={onPick} group={NO_FIELDS} />
+        ))}
+    </div>
   );
 }
 
