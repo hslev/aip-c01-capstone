@@ -10,6 +10,8 @@ export type Clause = {
   under?: string;
 };
 const ALL = raw as Clause[];
+export const POLICY: readonly Clause[] = ALL;
+export const ARTICLES = ALL.filter((c) => c.id !== null && !c.id.includes("."));
 const at = (id: string) => ALL.findIndex((c) => c.id === id);
 
 export const POLICY_EDITION = "Dwelling Form, F-122, October 2021";

@@ -1,7 +1,14 @@
 // PROTOTYPE (throwaway): small pieces all three variants use. Layout stays theirs.
 import { cn } from "cn";
-import { CircleAlert, CircleCheck, CircleHelp, CircleX, TriangleAlert } from "lucide-react";
-import { createContext, useContext, type ReactNode, useState } from "react";
+import {
+  BookOpen,
+  CircleAlert,
+  CircleCheck,
+  CircleHelp,
+  CircleX,
+  TriangleAlert,
+} from "lucide-react";
+import { createContext, type ReactNode, useContext, useEffect, useRef, useState } from "react";
 
 import { Button } from "@/shared/ui/button";
 import { Input } from "@/shared/ui/input";
@@ -25,6 +32,7 @@ import {
 } from "./model";
 import type { FieldKey } from "../../hooks/use-claim";
 import { clause, passage, trail } from "./policy";
+import { PolicyReaderContext } from "./policy-reader";
 import { clock, firstEdit, type Sim, type Warning } from "./use-settlement-sim";
 
 const LOOK = {
@@ -81,18 +89,26 @@ export function Warnings({ warnings }: { warnings: Warning[] }) {
   );
 }
 
+export const CITED = "bg-yellow-200 dark:bg-yellow-800";
+
 // A clause mentioned in a line of text. Its words open right below the line.
 export function ClauseRef({ id }: { id: string }) {
   const [isOpen, setIsOpen] = useState(false);
+  const reader = useContext(PolicyReaderContext);
   return (
     <>
       <button
         type="button"
         aria-expanded={isOpen}
         title="Read the clause"
-        className="font-mono text-xs underline decoration-dotted underline-offset-4 hover:decoration-solid"
-        onClick={() => {
-          setIsOpen(!isOpen);
+        className={cn(
+          "font-mono text-xs underline decoration-dotted underline-offset-4 hover:decoration-solid",
+          reader?.cited === id && CITED,
+        )}
+        onClick={(e) => {
+          // With the Policy open beside it, that is where the clause is read.
+          if (!isOpen && reader !== null && reader.cited !== null) reader.show(id, e.currentTarget);
+          else setIsOpen(!isOpen);
         }}
       >
         {id}
@@ -112,24 +128,44 @@ export function ClauseText({ id }: { id: string }) {
   const own = clause(id);
   const isOpening = own !== undefined && (/[:—]$/u.test(own.text) || own.text.length < 40);
   const parts = isOpening ? passage(id) : [own].filter((c) => c !== undefined);
+  const reader = useContext(PolicyReaderContext);
+  const ref = useRef<HTMLDivElement>(null);
+  // Clear of the bar at the bottom, where it was opened by hand.
+  const wasOpened = reader !== null;
+  useEffect(() => {
+    if (wasOpened) ref.current?.scrollIntoView({ block: "nearest" });
+  }, [wasOpened, id]);
   return (
-    <blockquote
-      // Focusable where it scrolls, so that the keyboard can read on.
-      tabIndex={isOpening ? 0 : undefined}
-      className="max-h-72 overflow-y-auto border-l-2 pl-3 text-sm"
-    >
-      <div className="text-xs text-muted-foreground">
-        {trail(id)
-          .map((c) => `${c.label} ${c.text.length > 90 ? `${c.text.slice(0, 90)}…` : c.text}`)
-          .join(" › ")}
-      </div>
-      {parts.map((c, i) => (
-        <p key={c.id ?? i}>
-          {c.label !== "" && <span className="font-medium">{c.label} </span>}
-          {c.text}
-        </p>
-      ))}
-    </blockquote>
+    <div ref={ref} className="flex scroll-mb-32 flex-col items-start gap-2">
+      <blockquote
+        // Focusable where it scrolls, so that the keyboard can read on.
+        tabIndex={isOpening ? 0 : undefined}
+        className="max-h-72 overflow-y-auto border-l-2 pl-3 text-sm"
+      >
+        <div className="text-xs text-muted-foreground">
+          {trail(id)
+            .map((c) => `${c.label} ${c.text.length > 90 ? `${c.text.slice(0, 90)}…` : c.text}`)
+            .join(" › ")}
+        </div>
+        {parts.map((c, i) => (
+          <p key={c.id ?? i}>
+            {c.label !== "" && <span className="font-medium">{c.label} </span>}
+            {c.text}
+          </p>
+        ))}
+      </blockquote>
+      {reader !== null && (
+        <Button
+          size="xs"
+          variant="outline"
+          onClick={(e) => {
+            reader.show(id, e.currentTarget);
+          }}
+        >
+          <BookOpen aria-hidden /> Show in the Policy
+        </Button>
+      )}
+    </div>
   );
 }
 

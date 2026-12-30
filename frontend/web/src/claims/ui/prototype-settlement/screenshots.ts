@@ -76,4 +76,9 @@ await shot("fields-warnings", "variant=A&scenario=warnings&view=fields", (p) =>
 await shot("fields-from-fact", "variant=B&scenario=ready", click("$250,000"));
 await shot("path-document", "variant=A&view=document");
 await shot("path-review", "open=demo-1&variant=A");
+await shot("a-policy", "variant=A&scenario=recommended", async (p) => {
+  await click("Why item 9")(p);
+  await click("III.A.8.a.3")(p);
+  await click("Show in the Policy")(p);
+});
 await browser.close();

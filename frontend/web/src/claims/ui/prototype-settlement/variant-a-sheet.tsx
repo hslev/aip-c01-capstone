@@ -2,7 +2,7 @@
 // spreadsheet. Left half is what the Adjuster typed, right half is what was decided.
 import { cn } from "cn";
 import { ChevronDown, ChevronRight, Trash2 } from "lucide-react";
-import { type RefObject, useRef, useState } from "react";
+import { type RefObject, useContext, useRef, useState } from "react";
 
 import { Button } from "@/shared/ui/button";
 import { Input } from "@/shared/ui/input";
@@ -10,6 +10,7 @@ import { Input } from "@/shared/ui/input";
 import { type Item, type Line, money, SIDES } from "./model";
 import {
   AskControl,
+  CITED,
   ClauseRef,
   ClauseText,
   ComparisonText,
@@ -29,12 +30,19 @@ import {
   Warnings,
   WEAK_TEXT,
 } from "./parts";
+import { PolicyReaderContext, WithPolicyReader } from "./policy-reader";
 import type { Sim } from "./use-settlement-sim";
 
 export const NAME = "One sheet";
 const CELL = "border-transparent bg-transparent shadow-none hover:border-input dark:bg-transparent";
 
 export function VariantA({ sim }: { sim: Sim }) {
+  return (
+    <WithPolicyReader>{(isReading) => <Sheet sim={sim} isReading={isReading} />}</WithPolicyReader>
+  );
+}
+
+function Sheet({ sim, isReading }: { sim: Sim; isReading: boolean }) {
   const { settlement } = sim;
   const isStale = sim.isOutdated;
   return (
@@ -78,12 +86,12 @@ export function VariantA({ sim }: { sim: Sim }) {
         <colgroup>
           <col className="w-7" />
           <col />
-          <col className="w-44" />
-          <col className="w-24" />
-          <col className="w-16" />
+          <col className={cn("w-44", isReading && "xl:max-2xl:w-28")} />
+          <col className={cn("w-24", isReading && "xl:max-2xl:w-20")} />
+          <col className={cn("w-16", isReading && "xl:max-2xl:w-14")} />
           {settlement !== null && (
             <>
-              <col className="w-36" />
+              <col className={cn("w-36", isReading && "xl:max-2xl:w-34")} />
               <col className="w-20" />
               <col className="w-24" />
               <col className="w-24" />
@@ -324,6 +332,7 @@ function SheetRow({
 
 function Why({ line, sim }: { line: Line; sim: Sim }) {
   const [open, setOpen] = useState<string | null>(null);
+  const reader = useContext(PolicyReaderContext);
   if (sim.isByHand)
     return <p className="text-muted-foreground">No recommendation for this item.</p>;
   return (
@@ -342,9 +351,12 @@ function Why({ line, sim }: { line: Line; sim: Sim }) {
             size="xs"
             variant={open === id ? "secondary" : "outline"}
             aria-expanded={open === id}
-            className="font-mono"
-            onClick={() => {
-              setOpen(open === id ? null : id);
+            className={cn("font-mono", reader?.cited === id && CITED)}
+            onClick={(e) => {
+              // With the Policy open beside it, that is where the clause is read.
+              if (open !== id && reader !== null && reader.cited !== null) {
+                reader.show(id, e.currentTarget);
+              } else setOpen(open === id ? null : id);
             }}
           >
             {id}
