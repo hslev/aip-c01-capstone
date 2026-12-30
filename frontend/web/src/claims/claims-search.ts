@@ -8,4 +8,7 @@ import { claimId } from "./api/claims-api";
 // that Back returns to the list and a link leads to the Claim. Nonsense opens the list.
 export const ClaimsSearch = z.object({
   open: z.string().min(1).transform(claimId).optional().catch(undefined),
+  // PROTOTYPE (#161)
+  variant: z.string().optional().catch(undefined),
+  scenario: z.string().optional().catch(undefined),
 });

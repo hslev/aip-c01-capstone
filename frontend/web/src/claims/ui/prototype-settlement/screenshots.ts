@@ -1,0 +1,69 @@
+// PROTOTYPE (throwaway): screenshots for #161. Run from frontend/web with the dev server up:
+// bun src/claims/ui/prototype-settlement/screenshots.ts [filter]
+import { chromium, type Page } from "@playwright/test";
+
+const BASE = process.env["PROTO_URL"] ?? "http://localhost:5199/";
+const OUT = new URL("./screenshots/", import.meta.url).pathname;
+const filter = process.argv[2] ?? "";
+const browser = await chromium.launch();
+const page = await browser.newPage({
+  viewport: { width: 1280, height: 900 },
+  colorScheme: "light",
+});
+page.on("pageerror", (e) => {
+  console.log("PAGE ERROR", e.message);
+});
+
+async function shot(name: string, query: string, act?: (p: Page) => Promise<void>) {
+  if (!name.startsWith(filter)) return;
+  await page.goto(`${BASE}?open=demo-2&${query}`);
+  await page.waitForLoadState("networkidle");
+  await page.addStyleTag({
+    content:
+      "[data-prototype-switcher], .fixed.right-4.bottom-4 { display: none !important; } .fixed.bottom-12 { position: static !important; }",
+  });
+  try {
+    await act?.(page);
+  } catch (e) {
+    console.log("ACT FAILED", name, String(e).slice(0, 300));
+  }
+  await page.waitForTimeout(250);
+  await page.screenshot({ path: `${OUT}${name}.png`, fullPage: true });
+  console.log(name);
+}
+const click = (name: string | RegExp) => (p: Page) =>
+  p.getByRole("button", { name }).first().click();
+
+for (const v of ["A", "B", "C"]) {
+  const s = (scenario: string, act?: (p: Page) => Promise<void>, suffix = "") =>
+    shot(`${v.toLowerCase()}-${scenario}${suffix}`, `variant=${v}&scenario=${scenario}`, act);
+  await s("empty");
+  await s("ready");
+  await s("running");
+  await s("recommended");
+  await s("edited");
+  await s("outdated");
+  await s("failed");
+  await s("blocked");
+  await s("byhand");
+  await s("unchecked");
+  await s("gaps");
+  await s("uninsured");
+  await s("warnings");
+  await s("proposed");
+}
+await shot("a-why-open", "variant=A&scenario=recommended", async (p) => {
+  await click("Why item 9")(p);
+  await click("III.A.8.a.3")(p);
+});
+await shot("b-cite", "variant=B&scenario=recommended", async (p) => {
+  await click("IV.9")(p);
+});
+await shot("b-edit-dialog", "variant=B&scenario=edited", async (p) => {
+  await click("Change")(p);
+});
+await shot("c-weak", "variant=C&scenario=recommended", async (p) => {
+  await click(/enclosure/)(p);
+});
+await shot("c-again-note", "variant=C&scenario=edited", click(/^Ask again/));
+await browser.close();

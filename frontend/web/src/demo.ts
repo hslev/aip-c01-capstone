@@ -19,7 +19,13 @@ export function createDemo(): {
   personaSwitch: PersonaSwitch;
 } {
   const personaSwitch = createPersonaSwitch({ ownName: DEVELOPER.displayName });
-  const caller: Caller = personaSwitch.current() ?? DEVELOPER;
+  const caller: Caller = personaSwitch.current() ?? {
+    // PROTOTYPE (#161): starts as the Adjuster who owns the Reviewed Claim.
+    id: callerId("adjuster-fl"),
+    displayName: "Adjuster (FL)",
+    role: "adjuster",
+    region: "FL",
+  };
   const fakeAuth = createFakeAuthApi({ user: caller, signedIn: true });
   return {
     personaSwitch,

@@ -1,0 +1,572 @@
+// PROTOTYPE (throwaway): small pieces all three variants use. Layout stays theirs.
+import { cn } from "cn";
+import { CircleAlert, CircleCheck, CircleHelp, CircleX, TriangleAlert } from "lucide-react";
+import { type ReactNode, useState } from "react";
+
+import { Button } from "@/shared/ui/button";
+import { Input } from "@/shared/ui/input";
+import { NativeSelect, NativeSelectOption } from "@/shared/ui/native-select";
+
+import {
+  BUILDING_TYPES,
+  type CoverageTotal,
+  type Edit,
+  editProblem,
+  type Facts,
+  type Item,
+  type Line,
+  type Location,
+  LOCATIONS,
+  money,
+  OCCUPANCIES,
+  type Outcome,
+  OUTCOMES,
+  SIDES,
+} from "./model";
+import { clause, passage, trail } from "./policy";
+import { clock, firstEdit, type Sim, type Warning } from "./use-settlement-sim";
+
+const LOOK = {
+  covered: [CircleCheck, "text-emerald-700 dark:text-emerald-400"],
+  not_covered: [CircleX, "text-muted-foreground"],
+  undetermined: [CircleHelp, "text-amber-700 dark:text-amber-400"],
+} as const;
+
+export function OutcomeMark({ outcome, isShort = false }: { outcome: Outcome; isShort?: boolean }) {
+  const [Icon, color] = LOOK[outcome];
+  return (
+    <span className={cn("inline-flex items-center gap-1 font-medium whitespace-nowrap", color)}>
+      <Icon aria-hidden className="size-4 shrink-0" />
+      <span className={cn(isShort && "sr-only")}>{OUTCOMES[outcome]}</span>
+    </span>
+  );
+}
+
+export function Notice({
+  children,
+  tone = "warning",
+}: {
+  children: ReactNode;
+  tone?: "warning" | "error" | "plain";
+}) {
+  const Icon = tone === "error" ? CircleAlert : TriangleAlert;
+  return (
+    <div
+      className={cn(
+        "flex gap-2 rounded-md border px-3 py-2 text-sm",
+        tone === "warning" && "border-amber-500/40 bg-amber-500/10",
+        tone === "error" && "border-destructive/40 bg-destructive/10",
+      )}
+    >
+      {tone !== "plain" && <Icon aria-hidden className="mt-0.5 size-4 shrink-0" />}
+      <div className="min-w-0 flex-1">{children}</div>
+    </div>
+  );
+}
+
+export function Warnings({ warnings }: { warnings: Warning[] }) {
+  if (warnings.length === 0) return null;
+  return (
+    <Notice>
+      <ul className="flex flex-col gap-1">
+        {warnings.map((w) => (
+          <li key={w.title}>
+            <strong className="font-medium">{w.title}.</strong> {w.text}{" "}
+            {w.clause !== undefined && <code className="text-xs">{w.clause}</code>}
+          </li>
+        ))}
+      </ul>
+    </Notice>
+  );
+}
+
+// The Policy's own words, with the headings they stand under.
+export function ClauseText({ id, isWhole = false }: { id: string; isWhole?: boolean }) {
+  const parts = isWhole ? passage(id) : [clause(id)].filter((c) => c !== undefined);
+  return (
+    <blockquote className="border-l-2 pl-3 text-sm">
+      <div className="text-xs text-muted-foreground">
+        {trail(id)
+          .map((c) => `${c.label} ${c.text.length > 90 ? `${c.text.slice(0, 90)}…` : c.text}`)
+          .join(" › ")}
+      </div>
+      {parts.map((c, i) => (
+        <p key={c.id ?? i}>
+          {c.label !== "" && <span className="font-medium">{c.label} </span>}
+          {c.text}
+        </p>
+      ))}
+    </blockquote>
+  );
+}
+
+export const WEAK_TEXT =
+  "The cited clauses may not support this reason. Read them before accepting.";
+export const RATES_TEXT = "The useful lives behind depreciation are our assumption, not FEMA's.";
+
+export function MissingText({ line, onFind }: { line: Line; onFind?: (fact: string) => void }) {
+  if (line.outcome !== "undetermined") return null;
+  return (
+    <span className="text-amber-700 dark:text-amber-400">
+      {line.question !== null && `Open question: ${line.question}`}
+      {line.missing.length > 0 && (
+        <>
+          Missing:{" "}
+          {line.missing.map((fact, i) => (
+            <span key={fact}>
+              {i > 0 && ", "}
+              {onFind === undefined ? (
+                fact
+              ) : (
+                <button
+                  type="button"
+                  className="text-left underline underline-offset-4"
+                  onClick={() => {
+                    onFind(fact);
+                  }}
+                >
+                  {fact}
+                </button>
+              )}
+            </span>
+          ))}
+        </>
+      )}
+      {line.question === null && line.missing.length === 0 && "Not decided yet"}
+    </span>
+  );
+}
+
+// Moves to the field a missing fact belongs in.
+export function findField(itemId: string, fact: string) {
+  const key =
+    { Age: `age-${itemId}`, "Full replacement cost": "fact-fullCost", Occupancy: "fact-occupancy" }[
+      fact
+    ] ??
+    {
+      "Building type": "fact-buildingType",
+      "Building coverage limit": "fact-limitA",
+      "Contents coverage limit": "fact-limitB",
+      "Building deductible": "fact-deductibleA",
+      "Contents deductible": "fact-deductibleB",
+    }[fact];
+  const field = document.querySelector<HTMLElement>(`[data-field="${key ?? ""}"]`);
+  field?.scrollIntoView({ block: "center" });
+  field?.focus();
+}
+
+// A number that may be half typed; blank is null.
+export function NumberField({
+  value,
+  onChange,
+  field,
+  label,
+  prefix = "",
+  className,
+  disabled,
+}: {
+  value: number | null;
+  onChange: (value: number | null) => void;
+  field?: string;
+  label: string;
+  prefix?: string;
+  className?: string;
+  disabled?: boolean;
+}) {
+  const [draft, setDraft] = useState<string | null>(null);
+  const shown = value === null ? "" : prefix + value.toLocaleString("en-US");
+  return (
+    <Input
+      aria-label={label}
+      data-field={field}
+      inputMode="decimal"
+      disabled={disabled}
+      className={cn("h-8 text-right tabular-nums", className)}
+      value={draft ?? shown}
+      onChange={(e) => {
+        setDraft(e.target.value);
+      }}
+      onBlur={() => {
+        if (draft === null) return;
+        const n = Number(draft.replaceAll(/[$,\s]/g, ""));
+        onChange(draft.trim() === "" || Number.isNaN(n) || n < 0 ? null : n);
+        setDraft(null);
+      }}
+      onKeyDown={(e) => {
+        if (e.key === "Enter") e.currentTarget.blur();
+      }}
+    />
+  );
+}
+
+export function LocationSelect({
+  value,
+  onChange,
+  className,
+  disabled,
+}: {
+  value: Location;
+  onChange: (value: Location) => void;
+  className?: string;
+  disabled?: boolean;
+}) {
+  return (
+    <NativeSelect
+      size="sm"
+      aria-label="Location"
+      disabled={disabled}
+      className={className}
+      value={value}
+      onChange={(e) => {
+        onChange(e.target.value as Location);
+      }}
+    >
+      {Object.entries(LOCATIONS).map(([key, name]) => (
+        <NativeSelectOption key={key} value={key}>
+          {name}
+        </NativeSelectOption>
+      ))}
+    </NativeSelect>
+  );
+}
+
+// Only what the Review doesn't hold can be typed; `isAll` also shows what it does hold.
+const REVIEW_FACTS = [
+  ["buildingType", "Building type"],
+  ["occupancy", "Occupancy"],
+  ["limitA", "Building coverage limit"],
+  ["deductibleA", "Building deductible"],
+  ["limitB", "Contents coverage limit"],
+  ["deductibleB", "Contents deductible"],
+] as const;
+
+export function FactsFields({ sim, className }: { sim: Sim; className?: string }) {
+  const { facts, setFacts, isLocked } = sim;
+  // The Review's blanks stay fields once filled in here.
+  const [blanks] = useState(() => REVIEW_FACTS.filter(([key]) => facts[key] === null));
+  const known = REVIEW_FACTS.filter((f) => !blanks.includes(f));
+  const text = (key: keyof Facts) => {
+    const v = facts[key];
+    if (typeof v === "number") return money(v);
+    return { ...BUILDING_TYPES, ...OCCUPANCIES }[String(v) as keyof typeof BUILDING_TYPES] ?? "";
+  };
+  return (
+    <div className={cn("flex flex-wrap items-end gap-x-6 gap-y-3 text-sm", className)}>
+      <label className="flex flex-col gap-1">
+        <span>Full replacement cost of the house</span>
+        <NumberField
+          label="Full replacement cost of the house"
+          field="fact-fullCost"
+          prefix="$"
+          className="w-40"
+          disabled={isLocked}
+          value={facts.fullCost}
+          onChange={(fullCost) => {
+            setFacts({ fullCost });
+          }}
+        />
+      </label>
+      <label className="flex flex-col gap-1">
+        <span>Elevated, with below-floor limits</span>
+        <NativeSelect
+          size="sm"
+          disabled={isLocked}
+          value={facts.elevated}
+          onChange={(e) => {
+            setFacts({ elevated: e.target.value as Facts["elevated"] });
+          }}
+        >
+          <NativeSelectOption value="yes">Yes</NativeSelectOption>
+          <NativeSelectOption value="no">No</NativeSelectOption>
+          <NativeSelectOption value="unknown">Unknown</NativeSelectOption>
+        </NativeSelect>
+      </label>
+      {blanks.map(([key, name]) => (
+        <label key={key} className="flex flex-col gap-1">
+          <span>
+            {name} <span className="text-amber-700 dark:text-amber-400">(blank in the Review)</span>
+          </span>
+          <NumberField
+            label={name}
+            field={`fact-${key}`}
+            prefix="$"
+            className="w-40"
+            disabled={isLocked}
+            value={facts[key] as number | null}
+            onChange={(value) => {
+              setFacts({ [key]: value });
+            }}
+          />
+        </label>
+      ))}
+      <dl className="flex basis-full flex-wrap gap-x-5 gap-y-1 text-xs text-muted-foreground">
+        {known.map(([key, name]) => (
+          <div key={key} className="flex gap-1">
+            <dt>{name}:</dt>
+            <dd className="text-foreground">{text(key)}</dd>
+          </div>
+        ))}
+      </dl>
+    </div>
+  );
+}
+
+export function EditFields({ line, agent, sim }: { line: Line; agent: Line; sim: Sim }) {
+  const edit = sim.edits[line.item.id];
+  if (edit === undefined) return null;
+  const set = (changes: Partial<Edit>) => {
+    sim.setEdit(line.item.id, { ...edit, ...changes });
+  };
+  const problem = editProblem(edit, line.item);
+  return (
+    <div className="flex flex-col gap-3 text-sm">
+      <div className="flex flex-wrap items-end gap-3">
+        <label className="flex flex-col gap-1">
+          Outcome
+          <NativeSelect
+            size="sm"
+            value={edit.outcome}
+            onChange={(e) => {
+              set({ outcome: e.target.value as Outcome });
+            }}
+          >
+            {Object.entries(OUTCOMES).map(([key, name]) => (
+              <NativeSelectOption key={key} value={key} disabled={key === "undetermined"}>
+                {name}
+              </NativeSelectOption>
+            ))}
+          </NativeSelect>
+        </label>
+        {edit.outcome === "covered" && (
+          <>
+            <label className="flex flex-col gap-1">
+              Coverage
+              <NativeSelect
+                size="sm"
+                value={edit.side}
+                onChange={(e) => {
+                  set({ side: e.target.value as "A" | "B" });
+                }}
+              >
+                <NativeSelectOption value="A">{SIDES.A}</NativeSelectOption>
+                <NativeSelectOption value="B">{SIDES.B}</NativeSelectOption>
+              </NativeSelect>
+            </label>
+            <label className="flex flex-col gap-1">
+              Depreciation
+              <Input
+                className="h-8 w-28 text-right tabular-nums"
+                inputMode="decimal"
+                placeholder="$0"
+                value={edit.depreciation}
+                onChange={(e) => {
+                  set({ depreciation: e.target.value });
+                }}
+              />
+            </label>
+          </>
+        )}
+        {edit.outcome === "covered" && edit.side === "B" && (
+          <label className="flex h-8 items-center gap-2">
+            <input
+              type="checkbox"
+              checked={edit.isSpecial}
+              onChange={(e) => {
+                set({ isSpecial: e.target.checked });
+              }}
+            />
+            Shares the $2,500 special limit
+          </label>
+        )}
+      </div>
+      <label className="flex flex-col gap-1">
+        Your reason
+        <Input
+          className="h-8"
+          placeholder="Required"
+          value={edit.reason}
+          onChange={(e) => {
+            set({ reason: e.target.value });
+          }}
+        />
+      </label>
+      <div className="flex items-center gap-3">
+        <Button
+          size="xs"
+          variant="outline"
+          onClick={() => {
+            sim.setEdit(line.item.id, null);
+          }}
+        >
+          {sim.isByHand ? "Clear" : "Back to the agent's decision"}
+        </Button>
+        <span className="text-xs text-muted-foreground">
+          {problem ?? (line.outcome === "covered" ? `Counts ${money(line.net)}` : "Counts nothing")}
+          {!sim.isByHand &&
+            ` · the agent: ${OUTCOMES[agent.outcome]}${agent.outcome === "covered" ? `, ${money(agent.net)}` : ""}`}
+        </span>
+      </div>
+    </div>
+  );
+}
+
+export function EditButton({
+  line,
+  sim,
+  children = "Edit",
+}: {
+  line: Line;
+  sim: Sim;
+  children?: string;
+}) {
+  if (sim.isLocked || sim.isOutdated || sim.edits[line.item.id] !== undefined) return null;
+  return (
+    <Button
+      size="xs"
+      variant="outline"
+      onClick={() => {
+        sim.setEdit(line.item.id, firstEdit(line));
+      }}
+    >
+      {children}
+    </Button>
+  );
+}
+
+// Asking, asking again with a note, and what a run says while it goes on.
+export function AskControl({ sim, isProminent = true }: { sim: Sim; isProminent?: boolean }) {
+  const [isAsking, setIsAsking] = useState(false);
+  const [note, setNote] = useState("");
+  if (sim.isLocked || sim.run !== null) return null;
+  const isAgain = sim.latest !== null;
+  if (isAgain && isAsking) {
+    return (
+      <form
+        className="flex flex-wrap items-center gap-2"
+        onSubmit={(e) => {
+          e.preventDefault();
+          sim.ask(note);
+          setIsAsking(false);
+          setNote("");
+        }}
+      >
+        <Input
+          autoFocus
+          aria-label="Note for the agent"
+          className="h-8 w-72"
+          maxLength={300}
+          placeholder="Note for the agent (optional)"
+          value={note}
+          onChange={(e) => {
+            setNote(e.target.value);
+          }}
+        />
+        <Button size="sm" type="submit">
+          Ask again
+        </Button>
+        <Button
+          size="sm"
+          variant="ghost"
+          onClick={() => {
+            setIsAsking(false);
+          }}
+        >
+          Cancel
+        </Button>
+        {sim.editCount > 0 && (
+          <span className="text-xs text-amber-700 dark:text-amber-400">
+            Your {sim.editCount === 1 ? "edit" : `${sim.editCount} edits`} will be lost.
+          </span>
+        )}
+      </form>
+    );
+  }
+  return (
+    <Button
+      size="sm"
+      variant={isProminent ? "default" : "outline"}
+      disabled={sim.items.length === 0}
+      onClick={() => {
+        if (isAgain) setIsAsking(true);
+        else sim.ask("");
+      }}
+    >
+      {isAgain ? "Ask again…" : "Ask for a recommendation"}
+    </Button>
+  );
+}
+
+export function RunProgress({ sim }: { sim: Sim }) {
+  if (sim.run === null) return null;
+  return (
+    <div className="flex items-center gap-3 text-sm">
+      <span className="size-4 shrink-0 animate-spin rounded-full border-2 border-muted-foreground border-t-transparent" />
+      <output>
+        <strong className="font-medium">Preparing a recommendation…</strong> Usually one to three
+        minutes. You can leave this page or keep editing, but a change to an item makes the result
+        Outdated.
+        {sim.run.note !== "" && <span className="block">Your note: “{sim.run.note}”</span>}
+      </output>
+      <span className="ml-auto text-muted-foreground tabular-nums">{clock(sim.run.seconds)}</span>
+    </div>
+  );
+}
+
+export function FailureNotice({ sim }: { sim: Sim }) {
+  if (sim.failure === null || sim.isByHand) return null;
+  return (
+    <Notice tone="error">
+      <div className="flex flex-wrap items-center gap-3">
+        <span className="flex-1">{sim.failure.text}</span>
+        <Button
+          size="sm"
+          variant="outline"
+          onClick={() => {
+            sim.ask("");
+          }}
+        >
+          Ask again
+        </Button>
+        <Button size="sm" variant="ghost" onClick={sim.decideByHand}>
+          Decide by hand
+        </Button>
+      </div>
+    </Notice>
+  );
+}
+
+export function proposeLabel(sim: Sim): string {
+  if (sim.isByHand) return "Propose this settlement";
+  return sim.editCount === 0
+    ? "Accept recommendation"
+    : `Propose with ${sim.editCount} ${sim.editCount === 1 ? "edit" : "edits"}`;
+}
+
+export function ComparisonText({
+  total,
+  isIncomplete,
+}: {
+  total: CoverageTotal;
+  isIncomplete: boolean;
+}) {
+  if (total.claimed === null || total.payable === null) return null;
+  const more = Math.round((total.payable - total.claimed) * 100) / 100;
+  return (
+    <span className="text-xs text-muted-foreground">
+      Claimed {money(total.claimed)}
+      {isIncomplete
+        ? " · comparison incomplete"
+        : more > 0
+          ? ` · ${money(more)} more than claimed: FEMA expects a supplemental Proof of Loss`
+          : ` · ${money(-more)} less than claimed`}
+    </span>
+  );
+}
+
+export function itemFacts(item: Item): string {
+  return [
+    LOCATIONS[item.location],
+    item.age === null ? "age not given" : `${item.age} years old`,
+    ...(item.condition === "" ? [] : [item.condition]),
+  ].join(" · ");
+}

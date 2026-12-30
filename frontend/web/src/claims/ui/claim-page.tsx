@@ -10,6 +10,7 @@ import { ClaimFieldsTable } from "./claim-fields-table";
 import { ClaimReview } from "./claim-review";
 import { DuplicateHint } from "./duplicate-hint";
 import { failureText, WAKING_TEXT } from "./failure-text";
+import { PrototypeSettlement } from "./prototype-settlement";
 import { ReviewedFieldsTable } from "./reviewed-fields-table";
 import { STATE_NAMES } from "./state-names";
 
@@ -76,7 +77,16 @@ function ClaimContent({ claim, onReviewed }: { claim: ClaimDetail; onReviewed: O
       // A Review of another document starts from the beginning.
       return <ClaimReview key={claim.uploadId} claim={claim} onReviewed={onReviewed} />;
     case "reviewed":
-      return <ReviewedFieldsTable claim={claim} />;
+      // PROTOTYPE (#161): the settlement goes where only the reviewed fields were.
+      return (
+        <>
+          <details className="text-sm">
+            <summary className="cursor-pointer">Reviewed fields</summary>
+            <ReviewedFieldsTable claim={claim} />
+          </details>
+          <PrototypeSettlement />
+        </>
+      );
     case "opened":
     case "extracting":
       return <BeforeReview claim={claim} />;

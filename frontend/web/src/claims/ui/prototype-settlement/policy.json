@@ -1,0 +1,3220 @@
+[
+  {
+    "id": "I",
+    "level": 0,
+    "label": "I.",
+    "text": "Agreement"
+  },
+  {
+    "id": "I.A",
+    "level": 1,
+    "label": "A.",
+    "text": "This policy insures the following types of property only:"
+  },
+  {
+    "id": "I.A.1",
+    "level": 2,
+    "label": "1.",
+    "text": "A one to four family residential building, not under a condominium form of ownership;"
+  },
+  {
+    "id": "I.A.2",
+    "level": 2,
+    "label": "2.",
+    "text": "A single-family dwelling unit in a condominium building; and"
+  },
+  {
+    "id": "I.A.3",
+    "level": 2,
+    "label": "3.",
+    "text": "Personal property in a building."
+  },
+  {
+    "id": "I.B",
+    "level": 1,
+    "label": "B.",
+    "text": "The Federal Emergency Management Agency (FEMA) provides flood insurance under the terms of the National Flood Insurance Act of 1968 and its amendments, and Title 44 of the Code of Federal Regulations."
+  },
+  {
+    "id": "I.C",
+    "level": 1,
+    "label": "C.",
+    "text": "We will pay you for direct physical loss by or from flood to your insured property if you:"
+  },
+  {
+    "id": "I.C.1",
+    "level": 2,
+    "label": "1.",
+    "text": "Have paid the full amount due (including applicable premiums, surcharges, and fees);"
+  },
+  {
+    "id": "I.C.2",
+    "level": 2,
+    "label": "2.",
+    "text": "Comply with all terms and conditions of this policy; and"
+  },
+  {
+    "id": "I.C.3",
+    "level": 2,
+    "label": "3.",
+    "text": "Have furnished accurate information and statements."
+  },
+  {
+    "id": "I.D",
+    "level": 1,
+    "label": "D.",
+    "text": "We have the right to review the information you give us at any time and revise your policy based on our review."
+  },
+  {
+    "id": "I.E",
+    "level": 1,
+    "label": "E.",
+    "text": "This policy insures only one building. If you own more than one building, coverage will apply to the single building specifically described in the Flood Insurance Application."
+  },
+  {
+    "id": "I.F",
+    "level": 1,
+    "label": "F.",
+    "text": "Subject to the exception in I.G below, multiple policies with building coverage cannot be issued to insure a single building to one insured or to different insureds, even if separate policies were issued through different NFIP insurers. Payment for damages may only be made under a single policy for building damages under Coverage A—Building Property."
+  },
+  {
+    "id": "I.G",
+    "level": 1,
+    "label": "G.",
+    "text": "A Dwelling Form policy with building coverage may be issued to a unit owner in a condominium building that is also insured under a Residential Condominium Building Association Policy (RCBAP). However, no more than $250,000 may be paid in combined benefits for a single unit under the Dwelling Form policy and the RCBAP. We will only pay for damage once. Items of damage paid for under an RCBAP cannot also be claimed under the Dwelling Form policy."
+  },
+  {
+    "id": "II",
+    "level": 0,
+    "label": "II.",
+    "text": "Definitions"
+  },
+  {
+    "id": "II.A",
+    "level": 1,
+    "label": "A.",
+    "text": "In this policy, “you” and “your” refer to the named insured(s) shown on the Declarations Page of this policy and the spouse of the named insured, if a resident of the same household. Insured(s) also includes: Any mortgagee and loss payee named in the Application and Declarations Page, as well as any other mortgagee or loss payee determined to exist at the time of loss, in the order of precedence. “We,” “us,” and “our” refer to the insurer."
+  },
+  {
+    "id": null,
+    "level": 1,
+    "label": "",
+    "text": "Some definitions are complex because they are provided as they appear in the law or regulations, or result from court cases.",
+    "under": "II.A"
+  },
+  {
+    "id": "II.B",
+    "level": 1,
+    "label": "B.",
+    "text": "Flood, as used in this flood insurance policy, means:"
+  },
+  {
+    "id": "II.B.1",
+    "level": 2,
+    "label": "1.",
+    "text": "A general and temporary condition of partial or complete inundation of two or more acres of normally dry land area or of two or more properties (one of which is your property) from:"
+  },
+  {
+    "id": "II.B.1.a",
+    "level": 3,
+    "label": "a.",
+    "text": "Overflow of inland or tidal waters;"
+  },
+  {
+    "id": "II.B.1.b",
+    "level": 3,
+    "label": "b.",
+    "text": "Unusual and rapid accumulation or runoff of surface waters from any source;"
+  },
+  {
+    "id": "II.B.1.c",
+    "level": 3,
+    "label": "c.",
+    "text": "Mudflow."
+  },
+  {
+    "id": "II.B.2",
+    "level": 2,
+    "label": "2.",
+    "text": "Collapse or subsidence of land along the shore of a lake or similar body of water as a result of erosion or undermining caused by waves or currents of water exceeding anticipated cyclical levels that result in a flood as defined in B.1.a above."
+  },
+  {
+    "id": "II.C",
+    "level": 1,
+    "label": "C.",
+    "text": "The following are the other key definitions we use in this policy:"
+  },
+  {
+    "id": "II.C.1",
+    "level": 2,
+    "label": "1.",
+    "text": "Act. The National Flood Insurance Act of 1968 and any amendments to it."
+  },
+  {
+    "id": "II.C.2",
+    "level": 2,
+    "label": "2.",
+    "text": "Actual Cash Value. The cost to replace an insured item of property at the time of loss, less the value of its physical depreciation."
+  },
+  {
+    "id": "II.C.3",
+    "level": 2,
+    "label": "3.",
+    "text": "Application. The statement made and signed by you or your agent in applying for this policy. The application gives information we use to determine the eligibility of the risk, the kind of policy to be issued, and the correct premium payment. The application is part of this flood insurance policy."
+  },
+  {
+    "id": "II.C.4",
+    "level": 2,
+    "label": "4.",
+    "text": "Base Flood. A flood having a one percent chance of being equaled or exceeded in any given year."
+  },
+  {
+    "id": "II.C.5",
+    "level": 2,
+    "label": "5.",
+    "text": "Basement. Any area of a building, including any sunken room or sunken portion of a room, having its floor below ground level on all sides."
+  },
+  {
+    "id": "II.C.6",
+    "level": 2,
+    "label": "6.",
+    "text": "Building"
+  },
+  {
+    "id": "II.C.6.a",
+    "level": 3,
+    "label": "a.",
+    "text": "A structure with two or more outside rigid walls and a fully secured roof that is affixed to a permanent site;"
+  },
+  {
+    "id": "II.C.6.b",
+    "level": 3,
+    "label": "b.",
+    "text": "A manufactured home, also known as a mobile home, is a structure: Built on a permanent chassis, transported to its site in one or more sections, and affixed to a permanent foundation; or"
+  },
+  {
+    "id": "II.C.6.c",
+    "level": 3,
+    "label": "c.",
+    "text": "A travel trailer without wheels, built on a chassis and affixed to a permanent foundation, that is regulated under the community's floodplain management and building ordinances or laws."
+  },
+  {
+    "id": null,
+    "level": 3,
+    "label": "",
+    "text": "Building does not mean a gas or liquid storage tank, shipping container, or a recreational vehicle, park trailer, or other similar vehicle, except as described in C.6.c above.",
+    "under": "II.C.6.c"
+  },
+  {
+    "id": "II.C.7",
+    "level": 2,
+    "label": "7.",
+    "text": "Cancellation. The ending of the insurance coverage provided by this policy before the expiration date."
+  },
+  {
+    "id": "II.C.8",
+    "level": 2,
+    "label": "8.",
+    "text": "Condominium. That form of ownership of one or more buildings in which each unit owner has an undivided interest in common elements."
+  },
+  {
+    "id": "II.C.9",
+    "level": 2,
+    "label": "9.",
+    "text": "Condominium Association. The entity made up of the unit owners responsible for the maintenance and operation of:"
+  },
+  {
+    "id": "II.C.9.a",
+    "level": 3,
+    "label": "a.",
+    "text": "Common elements owned in undivided shares by unit owners; and"
+  },
+  {
+    "id": "II.C.9.b",
+    "level": 3,
+    "label": "b.",
+    "text": "Other buildings in which the unit owners have use rights; where membership in the entity is a required condition of ownership."
+  },
+  {
+    "id": "II.C.10",
+    "level": 2,
+    "label": "10.",
+    "text": "Condominium Building. A type of building for which the form of ownership is one in which each unit owner has an undivided interest in common elements of the building."
+  },
+  {
+    "id": "II.C.11",
+    "level": 2,
+    "label": "11.",
+    "text": "Declarations Page. A computer-generated summary of information you provided in your application for insurance. The Declarations Page also describes the term of the policy, limits of coverage, and displays the premium and our name. The Declarations Page is a part of this flood insurance policy."
+  },
+  {
+    "id": "II.C.12",
+    "level": 2,
+    "label": "12.",
+    "text": "Deductible. The amount of an insured loss that is your responsibility and that is incurred by you before any amounts are paid for the insured loss under this policy."
+  },
+  {
+    "id": "II.C.13",
+    "level": 2,
+    "label": "13.",
+    "text": "Described Location. The location where the insured building(s) or personal property are found. The described location is shown on the Declarations Page."
+  },
+  {
+    "id": "II.C.14",
+    "level": 2,
+    "label": "14.",
+    "text": "Direct Physical Loss By or From Flood. Loss or damage to insured property, directly caused by a flood. There must be evidence of physical changes to the property."
+  },
+  {
+    "id": "II.C.15",
+    "level": 2,
+    "label": "15.",
+    "text": "Dwelling. A building designed for use as a residence for no more than four families or a single-family unit in a condominium building."
+  },
+  {
+    "id": "II.C.16",
+    "level": 2,
+    "label": "16.",
+    "text": "Elevated Building. A building that has no basement and that has its lowest elevated floor raised above ground level by foundation walls, shear walls, posts, piers, pilings, or columns."
+  },
+  {
+    "id": "II.C.17",
+    "level": 2,
+    "label": "17.",
+    "text": "Emergency Program. The initial phase of a community's participation in the National Flood Insurance Program. During this phase, only limited amounts of insurance are available under the Act and the regulations prescribed pursuant to the Act."
+  },
+  {
+    "id": "II.C.18",
+    "level": 2,
+    "label": "18.",
+    "text": "Federal Policy Fee. A flat rate charge you must pay on each new or renewal policy to defray certain administrative expenses incurred in carrying out the National Flood Insurance Program."
+  },
+  {
+    "id": "II.C.19",
+    "level": 2,
+    "label": "19.",
+    "text": "Improvements. Fixtures, alterations, installations, or additions comprising a part of the dwelling or apartment in which you reside."
+  },
+  {
+    "id": "II.C.20",
+    "level": 2,
+    "label": "20.",
+    "text": "Mudflow. A river of liquid and flowing mud on the surface of normally dry land areas, as when earth is carried by a current of water. Other earth movements, such as landslide, slope failure, or a saturated soil mass moving by liquidity down a slope, are not mudflows."
+  },
+  {
+    "id": "II.C.21",
+    "level": 2,
+    "label": "21.",
+    "text": "National Flood Insurance Program (NFIP). The program of flood insurance coverage and floodplain management administered under the Act and applicable Federal regulations in Title 44 of the Code of Federal Regulations, Subchapter B."
+  },
+  {
+    "id": "II.C.22",
+    "level": 2,
+    "label": "22.",
+    "text": "Policy. The entire written contract between you and us. It includes:"
+  },
+  {
+    "id": "II.C.22.a",
+    "level": 3,
+    "label": "a.",
+    "text": "This printed form;"
+  },
+  {
+    "id": "II.C.22.b",
+    "level": 3,
+    "label": "b.",
+    "text": "The application and Declarations Page;"
+  },
+  {
+    "id": "II.C.22.c",
+    "level": 3,
+    "label": "c.",
+    "text": "Any endorsement(s) that may be issued; and"
+  },
+  {
+    "id": "II.C.22.d",
+    "level": 3,
+    "label": "d.",
+    "text": "Any renewal certificate indicating that coverage has been instituted for a new policy and new policy term. Only one dwelling, which you specifically described in the application, may be insured under this policy."
+  },
+  {
+    "id": "II.C.23",
+    "level": 2,
+    "label": "23.",
+    "text": "Pollutants. Substances that include, but are not limited to, any solid, liquid, gaseous, or thermal irritant or contaminant, including smoke, vapor, soot, fumes, acids, alkalis, chemicals, and waste. “Waste” includes, but is not limited to, materials to be recycled, reconditioned, or reclaimed."
+  },
+  {
+    "id": "II.C.24",
+    "level": 2,
+    "label": "24.",
+    "text": "Post-FIRM Building. A building for which construction or substantial improvement occurred after December 31, 1974, or on or after the effective date of an initial Flood Insurance Rate Map (FIRM), whichever is later."
+  },
+  {
+    "id": "II.C.25",
+    "level": 2,
+    "label": "25.",
+    "text": "Principal Residence. The dwelling in which you or your spouse have lived for at least 80 percent of:"
+  },
+  {
+    "id": "II.C.25.a",
+    "level": 3,
+    "label": "a.",
+    "text": "The 365 days immediately preceding the time of loss; or"
+  },
+  {
+    "id": "II.C.25.b",
+    "level": 3,
+    "label": "b.",
+    "text": "The period of ownership of you or your spouse, if either you or your spouse owned the dwelling for less than 365 days immediately preceding the time of loss."
+  },
+  {
+    "id": "II.C.26",
+    "level": 2,
+    "label": "26.",
+    "text": "Probation Surcharge. A flat charge you must pay on each new or renewal policy issued covering property in a community the NFIP has placed on probation under the provisions of 44 CFR 59.24."
+  },
+  {
+    "id": "II.C.27",
+    "level": 2,
+    "label": "27.",
+    "text": "Regular Program. The final phase of a community's participation in the National Flood Insurance Program. In this phase, a Flood Insurance Rate Map is in effect and full limits of coverage are available under the Act and the regulations prescribed pursuant to the Act."
+  },
+  {
+    "id": "II.C.28",
+    "level": 2,
+    "label": "28.",
+    "text": "Special Flood Hazard Area (SFHA). An area having special flood or mudflow, and/or flood-related erosion hazards, and shown on a Flood Hazard Boundary Map or Flood Insurance Rate Map as Zone A, AO, A1-A30, AE, A99, AH, AR, AR/A, AR/AE, AR/AH, AR/AO, AR/A1-A30, V1-V30, VE, or V."
+  },
+  {
+    "id": "II.C.29",
+    "level": 2,
+    "label": "29.",
+    "text": "Unit. A single-family residential space you own in a condominium building."
+  },
+  {
+    "id": "II.C.30",
+    "level": 2,
+    "label": "30.",
+    "text": "Valued Policy. A policy in which the insured and the insurer agree on the value of the property insured, that value being payable in the event of a total loss. The Standard Flood Insurance Policy is not a valued policy."
+  },
+  {
+    "id": "III",
+    "level": 0,
+    "label": "III.",
+    "text": "Property Insured"
+  },
+  {
+    "id": "III.A",
+    "level": 1,
+    "label": "A.",
+    "text": "Coverage A—Building Property"
+  },
+  {
+    "id": null,
+    "level": 1,
+    "label": "",
+    "text": "We insure against direct physical loss by or from flood to:",
+    "under": "III.A"
+  },
+  {
+    "id": "III.A.1",
+    "level": 2,
+    "label": "1.",
+    "text": "The dwelling at the described location, or for a period of 45 days at another location as set forth in III.C.2.b, Property Removed to Safety."
+  },
+  {
+    "id": "III.A.2",
+    "level": 2,
+    "label": "2.",
+    "text": "Additions and extensions attached to and in contact with the dwelling by means of a rigid exterior wall, a solid load-bearing interior wall, a stairway, an elevated walkway, or a roof. At your option, additions and extensions connected by any of these methods may be separately insured. Additions and extensions attached to and in contact with the building by means of a common interior wall that is not a solid load-bearing wall are always considered part of the dwelling and cannot be separately insured."
+  },
+  {
+    "id": "III.A.3",
+    "level": 2,
+    "label": "3.",
+    "text": "A detached garage at the described location. Coverage is limited to no more than 10 percent of the limit of liability on the dwelling. Use of this insurance is at your option but reduces the building limit of liability. We do not cover any detached garage used or held for use for residential (i.e., dwelling), business, or farming purposes."
+  },
+  {
+    "id": "III.A.4",
+    "level": 2,
+    "label": "4.",
+    "text": "Materials and supplies to be used for construction, alteration, or repair of the dwelling or a detached garage while the materials and supplies are stored in a fully enclosed building at the described location or on an adjacent property."
+  },
+  {
+    "id": "III.A.5",
+    "level": 2,
+    "label": "5.",
+    "text": "A building under construction, alteration, or repair at the described location."
+  },
+  {
+    "id": "III.A.5.a",
+    "level": 3,
+    "label": "a.",
+    "text": "If the structure is not yet walled or roofed as described in the definition for building (see II.C.6.a) then coverage applies:"
+  },
+  {
+    "id": "III.A.5.a.1",
+    "level": 4,
+    "label": "(1)",
+    "text": "Only while such work is in progress; or"
+  },
+  {
+    "id": "III.A.5.a.2",
+    "level": 4,
+    "label": "(2)",
+    "text": "If such work is halted, only for a period of up to 90 continuous days thereafter."
+  },
+  {
+    "id": "III.A.5.b",
+    "level": 3,
+    "label": "b.",
+    "text": "However, coverage does not apply until the building is walled and roofed if the lowest floor, including the basement floor, of a non-elevated building or the lowest elevated floor of an elevated building is:"
+  },
+  {
+    "id": "III.A.5.b.1",
+    "level": 4,
+    "label": "(1)",
+    "text": "Below the base flood elevation in Zones AH, AE, A1-A30, AR, AR/AE, AR/AH, AR/A1-A30, AR/A, AR/AO; or"
+  },
+  {
+    "id": "III.A.5.b.2",
+    "level": 4,
+    "label": "(2)",
+    "text": "Below the base flood elevation adjusted to include the effect of wave action in Zones VE or V1-V30."
+  },
+  {
+    "id": null,
+    "level": 4,
+    "label": "",
+    "text": "The lowest floor level is based on the bottom of the lowest horizontal structural member of the floor in Zones VE or V1-V30 or the top of the floor in Zones AH, AE, A1-A30, AR, AR/AE, AR/AH, AR/A1-A30, AR/A, and AR/AO.",
+    "under": "III.A.5.b.2"
+  },
+  {
+    "id": "III.A.6",
+    "level": 2,
+    "label": "6.",
+    "text": "A manufactured home or a travel trailer, as described in the II.C.6. If the manufactured home or travel trailer is in a special flood hazard area, it must be anchored in the following manner at the time of the loss:"
+  },
+  {
+    "id": "III.A.6.a",
+    "level": 3,
+    "label": "a.",
+    "text": "By over-the-top or frame ties to ground anchors; or"
+  },
+  {
+    "id": "III.A.6.b",
+    "level": 3,
+    "label": "b.",
+    "text": "In accordance with the manufacturer's specifications; or"
+  },
+  {
+    "id": "III.A.6.c",
+    "level": 3,
+    "label": "c.",
+    "text": "In compliance with the community's floodplain management requirements unless it has been continuously insured by the NFIP at the same described location since September 30, 1982."
+  },
+  {
+    "id": "III.A.7",
+    "level": 2,
+    "label": "7.",
+    "text": "The following items of property which are insured under Coverage A only:"
+  },
+  {
+    "id": "III.A.7.a",
+    "level": 3,
+    "label": "a.",
+    "text": "Awnings and canopies;"
+  },
+  {
+    "id": "III.A.7.b",
+    "level": 3,
+    "label": "b.",
+    "text": "Blinds;"
+  },
+  {
+    "id": "III.A.7.c",
+    "level": 3,
+    "label": "c.",
+    "text": "Built-in dishwashers;"
+  },
+  {
+    "id": "III.A.7.d",
+    "level": 3,
+    "label": "d.",
+    "text": "Built-in microwave ovens;"
+  },
+  {
+    "id": "III.A.7.e",
+    "level": 3,
+    "label": "e.",
+    "text": "Carpet permanently installed over unfinished flooring;"
+  },
+  {
+    "id": "III.A.7.f",
+    "level": 3,
+    "label": "f.",
+    "text": "Central air conditioners;"
+  },
+  {
+    "id": "III.A.7.g",
+    "level": 3,
+    "label": "g.",
+    "text": "Elevator equipment;"
+  },
+  {
+    "id": "III.A.7.h",
+    "level": 3,
+    "label": "h.",
+    "text": "Fire sprinkler systems;"
+  },
+  {
+    "id": "III.A.7.i",
+    "level": 3,
+    "label": "i.",
+    "text": "Walk-in freezers;"
+  },
+  {
+    "id": "III.A.7.j",
+    "level": 3,
+    "label": "j.",
+    "text": "Furnaces and radiators;"
+  },
+  {
+    "id": "III.A.7.k",
+    "level": 3,
+    "label": "k.",
+    "text": "Garbage disposal units;"
+  },
+  {
+    "id": "III.A.7.l",
+    "level": 3,
+    "label": "l.",
+    "text": "Hot water heaters, including solar water heaters;"
+  },
+  {
+    "id": "III.A.7.m",
+    "level": 3,
+    "label": "m.",
+    "text": "Light fixtures;"
+  },
+  {
+    "id": "III.A.7.n",
+    "level": 3,
+    "label": "n.",
+    "text": "Outdoor antennas and aerials fastened to buildings;"
+  },
+  {
+    "id": "III.A.7.o",
+    "level": 3,
+    "label": "o.",
+    "text": "Permanently installed cupboards, bookcases, cabinets, paneling, and wallpaper;"
+  },
+  {
+    "id": "III.A.7.p",
+    "level": 3,
+    "label": "p.",
+    "text": "Plumbing fixtures;"
+  },
+  {
+    "id": "III.A.7.q",
+    "level": 3,
+    "label": "q.",
+    "text": "Pumps and machinery for operating pumps;"
+  },
+  {
+    "id": "III.A.7.r",
+    "level": 3,
+    "label": "r.",
+    "text": "Ranges, cooking stoves, and ovens;"
+  },
+  {
+    "id": "III.A.7.s",
+    "level": 3,
+    "label": "s.",
+    "text": "Refrigerators; and"
+  },
+  {
+    "id": "III.A.7.t",
+    "level": 3,
+    "label": "t.",
+    "text": "Wall mirrors, permanently installed."
+  },
+  {
+    "id": "III.A.8",
+    "level": 2,
+    "label": "8.",
+    "text": "Items of property below the lowest elevated floor of an elevated post-FIRM building located in Zones A1-A30, AE, AH, AR, AR/A, AR/AE, AR/AH, AR/A1-A30, V1-V30, or VE, or in a basement regardless of the zone. Coverage is limited to the following:"
+  },
+  {
+    "id": "III.A.8.a",
+    "level": 3,
+    "label": "a.",
+    "text": "Any of the following items, if installed in their functioning locations and, if necessary for operation, connected to a power source:"
+  },
+  {
+    "id": "III.A.8.a.1",
+    "level": 4,
+    "label": "(1)",
+    "text": "Central air conditioners;"
+  },
+  {
+    "id": "III.A.8.a.2",
+    "level": 4,
+    "label": "(2)",
+    "text": "Cisterns and the water in them;"
+  },
+  {
+    "id": "III.A.8.a.3",
+    "level": 4,
+    "label": "(3)",
+    "text": "Drywall for walls and ceilings in a basement and the cost of labor to nail it, unfinished and unfloated and not taped, to the framing;"
+  },
+  {
+    "id": "III.A.8.a.4",
+    "level": 4,
+    "label": "(4)",
+    "text": "Electrical junction and circuit breaker boxes;"
+  },
+  {
+    "id": "III.A.8.a.5",
+    "level": 4,
+    "label": "(5)",
+    "text": "Electrical outlets and switches;"
+  },
+  {
+    "id": "III.A.8.a.6",
+    "level": 4,
+    "label": "(6)",
+    "text": "Elevators, dumbwaiters and related equipment, except for related equipment installed below the base flood elevation after September 30, 1987;"
+  },
+  {
+    "id": "III.A.8.a.7",
+    "level": 4,
+    "label": "(7)",
+    "text": "Fuel tanks and the fuel in them;"
+  },
+  {
+    "id": "III.A.8.a.8",
+    "level": 4,
+    "label": "(8)",
+    "text": "Furnaces and hot water heaters;"
+  },
+  {
+    "id": "III.A.8.a.9",
+    "level": 4,
+    "label": "(9)",
+    "text": "Heat pumps;"
+  },
+  {
+    "id": "III.A.8.a.10",
+    "level": 4,
+    "label": "(10)",
+    "text": "Nonflammable insulation in a basement;"
+  },
+  {
+    "id": "III.A.8.a.11",
+    "level": 4,
+    "label": "(11)",
+    "text": "Pumps and tanks used in solar energy systems;"
+  },
+  {
+    "id": "III.A.8.a.12",
+    "level": 4,
+    "label": "(12)",
+    "text": "Stairways and staircases attached to the building, not separated from it by elevated walkways;"
+  },
+  {
+    "id": "III.A.8.a.13",
+    "level": 4,
+    "label": "(13)",
+    "text": "Sump pumps;"
+  },
+  {
+    "id": "III.A.8.a.14",
+    "level": 4,
+    "label": "(14)",
+    "text": "Water softeners and the chemicals in them, water filters, and faucets installed as an integral part of the plumbing system;"
+  },
+  {
+    "id": "III.A.8.a.15",
+    "level": 4,
+    "label": "(15)",
+    "text": "Well water tanks and pumps;"
+  },
+  {
+    "id": "III.A.8.a.16",
+    "level": 4,
+    "label": "(16)",
+    "text": "Required utility connections for any item in this list; and"
+  },
+  {
+    "id": "III.A.8.a.17",
+    "level": 4,
+    "label": "(17)",
+    "text": "Footings, foundations, posts, pilings, piers, or other foundation walls and anchorage systems required to support a building."
+  },
+  {
+    "id": "III.A.8.b",
+    "level": 3,
+    "label": "b.",
+    "text": "Clean-up."
+  },
+  {
+    "id": "III.B",
+    "level": 1,
+    "label": "B.",
+    "text": "Coverage B—Personal Property"
+  },
+  {
+    "id": "III.B.1",
+    "level": 2,
+    "label": "1.",
+    "text": "If you have purchased personal property coverage, we insure against direct physical loss by or from flood to personal property inside a building at the described location, if:"
+  },
+  {
+    "id": "III.B.1.a",
+    "level": 3,
+    "label": "a.",
+    "text": "The property is owned by you or your household family members; and"
+  },
+  {
+    "id": "III.B.1.b",
+    "level": 3,
+    "label": "b.",
+    "text": "At your option, the property is owned by guests or servants."
+  },
+  {
+    "id": "III.B.2",
+    "level": 2,
+    "label": "2.",
+    "text": "Personal property is also insured for a period of 45 days at another location as set forth in III.C.2.b, Property Removed to Safety."
+  },
+  {
+    "id": "III.B.3",
+    "level": 2,
+    "label": "3.",
+    "text": "Personal property in a building that is not fully enclosed must be secured to prevent flotation out of the building. If the personal property does float out during a flood, it will be conclusively presumed that it was not reasonably secured. In that case, there is no coverage for such property."
+  },
+  {
+    "id": "III.B.4",
+    "level": 2,
+    "label": "4.",
+    "text": "Coverage for personal property includes the following property, subject to B.1 above, which is insured under Coverage B only:"
+  },
+  {
+    "id": "III.B.4.a",
+    "level": 3,
+    "label": "a.",
+    "text": "Air conditioning units, portable or window type;"
+  },
+  {
+    "id": "III.B.4.b",
+    "level": 3,
+    "label": "b.",
+    "text": "Carpets, not permanently installed, over unfinished flooring;"
+  },
+  {
+    "id": "III.B.4.c",
+    "level": 3,
+    "label": "c.",
+    "text": "Carpets over finished flooring;"
+  },
+  {
+    "id": "III.B.4.d",
+    "level": 3,
+    "label": "d.",
+    "text": "Clothes washers and dryers;"
+  },
+  {
+    "id": "III.B.4.e",
+    "level": 3,
+    "label": "e.",
+    "text": "“Cook-out” grills;"
+  },
+  {
+    "id": "III.B.4.f",
+    "level": 3,
+    "label": "f.",
+    "text": "Food freezers, other than walk-in, and food in any freezer; and"
+  },
+  {
+    "id": "III.B.4.g",
+    "level": 3,
+    "label": "g.",
+    "text": "Portable microwave ovens and portable dishwashers."
+  },
+  {
+    "id": "III.B.5",
+    "level": 2,
+    "label": "5.",
+    "text": "Coverage for items of property below the lowest elevated floor of an elevated post-FIRM building located in Zones A1-A30, AE, AH, AR, AR/A, AR/AE, AR/AH, AR/A1-A30, V1-V30, or VE, or in a basement regardless of the zone, is limited to the following items, if installed in their functioning locations and, if necessary for operation, connected to a power source:"
+  },
+  {
+    "id": "III.B.5.a",
+    "level": 3,
+    "label": "a.",
+    "text": "Air conditioning units, portable or window type;"
+  },
+  {
+    "id": "III.B.5.b",
+    "level": 3,
+    "label": "b.",
+    "text": "Clothes washers and dryers; and"
+  },
+  {
+    "id": "III.B.5.c",
+    "level": 3,
+    "label": "c.",
+    "text": "Food freezers, other than walk-in, and food in any freezer."
+  },
+  {
+    "id": "III.B.6",
+    "level": 2,
+    "label": "6.",
+    "text": "If you are a tenant and have insured personal property under Coverage B in this policy, we will cover such property, including your cooking stove or range and refrigerator. The policy will also cover improvements made or acquired solely at your expense in the dwelling or apartment in which you reside, but for not more than 10 percent of the limit of liability shown for personal property on the Declarations Page. Use of this insurance is at your option but reduces the personal property limit of liability."
+  },
+  {
+    "id": "III.B.7",
+    "level": 2,
+    "label": "7.",
+    "text": "If you are the owner of a unit and have insured personal property under Coverage B in this policy, we will also cover your interior walls, floor, and ceiling (not otherwise insured under a flood insurance policy purchased by your condominium association) for not more than 10 percent of the limit of liability shown for personal property on the Declarations Page. Use of this insurance is at your option but reduces the personal property limit of liability."
+  },
+  {
+    "id": "III.B.8",
+    "level": 2,
+    "label": "8.",
+    "text": "Special Limits. We will pay no more than $2,500 for any one loss to one or more of the following kinds of personal property:"
+  },
+  {
+    "id": "III.B.8.a",
+    "level": 3,
+    "label": "a.",
+    "text": "Artwork, photographs, collectibles, or memorabilia, including but not limited to, porcelain or other figures, and sports cards;"
+  },
+  {
+    "id": "III.B.8.b",
+    "level": 3,
+    "label": "b.",
+    "text": "Rare books or autographed items;"
+  },
+  {
+    "id": "III.B.8.c",
+    "level": 3,
+    "label": "c.",
+    "text": "Jewelry, watches, precious and semi-precious stones, or articles of gold, silver, or platinum;"
+  },
+  {
+    "id": "III.B.8.d",
+    "level": 3,
+    "label": "d.",
+    "text": "Furs or any article containing fur that represents its principal value; or"
+  },
+  {
+    "id": "III.B.8.e",
+    "level": 3,
+    "label": "e.",
+    "text": "Personal property used in any business."
+  },
+  {
+    "id": "III.B.9",
+    "level": 2,
+    "label": "9.",
+    "text": "We will pay only for the functional value of antiques."
+  },
+  {
+    "id": "III.C",
+    "level": 1,
+    "label": "C.",
+    "text": "Coverage C—Other Coverages"
+  },
+  {
+    "id": "III.C.1",
+    "level": 2,
+    "label": "1.",
+    "text": "Debris Removal"
+  },
+  {
+    "id": "III.C.1.a",
+    "level": 3,
+    "label": "a.",
+    "text": "We will pay the expense to remove non-owned debris that is on or in insured property and debris of insured property anywhere."
+  },
+  {
+    "id": "III.C.1.b",
+    "level": 3,
+    "label": "b.",
+    "text": "If you or a member of your household perform the removal work, the value of your work will be based on the Federal minimum wage."
+  },
+  {
+    "id": "III.C.1.c",
+    "level": 3,
+    "label": "c.",
+    "text": "This coverage does not increase the Coverage A or Coverage B limit of liability."
+  },
+  {
+    "id": "III.C.2",
+    "level": 2,
+    "label": "2.",
+    "text": "Loss Avoidance Measures"
+  },
+  {
+    "id": "III.C.2.a",
+    "level": 3,
+    "label": "a.",
+    "text": "Sandbags, Supplies, and Labor"
+  },
+  {
+    "id": "III.C.2.a.1",
+    "level": 4,
+    "label": "(1)",
+    "text": "We will pay up to $1,000 for costs you incur to protect the insured building from a flood or imminent danger of flood, for the following:"
+  },
+  {
+    "id": "III.C.2.a.1.a",
+    "level": 5,
+    "label": "(a)",
+    "text": "Your reasonable expenses to buy:"
+  },
+  {
+    "id": "III.C.2.a.1.i",
+    "level": 5,
+    "label": "(i)",
+    "text": "Sandbags, including sand to fill them;"
+  },
+  {
+    "id": "III.C.2.a.1.i.ii",
+    "level": 6,
+    "label": "(ii)",
+    "text": "Fill for temporary levees;"
+  },
+  {
+    "id": "III.C.2.a.1.i.iii",
+    "level": 6,
+    "label": "(iii)",
+    "text": "Pumps; and"
+  },
+  {
+    "id": "III.C.2.a.1.i.iv",
+    "level": 6,
+    "label": "(iv)",
+    "text": "Plastic sheeting and lumber used in connection with these items."
+  },
+  {
+    "id": "III.C.2.a.1.b",
+    "level": 5,
+    "label": "(b)",
+    "text": "The value of work, at the Federal minimum wage, that you or a member of your household perform."
+  },
+  {
+    "id": "III.C.2.a.2",
+    "level": 4,
+    "label": "(2)",
+    "text": "This coverage for Sandbags, Supplies, and Labor only applies if damage to insured property by or from flood is imminent and the threat of flood damage is apparent enough to lead a person of common prudence to anticipate flood damage. One of the following must also occur:"
+  },
+  {
+    "id": "III.C.2.a.2.a",
+    "level": 5,
+    "label": "(a)",
+    "text": "A general and temporary condition of flooding in the area near the described location must occur, even if the flood does not reach the building; or"
+  },
+  {
+    "id": "III.C.2.a.2.b",
+    "level": 5,
+    "label": "(b)",
+    "text": "A legally authorized official must issue an evacuation order or other civil order for the community in which the building is located calling for measures to preserve life and property from the peril of flood."
+  },
+  {
+    "id": null,
+    "level": 5,
+    "label": "",
+    "text": "This coverage does not increase the Coverage A or Coverage B limit of liability.",
+    "under": "III.C.2.a.2.b"
+  },
+  {
+    "id": "III.C.2.b",
+    "level": 3,
+    "label": "b.",
+    "text": "Property Removed to Safety"
+  },
+  {
+    "id": "III.C.2.b.1",
+    "level": 4,
+    "label": "(1)",
+    "text": "We will pay up to $1,000 for the reasonable expenses you incur to move insured property to a place other than the described location that contains the property in order to protect it from flood or the imminent danger of flood. Reasonable expenses include the value of work, at the Federal minimum wage, you or a member of your household perform."
+  },
+  {
+    "id": "III.C.2.b.2",
+    "level": 4,
+    "label": "(2)",
+    "text": "If you move insured property to a location other than the described location that contains the property in order to protect it from flood or the imminent danger of flood, we will cover such property while at that location for a period of 45 consecutive days from the date you begin to move it there. The personal property that is moved must be placed in a fully enclosed building or otherwise reasonably protected from the elements."
+  },
+  {
+    "id": "III.C.2.b.3",
+    "level": 4,
+    "label": "(3)",
+    "text": "Any property removed, including a moveable home described in II.6.b and c, must be placed above ground level or outside of the special flood hazard area."
+  },
+  {
+    "id": "III.C.2.b.4",
+    "level": 4,
+    "label": "(4)",
+    "text": "This coverage does not increase the Coverage A or Coverage B limit of liability."
+  },
+  {
+    "id": "III.C.3",
+    "level": 2,
+    "label": "3.",
+    "text": "Condominium Loss Assessments"
+  },
+  {
+    "id": "III.C.3.a",
+    "level": 3,
+    "label": "a.",
+    "text": "Subject to III.C.3.b below, if this policy insures a condominium unit, we will pay, up to the Coverage A limit of liability, your share of loss assessments charged against you by the condominium association in accordance with the condominium association's articles of association, declarations and your deed. The assessment must be made because of direct physical loss by or from flood during the policy term, to the unit or to the common elements of the NFIP insured condominium building in which this unit is located."
+  },
+  {
+    "id": "III.C.3.b",
+    "level": 3,
+    "label": "b.",
+    "text": "We will not pay any loss assessment:"
+  },
+  {
+    "id": "III.C.3.b.1",
+    "level": 4,
+    "label": "(1)",
+    "text": "Charged against you and the condominium association by any governmental body;"
+  },
+  {
+    "id": "III.C.3.b.2",
+    "level": 4,
+    "label": "(2)",
+    "text": "That results from a deductible under the insurance purchased by the condominium association insuring common elements;"
+  },
+  {
+    "id": "III.C.3.b.3",
+    "level": 4,
+    "label": "(3)",
+    "text": "That results from a loss to personal property, including contents of a condominium building;"
+  },
+  {
+    "id": "III.C.3.b.4",
+    "level": 4,
+    "label": "(4)",
+    "text": "In which the total payment combined under all policies exceeds the maximum amount of coverage available under the Act for a single unit in a condominium building where the unit is insured under both a Dwelling Policy and a RCBAP; or"
+  },
+  {
+    "id": "III.C.3.b.5",
+    "level": 4,
+    "label": "(5)",
+    "text": "On any item of damage that has already been paid under a RCBAP where a single unit in a condominium building is insured by both a Dwelling Policy and a RCBAP."
+  },
+  {
+    "id": "III.C.3.c",
+    "level": 3,
+    "label": "c.",
+    "text": "Condominium Loss Assessment coverage does not increase the Coverage A Limit of Liability and is subject to the maximum coverage limits available for a single-family dwelling under the Act, payable between all policies issued and covering the unit, under the Act."
+  },
+  {
+    "id": "III.D",
+    "level": 1,
+    "label": "D.",
+    "text": "Coverage D—Increased Cost of Compliance"
+  },
+  {
+    "id": "III.D.1",
+    "level": 2,
+    "label": "1.",
+    "text": "General"
+  },
+  {
+    "id": null,
+    "level": 2,
+    "label": "",
+    "text": "This policy pays you to comply with a State or local floodplain management law or ordinance affecting repair or reconstruction of a building suffering flood damage. Compliance activities eligible for payment are: elevation, floodproofing, relocation, or demolition (or any combination of these activities) of your building. Eligible floodproofing activities are limited to:",
+    "under": "III.D.1"
+  },
+  {
+    "id": "III.D.1.a",
+    "level": 3,
+    "label": "a.",
+    "text": "Non-residential buildings."
+  },
+  {
+    "id": "III.D.1.b",
+    "level": 3,
+    "label": "b.",
+    "text": "Residential buildings with basements that satisfy FEMA's standards published in the Code of Federal Regulations [44 CFR 60.6(b) or (c)]."
+  },
+  {
+    "id": "III.D.2",
+    "level": 2,
+    "label": "2.",
+    "text": "Limit of Liability"
+  },
+  {
+    "id": null,
+    "level": 2,
+    "label": "",
+    "text": "We will pay you up to $30,000 under this Coverage D—Increased Cost of Compliance, which only applies to policies with building coverage (Coverage A). Our payment of claims under Coverage D is in addition to the amount of coverage which you selected on the application and which appears on the Declarations Page. But the maximum you can collect under this policy for both Coverage A—Building Property and Coverage D—Increased Cost of Compliance cannot exceed the maximum permitted under the Act. We do not charge a separate deductible for a claim under Coverage D.",
+    "under": "III.D.2"
+  },
+  {
+    "id": "III.D.3",
+    "level": 2,
+    "label": "3.",
+    "text": "Eligibility"
+  },
+  {
+    "id": "III.D.3.a",
+    "level": 3,
+    "label": "a.",
+    "text": "A building insured under Coverage A—Building Property sustaining a loss caused by a flood as defined by this policy must:"
+  },
+  {
+    "id": "III.D.3.a.1",
+    "level": 4,
+    "label": "(1)",
+    "text": "Be a “repetitive loss building.” A repetitive loss building is one that meets the following conditions:"
+  },
+  {
+    "id": "III.D.3.a.1.a",
+    "level": 5,
+    "label": "(a)",
+    "text": "The building is insured by a contract of flood insurance issued under the NFIP."
+  },
+  {
+    "id": "III.D.3.a.1.b",
+    "level": 5,
+    "label": "(b)",
+    "text": "The building has suffered flood damage on two occasions during a 10-year period which ends on the date of the second loss."
+  },
+  {
+    "id": "III.D.3.a.1.c",
+    "level": 5,
+    "label": "(c)",
+    "text": "The cost to repair the flood damage, on average, equaled or exceeded 25 percent of the market value of the building at the time of each flood loss."
+  },
+  {
+    "id": "III.D.3.a.1.d",
+    "level": 5,
+    "label": "(d)",
+    "text": "In addition to the current claim, the NFIP must have paid the previous qualifying claim, and the State or community must have a cumulative, substantial damage provision or repetitive loss provision in its floodplain management law or ordinance being enforced against the building; or"
+  },
+  {
+    "id": "III.D.3.a.2",
+    "level": 4,
+    "label": "(2)",
+    "text": "Be a building that has had flood damage in which the cost to repair equals or exceeds 50 percent of the market value of the building at the time of the flood. The State or community must have a substantial damage provision in its floodplain management law or ordinance being enforced against the building."
+  },
+  {
+    "id": "III.D.3.b",
+    "level": 3,
+    "label": "b.",
+    "text": "This Coverage D pays you to comply with State or local floodplain management laws or ordinances that meet the minimum standards of the National Flood Insurance Program found in the Code of Federal Regulations at 44 CFR 60.3. We pay for compliance activities that exceed those standards under these conditions:"
+  },
+  {
+    "id": "III.D.3.b.1",
+    "level": 4,
+    "label": "(1)",
+    "text": "3.a.1 above."
+  },
+  {
+    "id": "III.D.3.b.2",
+    "level": 4,
+    "label": "(2)",
+    "text": "Elevation or floodproofing in any risk zone to preliminary or advisory base flood elevations provided by FEMA which the State or local government has adopted and is enforcing for flood-damaged buildings in such areas. (This includes compliance activities in B, C, X, or D zones which are being changed to zones with base flood elevations. This also includes compliance activities in zones where base flood elevations are being increased, and a flood-damaged building must comply with the higher advisory base flood elevation.) Increased Cost of Compliance coverage does not apply to situations in B, C, X, or D zones where the community has derived its own elevations and is enforcing elevation or floodproofing requirements for flood-damaged buildings to elevations derived solely by the community."
+  },
+  {
+    "id": "III.D.3.b.3",
+    "level": 4,
+    "label": "(3)",
+    "text": "Elevation or floodproofing above the base flood elevation to meet State or local “free-board” requirements, i.e., that a building must be elevated above the base flood elevation."
+  },
+  {
+    "id": "III.D.3.c",
+    "level": 3,
+    "label": "c.",
+    "text": "Under the minimum NFIP criteria at 44 CFR 60.3(b)(4), States and communities must require the elevation or floodproofing of buildings in unnumbered A zones to the base flood elevation where elevation data is obtained from a Federal, State, or other source. Such compliance activities are eligible for Coverage D."
+  },
+  {
+    "id": "III.D.3.d",
+    "level": 3,
+    "label": "d.",
+    "text": "Coverage D will pay for the incremental cost, after demolition or relocation, of elevating or floodproofing a building during its rebuilding at the same or another site to meet State or local floodplain management laws or ordinances, subject to Coverage D Exclusion 5.g below."
+  },
+  {
+    "id": "III.D.3.e",
+    "level": 3,
+    "label": "e.",
+    "text": "Coverage D will pay to bring a flood-damaged building into compliance with State or local floodplain management laws or ordinances even if the building had received a variance before the present loss from the applicable floodplain management requirements."
+  },
+  {
+    "id": "III.D.4",
+    "level": 2,
+    "label": "4.",
+    "text": "Conditions"
+  },
+  {
+    "id": "III.D.4.a",
+    "level": 3,
+    "label": "a.",
+    "text": "When a building insured under Coverage A—Building Property sustains a loss caused by a flood, our payment for the loss under this Coverage D will be for the increased cost to elevate, floodproof, relocate, or demolish (or any combination of these activities) caused by the enforcement of current State or local floodplain management ordinances or laws. Our payment for eligible demolition activities will be for the cost to demolish and clear the site of the building debris or a portion thereof caused by the enforcement of current State or local floodplain management ordinances or laws. Eligible activities for the cost of clearing the site will include those necessary to discontinue utility service to the site and ensure proper abandonment of on-site utilities."
+  },
+  {
+    "id": "III.D.4.b",
+    "level": 3,
+    "label": "b.",
+    "text": "When the building is repaired or rebuilt, it must be intended for the same occupancy as the present building unless otherwise required by current floodplain management ordinances or laws."
+  },
+  {
+    "id": "III.D.5",
+    "level": 2,
+    "label": "5.",
+    "text": "Exclusions"
+  },
+  {
+    "id": null,
+    "level": 2,
+    "label": "",
+    "text": "Under this Coverage D (Increased Cost of Compliance), we will not pay for:",
+    "under": "III.D.5"
+  },
+  {
+    "id": "III.D.5.a",
+    "level": 3,
+    "label": "a.",
+    "text": "The cost to comply with any floodplain management law or ordinance in communities participating in the Emergency Program."
+  },
+  {
+    "id": "III.D.5.b",
+    "level": 3,
+    "label": "b.",
+    "text": "The cost associated with enforcement of any ordinance or law that requires any insured or others to test for, monitor, clean up, remove, contain, treat, detoxify or neutralize, or in any way respond to, or assess the effects of pollutants."
+  },
+  {
+    "id": "III.D.5.c",
+    "level": 3,
+    "label": "c.",
+    "text": "The loss in value to any insured building due to the requirements of any ordinance or law."
+  },
+  {
+    "id": "III.D.5.d",
+    "level": 3,
+    "label": "d.",
+    "text": "The loss in residual value of the undamaged portion of a building demolished as a consequence of enforcement of any State or local floodplain management law or ordinance."
+  },
+  {
+    "id": "III.D.5.e",
+    "level": 3,
+    "label": "e.",
+    "text": "Any Increased Cost of Compliance under this Coverage D:"
+  },
+  {
+    "id": "III.D.5.e.1",
+    "level": 4,
+    "label": "(1)",
+    "text": "Until the building is elevated, floodproofed, demolished, or relocated on the same or to another premises; and"
+  },
+  {
+    "id": "III.D.5.e.2",
+    "level": 4,
+    "label": "(2)",
+    "text": "Unless the building is elevated, floodproofed, demolished, or relocated as soon as reasonably possible after the loss, not to exceed two years."
+  },
+  {
+    "id": "III.D.5.f",
+    "level": 3,
+    "label": "f.",
+    "text": "Any code upgrade requirements, e.g., plumbing or electrical wiring, not specifically related to the State or local floodplain management law or ordinance."
+  },
+  {
+    "id": "III.D.5.g",
+    "level": 3,
+    "label": "g.",
+    "text": "Any compliance activities needed to bring additions or improvements made after the loss occurred into compliance with State or local floodplain management laws or ordinances."
+  },
+  {
+    "id": "III.D.5.h",
+    "level": 3,
+    "label": "h.",
+    "text": "Loss due to any ordinance or law that you were required to comply with before the current loss."
+  },
+  {
+    "id": "III.D.5.i",
+    "level": 3,
+    "label": "i.",
+    "text": "Any rebuilding activity to standards that do not meet the NFIP's minimum requirements. This includes any situation where the insured has received from the State or community a variance in connection with the current flood loss to rebuild the property to an elevation below the base flood elevation."
+  },
+  {
+    "id": "III.D.5.j",
+    "level": 3,
+    "label": "j.",
+    "text": "Increased Cost of Compliance for a garage or carport."
+  },
+  {
+    "id": "III.D.5.k",
+    "level": 3,
+    "label": "k.",
+    "text": "Any building insured under an NFIP Group Flood Insurance Policy."
+  },
+  {
+    "id": "III.D.5.l",
+    "level": 3,
+    "label": "l.",
+    "text": "Assessments made by a condominium association on individual condominium unit owners to pay increased costs of repairing commonly owned buildings after a flood in compliance with State or local floodplain management ordinances or laws."
+  },
+  {
+    "id": "III.D.6",
+    "level": 2,
+    "label": "6.",
+    "text": "Other Provisions"
+  },
+  {
+    "id": "III.D.6.a",
+    "level": 3,
+    "label": "a.",
+    "text": "Increased Cost of Compliance coverage will not be included in the calculation to determine whether coverage meets the 80 percent insurance-to-value requirement for replacement cost coverage as set forth in Art. VII.R (“Loss Settlement”) of this policy."
+  },
+  {
+    "id": "III.D.6.b",
+    "level": 3,
+    "label": "b.",
+    "text": "All other conditions and provisions of this policy apply."
+  },
+  {
+    "id": "IV",
+    "level": 0,
+    "label": "IV.",
+    "text": "Property Not Insured"
+  },
+  {
+    "id": null,
+    "level": 0,
+    "label": "",
+    "text": "We do not insure any of the following:",
+    "under": "IV"
+  },
+  {
+    "id": "IV.1",
+    "level": 2,
+    "label": "1.",
+    "text": "Personal property not inside a building."
+  },
+  {
+    "id": "IV.2",
+    "level": 2,
+    "label": "2.",
+    "text": "A building, and personal property in it, located entirely in, on, or over water or seaward of mean high tide if it was constructed or substantially improved after September 30, 1982."
+  },
+  {
+    "id": "IV.3",
+    "level": 2,
+    "label": "3.",
+    "text": "Open structures, including a building used as a boathouse or any structure or building into which boats are floated, and personal property located in, on, or over water."
+  },
+  {
+    "id": "IV.4",
+    "level": 2,
+    "label": "4.",
+    "text": "Recreational vehicles other than travel trailers described in the Definitions section (see II.C.6.c) whether affixed to a permanent foundation or on wheels."
+  },
+  {
+    "id": "IV.5",
+    "level": 2,
+    "label": "5.",
+    "text": "Self-propelled vehicles or machines, including their parts and equipment. However, we do cover self-propelled vehicles or machines not licensed for use on public roads that are:"
+  },
+  {
+    "id": "IV.5.a",
+    "level": 3,
+    "label": "a.",
+    "text": "Used mainly to service the described location; or"
+  },
+  {
+    "id": "IV.5.b",
+    "level": 3,
+    "label": "b.",
+    "text": "Designed and used to assist handicapped persons, while the vehicles or machines are inside a building at the described location."
+  },
+  {
+    "id": "IV.6",
+    "level": 2,
+    "label": "6.",
+    "text": "Land, land values, lawns, trees, shrubs, plants, growing crops, or animals."
+  },
+  {
+    "id": "IV.7",
+    "level": 2,
+    "label": "7.",
+    "text": "Accounts, bills, coins, currency, deeds, evidences of debt, medals, money, scrip, stored value cards, postage stamps, securities, bullion, manuscripts, or other valuable papers."
+  },
+  {
+    "id": "IV.8",
+    "level": 2,
+    "label": "8.",
+    "text": "Underground structures and equipment, including wells, septic tanks, and septic systems."
+  },
+  {
+    "id": "IV.9",
+    "level": 2,
+    "label": "9.",
+    "text": "Those portions of walks, walkways, decks, driveways, patios and other surfaces, all whether protected by a roof or not, located outside the perimeter, exterior walls of the insured building or the building in which the insured unit is located."
+  },
+  {
+    "id": "IV.10",
+    "level": 2,
+    "label": "10.",
+    "text": "Containers, including related equipment, such as, but not limited to, tanks containing gases or liquids."
+  },
+  {
+    "id": "IV.11",
+    "level": 2,
+    "label": "11.",
+    "text": "Buildings or units and all their contents if more than 49 percent of the actual cash value of the building is below ground, unless the lowest level is at or above the base flood elevation and is below ground by reason of earth having been used as insulation material in conjunction with energy efficient building techniques."
+  },
+  {
+    "id": "IV.12",
+    "level": 2,
+    "label": "12.",
+    "text": "Fences, retaining walls, seawalls, bulkheads, wharves, piers, bridges, and docks."
+  },
+  {
+    "id": "IV.13",
+    "level": 2,
+    "label": "13.",
+    "text": "Aircraft or watercraft, or their furnishings and equipment."
+  },
+  {
+    "id": "IV.14",
+    "level": 2,
+    "label": "14.",
+    "text": "Hot tubs and spas that are not bathroom fixtures, and swimming pools, and their equipment, such as, but not limited to, heaters, filters, pumps, and pipes, wherever located."
+  },
+  {
+    "id": "IV.15",
+    "level": 2,
+    "label": "15.",
+    "text": "Property not eligible for flood insurance pursuant to the provisions of the Coastal Barrier Resources Act and the Coastal Barrier Improvement Act and amendments to these acts."
+  },
+  {
+    "id": "IV.16",
+    "level": 2,
+    "label": "16.",
+    "text": "Personal property you own in common with other unit owners comprising the membership of a condominium association."
+  },
+  {
+    "id": "V",
+    "level": 0,
+    "label": "V.",
+    "text": "Exclusions"
+  },
+  {
+    "id": "V.A",
+    "level": 1,
+    "label": "A.",
+    "text": "We only pay for direct physical loss by or from flood, which means that we do not pay you for:"
+  },
+  {
+    "id": "V.A.1",
+    "level": 2,
+    "label": "1.",
+    "text": "Loss of revenue or profits;"
+  },
+  {
+    "id": "V.A.2",
+    "level": 2,
+    "label": "2.",
+    "text": "Loss of access to the insured property or described location;"
+  },
+  {
+    "id": "V.A.3",
+    "level": 2,
+    "label": "3.",
+    "text": "Loss of use of the insured property or described location;"
+  },
+  {
+    "id": "V.A.4",
+    "level": 2,
+    "label": "4.",
+    "text": "Loss from interruption of business or production;"
+  },
+  {
+    "id": "V.A.5",
+    "level": 2,
+    "label": "5.",
+    "text": "Any additional living expenses incurred while the insured building is being repaired or is unable to be occupied for any reason;"
+  },
+  {
+    "id": "V.A.6",
+    "level": 2,
+    "label": "6.",
+    "text": "The cost of complying with any ordinance or law requiring or regulating the construction, demolition, remodeling, renovation, or repair of property, including removal of any resulting debris. This exclusion does not apply to any eligible activities we describe in Coverage D—Increased Cost of Compliance; or"
+  },
+  {
+    "id": "V.A.7",
+    "level": 2,
+    "label": "7.",
+    "text": "Any other economic loss you suffer."
+  },
+  {
+    "id": "V.B",
+    "level": 1,
+    "label": "B.",
+    "text": "Flood in Progress. If this policy became effective as of the time of a loan closing, as provided by 44 CFR 61.11(b), we will not pay for a loss caused by a flood that is a continuation of a flood that existed prior to coverage becoming effective. In all other circumstances, we will not pay for a loss caused by a flood that is a continuation of a flood that existed on or before the day you submitted the application for coverage under this policy and the full amount due. We will determine the date of application using 44 CFR 61.11(f)."
+  },
+  {
+    "id": "V.C",
+    "level": 1,
+    "label": "C.",
+    "text": "We do not insure for loss to property caused directly by earth movement even if the earth movement is caused by flood. Some examples of earth movement that we do not cover are:"
+  },
+  {
+    "id": "V.C.1",
+    "level": 2,
+    "label": "1.",
+    "text": "Earthquake;"
+  },
+  {
+    "id": "V.C.2",
+    "level": 2,
+    "label": "2.",
+    "text": "Landslide;"
+  },
+  {
+    "id": "V.C.3",
+    "level": 2,
+    "label": "3.",
+    "text": "Land subsidence;"
+  },
+  {
+    "id": "V.C.4",
+    "level": 2,
+    "label": "4.",
+    "text": "Sinkholes;"
+  },
+  {
+    "id": "V.C.5",
+    "level": 2,
+    "label": "5.",
+    "text": "Destabilization or movement of land that results from accumulation of water in subsurface land area; or"
+  },
+  {
+    "id": "V.C.6",
+    "level": 2,
+    "label": "6.",
+    "text": "Gradual erosion."
+  },
+  {
+    "id": null,
+    "level": 2,
+    "label": "",
+    "text": "We do, however, pay for losses from mudflow and land subsidence as a result of erosion that are specifically insured under our definition of flood (see II.B.1.c and II.B.2).",
+    "under": "V.C.6"
+  },
+  {
+    "id": "V.D",
+    "level": 1,
+    "label": "D.",
+    "text": "We do not insure for direct physical loss caused directly or indirectly by any of the following:"
+  },
+  {
+    "id": "V.D.1",
+    "level": 2,
+    "label": "1.",
+    "text": "The pressure or weight of ice;"
+  },
+  {
+    "id": "V.D.2",
+    "level": 2,
+    "label": "2.",
+    "text": "Freezing or thawing;"
+  },
+  {
+    "id": "V.D.3",
+    "level": 2,
+    "label": "3.",
+    "text": "Rain, snow, sleet, hail, or water spray;"
+  },
+  {
+    "id": "V.D.4",
+    "level": 2,
+    "label": "4.",
+    "text": "Water, moisture, mildew, or mold damage that results primarily from any condition:"
+  },
+  {
+    "id": "V.D.4.a",
+    "level": 3,
+    "label": "a.",
+    "text": "Substantially confined to the dwelling; or"
+  },
+  {
+    "id": "V.D.4.b",
+    "level": 3,
+    "label": "b.",
+    "text": "That is within your control, including but not limited to:"
+  },
+  {
+    "id": "V.D.4.b.1",
+    "level": 4,
+    "label": "(1)",
+    "text": "Design, structural, or mechanical defects;"
+  },
+  {
+    "id": "V.D.4.b.2",
+    "level": 4,
+    "label": "(2)",
+    "text": "Failure, stoppage, or breakage of water or sewer lines, drains, pumps, fixtures, or equipment; or"
+  },
+  {
+    "id": "V.D.4.b.3",
+    "level": 4,
+    "label": "(3)",
+    "text": "Failure to inspect and maintain the property after a flood recedes;"
+  },
+  {
+    "id": "V.D.5",
+    "level": 2,
+    "label": "5.",
+    "text": "Water or water-borne material that:"
+  },
+  {
+    "id": "V.D.5.a",
+    "level": 3,
+    "label": "a.",
+    "text": "Backs up through sewers or drains;"
+  },
+  {
+    "id": "V.D.5.b",
+    "level": 3,
+    "label": "b.",
+    "text": "Discharges or overflows from a sump, sump pump, or related equipment; or"
+  },
+  {
+    "id": "V.D.5.c",
+    "level": 3,
+    "label": "c.",
+    "text": "Seeps or leaks on or through the insured property;"
+  },
+  {
+    "id": null,
+    "level": 3,
+    "label": "",
+    "text": "unless there is a flood in the area and the flood is the proximate cause of the sewer or drain backup, sump pump discharge or overflow, or the seepage of water;",
+    "under": "V.D.5.c"
+  },
+  {
+    "id": "V.D.6",
+    "level": 2,
+    "label": "6.",
+    "text": "The pressure or weight of water unless there is a flood in the area and the flood is the proximate cause of the damage from the pressure or weight of water;"
+  },
+  {
+    "id": "V.D.7",
+    "level": 2,
+    "label": "7.",
+    "text": "Power, heating, or cooling failure unless the failure results from direct physical loss by or from flood to power, heating, or cooling equipment on the described location;"
+  },
+  {
+    "id": "V.D.8",
+    "level": 2,
+    "label": "8.",
+    "text": "Theft, fire, explosion, wind, or windstorm;"
+  },
+  {
+    "id": "V.D.9",
+    "level": 2,
+    "label": "9.",
+    "text": "Anything you or any member of your household do or conspire to do to deliberately cause loss by flood; or"
+  },
+  {
+    "id": "V.D.10",
+    "level": 2,
+    "label": "10.",
+    "text": "Alteration of the insured property that significantly increases the risk of flooding."
+  },
+  {
+    "id": "V.E",
+    "level": 1,
+    "label": "E.",
+    "text": "We do not insure for loss to any building or personal property located on land leased from the Federal Government, arising from or incident to the flooding of the land by the Federal Government, where the lease expressly holds the Federal Government harmless under flood insurance issued under any Federal Government program."
+  },
+  {
+    "id": "V.F",
+    "level": 1,
+    "label": "F.",
+    "text": "We do not pay for the testing for or monitoring of pollutants unless required by law or ordinance."
+  },
+  {
+    "id": "VI",
+    "level": 0,
+    "label": "VI.",
+    "text": "Deductibles"
+  },
+  {
+    "id": "VI.A",
+    "level": 1,
+    "label": "A.",
+    "text": "When a loss is insured under this policy, we will pay only that part of the loss that exceeds your deductible amount, subject to the limit of liability that applies. The deductible amount is shown on the Declarations Page."
+  },
+  {
+    "id": null,
+    "level": 1,
+    "label": "",
+    "text": "However, when a building under construction, alteration, or repair does not have at least two rigid exterior walls and a fully secured roof at the time of loss, your deductible amount will be two times the deductible that would otherwise apply to a completed building.",
+    "under": "VI.A"
+  },
+  {
+    "id": "VI.B",
+    "level": 1,
+    "label": "B.",
+    "text": "In each loss from flood, separate deductibles apply to the building and personal property insured by this policy."
+  },
+  {
+    "id": "VI.C",
+    "level": 1,
+    "label": "C.",
+    "text": "The deductible does NOT apply to:"
+  },
+  {
+    "id": "VI.C.1",
+    "level": 2,
+    "label": "1.",
+    "text": "III.C.2. Loss Avoidance Measures;"
+  },
+  {
+    "id": "VI.C.2",
+    "level": 2,
+    "label": "2.",
+    "text": "III.C.3. Condominium Loss Assessments; or"
+  },
+  {
+    "id": "VI.C.3",
+    "level": 2,
+    "label": "3.",
+    "text": "III.D. Increased Cost of Compliance."
+  },
+  {
+    "id": "VII",
+    "level": 0,
+    "label": "VII.",
+    "text": "General Conditions"
+  },
+  {
+    "id": "VII.A",
+    "level": 1,
+    "label": "A.",
+    "text": "Pair and Set Clause"
+  },
+  {
+    "id": null,
+    "level": 1,
+    "label": "",
+    "text": "In case of loss to an article that is part of a pair or set, we will have the option of paying you:",
+    "under": "VII.A"
+  },
+  {
+    "id": "VII.A.1",
+    "level": 2,
+    "label": "1.",
+    "text": "An amount equal to the cost of replacing the lost, damaged, or destroyed article, minus its depreciation; or"
+  },
+  {
+    "id": "VII.A.2",
+    "level": 2,
+    "label": "2.",
+    "text": "The amount that represents the fair proportion of the total value of the pair or set that the lost, damaged, or destroyed article bears to the pair or set."
+  },
+  {
+    "id": "VII.B",
+    "level": 1,
+    "label": "B.",
+    "text": "Other Insurance"
+  },
+  {
+    "id": "VII.B.1",
+    "level": 2,
+    "label": "1.",
+    "text": "If a loss insured by this policy is also insured by other insurance that includes flood coverage not issued under the Act, we will not pay more than the amount of insurance you are entitled to for lost, damaged, or destroyed property insured under this policy subject to the following:"
+  },
+  {
+    "id": "VII.B.1.a",
+    "level": 3,
+    "label": "a.",
+    "text": "We will pay only the proportion of the loss that the amount of insurance that applies under this policy bears to the total amount of insurance covering the loss, unless VII.B.1.b or c immediately below applies."
+  },
+  {
+    "id": "VII.B.1.b",
+    "level": 3,
+    "label": "b.",
+    "text": "If the other policy has a provision stating that it is excess insurance, this policy will be primary."
+  },
+  {
+    "id": "VII.B.1.c",
+    "level": 3,
+    "label": "c.",
+    "text": "This policy will be primary (but subject to its own deductible) up to the deductible in the other flood policy (except another policy as described in VII.B.1.b above). When the other deductible amount is reached, this policy will participate in the same proportion that the amount of insurance under this policy bears to the total amount of both policies, for the remainder of the loss."
+  },
+  {
+    "id": "VII.B.2",
+    "level": 2,
+    "label": "2.",
+    "text": "If there is other insurance issued under the Act in the name of your condominium association covering the same property insured by this policy, then this policy will be in excess over the other insurance, except where a condominium loss assessment to the unit owner results from a loss sustained by the condominium association that was not reimbursed under a flood insurance policy written in the name of the association under the Act because the building was not, at the time of loss, insured for an amount equal to the lesser of:"
+  },
+  {
+    "id": "VII.B.2.a",
+    "level": 3,
+    "label": "a.",
+    "text": "80 percent or more of its full replacement cost; or"
+  },
+  {
+    "id": "VII.B.2.b",
+    "level": 3,
+    "label": "b.",
+    "text": "The maximum amount of insurance permitted under the Act."
+  },
+  {
+    "id": null,
+    "level": 3,
+    "label": "",
+    "text": "The combined coverage payment under the other NFIP insurance and this policy cannot exceed the maximum coverage available under the Act, of $250,000 per single unit.",
+    "under": "VII.B.2.b"
+  },
+  {
+    "id": "VII.C",
+    "level": 1,
+    "label": "C.",
+    "text": "Amendments, Waivers, Assignment"
+  },
+  {
+    "id": null,
+    "level": 1,
+    "label": "",
+    "text": "This policy cannot be changed, nor can any of its provisions be waived, without the express written consent of the Federal Insurance Administrator. No action we take under the terms of this policy constitutes a waiver of any of our rights. You may assign this policy in writing when you transfer title of your property to someone else except under these conditions:",
+    "under": "VII.C"
+  },
+  {
+    "id": "VII.C.a",
+    "level": 3,
+    "label": "a.",
+    "text": "When this policy insures only personal property; or"
+  },
+  {
+    "id": "VII.C.b",
+    "level": 3,
+    "label": "b.",
+    "text": "When this policy insures a building under construction."
+  },
+  {
+    "id": "VII.D",
+    "level": 1,
+    "label": "D.",
+    "text": "Insufficient Premium or Rating Information"
+  },
+  {
+    "id": "VII.D.1",
+    "level": 2,
+    "label": "1.",
+    "text": "Applicability. The following provisions apply to all instances where the premium paid on this policy is insufficient or where the rating information is insufficient, such as where an Elevation Certificate is not provided."
+  },
+  {
+    "id": "VII.D.2",
+    "level": 2,
+    "label": "2.",
+    "text": "Reforming the Policy with Reduced Coverage. Except as otherwise provided in VII.D.1, if the premium we received from you was not sufficient to buy the kinds and amounts of coverage you requested, we will provide only the kinds and amounts of coverage that can be purchased for the premium payment we received."
+  },
+  {
+    "id": "VII.D.2.a",
+    "level": 3,
+    "label": "a.",
+    "text": "For the purpose of determining whether your premium payment is sufficient to buy the kinds and amounts of coverage you requested, we will first deduct the costs of all applicable fees and surcharges."
+  },
+  {
+    "id": "VII.D.2.b",
+    "level": 3,
+    "label": "b.",
+    "text": "If the amount paid, after deducting the costs of all applicable fees and surcharges, is not sufficient to buy any amount of coverage, your payment will be refunded. Unless the policy is reformed to increase the coverage amount to the amount originally requested pursuant to VII.D.3, this policy will be cancelled, and no claims will be paid under this policy."
+  },
+  {
+    "id": "VII.D.2.c",
+    "level": 3,
+    "label": "c.",
+    "text": "Coverage limits on the reformed policy will be based upon the amount of premium submitted per type of coverage, but will not exceed the amount originally requested."
+  },
+  {
+    "id": "VII.D.3",
+    "level": 2,
+    "label": "3.",
+    "text": "Discovery of Insufficient Premium or Rating Information. If we discover that your premium payment was not sufficient to buy the requested amount of coverage, the policy will be reformed as described in VII.D.2. You have the option of increasing the amount of coverage resulting from this reformation to the amount you requested as follows:"
+  },
+  {
+    "id": "VII.D.3.a",
+    "level": 3,
+    "label": "a.",
+    "text": "Insufficient Premium. If we discover that your premium payment was not sufficient to buy the requested amount of coverage, we will send you, and any mortgagee or trustee known to us, a bill for the required additional premium for the current policy term (or that portion of the current policy term following any endorsement changing the amount of coverage). If it is discovered that the initial amount charged to you for any fees or surcharges is incorrect, the difference will be added or deducted, as applicable, to the total amount in this bill."
+  },
+  {
+    "id": "VII.D.3.a.1",
+    "level": 4,
+    "label": "(1)",
+    "text": "If you or the mortgagee or trustee pays the additional premium amount due within 30 days from the date of our bill, we will reform the policy to increase the amount of coverage to the originally requested amount, effective to the beginning of the current policy term (or subsequent date of any endorsement changing the amount of coverage)."
+  },
+  {
+    "id": "VII.D.3.a.2",
+    "level": 4,
+    "label": "(2)",
+    "text": "If you or the mortgagee or trustee do not pay the additional amount due within 30 days of the date of our bill, any flood insurance claim will be settled based on the reduced amount of coverage."
+  },
+  {
+    "id": "VII.D.3.a.3",
+    "level": 4,
+    "label": "(3)",
+    "text": "As applicable, you have the option of paying all or part of the amount due out of a claim payment based on the originally requested amount of coverage."
+  },
+  {
+    "id": "VII.D.3.b",
+    "level": 3,
+    "label": "b.",
+    "text": "Insufficient Rating Information. If we determine that the rating information we have is insufficient and prevents us from calculating the additional premium, we will ask you to send the required information. You must submit the information within 60 days of our request."
+  },
+  {
+    "id": "VII.D.3.b.1",
+    "level": 4,
+    "label": "(1)",
+    "text": "If we receive the information within 60 days of our request, we will determine the amount of additional premium for the current policy term, and follow the procedure in VII.D.3.a above."
+  },
+  {
+    "id": "VII.D.3.b.2",
+    "level": 4,
+    "label": "(2)",
+    "text": "If we do not receive the information within 60 days of our request, no claims will be paid until the requested information is provided. Coverage will be limited to the amount of coverage that can be purchased for the payments we received, as determined when the requested information is provided."
+  },
+  {
+    "id": "VII.D.4",
+    "level": 2,
+    "label": "4.",
+    "text": "Coverage Increases. If we do not receive the amounts requested in VII.D.3.a or the additional information requested in VII.D.3.b by the date it is due, the amount of coverage under this policy can only be increased by endorsement subject to the appropriate waiting period. However, no coverage increases will be allowed until you have provided the information requested in VII.D.3.b."
+  },
+  {
+    "id": "VII.D.5",
+    "level": 2,
+    "label": "5.",
+    "text": "Falsifying Information. However, if we find that you or your agent intentionally did not tell us, or falsified any important fact or circumstance or did anything fraudulent relating to this insurance, the provisions of VIII.A apply."
+  },
+  {
+    "id": "VII.E",
+    "level": 1,
+    "label": "E.",
+    "text": "Policy Renewal"
+  },
+  {
+    "id": "VII.E.1",
+    "level": 2,
+    "label": "1.",
+    "text": "This policy will expire at 12:01 a.m. on the last day of the policy term."
+  },
+  {
+    "id": "VII.E.2",
+    "level": 2,
+    "label": "2.",
+    "text": "We must receive the payment of the appropriate renewal premium within 30 days of the expiration date."
+  },
+  {
+    "id": "VII.E.3",
+    "level": 2,
+    "label": "3.",
+    "text": "If we find, however, that we did not place your renewal notice into the U.S. Postal Service, or if we did mail it, we made a mistake, e.g., we used an incorrect, incomplete, or illegible address, which delayed its delivery to you before the due date for the renewal premium, then we will follow these procedures:"
+  },
+  {
+    "id": "VII.E.3.a",
+    "level": 3,
+    "label": "a.",
+    "text": "If you or your agent notified us, not later than one year after the date on which the payment of the renewal premium was due, of non-receipt of a renewal notice before the due date for the renewal premium, and we determine that the circumstances in the preceding paragraph apply, we will mail a second bill providing a revised due date, which will be 30 days after the date on which the bill is mailed."
+  },
+  {
+    "id": "VII.E.3.b",
+    "level": 3,
+    "label": "b.",
+    "text": "If we do not receive the premium requested in the second bill by the revised due date, then we will not renew the policy. In that case, the policy will remain an expired policy as of the expiration date shown on the Declarations Page."
+  },
+  {
+    "id": "VII.E.4",
+    "level": 2,
+    "label": "4.",
+    "text": "In connection with the renewal of this policy, we may ask you during the policy term to recertify, on a Recertification Questionnaire we will provide to you, the rating information used to rate your most recent application for or renewal of insurance."
+  },
+  {
+    "id": "VII.F",
+    "level": 1,
+    "label": "F.",
+    "text": "Conditions Suspending or Restricting Insurance"
+  },
+  {
+    "id": null,
+    "level": 1,
+    "label": "",
+    "text": "We are not liable for loss that occurs while there is a hazard that is increased by any means within your control or knowledge.",
+    "under": "VII.F"
+  },
+  {
+    "id": "VII.G",
+    "level": 1,
+    "label": "G.",
+    "text": "Requirements in Case of Loss"
+  },
+  {
+    "id": null,
+    "level": 1,
+    "label": "",
+    "text": "In case of a flood loss to insured property, you must:",
+    "under": "VII.G"
+  },
+  {
+    "id": "VII.G.1",
+    "level": 2,
+    "label": "1.",
+    "text": "Give prompt written notice to us."
+  },
+  {
+    "id": "VII.G.2",
+    "level": 2,
+    "label": "2.",
+    "text": "As soon as reasonably possible, separate the damaged and undamaged property, putting it in the best possible order so that we may examine it."
+  },
+  {
+    "id": "VII.G.3",
+    "level": 2,
+    "label": "3.",
+    "text": "Prepare an inventory of damaged property showing the quantity, description, actual cash value, and amount of loss. Attach all bills, receipts, and related documents."
+  },
+  {
+    "id": "VII.G.4",
+    "level": 2,
+    "label": "4.",
+    "text": "Within 60 days after the loss, send us a proof of loss, which is your statement of the amount you are claiming under the policy signed and sworn to by you, and which furnishes us with the following information:"
+  },
+  {
+    "id": "VII.G.4.a",
+    "level": 3,
+    "label": "a.",
+    "text": "The date and time of loss;"
+  },
+  {
+    "id": "VII.G.4.b",
+    "level": 3,
+    "label": "b.",
+    "text": "A brief explanation of how the loss happened;"
+  },
+  {
+    "id": "VII.G.4.c",
+    "level": 3,
+    "label": "c.",
+    "text": "Your interest (for example, “owner”) and the interest, if any, of others in the damaged property;"
+  },
+  {
+    "id": "VII.G.4.d",
+    "level": 3,
+    "label": "d.",
+    "text": "Details of any other insurance that may cover the loss;"
+  },
+  {
+    "id": "VII.G.4.e",
+    "level": 3,
+    "label": "e.",
+    "text": "Changes in title or occupancy of the insured property during the term of the policy;"
+  },
+  {
+    "id": "VII.G.4.f",
+    "level": 3,
+    "label": "f.",
+    "text": "Specifications of damaged buildings and detailed repair estimates;"
+  },
+  {
+    "id": "VII.G.4.g",
+    "level": 3,
+    "label": "g.",
+    "text": "Names of mortgagees or anyone else having a lien, charge, or claim against the insured property;"
+  },
+  {
+    "id": "VII.G.4.h",
+    "level": 3,
+    "label": "h.",
+    "text": "Details about who occupied any insured building at the time of loss and for what purpose; and"
+  },
+  {
+    "id": "VII.G.4.i",
+    "level": 3,
+    "label": "i.",
+    "text": "The inventory of damaged personal property described in G.3 above."
+  },
+  {
+    "id": "VII.G.5",
+    "level": 2,
+    "label": "5.",
+    "text": "In completing the proof of loss, you must use your own judgment concerning the amount of loss and justify that amount."
+  },
+  {
+    "id": "VII.G.6",
+    "level": 2,
+    "label": "6.",
+    "text": "You must cooperate with the adjuster or representative in the investigation of the claim."
+  },
+  {
+    "id": "VII.G.7",
+    "level": 2,
+    "label": "7.",
+    "text": "The insurance adjuster whom we hire to investigate your claim may furnish you with a proof of loss form, and she or he may help you complete it. However, this is a matter of courtesy only, and you must still send us a proof of loss within 60 days after the loss even if the adjuster does not furnish the form or help you complete it."
+  },
+  {
+    "id": "VII.G.8",
+    "level": 2,
+    "label": "8.",
+    "text": "We have not authorized the adjuster to approve or disapprove claims or to tell you whether we will approve your claim."
+  },
+  {
+    "id": "VII.G.9",
+    "level": 2,
+    "label": "9.",
+    "text": "At our option, we may accept the adjuster's report of the loss instead of your proof of loss. The adjuster's report will include information about your loss and the damages you sustained. You must sign the adjuster's report. At our option, we may require you to swear to the report."
+  },
+  {
+    "id": "VII.H",
+    "level": 1,
+    "label": "H.",
+    "text": "Our Options After a Loss"
+  },
+  {
+    "id": null,
+    "level": 1,
+    "label": "",
+    "text": "Options we may, in our sole discretion, exercise after loss include the following:",
+    "under": "VII.H"
+  },
+  {
+    "id": "VII.H.1",
+    "level": 2,
+    "label": "1.",
+    "text": "At such reasonable times and places that we may designate, you must:"
+  },
+  {
+    "id": "VII.H.1.a",
+    "level": 3,
+    "label": "a.",
+    "text": "Show us or our representative the damaged property;"
+  },
+  {
+    "id": "VII.H.1.b",
+    "level": 3,
+    "label": "b.",
+    "text": "Submit to examination under oath, while not in the presence of another insured, and sign the same; and"
+  },
+  {
+    "id": "VII.H.1.c",
+    "level": 3,
+    "label": "c.",
+    "text": "Permit us to examine and make extracts and copies of:"
+  },
+  {
+    "id": "VII.H.1.c.1",
+    "level": 4,
+    "label": "(1)",
+    "text": "Any policies of property insurance insuring you against loss and the deed establishing your ownership of the insured real property;"
+  },
+  {
+    "id": "VII.H.1.c.2",
+    "level": 4,
+    "label": "(2)",
+    "text": "Condominium association documents including the Declarations of the condominium, its Articles of Association or Incorporation, Bylaws, rules and regulations, and other relevant documents if you are a unit owner in a condominium building; and"
+  },
+  {
+    "id": "VII.H.1.c.3",
+    "level": 4,
+    "label": "(3)",
+    "text": "All books of accounts, bills, invoices and other vouchers, or certified copies pertaining to the damaged property if the originals are lost."
+  },
+  {
+    "id": "VII.H.2",
+    "level": 2,
+    "label": "2.",
+    "text": "We may request, in writing, that you furnish us with a complete inventory of the lost, damaged or destroyed property, including:"
+  },
+  {
+    "id": "VII.H.2.a",
+    "level": 3,
+    "label": "a.",
+    "text": "Quantities and costs;"
+  },
+  {
+    "id": "VII.H.2.b",
+    "level": 3,
+    "label": "b.",
+    "text": "Actual cash values or replacement cost (whichever is appropriate);"
+  },
+  {
+    "id": "VII.H.2.c",
+    "level": 3,
+    "label": "c.",
+    "text": "Amounts of loss claimed;"
+  },
+  {
+    "id": "VII.H.2.d",
+    "level": 3,
+    "label": "d.",
+    "text": "Any written plans and specifications for repair of the damaged property that you can reasonably make available to us; and"
+  },
+  {
+    "id": "VII.H.2.e",
+    "level": 3,
+    "label": "e.",
+    "text": "Evidence that prior flood damage has been repaired."
+  },
+  {
+    "id": "VII.H.3",
+    "level": 2,
+    "label": "3.",
+    "text": "If we give you written notice within 30 days after we receive your signed, sworn proof of loss, we may:"
+  },
+  {
+    "id": "VII.H.3.a",
+    "level": 3,
+    "label": "a.",
+    "text": "Repair, rebuild, or replace any part of the lost, damaged, or destroyed property with material or property of like kind and quality or its functional equivalent; and"
+  },
+  {
+    "id": "VII.H.3.b",
+    "level": 3,
+    "label": "b.",
+    "text": "Take all or any part of the damaged property at the value that we agree upon or its appraised value."
+  },
+  {
+    "id": "VII.I",
+    "level": 1,
+    "label": "I.",
+    "text": "No Benefit to Bailee"
+  },
+  {
+    "id": null,
+    "level": 1,
+    "label": "",
+    "text": "No person or organization, other than you, having custody of insured property will benefit from this insurance.",
+    "under": "VII.I"
+  },
+  {
+    "id": "VII.J",
+    "level": 1,
+    "label": "J.",
+    "text": "Loss Payment"
+  },
+  {
+    "id": "VII.J.1",
+    "level": 2,
+    "label": "1.",
+    "text": "We will adjust all losses with you. We will pay you unless some other person or entity is named in the policy or is legally entitled to receive payment. Loss will be payable 60 days after we receive your proof of loss (or within 90 days after the insurance adjuster files the adjuster's report signed and sworn to by you in lieu of a proof of loss) and:"
+  },
+  {
+    "id": "VII.J.1.a",
+    "level": 3,
+    "label": "a.",
+    "text": "We reach an agreement with you;"
+  },
+  {
+    "id": "VII.J.1.b",
+    "level": 3,
+    "label": "b.",
+    "text": "There is an entry of a final judgment; or"
+  },
+  {
+    "id": "VII.J.1.c",
+    "level": 3,
+    "label": "c.",
+    "text": "There is a filing of an appraisal award with us, as provided in VII.M."
+  },
+  {
+    "id": "VII.J.2",
+    "level": 2,
+    "label": "2.",
+    "text": "If we reject your proof of loss in whole or in part you may:"
+  },
+  {
+    "id": "VII.J.2.a",
+    "level": 3,
+    "label": "a.",
+    "text": "Accept our denial of your claim;"
+  },
+  {
+    "id": "VII.J.2.b",
+    "level": 3,
+    "label": "b.",
+    "text": "Exercise your rights under this policy; or"
+  },
+  {
+    "id": "VII.J.2.c",
+    "level": 3,
+    "label": "c.",
+    "text": "File an amended proof of loss as long as it is filed within 60 days of the date of the loss."
+  },
+  {
+    "id": "VII.K",
+    "level": 1,
+    "label": "K.",
+    "text": "Abandonment"
+  },
+  {
+    "id": null,
+    "level": 1,
+    "label": "",
+    "text": "You may not abandon to us damaged or undamaged property insured under this policy.",
+    "under": "VII.K"
+  },
+  {
+    "id": "VII.L",
+    "level": 1,
+    "label": "L.",
+    "text": "Salvage"
+  },
+  {
+    "id": null,
+    "level": 1,
+    "label": "",
+    "text": "We may permit you to keep damaged property insured under this policy after a loss, and we will reduce the amount of the loss proceeds payable to you under the policy by the value of the salvage.",
+    "under": "VII.L"
+  },
+  {
+    "id": "VII.M",
+    "level": 1,
+    "label": "M.",
+    "text": "Appraisal"
+  },
+  {
+    "id": null,
+    "level": 1,
+    "label": "",
+    "text": "If you and we fail to agree on the actual cash value or, if applicable, replacement cost of your damaged property to settle upon the amount of loss, then either may demand an appraisal of the loss. In this event, you and we will each choose a competent and impartial appraiser within 20 days after receiving a written request from the other. The two appraisers will choose an umpire. If they cannot agree upon an umpire within 15 days, you or we may request that the choice be made by a judge of a court of record in the state where the insured property is located. The appraisers will separately state the actual cash value, the replacement cost, and the amount of loss to each item. If the appraisers submit a written report of an agreement to us, the amount agreed upon will be the amount of loss. If they fail to agree, they will submit their differences to the umpire. A decision agreed to by any two will set the amount of actual cash value and loss, or if it applies, the replacement cost and loss.",
+    "under": "VII.M"
+  },
+  {
+    "id": null,
+    "level": 1,
+    "label": "",
+    "text": "Each party will:",
+    "under": "VII.M"
+  },
+  {
+    "id": "VII.M.1",
+    "level": 2,
+    "label": "1.",
+    "text": "Pay its own appraiser; and"
+  },
+  {
+    "id": "VII.M.2",
+    "level": 2,
+    "label": "2.",
+    "text": "Bear the other expenses of the appraisal and umpire equally."
+  },
+  {
+    "id": "VII.N",
+    "level": 1,
+    "label": "N.",
+    "text": "Mortgage Clause"
+  },
+  {
+    "id": "VII.N.1",
+    "level": 2,
+    "label": "1.",
+    "text": "The word “mortgagee” includes trustee."
+  },
+  {
+    "id": "VII.N.2",
+    "level": 2,
+    "label": "2.",
+    "text": "Any loss payable under Coverage A—Building Property will be paid to any mortgagee of whom we have actual notice, as well as any other mortgagee or loss payee determined to exist at the time of loss, and you, as interests appear. If more than one mortgagee is named, the order of payment will be the same as the order of precedence of the mortgages."
+  },
+  {
+    "id": "VII.N.3",
+    "level": 2,
+    "label": "3.",
+    "text": "If we deny your claim, that denial will not apply to a valid claim of the mortgagee, if the mortgagee:"
+  },
+  {
+    "id": "VII.N.3.a",
+    "level": 3,
+    "label": "a.",
+    "text": "Notifies us of any change in the ownership or occupancy, or substantial change in risk of which the mortgagee is aware;"
+  },
+  {
+    "id": "VII.N.3.b",
+    "level": 3,
+    "label": "b.",
+    "text": "Pays any premium due under this policy on demand if you have neglected to pay the premium; and"
+  },
+  {
+    "id": "VII.N.3.c",
+    "level": 3,
+    "label": "c.",
+    "text": "Submits a signed, sworn proof of loss within 60 days after receiving notice from us of your failure to do so."
+  },
+  {
+    "id": "VII.N.4",
+    "level": 2,
+    "label": "4.",
+    "text": "All of the terms of this policy apply to the mortgagee."
+  },
+  {
+    "id": "VII.N.5",
+    "level": 2,
+    "label": "5.",
+    "text": "The mortgagee has the right to receive loss payment even if the mortgagee has started foreclosure or similar action on the building."
+  },
+  {
+    "id": "VII.N.6",
+    "level": 2,
+    "label": "6.",
+    "text": "If we decide to cancel or not renew this policy, it will continue in effect for the benefit of the mortgagee only for 30 days after we notify the mortgagee of the cancellation or non-renewal."
+  },
+  {
+    "id": "VII.N.7",
+    "level": 2,
+    "label": "7.",
+    "text": "If we pay the mortgagee for any loss and deny payment to you, we are subrogated to all the rights of the mortgagee granted under the mortgage on the property. Subrogation will not impair the right of the mortgagee to recover the full amount of the mortgagee's claim."
+  },
+  {
+    "id": "VII.O",
+    "level": 1,
+    "label": "O.",
+    "text": "Suit Against Us"
+  },
+  {
+    "id": null,
+    "level": 1,
+    "label": "",
+    "text": "You may not sue us to recover money under this policy unless you have complied with all the requirements of the policy. If you do sue, you must start the suit within one year after the date of the written denial of all or part of the claim, and you must file the suit in the United States District Court of the district in which the insured property was located at the time of loss. This requirement applies to any claim that you may have under this policy and to any dispute that you may have arising out of the handling of any claim under the policy.",
+    "under": "VII.O"
+  },
+  {
+    "id": "VII.P",
+    "level": 1,
+    "label": "P.",
+    "text": "Subrogation"
+  },
+  {
+    "id": null,
+    "level": 1,
+    "label": "",
+    "text": "Whenever we make a payment for a loss under this policy, we are subrogated to your right to recover for that loss from any other person. That means that your right to recover for a loss that was partly or totally caused by someone else is automatically transferred to us, to the extent that we have paid you for the loss. We may require you to acknowledge this transfer in writing. After the loss, you may not give up our right to recover this money or do anything that would prevent us from recovering it. If you make any claim against any person who caused your loss and recover any money, you must pay us back first before you may keep any of that money.",
+    "under": "VII.P"
+  },
+  {
+    "id": "VII.Q",
+    "level": 1,
+    "label": "Q.",
+    "text": "Continuous Lake Flooding"
+  },
+  {
+    "id": "VII.Q.1",
+    "level": 2,
+    "label": "1.",
+    "text": "If an insured building has been flooded by rising lake waters continuously for 90 days or more and it appears reasonably certain that a continuation of this flooding will result in an insured loss to the insured building equal to or greater than the building policy limits plus the deductible or the maximum payable under the policy for any one building loss, we will pay you the lesser of these two amounts without waiting for the further damage to occur if you sign a release agreeing:"
+  },
+  {
+    "id": "VII.Q.1.a",
+    "level": 3,
+    "label": "a.",
+    "text": "To make no further claim under this policy;"
+  },
+  {
+    "id": "VII.Q.1.b",
+    "level": 3,
+    "label": "b.",
+    "text": "Not to seek renewal of this policy;"
+  },
+  {
+    "id": "VII.Q.1.c",
+    "level": 3,
+    "label": "c.",
+    "text": "Not to apply for any flood insurance under the Act for property at the described location;"
+  },
+  {
+    "id": "VII.Q.1.d",
+    "level": 3,
+    "label": "d.",
+    "text": "Not to seek a premium refund for current or prior terms."
+  },
+  {
+    "id": null,
+    "level": 3,
+    "label": "",
+    "text": "If the policy term ends before the insured building has been flooded continuously for 90 days, the provisions of this paragraph Q.1 will apply when the insured building suffers a covered loss before the policy term ends.",
+    "under": "VII.Q.1.d"
+  },
+  {
+    "id": "VII.Q.2",
+    "level": 2,
+    "label": "2.",
+    "text": "If your insured building is subject to continuous lake flooding from a closed basin lake, you may elect to file a claim under either paragraph Q.1 above or Q.2 (A “closed basin lake” is a natural lake from which water leaves primarily through evaporation and whose surface area now exceeds or has exceeded one square mile at any time in the recorded past. Most of the nation's closed basin lakes are in the western half of the United States where annual evaporation exceeds annual precipitation and where lake levels and surface areas are subject to considerable fluctuation due to wide variations in the climate. These lakes may overtop their basins on rare occasions.) Under this paragraph Q.2, we will pay your claim as if the building is a total loss even though it has not been continuously inundated for 90 days, subject to the following conditions:"
+  },
+  {
+    "id": "VII.Q.2.a",
+    "level": 3,
+    "label": "a.",
+    "text": "Lake floodwaters must damage or imminently threaten to damage your building."
+  },
+  {
+    "id": "VII.Q.2.b",
+    "level": 3,
+    "label": "b.",
+    "text": "Before approval of your claim, you must:"
+  },
+  {
+    "id": "VII.Q.2.b.1",
+    "level": 4,
+    "label": "(1)",
+    "text": "Agree to a claim payment that reflects your buying back the salvage on a negotiated basis; and"
+  },
+  {
+    "id": "VII.Q.2.b.2",
+    "level": 4,
+    "label": "(2)",
+    "text": "Grant the conservation easement described in FEMA's “Policy Guidance for Closed Basin Lakes” to be recorded in the office of the local recorder of deeds. FEMA, in consultation with the community in which the property is located, will identify on a map an area or areas of special consideration (ASC) in which there is a potential for flood damage from continuous lake flooding. FEMA will give the community the agreed-upon map showing the ASC. This easement will only apply to that portion of the property in the ASC. It will allow certain agricultural and recreational uses of the land. The only structures it will allow on any portion of the property within the ASC are certain simple agricultural and recreational structures. If any of these allowable structures are insurable buildings under the NFIP and are insured under the NFIP, they will not be eligible for the benefits of this paragraph Q.2. If a U.S. Army Corps of Engineers certified flood control project or otherwise certified flood control project later protects the property, FEMA will, upon request, amend the ASC to remove areas protected by those projects. The restrictions of the easement will then no longer apply to any portion of the property removed from the ASC; and"
+  },
+  {
+    "id": "VII.Q.2.b.3",
+    "level": 4,
+    "label": "(3)",
+    "text": "Comply with paragraphs Q.1.a through Q.1.d above."
+  },
+  {
+    "id": "VII.Q.2.c",
+    "level": 3,
+    "label": "c.",
+    "text": "Within 90 days of approval of your claim, you must move your building to a new location outside the ASC. FEMA will give you an additional 30 days to move if you show there is sufficient reason to extend the time."
+  },
+  {
+    "id": "VII.Q.2.d",
+    "level": 3,
+    "label": "d.",
+    "text": "Before the final payment of your claim, you must acquire an elevation certificate and a floodplain development permit from the local floodplain administrator for the new location of your building."
+  },
+  {
+    "id": "VII.Q.2.e",
+    "level": 3,
+    "label": "e.",
+    "text": "Before the approval of your claim, the community having jurisdiction over your building must:"
+  },
+  {
+    "id": "VII.Q.2.e.1",
+    "level": 4,
+    "label": "(1)",
+    "text": "Adopt a permanent land use ordinance, or a temporary moratorium for a period not to exceed 6 months to be followed immediately by a permanent land use ordinance that is consistent with the provisions specified in the easement required in paragraph Q.2.b above;"
+  },
+  {
+    "id": "VII.Q.2.e.2",
+    "level": 4,
+    "label": "(2)",
+    "text": "Agree to declare and report any violations of this ordinance to FEMA so that under Section 1316 of the National Flood Insurance Act of 1968, as amended, flood insurance to the building can be denied; and"
+  },
+  {
+    "id": "VII.Q.2.e.3",
+    "level": 4,
+    "label": "(3)",
+    "text": "Agree to maintain as deed-restricted, for purposes compatible with open space or agricultural or recreational use only, any affected property the community acquires an interest in. These deed restrictions must be consistent with the provisions of paragraph Q.2.b above, except that, even if a certified project protects the property, the land use restrictions continue to apply if the property was acquired under the Hazard Mitigation Grant Program or the Flood Mitigation Assistance Program. If a non-profit land trust organization receives the property as a donation, that organization must maintain the property as deed-restricted, consistent with the provisions of paragraph Q2.b above."
+  },
+  {
+    "id": "VII.Q.2.f",
+    "level": 3,
+    "label": "f.",
+    "text": "Before the approval of your claim, the affected State must take all action set forth in FEMA's “Policy Guidance for Closed Basin Lakes.”"
+  },
+  {
+    "id": "VII.Q.2.g",
+    "level": 3,
+    "label": "g.",
+    "text": "You must have NFIP flood insurance coverage continuously in effect from a date established by FEMA until you file a claim under paragraph Q.2. If a subsequent owner buys NFIP insurance that goes into effect within 60 days of the date of transfer of title, any gap in coverage during that 60-day period will not be a violation of this continuous coverage requirement. For the purpose of honoring a claim under this paragraph Q.2, we will not consider to be in effect any increased coverage that became effective after the date established by FEMA. The exception to this is any in-creased coverage in the amount suggested by your insurer as an inflation adjustment."
+  },
+  {
+    "id": "VII.Q.2.h",
+    "level": 3,
+    "label": "h.",
+    "text": "This paragraph Q.2 will be in effect for a community when the FEMA Regional Administrator for the affected region provides to the community, in writing, the following:"
+  },
+  {
+    "id": "VII.Q.2.h.1",
+    "level": 4,
+    "label": "(1)",
+    "text": "Confirmation that the community and the State are in compliance with the conditions in paragraphs Q.2.e and Q.2.f above; and"
+  },
+  {
+    "id": "VII.Q.2.h.2",
+    "level": 4,
+    "label": "(2)",
+    "text": "The date by which you must have flood insurance in effect."
+  },
+  {
+    "id": "VII.R",
+    "level": 1,
+    "label": "R.",
+    "text": "Loss Settlement"
+  },
+  {
+    "id": "VII.R.1",
+    "level": 2,
+    "label": "1.",
+    "text": "Introduction"
+  },
+  {
+    "id": null,
+    "level": 2,
+    "label": "",
+    "text": "This policy provides three methods of settling losses: Replacement Cost, Special Loss Settlement, and Actual Cash Value. Each method is used for a different type of property, as explained in paragraphs a-c below.",
+    "under": "VII.R.1"
+  },
+  {
+    "id": "VII.R.1.a",
+    "level": 3,
+    "label": "a.",
+    "text": "Replacement Cost Loss Settlement, described in R.2 below, applies to a single-family dwelling provided:"
+  },
+  {
+    "id": "VII.R.1.a.1",
+    "level": 4,
+    "label": "(1)",
+    "text": "It is your principal residence; and"
+  },
+  {
+    "id": "VII.R.1.a.2",
+    "level": 4,
+    "label": "(2)",
+    "text": "At the time of loss, the amount of insurance in this policy that applies to the dwelling is 80 percent or more of its full replacement cost immediately before the loss, or is the maximum amount of insurance available under the NFIP."
+  },
+  {
+    "id": "VII.R.1.b",
+    "level": 3,
+    "label": "b.",
+    "text": "Special Loss Settlement, described in R.3 below, applies to a single-family dwelling that is a manufactured or mobile home or a travel trailer."
+  },
+  {
+    "id": "VII.R.1.c",
+    "level": 3,
+    "label": "c.",
+    "text": "Actual Cash Value Loss Settlement applies to a single-family dwelling not subject to replacement cost or special loss settlement, and to the property listed in R.4 below."
+  },
+  {
+    "id": "VII.R.2",
+    "level": 2,
+    "label": "2.",
+    "text": "Replacement Cost Loss Settlement"
+  },
+  {
+    "id": null,
+    "level": 2,
+    "label": "",
+    "text": "The following loss settlement conditions apply to a single-family dwelling described in R.1.a above:",
+    "under": "VII.R.2"
+  },
+  {
+    "id": "VII.R.2.a",
+    "level": 3,
+    "label": "a.",
+    "text": "We will pay to repair or replace the damaged dwelling after application of the deductible and without deduction for depreciation, but not more than the least of the following amounts:"
+  },
+  {
+    "id": "VII.R.2.a.1",
+    "level": 4,
+    "label": "(1)",
+    "text": "The building limit of liability shown on your Declarations Page;"
+  },
+  {
+    "id": "VII.R.2.a.2",
+    "level": 4,
+    "label": "(2)",
+    "text": "The replacement cost of that part of the dwelling damaged, with materials of like kind and quality and for like use; or"
+  },
+  {
+    "id": "VII.R.2.a.3",
+    "level": 4,
+    "label": "(3)",
+    "text": "The necessary amount actually spent to repair or replace the damaged part of the dwelling for like use."
+  },
+  {
+    "id": "VII.R.2.b",
+    "level": 3,
+    "label": "b.",
+    "text": "If the dwelling is rebuilt at a new location, the cost described above is limited to the cost that would have been incurred if the dwelling had been rebuilt at its former location."
+  },
+  {
+    "id": "VII.R.2.c",
+    "level": 3,
+    "label": "c.",
+    "text": "When the full cost of repair or replacement is more than $1,000, or more than 5 percent of the whole amount of insurance that applies to the dwelling, we will not be liable for any loss under R.2.a above or R.4.a.2 below unless and until actual repair or replacement is completed."
+  },
+  {
+    "id": "VII.R.2.d",
+    "level": 3,
+    "label": "d.",
+    "text": "You may disregard the replacement cost conditions above and make claim under this policy for loss to dwellings on an actual cash value basis. You may then make claim for any additional liability according to R.2.a, b, and c above, provided you notify us of your intent to do so within 180 days after the date of loss."
+  },
+  {
+    "id": "VII.R.2.e",
+    "level": 3,
+    "label": "e.",
+    "text": "If the community in which your dwelling is located has been converted from the Emergency Program to the Regular Program during the current policy term, then we will consider the maximum amount of available NFIP insurance to be the amount that was available at the beginning of the current policy term."
+  },
+  {
+    "id": "VII.R.3",
+    "level": 2,
+    "label": "3.",
+    "text": "Special Loss Settlement"
+  },
+  {
+    "id": "VII.R.3.a",
+    "level": 3,
+    "label": "a.",
+    "text": "The following loss settlement conditions apply to a single-family dwelling that:"
+  },
+  {
+    "id": "VII.R.3.a.1",
+    "level": 4,
+    "label": "(1)",
+    "text": "is a manufactured or mobile home or a travel trailer, as defined in II.C.6.b and c;"
+  },
+  {
+    "id": "VII.R.3.a.2",
+    "level": 4,
+    "label": "(2)",
+    "text": "is at least 16 feet wide when fully assembled and has an area of at least 600 square feet within its perimeter walls when fully assembled; and"
+  },
+  {
+    "id": "VII.R.3.a.3",
+    "level": 4,
+    "label": "(3)",
+    "text": "is your principal residence as specified in R.1.a.1 above."
+  },
+  {
+    "id": "VII.R.3.b",
+    "level": 3,
+    "label": "b.",
+    "text": "If such a dwelling is totally destroyed or damaged to such an extent that, in our judgment, it is not economically feasible to repair, at least to its pre-damage condition, we will, at our discretion pay the least of the following amounts:"
+  },
+  {
+    "id": "VII.R.3.b.1",
+    "level": 4,
+    "label": "(1)",
+    "text": "The lesser of the replacement cost of the dwelling or 1.5 times the actual cash value; or"
+  },
+  {
+    "id": "VII.R.3.b.2",
+    "level": 4,
+    "label": "(2)",
+    "text": "The building limit of liability shown on your Declarations Page."
+  },
+  {
+    "id": "VII.R.3.c",
+    "level": 3,
+    "label": "c.",
+    "text": "If such a dwelling is partially damaged and, in our judgment, it is economically feasible to repair it to its pre-damage condition, we will settle the loss according to the Replacement Cost conditions in R.2 above."
+  },
+  {
+    "id": "VII.R.4",
+    "level": 2,
+    "label": "4.",
+    "text": "Actual Cash Value Loss Settlement"
+  },
+  {
+    "id": null,
+    "level": 2,
+    "label": "",
+    "text": "The types of property noted below are subject to actual cash value (or in the case of R.4.a.2., below, proportional) loss settlement.",
+    "under": "VII.R.4"
+  },
+  {
+    "id": "VII.R.4.a",
+    "level": 3,
+    "label": "a.",
+    "text": "A dwelling, at the time of loss, when the amount of insurance on the dwelling is both less than 80 percent of its full replacement cost immediately before the loss and less than the maximum amount of insurance available under the NFIP. In that case, we will pay the greater of the following amounts, but not more than the amount of insurance that applies to that dwelling:"
+  },
+  {
+    "id": "VII.R.4.a.1",
+    "level": 4,
+    "label": "(1)",
+    "text": "The actual cash value, as defined in II.C.2, of the damaged part of the dwelling; or"
+  },
+  {
+    "id": "VII.R.4.a.2",
+    "level": 4,
+    "label": "(2)",
+    "text": "A proportion of the cost to repair or replace the damaged part of the dwelling, without deduction for physical depreciation and after application of the deductible."
+  },
+  {
+    "id": null,
+    "level": 4,
+    "label": "",
+    "text": "This proportion is determined as follows: If 80 percent of the full replacement cost of the dwelling is less than the maximum amount of insurance available under the NFIP, then the proportion is determined by dividing the actual amount of insurance on the dwelling by the amount of insurance that represents 80 percent of its full replacement cost. But if 80 percent of the full replacement cost of the dwelling is greater than the maximum amount of insurance available under the NFIP, then the proportion is determined by dividing the actual amount of insurance on the dwelling by the maximum amount of insurance available under the NFIP.",
+    "under": "VII.R.4.a.2"
+  },
+  {
+    "id": "VII.R.4.b",
+    "level": 3,
+    "label": "b.",
+    "text": "A two-, three-, or four-family dwelling."
+  },
+  {
+    "id": "VII.R.4.c",
+    "level": 3,
+    "label": "c.",
+    "text": "A unit that is not used exclusively for single-family dwelling purposes."
+  },
+  {
+    "id": "VII.R.4.d",
+    "level": 3,
+    "label": "d.",
+    "text": "Detached garages."
+  },
+  {
+    "id": "VII.R.4.e",
+    "level": 3,
+    "label": "e.",
+    "text": "Personal property."
+  },
+  {
+    "id": "VII.R.4.f",
+    "level": 3,
+    "label": "f.",
+    "text": "Appliances, carpets, and carpet pads."
+  },
+  {
+    "id": "VII.R.4.g",
+    "level": 3,
+    "label": "g.",
+    "text": "Outdoor awnings, outdoor antennas or aerials of any type, and other outdoor equipment."
+  },
+  {
+    "id": "VII.R.4.h",
+    "level": 3,
+    "label": "h.",
+    "text": "Any property insured under this policy that is abandoned after a loss and remains as debris anywhere on the described location."
+  },
+  {
+    "id": "VII.R.4.i",
+    "level": 3,
+    "label": "i.",
+    "text": "A dwelling that is not your principal residence."
+  },
+  {
+    "id": "VII.R.5",
+    "level": 2,
+    "label": "5.",
+    "text": "Amount of Insurance Required"
+  },
+  {
+    "id": null,
+    "level": 2,
+    "label": "",
+    "text": "To determine the amount of insurance required for a dwelling immediately before the loss, we do not include the value of:",
+    "under": "VII.R.5"
+  },
+  {
+    "id": "VII.R.5.a",
+    "level": 3,
+    "label": "a.",
+    "text": "Footings, foundations, piers, or any other structures or devices that are below the undersurface of the lowest basement floor and support all or part of the dwelling;"
+  },
+  {
+    "id": "VII.R.5.b",
+    "level": 3,
+    "label": "b.",
+    "text": "Those supports listed in R.5.a above, that are below the surface of the ground inside the foundation walls if there is no basement; and"
+  },
+  {
+    "id": "VII.R.5.c",
+    "level": 3,
+    "label": "c.",
+    "text": "Excavations and underground flues, pipes, wiring, and drains."
+  },
+  {
+    "id": null,
+    "level": 3,
+    "label": "",
+    "text": "Note: The Coverage D—Increased Cost of Compliance limit of liability is not included in the determination of the amount of insurance required.",
+    "under": "VII.R.5.c"
+  },
+  {
+    "id": "VIII",
+    "level": 0,
+    "label": "VIII.",
+    "text": "Policy Nullification, Cancellation, and Non-Renewal"
+  },
+  {
+    "id": "VIII.A",
+    "level": 1,
+    "label": "A.",
+    "text": "Policy Nullification for Fraud, Misrepresentation, or Making False Statements"
+  },
+  {
+    "id": "VIII.A.1",
+    "level": 2,
+    "label": "1.",
+    "text": "With respect to all insureds under this policy, this policy is void and has no legal force and effect if at any time, before or after a loss, you or any other insured or your agent have, with respect to this policy or any other NFIP insurance:"
+  },
+  {
+    "id": "VIII.A.1.a",
+    "level": 3,
+    "label": "a.",
+    "text": "Concealed or misrepresented any material fact or circumstance;"
+  },
+  {
+    "id": "VIII.A.1.b",
+    "level": 3,
+    "label": "b.",
+    "text": "Engaged in fraudulent conduct; or"
+  },
+  {
+    "id": "VIII.A.1.c",
+    "level": 3,
+    "label": "c.",
+    "text": "Made false statements."
+  },
+  {
+    "id": "VIII.A.2",
+    "level": 2,
+    "label": "2.",
+    "text": "Policies voided under A.1 cannot be renewed or replaced by a new NFIP policy."
+  },
+  {
+    "id": "VIII.A.3",
+    "level": 2,
+    "label": "3.",
+    "text": "Policies are void as of the date the acts described in A.1 above were committed."
+  },
+  {
+    "id": "VIII.A.4",
+    "level": 2,
+    "label": "4.",
+    "text": "Fines, civil penalties, and imprisonment under applicable Federal laws may also apply to the acts of fraud or concealment described above."
+  },
+  {
+    "id": "VIII.B",
+    "level": 1,
+    "label": "B.",
+    "text": "Policy Nullification for Reasons Other Than Fraud"
+  },
+  {
+    "id": "VIII.B.1",
+    "level": 2,
+    "label": "1.",
+    "text": "This policy is void from its inception, and has no legal force or effect, if:"
+  },
+  {
+    "id": "VIII.B.1.a",
+    "level": 3,
+    "label": "a.",
+    "text": "The property listed on the application is located in a community that was not participating in the NFIP on this policy's inception date and did not join or reenter the program during the policy term and before the loss occurred;"
+  },
+  {
+    "id": "VIII.B.1.b",
+    "level": 3,
+    "label": "b.",
+    "text": "The property listed on the application is otherwise not eligible for coverage under the NFIP at the time of the initial application;"
+  },
+  {
+    "id": "VIII.B.1.c",
+    "level": 3,
+    "label": "c.",
+    "text": "You never had an insurable interest in the property listed on the application;"
+  },
+  {
+    "id": "VIII.B.1.d",
+    "level": 3,
+    "label": "d.",
+    "text": "You provided an agent with an application and payment, but the payment did not clear; or"
+  },
+  {
+    "id": "VIII.B.1.e",
+    "level": 3,
+    "label": "e.",
+    "text": "We receive notice from you, prior to the policy effective date, that you have determined not to take the policy and you are not subject to a requirement to obtain and maintain flood insurance pursuant to any statute, regulation, or contract."
+  },
+  {
+    "id": "VIII.B.2",
+    "level": 2,
+    "label": "2.",
+    "text": "In such cases, you will be entitled to a full refund of all premium, fees, and surcharges received. However, if a claim was paid for a policy that is void, the claim payment must be returned to FEMA or offset from the premiums to be refunded before the refund will be processed."
+  },
+  {
+    "id": "VIII.C",
+    "level": 1,
+    "label": "C.",
+    "text": "Cancellation of the Policy by You"
+  },
+  {
+    "id": "VIII.C.1",
+    "level": 2,
+    "label": "1.",
+    "text": "You may cancel this policy in accordance with the terms and conditions of this policy and the applicable rules and regulations of the NFIP."
+  },
+  {
+    "id": "VIII.C.2",
+    "level": 2,
+    "label": "2.",
+    "text": "If you cancel this policy, you may be entitled to a full or partial refund of premium, surcharges, or fees under the terms and conditions of this policy and the applicable rules and regulations of the NFIP."
+  },
+  {
+    "id": "VIII.D",
+    "level": 1,
+    "label": "D.",
+    "text": "Cancellation of the Policy by Us"
+  },
+  {
+    "id": "VIII.D.1",
+    "level": 2,
+    "label": "1.",
+    "text": "Cancellation for Underpayment of Amounts Owed on Policy. This policy will be cancelled, pursuant to VII.D.2, if it is determined that the premium amount you paid is not sufficient to buy any amount of coverage, and you do not pay the additional amount of premium owed to increase the coverage to the originally requested amount within the required time period."
+  },
+  {
+    "id": "VIII.D.2",
+    "level": 2,
+    "label": "2.",
+    "text": "Cancellation Due to Lack of an Insurable Interest."
+  },
+  {
+    "id": "VIII.D.2.a",
+    "level": 3,
+    "label": "a.",
+    "text": "If you no longer have an insurable interest in the insured property, we will cancel this policy. You will cease to have an insurable interest if:"
+  },
+  {
+    "id": "VIII.D.2.a.1",
+    "level": 4,
+    "label": "(1)",
+    "text": "For building coverage, the building was sold, destroyed, or removed."
+  },
+  {
+    "id": "VIII.D.2.a.2",
+    "level": 4,
+    "label": "(2)",
+    "text": "For contents coverage, the contents were sold or transferred ownership, or the contents were completely removed from the described location."
+  },
+  {
+    "id": "VIII.D.2.b",
+    "level": 3,
+    "label": "b.",
+    "text": "If your policy is cancelled for this reason, you may be entitled to a partial refund of premium under the applicable rules and regulations of the NFIP."
+  },
+  {
+    "id": "VIII.D.3",
+    "level": 2,
+    "label": "3.",
+    "text": "Cancellation of Duplicate Policies"
+  },
+  {
+    "id": "VIII.D.3.a",
+    "level": 3,
+    "label": "a.",
+    "text": "Except as allowed under Article I.G, your property may not be insured by more than one NFIP policy, and payment for damages to your property will only be made under one policy."
+  },
+  {
+    "id": "VIII.D.3.b",
+    "level": 3,
+    "label": "b.",
+    "text": "Except as allowed under Article I.G, if the property is insured by more than one NFIP policy, we will cancel all but one of the policies. The policy, or policies, will be selected for cancellation in accordance with 44 CFR 62.5 and the applicable rules and guidance of the NFIP."
+  },
+  {
+    "id": "VIII.D.3.c",
+    "level": 3,
+    "label": "c.",
+    "text": "If this policy is cancelled pursuant to VIII.D.3.b, you may be entitled to a full or partial refund of premium, surcharges, or fees under the terms and conditions of this policy and the applicable rules and regulations of the NFIP."
+  },
+  {
+    "id": "VIII.D.4",
+    "level": 2,
+    "label": "4.",
+    "text": "Cancellation Due to Physical Alteration of Property"
+  },
+  {
+    "id": "VIII.D.4.a",
+    "level": 3,
+    "label": "a.",
+    "text": "If the insured building has been physically altered in such a manner that it is no longer eligible for flood insurance coverage, we will cancel this policy."
+  },
+  {
+    "id": "VIII.D.4.b",
+    "level": 3,
+    "label": "b.",
+    "text": "If your policy is cancelled for this reason, you may be entitled to a partial refund of premium under the terms and conditions of this policy and the applicable rules and regulations of the NFIP."
+  },
+  {
+    "id": "VIII.E",
+    "level": 1,
+    "label": "E.",
+    "text": "Non-Renewal of the Policy by Us"
+  },
+  {
+    "id": null,
+    "level": 1,
+    "label": "",
+    "text": "Your policy will not be renewed if:",
+    "under": "VIII.E"
+  },
+  {
+    "id": "VIII.E.1",
+    "level": 2,
+    "label": "1.",
+    "text": "The community where your insured property is located is suspended or stops participating in the NFIP;"
+  },
+  {
+    "id": "VIII.E.2",
+    "level": 2,
+    "label": "2.",
+    "text": "Your building is otherwise ineligible for flood insurance under the Act;"
+  },
+  {
+    "id": "VIII.E.3",
+    "level": 2,
+    "label": "3.",
+    "text": "You have failed to provide the information we requested for the purpose of rating the policy within the required deadline."
+  },
+  {
+    "id": "IX",
+    "level": 0,
+    "label": "IX.",
+    "text": "Liberalization Clause"
+  },
+  {
+    "id": null,
+    "level": 0,
+    "label": "",
+    "text": "If we make a change that broadens your coverage under this edition of our policy, but does not require any additional premium, then that change will automatically apply to your insurance as of the date we implement the change, provided that this implementation date falls within 60 days before or during the policy term stated on the Declarations Page.",
+    "under": "IX"
+  },
+  {
+    "id": "X",
+    "level": 0,
+    "label": "X.",
+    "text": "What Law Governs"
+  },
+  {
+    "id": null,
+    "level": 0,
+    "label": "",
+    "text": "This policy and all disputes arising from the insurer's policy issuance, policy administration, or the handling of any claim under the policy are governed exclusively by the flood insurance regulations issued by FEMA, the National Flood Insurance Act of 1968, as amended (42 U.S.C. 4001, et seq.), and Federal common law.",
+    "under": "X"
+  },
+  {
+    "id": null,
+    "level": 0,
+    "label": "",
+    "text": "In Witness Whereof, we have signed this policy below and hereby enter into this Insurance Agreement.",
+    "under": "X"
+  },
+  {
+    "id": null,
+    "level": 0,
+    "label": "",
+    "text": "Federal Insurance and Mitigation Administration",
+    "under": "X"
+  },
+  {
+    "id": null,
+    "level": 0,
+    "label": "",
+    "text": "[85 FR 43959, July 20, 2020; 86 FR 10029, Feb. 18, 2021; 86 FR 31177, June 11, 2021; 86 FR 48511, Aug. 31, 2021]",
+    "under": "X"
+  }
+]
