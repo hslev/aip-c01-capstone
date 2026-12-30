@@ -105,6 +105,8 @@ type State = {
   drafts: Record<string, Edit>;
   // What a reset took away, for Undo.
   undo: Record<string, Edit>;
+  // The item whose row asks "Are you sure?".
+  asksRemoval: string | null;
   // The item removed last, to put back where it was.
   removed: { item: Item; index: number; edit?: Edit | undefined; draft?: Edit | undefined } | null;
   isProposed: boolean;
@@ -121,6 +123,7 @@ function start(scenario: Scenario): State {
     edits: {},
     drafts: {},
     undo: {},
+    asksRemoval: null,
     removed: null,
     isProposed: false,
   };
@@ -240,7 +243,8 @@ const RUN_LASTS = 100;
 export function useSettlementSim(scenario: Scenario) {
   const [state, setState] = useState(() => start(scenario));
   const patch = (changes: Partial<State>) => {
-    setState((s) => ({ ...s, ...changes }));
+    // Doing anything else answers "Are you sure?" with no.
+    setState((s) => ({ ...s, asksRemoval: null, ...changes }));
   };
 
   const isTicking = state.run !== null && !state.run.isFrozen;
@@ -342,6 +346,9 @@ export function useSettlementSim(scenario: Scenario) {
       const id = `item-${Date.now()}`;
       patch({ items: [...state.items, { ...item, id }] });
       return id;
+    },
+    askRemoval: (id: string | null) => {
+      patch({ asksRemoval: id });
     },
     removeItem: (id: string) => {
       const index = state.items.findIndex((i) => i.id === id);

@@ -208,8 +208,7 @@ function SheetRow({
   const isEdited = sim.edits[item.id] !== undefined;
   const isEditing = sim.drafts[item.id] !== undefined;
   const [shows, setShows] = useState(isEditing || (isEdited && !sim.isLocked));
-  const [asksRemoval, setAsksRemoval] = useState(false);
-  const isRemoving = asksRemoval && !sim.isLocked;
+  const isRemoving = sim.asksRemoval === item.id && !sim.isLocked;
   const changed = sim.changed(item.id);
   const isAtFault = sim.failure?.itemId === item.id;
   const wasCovered = agent?.outcome === "covered";
@@ -343,7 +342,8 @@ function SheetRow({
                     disabled={sim.isOutdated && !isEditing}
                     onClick={() => {
                       setShows(true);
-                      if (!isEditing) sim.startEdit(line);
+                      if (isEditing) sim.askRemoval(null);
+                      else sim.startEdit(line);
                       showDecision(item.id);
                     }}
                   >
@@ -358,7 +358,7 @@ function SheetRow({
                   aria-expanded={isRemoving}
                   className="hover:bg-destructive/10 hover:text-destructive aria-expanded:bg-destructive/10 aria-expanded:text-destructive"
                   onClick={() => {
-                    setAsksRemoval(!isRemoving);
+                    sim.askRemoval(isRemoving ? null : item.id);
                   }}
                 >
                   <Trash2 aria-hidden />
@@ -394,7 +394,7 @@ function SheetRow({
                 if (e.key !== "Escape") return;
                 // Escape would leave the Claim.
                 e.stopPropagation();
-                setAsksRemoval(false);
+                sim.askRemoval(null);
                 focusIn(item.id);
               }}
             >
@@ -412,7 +412,7 @@ function SheetRow({
                 size="xs"
                 variant="outline"
                 onClick={() => {
-                  setAsksRemoval(false);
+                  sim.askRemoval(null);
                   focusIn(item.id);
                 }}
               >
