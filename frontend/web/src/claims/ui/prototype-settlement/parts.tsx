@@ -8,7 +8,7 @@ import {
   CircleX,
   TriangleAlert,
 } from "lucide-react";
-import { createContext, type ReactNode, useContext, useEffect, useRef, useState } from "react";
+import { createContext, type ReactNode, useContext, useState } from "react";
 
 import { Button } from "@/shared/ui/button";
 import { Input } from "@/shared/ui/input";
@@ -32,7 +32,7 @@ import {
 } from "./model";
 import type { FieldKey } from "../../hooks/use-claim";
 import { clause, passage, trail } from "./policy";
-import { PolicyReaderContext } from "./policy-reader";
+import { useQuotation } from "./policy-reader";
 import { clock, firstEdit, type Sim, type Warning } from "./use-settlement-sim";
 
 const LOOK = {
@@ -93,29 +93,26 @@ export const CITED = "bg-yellow-200 dark:bg-yellow-800";
 
 // A clause mentioned in a line of text. Its words open right below the line.
 export function ClauseRef({ id }: { id: string }) {
-  const [isOpen, setIsOpen] = useState(false);
-  const reader = useContext(PolicyReaderContext);
+  const { quoted, isCited, pick, quotation } = useQuotation();
   return (
     <>
       <button
         type="button"
-        aria-expanded={isOpen}
+        aria-expanded={quoted !== null}
         title="Read the clause"
         className={cn(
           "font-mono text-xs underline decoration-dotted underline-offset-4 hover:decoration-solid",
-          reader?.cited === id && CITED,
+          isCited(id) && CITED,
         )}
         onClick={(e) => {
-          // With the Policy open beside it, that is where the clause is read.
-          if (!isOpen && reader !== null && reader.cited !== null) reader.show(id, e.currentTarget);
-          else setIsOpen(!isOpen);
+          pick(id, e.currentTarget);
         }}
       >
         {id}
       </button>
-      {isOpen && (
+      {quoted !== null && (
         <div className="my-2 font-normal text-foreground">
-          <ClauseText id={id} />
+          <ClauseText id={id} {...quotation} />
         </div>
       )}
     </>
@@ -124,19 +121,20 @@ export function ClauseRef({ id }: { id: string }) {
 
 // The Policy's own words, with the headings they stand under. A clause that only opens a
 // list ("provided:") says nothing without it, so the list comes along.
-export function ClauseText({ id }: { id: string }) {
+export function ClauseText({
+  id,
+  onShow,
+  ...rest
+}: {
+  id: string;
+  onShow?: (() => void) | undefined;
+  "data-quotation"?: string;
+}) {
   const own = clause(id);
   const isOpening = own !== undefined && (/[:—]$/u.test(own.text) || own.text.length < 40);
   const parts = isOpening ? passage(id) : [own].filter((c) => c !== undefined);
-  const reader = useContext(PolicyReaderContext);
-  const ref = useRef<HTMLDivElement>(null);
-  // Clear of the bar at the bottom, where it was opened by hand.
-  const wasOpened = reader !== null;
-  useEffect(() => {
-    if (wasOpened) ref.current?.scrollIntoView({ block: "nearest" });
-  }, [wasOpened, id]);
   return (
-    <div ref={ref} className="flex scroll-mb-32 flex-col items-start gap-2">
+    <div {...rest} className="flex scroll-mb-32 flex-col items-start gap-2">
       <blockquote
         // Focusable where it scrolls, so that the keyboard can read on.
         tabIndex={isOpening ? 0 : undefined}
@@ -154,14 +152,8 @@ export function ClauseText({ id }: { id: string }) {
           </p>
         ))}
       </blockquote>
-      {reader !== null && (
-        <Button
-          size="xs"
-          variant="outline"
-          onClick={(e) => {
-            reader.show(id, e.currentTarget);
-          }}
-        >
+      {onShow !== undefined && (
+        <Button size="xs" variant="outline" onClick={onShow}>
           <BookOpen aria-hidden /> Show in the Policy
         </Button>
       )}

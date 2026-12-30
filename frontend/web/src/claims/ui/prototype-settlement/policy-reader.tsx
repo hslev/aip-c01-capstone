@@ -2,16 +2,94 @@
 // clause, to see where it stands and what is around it.
 import { cn } from "cn";
 import { X } from "lucide-react";
-import { createContext, type ReactNode, useEffect, useLayoutEffect, useRef, useState } from "react";
+import {
+  createContext,
+  type ReactNode,
+  useContext,
+  useEffect,
+  useId,
+  useLayoutEffect,
+  useRef,
+  useState,
+} from "react";
+import { flushSync } from "react-dom";
 
 import { Button } from "@/shared/ui/button";
 import { NativeSelect, NativeSelectOption } from "@/shared/ui/native-select";
 
 import { ARTICLES, clause, POLICY, POLICY_EDITION, trail } from "./policy";
 
-type Reader = { cited: string | null; show: (id: string, from: HTMLElement) => void };
+type Reader = {
+  // The clause on show, or null while the Policy is closed.
+  cited: string | null;
+  // Which place in the sheet asked last; stays after closing.
+  origin: string | null;
+  show: (id: string, origin: string, from: HTMLElement) => void;
+};
 // null where a page has no reader of this kind.
-export const PolicyReaderContext = createContext<Reader | null>(null);
+const PolicyReaderContext = createContext<Reader | null>(null);
+
+// One place that cites clauses. A clause is read in one spot at a time: quoted here while the
+// Policy is closed, in the Policy while it is open. Closing brings the quotations back, and
+// with them the clause read last.
+export function useQuotation() {
+  const reader = useContext(PolicyReaderContext);
+  const origin = useId();
+  const [open, setOpen] = useState<{ id: string; isByHand: boolean } | null>(null);
+  const button = useRef<HTMLElement | null>(null);
+  const isReading = reader !== null && reader.cited !== null;
+  const isKept = open !== null && (open.isByHand || reader?.origin === origin);
+  const quoted = !isReading && isKept ? open.id : null;
+  return {
+    quoted,
+    isCited: (id: string) => isReading && reader.cited === id && reader.origin === origin,
+    pick: (id: string, from: HTMLElement) => {
+      button.current = from;
+      if (isReading) {
+        // What was quoted here before comes back only if it is the same clause.
+        setOpen({ id, isByHand: open?.isByHand === true && open.id === id });
+        reader.show(id, origin, from);
+      } else if (quoted === id) {
+        setOpen(null);
+      } else {
+        setOpen({ id, isByHand: true });
+        // Clear of the bar at the bottom.
+        requestAnimationFrame(() => {
+          document
+            .querySelector(`[data-quotation="${origin}"]`)
+            ?.scrollIntoView({ block: "nearest" });
+        });
+      }
+    },
+    // For the quotation itself.
+    quotation: {
+      "data-quotation": origin,
+      onShow:
+        reader === null || quoted === null
+          ? undefined
+          : () => {
+              if (button.current !== null) reader.show(quoted, origin, button.current);
+            },
+    },
+  };
+}
+
+// Fades from one layout to the other, instead of a jump.
+function change(update: () => void) {
+  const isCalm = window.matchMedia("(prefers-reduced-motion: reduce)").matches;
+  if (isCalm || !("startViewTransition" in document)) {
+    update();
+    return;
+  }
+  document.startViewTransition(() => {
+    flushSync(update);
+  });
+}
+
+function isOnScreen(element: HTMLElement): boolean {
+  const { top, bottom } = element.getBoundingClientRect();
+  return element.isConnected && bottom > 0 && top < window.innerHeight;
+}
 
 // Room for both: the page's margins first, then a tighter sheet. Below that, over the page.
 const BESIDE =
@@ -20,37 +98,59 @@ const BESIDE =
 export function WithPolicyReader({ children }: { children: (isReading: boolean) => ReactNode }) {
   // `times` tells a second request for the same clause from the first.
   const [request, setRequest] = useState<{ id: string; times: number } | null>(null);
-  const from = useRef<{ element: HTMLElement; top: number } | null>(null);
+  const [origin, setOrigin] = useState<string | null>(null);
+  const asked = useRef<HTMLElement | null>(null);
+  const held = useRef<{ element: Element; top: number } | null>(null);
   const isReading = request !== null;
 
-  // The sheet changes its width; what was clicked stays where it was on the screen.
+  // The sheet changes its width and its quotations; what the Adjuster looks at stays put.
   useLayoutEffect(() => {
-    const origin = from.current;
-    if (origin?.element.isConnected === true) {
-      window.scrollBy(0, origin.element.getBoundingClientRect().top - origin.top);
+    if (held.current?.element.isConnected === true) {
+      const { element, top } = held.current;
+      window.scrollBy(0, element.getBoundingClientRect().top - top);
     }
+    held.current = null;
   }, [isReading]);
 
-  const hold = (element: HTMLElement) => {
-    from.current = { element, top: element.getBoundingClientRect().top };
+  const hold = () => {
+    const button = asked.current;
+    // Scrolled on while reading: then it is the row in the middle that stays.
+    const element =
+      button !== null && isOnScreen(button)
+        ? button
+        : document
+            .elementFromPoint(window.innerWidth / 4, window.innerHeight / 2)
+            ?.closest("tr, p");
+    held.current =
+      element === null || element === undefined
+        ? null
+        : { element, top: element.getBoundingClientRect().top };
+  };
+  const show: Reader["show"] = (id, from, button) => {
+    asked.current = button;
+    const update = () => {
+      setOrigin(from);
+      setRequest({ id, times: (request?.times ?? 0) + 1 });
+    };
+    if (isReading) {
+      update();
+      return;
+    }
+    hold();
+    change(update);
+    button.focus({ preventScroll: true });
   };
   const close = () => {
-    if (from.current?.element.isConnected === true) {
-      hold(from.current.element);
-      from.current.element.focus({ preventScroll: true });
+    hold();
+    change(() => {
+      setRequest(null);
+    });
+    if (asked.current !== null && isOnScreen(asked.current)) {
+      asked.current.focus({ preventScroll: true });
     }
-    setRequest(null);
   };
   return (
-    <PolicyReaderContext
-      value={{
-        cited: request?.id ?? null,
-        show: (id, element) => {
-          hold(element);
-          setRequest({ id, times: (request?.times ?? 0) + 1 });
-        },
-      }}
-    >
+    <PolicyReaderContext value={{ cited: request?.id ?? null, origin, show }}>
       <div className={cn(isReading && BESIDE)}>
         <div className="min-w-0">{children(isReading)}</div>
         {request !== null && (

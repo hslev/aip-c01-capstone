@@ -2,7 +2,7 @@
 // spreadsheet. Left half is what the Adjuster typed, right half is what was decided.
 import { cn } from "cn";
 import { ChevronDown, ChevronRight, Trash2 } from "lucide-react";
-import { type RefObject, useContext, useRef, useState } from "react";
+import { type RefObject, useRef, useState } from "react";
 
 import { Button } from "@/shared/ui/button";
 import { Input } from "@/shared/ui/input";
@@ -30,7 +30,7 @@ import {
   Warnings,
   WEAK_TEXT,
 } from "./parts";
-import { PolicyReaderContext, WithPolicyReader } from "./policy-reader";
+import { useQuotation, WithPolicyReader } from "./policy-reader";
 import type { Sim } from "./use-settlement-sim";
 
 export const NAME = "One sheet";
@@ -331,8 +331,7 @@ function SheetRow({
 }
 
 function Why({ line, sim }: { line: Line; sim: Sim }) {
-  const [open, setOpen] = useState<string | null>(null);
-  const reader = useContext(PolicyReaderContext);
+  const { quoted, isCited, pick, quotation } = useQuotation();
   if (sim.isByHand)
     return <p className="text-muted-foreground">No recommendation for this item.</p>;
   return (
@@ -349,21 +348,18 @@ function Why({ line, sim }: { line: Line; sim: Sim }) {
           <Button
             key={id}
             size="xs"
-            variant={open === id ? "secondary" : "outline"}
-            aria-expanded={open === id}
-            className={cn("font-mono", reader?.cited === id && CITED)}
+            variant={quoted === id ? "secondary" : "outline"}
+            aria-expanded={quoted === id}
+            className={cn("font-mono", isCited(id) && CITED)}
             onClick={(e) => {
-              // With the Policy open beside it, that is where the clause is read.
-              if (open !== id && reader !== null && reader.cited !== null) {
-                reader.show(id, e.currentTarget);
-              } else setOpen(open === id ? null : id);
+              pick(id, e.currentTarget);
             }}
           >
             {id}
           </Button>
         ))}
       </div>
-      {open !== null && <ClauseText id={open} />}
+      {quoted !== null && <ClauseText id={quoted} {...quotation} />}
       {line.how !== "" && (
         <div className="text-xs text-muted-foreground">
           {line.how} {line.howClause !== null && <ClauseRef id={line.howClause} />}
