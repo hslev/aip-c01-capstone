@@ -18,13 +18,14 @@ import { Button } from "@/shared/ui/button";
 import { NativeSelect, NativeSelectOption } from "@/shared/ui/native-select";
 
 import { ARTICLES, clause, POLICY, POLICY_EDITION, trail } from "./policy";
+import type { Sim } from "./use-settlement-sim";
 
 type Reader = {
   // The clause on show, or null while the Policy is closed.
   cited: string | null;
   // Which place in the sheet asked last; stays after closing.
   origin: string | null;
-  show: (id: string, origin: string, from: HTMLElement) => void;
+  show: (id: string, origin: string, from: HTMLElement, citeFor?: string) => void;
 };
 // null where a page has no reader of this kind.
 const PolicyReaderContext = createContext<Reader | null>(null);
@@ -61,6 +62,15 @@ export function useQuotation() {
         });
       }
     },
+    // Straight to the Policy, to pick clauses for an item's edit.
+    choose:
+      reader === null
+        ? undefined
+        : (id: string, from: HTMLElement, itemId: string) => {
+            button.current = from;
+            setOpen(null);
+            reader.show(id, origin, from, itemId);
+          },
     // For the quotation itself.
     quotation: {
       "data-quotation": origin,
@@ -95,7 +105,17 @@ function isOnScreen(element: HTMLElement): boolean {
 const BESIDE =
   "xl:mx-[max(-11.5rem,calc((72rem-100vw)/2))] xl:grid xl:grid-cols-[minmax(0,1fr)_22rem] xl:gap-4";
 
-export function WithPolicyReader({ children }: { children: (isReading: boolean) => ReactNode }) {
+// The open edit that clauses can be attached to from the Policy.
+type Citing = { name: string; ids: string[]; onToggle: (id: string) => void };
+
+export function WithPolicyReader({
+  sim,
+  children,
+}: {
+  sim: Sim;
+  children: (isReading: boolean) => ReactNode;
+}) {
+  const [citeFor, setCiteFor] = useState<string | null>(null);
   // `times` tells a second request for the same clause from the first.
   const [request, setRequest] = useState<{ id: string; times: number } | null>(null);
   const [origin, setOrigin] = useState<string | null>(null);
@@ -126,10 +146,11 @@ export function WithPolicyReader({ children }: { children: (isReading: boolean) 
         ? null
         : { element, top: element.getBoundingClientRect().top };
   };
-  const show: Reader["show"] = (id, from, button) => {
+  const show: Reader["show"] = (id, from, button, itemId) => {
     asked.current = button;
     const update = () => {
       setOrigin(from);
+      if (itemId !== undefined) setCiteFor(itemId);
       setRequest({ id, times: (request?.times ?? 0) + 1 });
     };
     if (isReading) {
@@ -149,12 +170,27 @@ export function WithPolicyReader({ children }: { children: (isReading: boolean) 
       asked.current.focus({ preventScroll: true });
     }
   };
+  // The edit that asked; else the only one open.
+  const open = Object.keys(sim.drafts);
+  const target =
+    citeFor !== null && open.includes(citeFor) ? citeFor : open.length === 1 ? open[0] : undefined;
+  const draft = target === undefined ? undefined : sim.drafts[target];
+  const citing: Citing | null =
+    target === undefined || draft === undefined
+      ? null
+      : {
+          name: sim.items.find((i) => i.id === target)?.description ?? "",
+          ids: draft.clauses,
+          onToggle: (id) => {
+            sim.setDraft(target, { ...draft, clauses: toggled(draft.clauses, id) });
+          },
+        };
   return (
     <PolicyReaderContext value={{ cited: request?.id ?? null, origin, show }}>
       <div className={cn(isReading && BESIDE)}>
         <div className="min-w-0">{children(isReading)}</div>
         {request !== null && (
-          <PolicyReader cited={request.id} times={request.times} onClose={close} />
+          <PolicyReader cited={request.id} times={request.times} citing={citing} onClose={close} />
         )}
       </div>
     </PolicyReaderContext>
@@ -164,10 +200,12 @@ export function WithPolicyReader({ children }: { children: (isReading: boolean) 
 function PolicyReader({
   cited,
   times,
+  citing,
   onClose,
 }: {
   cited: string;
   times: number;
+  citing: Citing | null;
   onClose: () => void;
 }) {
   const ref = useRef<HTMLDivElement>(null);
@@ -243,6 +281,12 @@ function PolicyReader({
             Back to {cited}
           </Button>
         </div>
+        {citing !== null && (
+          <p className="rounded-md bg-blue-600/10 px-2 py-1.5 text-xs">
+            Choose “Cite” beside a clause to attach it to your edit of{" "}
+            <strong className="font-medium">{citing.name}</strong>.
+          </p>
+        )}
       </div>
       <div
         ref={ref}
@@ -258,14 +302,48 @@ function PolicyReader({
             style={{ paddingLeft: `${Math.max(0, c.level - 1) * 0.75 + 0.4}rem` }}
             className={cn(
               "py-0.5",
+              citing !== null && "group flex items-start justify-between gap-2 hover:bg-muted",
               c.level < 2 && c.id !== null && "pt-3 font-semibold",
               isCited(c.id ?? c.under ?? "") && "bg-yellow-200/70 dark:bg-yellow-800/60",
             )}
           >
-            {c.label} {c.text}
+            <span>
+              {c.label} {c.text}
+            </span>
+            {citing !== null && c.id !== null && c.level > 0 && (
+              <CiteButton id={c.id} citing={citing} isOffered={c.id === cited} />
+            )}
           </p>
         ))}
       </div>
     </aside>
+  );
+}
+
+export function toggled(ids: string[], id: string): string[] {
+  return ids.includes(id) ? ids.filter((i) => i !== id) : [...ids, id];
+}
+
+// Shown on the clause under the pointer or the keyboard; always on touch, and once cited.
+function CiteButton({ id, citing, isOffered }: { id: string; citing: Citing; isOffered: boolean }) {
+  const isOn = citing.ids.includes(id);
+  return (
+    <Button
+      size="xs"
+      variant={isOn ? "default" : "outline"}
+      aria-pressed={isOn}
+      aria-label={`Cite ${id}`}
+      className={cn(
+        "shrink-0 font-normal",
+        !isOn &&
+          !isOffered &&
+          "opacity-0 group-hover:opacity-100 focus-visible:opacity-100 pointer-coarse:opacity-100",
+      )}
+      onClick={() => {
+        citing.onToggle(id);
+      }}
+    >
+      {isOn ? "Cited" : "Cite"}
+    </Button>
   );
 }

@@ -37,7 +37,9 @@ const CELL = "border-transparent bg-transparent shadow-none hover:border-input d
 
 export function VariantA({ sim }: { sim: Sim }) {
   return (
-    <WithPolicyReader>{(isReading) => <Sheet sim={sim} isReading={isReading} />}</WithPolicyReader>
+    <WithPolicyReader sim={sim}>
+      {(isReading) => <Sheet sim={sim} isReading={isReading} />}
+    </WithPolicyReader>
   );
 }
 
@@ -235,9 +237,7 @@ function SheetRow({
                 <OutcomeMark outcome={line.outcome} />
                 <div className="text-xs text-muted-foreground">
                   {isEditing && (
-                    <div className="font-medium text-blue-700 dark:text-blue-400">
-                      Editing, not saved
-                    </div>
+                    <div className="font-medium text-blue-700 dark:text-blue-400">Editing</div>
                   )}
                   <div>
                     {[
@@ -335,8 +335,12 @@ function Why({ line, sim }: { line: Line; sim: Sim }) {
   const { quoted, isCited, pick, quotation } = useQuotation();
   if (sim.isByHand)
     return <p className="text-muted-foreground">No recommendation for this item.</p>;
+  const isOverruled = sim.edits[line.item.id] ?? sim.drafts[line.item.id];
   return (
     <div className="flex flex-col gap-2">
+      {isOverruled !== undefined && (
+        <h3 className="text-xs font-medium text-muted-foreground">The agent's reasoning</h3>
+      )}
       <p>{line.reason}</p>
       {line.outcome === "undetermined" && (
         <p>

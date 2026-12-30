@@ -49,7 +49,9 @@ export type Edit = {
   side: Side;
   depreciation: string;
   isSpecial: boolean;
+  // The Adjuster's own reasoning, and the Policy clauses it rests on, if any.
   reason: string;
+  clauses: string[];
 };
 
 export type Line = {
@@ -222,7 +224,7 @@ export function editProblem(edit: Edit, item: Item): string | null {
   const amount = Number(edit.depreciation.replaceAll(/[$,\s]/g, "") || Number.NaN);
   if (edit.outcome === "covered" && !(amount >= 0 && amount <= item.cost))
     return `Enter a depreciation from $0 to ${money(item.cost)}`;
-  if (edit.reason.trim() === "") return "Give a reason";
+  if (edit.reason.trim() === "") return "Explain your decision";
   return null;
 }
 
@@ -232,7 +234,8 @@ function editedLine(line: Line, edit: Edit): Line {
   const depreciation = isCovered ? Number(edit.depreciation.replaceAll(/[$,\s]/g, "") || 0) : 0;
   return {
     ...line,
-    outcome: problem === null || problem === "Give a reason" ? edit.outcome : "undetermined",
+    outcome:
+      problem === null || problem === "Explain your decision" ? edit.outcome : "undetermined",
     side: edit.side,
     depreciation,
     net: isCovered ? cents(line.item.cost - depreciation) : 0,

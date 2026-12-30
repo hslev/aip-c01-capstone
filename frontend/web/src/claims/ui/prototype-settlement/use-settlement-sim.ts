@@ -26,7 +26,7 @@ export const SCENARIOS = {
   running: "Run in progress",
   clean: "Recommended, ready to accept",
   outdated: "Outdated",
-  editing: "Editing, not saved",
+  editing: "Editing a decision",
   edited: "Edited by the Adjuster",
   failed: "Run failed",
   blocked: "Blocked by the input check",
@@ -78,6 +78,7 @@ const EDITS: Record<string, Edit> = {
     depreciation: "400",
     isSpecial: false,
     reason: "The receipt shows it was bought in 2022.",
+    clauses: ["III.B.4.d"],
   },
   sofa: {
     outcome: "covered",
@@ -85,6 +86,7 @@ const EDITS: Record<string, Edit> = {
     depreciation: "1400",
     isSpecial: false,
     reason: "Photos from before the flood show normal wear.",
+    clauses: ["VII.R.4.e"],
   },
 };
 
@@ -422,13 +424,14 @@ function summaryOf(lines: Line[], payable: number | null): string {
     : `${total}${left}. Most of it is the damaged interior: drywall, cabinets and flooring. The jewelry reaches the special limit. The deck and the enclosure's drywall aren't insured where they stand.`;
 }
 
-function firstEdit(line: Line): Edit {
+export function firstEdit(line: Line): Edit {
   return {
     outcome: line.outcome,
     side: line.side,
     depreciation: line.outcome === "covered" ? String(line.depreciation) : "",
     isSpecial: line.group === "special",
     reason: "",
+    clauses: [],
   };
 }
 export function clock(seconds: number): string {

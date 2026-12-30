@@ -38,6 +38,20 @@ export function passage(id: string): Clause[] {
   return ALL.slice(start, length < 0 ? undefined : start + 1 + length);
 }
 
+// By number ("iii.b.1") or by words. Headings alone support nothing, so they are left out.
+export function findClauses(query: string, most = 6): Clause[] {
+  const words = query.trim().toLowerCase().split(/\s+/u).filter(Boolean);
+  const [first] = words;
+  if (first === undefined) return [];
+  const citable = ALL.filter((c) => c.id !== null && c.level > 0);
+  const byNumber = citable.filter((c) => c.id?.toLowerCase().startsWith(first));
+  const found =
+    words.length === 1 && byNumber.length > 0
+      ? byNumber
+      : citable.filter((c) => words.every((w) => c.text.toLowerCase().includes(w)));
+  return found.slice(0, most);
+}
+
 // "III.A" for III.A.7.o, and the whole article where it has no lettered sections.
 export function sectionOf(id: string): string {
   const [article = id, section] = id.split(".");

@@ -6,9 +6,19 @@ import {
   CircleCheck,
   CircleHelp,
   CircleX,
+  Plus,
   TriangleAlert,
+  X,
 } from "lucide-react";
-import { createContext, type ReactNode, useContext, useEffect, useRef, useState } from "react";
+import {
+  createContext,
+  type ReactNode,
+  useContext,
+  useEffect,
+  useId,
+  useRef,
+  useState,
+} from "react";
 
 import { Button } from "@/shared/ui/button";
 import { Input } from "@/shared/ui/input";
@@ -31,9 +41,9 @@ import {
   SIDES,
 } from "./model";
 import type { FieldKey } from "../../hooks/use-claim";
-import { clause, passage, trail } from "./policy";
+import { clause, findClauses, passage, trail } from "./policy";
 import { useQuotation } from "./policy-reader";
-import { clock, type Sim, type Warning } from "./use-settlement-sim";
+import { clock, firstEdit, type Sim, type Warning } from "./use-settlement-sim";
 
 const LOOK = {
   covered: [CircleCheck, "text-emerald-700 dark:text-emerald-400"],
@@ -153,7 +163,7 @@ export function ClauseText({
         ))}
       </blockquote>
       {onShow !== undefined && (
-        <Button size="xs" variant="outline" onClick={onShow}>
+        <Button type="button" size="xs" variant="outline" onClick={onShow}>
           <BookOpen aria-hidden /> Show in the Policy
         </Button>
       )}
@@ -408,9 +418,165 @@ function focusDecision(id: string) {
 const decisionOf = (line: Line) =>
   line.outcome === "covered" ? `${OUTCOMES.covered}, ${money(line.net)}` : OUTCOMES[line.outcome];
 
-function isSameDecision(a: Line, b: Line): boolean {
-  if (a.outcome !== b.outcome) return false;
-  return a.outcome !== "covered" || (a.side === b.side && a.net === b.net && a.group === b.group);
+// Clauses as chips that open their text; in a form they can be taken off again.
+function ClauseChips({ ids, onRemove }: { ids: string[]; onRemove?: (id: string) => void }) {
+  const { quoted, isCited, pick, quotation } = useQuotation();
+  const shown = quoted !== null && ids.includes(quoted) ? quoted : null;
+  return (
+    <>
+      <ul className="flex flex-wrap gap-1.5">
+        {ids.map((id) => (
+          <li key={id} className="flex">
+            <Button
+              type="button"
+              size="xs"
+              variant={shown === id ? "secondary" : "outline"}
+              aria-expanded={shown === id}
+              className={cn(
+                "font-mono",
+                onRemove !== undefined && "rounded-r-none",
+                isCited(id) && CITED,
+              )}
+              onClick={(e) => {
+                pick(id, e.currentTarget);
+              }}
+            >
+              {id}
+            </Button>
+            {onRemove !== undefined && (
+              <Button
+                type="button"
+                size="icon-xs"
+                variant="outline"
+                aria-label={`Remove ${id}`}
+                className="rounded-l-none border-l-0"
+                onClick={() => {
+                  onRemove(id);
+                }}
+              >
+                <X aria-hidden />
+              </Button>
+            )}
+          </li>
+        ))}
+      </ul>
+      {shown !== null && <ClauseText id={shown} {...quotation} />}
+    </>
+  );
+}
+
+// Attaching clauses to an edit: take over one of the agent's, search, or pick in the Policy.
+function ClausePicker({
+  itemId,
+  ids,
+  suggested,
+  onChange,
+}: {
+  itemId: string;
+  ids: string[];
+  suggested: string[];
+  onChange: (ids: string[]) => void;
+}) {
+  const { choose } = useQuotation();
+  const [query, setQuery] = useState("");
+  const inputId = useId();
+  const found = findClauses(query);
+  const offered = suggested.filter((id) => !ids.includes(id));
+  const add = (id: string) => {
+    if (!ids.includes(id)) onChange([...ids, id]);
+    setQuery("");
+  };
+  return (
+    <div className="flex flex-col gap-2">
+      <label htmlFor={inputId}>
+        Policy clauses <span className="text-muted-foreground">(optional)</span>
+      </label>
+      {ids.length > 0 && (
+        <ClauseChips
+          ids={ids}
+          onRemove={(id) => {
+            onChange(ids.filter((i) => i !== id));
+          }}
+        />
+      )}
+      <div className="flex gap-2">
+        <Input
+          id={inputId}
+          className="h-8"
+          autoComplete="off"
+          placeholder="Search by number or words, such as III.B or jewelry"
+          value={query}
+          onChange={(e) => {
+            setQuery(e.target.value);
+          }}
+          onKeyDown={(e) => {
+            if (e.key === "Enter") {
+              // Takes the first match, and doesn't save the edit.
+              e.preventDefault();
+              const first = found[0]?.id;
+              if (first != null) add(first);
+            } else if (e.key === "Escape" && query !== "") {
+              e.stopPropagation();
+              setQuery("");
+            }
+          }}
+        />
+        {choose !== undefined && (
+          <Button
+            type="button"
+            size="sm"
+            variant="outline"
+            onClick={(e) => {
+              choose(ids.at(-1) ?? suggested[0] ?? "III.A", e.currentTarget, itemId);
+            }}
+          >
+            <BookOpen aria-hidden /> Choose in the Policy
+          </Button>
+        )}
+      </div>
+      {query.trim() !== "" && (
+        <ul aria-label="Matching clauses" className="rounded-md border bg-background">
+          {found.length === 0 && (
+            <li className="px-3 py-2 text-muted-foreground">No clause matches.</li>
+          )}
+          {found.map((c) => (
+            <li key={c.id} className="border-b last:border-0">
+              <button
+                type="button"
+                className="flex w-full gap-3 px-3 py-1.5 text-left hover:bg-muted focus-visible:bg-muted"
+                onClick={() => {
+                  if (c.id !== null) add(c.id);
+                }}
+              >
+                <span className="w-20 shrink-0 font-mono text-xs leading-5">{c.id}</span>
+                <span className="line-clamp-2">{c.text}</span>
+              </button>
+            </li>
+          ))}
+        </ul>
+      )}
+      {offered.length > 0 && (
+        <div className="flex flex-wrap items-center gap-1.5 text-xs text-muted-foreground">
+          The agent cited:
+          {offered.map((id) => (
+            <Button
+              key={id}
+              type="button"
+              size="xs"
+              variant="ghost"
+              aria-label={`Add ${id}`}
+              className="font-mono"
+              onClick={() => {
+                add(id);
+              }}
+            >
+              <Plus aria-hidden /> {id}
+            </Button>
+          ))}
+        </div>
+      )}
+    </div>
+  );
 }
 
 // The form of an open edit. Nothing outside it changes before Save.
@@ -434,10 +600,8 @@ export function EditFields({
   const saved = sim.edits[id];
   const after = sim.settlementWith(id, edit);
   const lineAfter = after?.lines.find((l) => l.item.id === id);
-  const isUnchanged =
-    saved !== undefined
-      ? JSON.stringify(saved) === JSON.stringify(edit)
-      : !sim.isByHand && lineAfter !== undefined && isSameDecision(lineAfter, agent);
+  // A new reason or clause alone is an edit too: the same decision, better supported.
+  const isUnchanged = JSON.stringify(saved ?? firstEdit(line)) === JSON.stringify(edit);
   const problem = sim.isOutdated
     ? "Items or facts changed. Ask again first."
     : isUnchanged
@@ -463,9 +627,9 @@ export function EditFields({
       }}
       onKeyDown={(e) => {
         if (e.key !== "Escape") return;
-        // Escape would leave the Claim.
+        // Escape would leave the Claim. It closes an untouched form, but never drops typed text.
         e.stopPropagation();
-        cancel();
+        if (isUnchanged) cancel();
       }}
     >
       <div className="flex flex-wrap items-end gap-3">
@@ -529,16 +693,29 @@ export function EditFields({
         )}
       </div>
       <label className="flex flex-col gap-1">
-        Your reason
-        <Input
-          className="h-8"
-          placeholder="Required"
+        Your reasoning
+        <textarea
+          rows={2}
+          className="field-sizing-content min-h-16 w-full resize-none rounded-md border border-input bg-background px-3 py-1.5 outline-none focus-visible:border-ring focus-visible:ring-3 focus-visible:ring-ring/50"
+          placeholder="Why you decide this, in your own words"
           value={edit.reason}
           onChange={(e) => {
             set({ reason: e.target.value });
           }}
         />
       </label>
+      <ClausePicker
+        itemId={id}
+        ids={edit.clauses}
+        suggested={
+          sim.isByHand
+            ? []
+            : [...agent.clauses, ...(agent.howClause === null ? [] : [agent.howClause])]
+        }
+        onChange={(clauses) => {
+          set({ clauses });
+        }}
+      />
       <p className="text-xs text-muted-foreground" aria-live="polite">
         {problem ??
           (lineAfter !== undefined &&
@@ -635,9 +812,11 @@ export function EditedDecision({ line, agent, sim }: { line: Line; agent: Line; 
           </tbody>
         </table>
       )}
-      <p>
-        <span className="text-muted-foreground">Your reason:</span> {edit.reason}
-      </p>
+      <div className="flex flex-col items-start gap-2">
+        <h3 className="text-xs font-medium text-muted-foreground">Your reasoning</h3>
+        <p className="whitespace-pre-line">{edit.reason}</p>
+        {edit.clauses.length > 0 && <ClauseChips ids={edit.clauses} />}
+      </div>
       {!sim.isLocked && (
         <div className="flex flex-wrap items-center gap-2">
           <EditButton line={line} sim={sim}>

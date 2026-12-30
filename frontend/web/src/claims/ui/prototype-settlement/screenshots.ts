@@ -85,4 +85,8 @@ await shot("a-policy", "variant=A&scenario=recommended", async (p) => {
   await p.setViewportSize({ width: 1280, height: 1300 });
   await click("Show in the Policy")(p);
 });
+await shot("a-cite-in-policy", "variant=A&scenario=editing", async (p) => {
+  await p.setViewportSize({ width: 1440, height: 1300 });
+  await click("Choose in the Policy")(p);
+});
 await browser.close();

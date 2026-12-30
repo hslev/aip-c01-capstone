@@ -425,7 +425,10 @@ function Entry({
           </p>
         ) : (
           <p className="mt-1">
-            <strong className="font-medium">You:</strong> {edit.reason || "no reason given yet"}
+            <strong className="font-medium">You:</strong> {edit.reason}
+            {edit.clauses.map((id) => (
+              <Cite key={id} id={id} cited={cited} onCite={onCite} />
+            ))}
             {!sim.isByHand && (
               <span className="block text-muted-foreground">
                 The agent: {OUTCOMES[agent.outcome]}
