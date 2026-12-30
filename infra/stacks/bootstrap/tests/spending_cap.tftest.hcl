@@ -39,6 +39,20 @@ run "budget_caps_monthly_cost_at_30_usd" {
   }
 }
 
+# AWS subtracts both by default, so credits that cover the bill would hide the
+# spend from the emails and the kill switch (#168).
+run "budget_counts_usage_before_credits_and_refunds" {
+  command = plan
+
+  assert {
+    condition = (
+      one(aws_budgets_budget.monthly.cost_types).include_credit == false
+      && one(aws_budgets_budget.monthly.cost_types).include_refund == false
+    )
+    error_message = "The budget must leave credits and refunds out, so it measures usage before credits."
+  }
+}
+
 run "budget_emails_at_50_and_80_percent_actual_and_100_percent_forecast" {
   command = plan
 
