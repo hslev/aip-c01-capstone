@@ -9,6 +9,7 @@ import { Tabs, TabsContent } from "@/shared/ui/tabs";
 
 import type { ClaimDetail, FieldKey } from "../../hooks/use-claim";
 import { LifecycleTabs, stepsOfReviewed } from "./lifecycle";
+import { ADD_WAYS, type AddWay } from "./add-item";
 import { ShowFieldContext } from "./parts";
 import { DocumentPages, ReviewedFieldsView } from "./reviewed-fields-view";
 import { type Scenario, SCENARIOS, type Sim, useSettlementSim } from "./use-settlement-sim";
@@ -23,7 +24,7 @@ const VARIANTS = [
 ];
 
 export function PrototypeSettlement({ claim }: { claim: ClaimDetail }) {
-  const search: { variant?: string; scenario?: string; view?: string } = useSearch({
+  const search: { variant?: string; scenario?: string; view?: string; add?: string } = useSearch({
     strict: false,
   });
   const navigate = useNavigate();
@@ -31,15 +32,17 @@ export function PrototypeSettlement({ claim }: { claim: ClaimDetail }) {
   const scenario = (
     search.scenario !== undefined && search.scenario in SCENARIOS ? search.scenario : "recommended"
   ) as Scenario;
+  const way = (search.add !== undefined && search.add in ADD_WAYS ? search.add : "row") as AddWay;
   const set = (patch: Partial<typeof search>, replace = true) =>
     void navigate({ to: "/", search: { ...search, ...patch }, replace });
   return (
     <>
       <Flow
-        key={`${variant}-${scenario}`}
+        key={`${variant}-${scenario}-${way}`}
         claim={inScenario(claim, scenario)}
         variant={variant}
         scenario={scenario}
+        way={way}
         view={search.view === "fields" || search.view === "document" ? search.view : "settlement"}
         onView={(view, replace) => {
           set({ view }, replace);
@@ -66,6 +69,22 @@ export function PrototypeSettlement({ claim }: { claim: ClaimDetail }) {
             </option>
           ))}
         </select>
+        {variant === "A" && (
+          <select
+            aria-label="Adding items"
+            className="rounded bg-neutral-800 px-1 py-0.5"
+            value={way}
+            onChange={(e) => {
+              set({ add: e.target.value });
+            }}
+          >
+            {Object.entries(ADD_WAYS).map(([key, name]) => (
+              <option key={key} value={key}>
+                {name}
+              </option>
+            ))}
+          </select>
+        )}
       </PrototypeSwitcher>
     </>
   );
@@ -101,12 +120,14 @@ function Flow({
   claim,
   variant,
   scenario,
+  way,
   view,
   onView,
 }: {
   claim: ClaimDetail;
   variant: string;
   scenario: Scenario;
+  way: AddWay;
   view: View;
   onView: (view: View, replace: boolean) => void;
 }) {
@@ -180,7 +201,7 @@ function Flow({
           />
         ) : (
           <TabsContent value="settlement" forceMount className="data-[state=inactive]:hidden">
-            {variant === "C" ? <VariantC sim={sim} /> : <VariantA sim={sim} />}
+            {variant === "C" ? <VariantC sim={sim} /> : <VariantA sim={sim} way={way} />}
           </TabsContent>
         )}
       </Tabs>

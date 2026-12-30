@@ -427,6 +427,26 @@ export function useSettlementSim(scenario: Scenario) {
       patch({ items: [...state.items, { ...item, id }] });
       return id;
     },
+    addItems: (added: Omit<Item, "id">[]): string[] => {
+      const items = added.map((item, i) => ({ ...item, id: `item-${Date.now()}-${i}` }));
+      patch({ items: [...state.items, ...items] });
+      return items.map((i) => i.id);
+    },
+    // Items just added go again, with whatever was decided about them.
+    takeBack: (ids: string[]) => {
+      const rest = <T>(own: Record<string, T>) =>
+        Object.fromEntries(Object.entries(own).filter(([id]) => !ids.includes(id)));
+      patch({
+        items: state.items.filter((i) => !ids.includes(i.id)),
+        edits: rest(state.edits),
+        drafts: rest(state.drafts),
+        undo: rest(state.undo),
+        discarded: rest(state.discarded),
+        problems: Object.fromEntries(
+          Object.entries(state.problems).filter(([f]) => !ids.some((id) => f.endsWith(`-${id}`))),
+        ),
+      });
+    },
     askRemoval: (id: string | null) => {
       patch({ asksRemoval: id });
     },

@@ -10,6 +10,7 @@ import { Button } from "@/shared/ui/button";
 import { Input } from "@/shared/ui/input";
 
 import { type Item, type Line, money, readNumber, SIDES } from "./model";
+import { AddItem, type Adding, type AddWay, NEXT_ITEM, useAdding } from "./add-item";
 import {
   AskControl,
   CITED,
@@ -23,6 +24,7 @@ import {
   FailureNotice,
   findField,
   focusField,
+  focusOn,
   LocationSelect,
   MissingText,
   Notice,
@@ -44,28 +46,19 @@ export const NAME = "One sheet";
 const CELL =
   "border-transparent bg-transparent shadow-none hover:border-input disabled:opacity-100 dark:bg-transparent";
 
-export function VariantA({ sim }: { sim: Sim }) {
+export function VariantA({ sim, way }: { sim: Sim; way: AddWay }) {
   return (
     <WithPolicyReader sim={sim}>
-      {(isReading) => <Sheet sim={sim} isReading={isReading} />}
+      {(isReading) => <Sheet sim={sim} way={way} isReading={isReading} />}
     </WithPolicyReader>
   );
 }
 
-type NewItem = { description: string; cost: string; age: string; location: Item["location"] };
-
-// Focus moves once the page has changed.
-function focusOn(selector: string) {
-  requestAnimationFrame(() => {
-    document.querySelector<HTMLElement>(selector)?.focus();
-  });
-}
 const focusBar = () => {
   focusOn("[data-bar]");
 };
-const NEW_DESCRIPTION = '[data-new="description"]';
 
-function Sheet({ sim, isReading }: { sim: Sim; isReading: boolean }) {
+function Sheet({ sim, way, isReading }: { sim: Sim; way: AddWay; isReading: boolean }) {
   const { settlement } = sim;
   const isStale = sim.isOutdated || (sim.run !== null && sim.latest !== null);
   const [open, setOpen] = useState<ReadonlySet<string>>(
@@ -83,13 +76,7 @@ function Sheet({ sim, isReading }: { sim: Sim; isReading: boolean }) {
       row?.querySelector<HTMLElement>("[data-expand]")?.focus({ preventScroll: true });
     });
   };
-  const [newItem, setNewItem] = useState<NewItem>({
-    description: "",
-    cost: "",
-    age: "",
-    location: sim.items.at(-1)?.location ?? "living",
-  });
-  const isTyping = [newItem.description, newItem.cost, newItem.age].some((t) => t.trim() !== "");
+  const adding = useAdding(sim, way);
   const wasOf = (id: string) => sim.before?.find((l) => l.item.id === id);
   const changedCount =
     settlement?.agent.filter((l) => {
@@ -210,9 +197,7 @@ function Sheet({ sim, isReading }: { sim: Sim; isReading: boolean }) {
             {sim.removed !== null && sim.removed.index >= sim.items.length && (
               <RemovedRow sim={sim} isReading={isReading} />
             )}
-            {!sim.isLocked && (
-              <NewRow sim={sim} isReading={isReading} typed={newItem} onType={setNewItem} />
-            )}
+            {!sim.isLocked && <AddItem sim={sim} adding={adding} isReading={isReading} />}
           </tbody>
           {settlement !== null && (
             <tfoot className={cn(isStale && "text-muted-foreground")}>
@@ -233,11 +218,10 @@ function Sheet({ sim, isReading }: { sim: Sim; isReading: boolean }) {
         sim={sim}
         isReading={isReading}
         isStale={isStale}
-        isTyping={isTyping}
-        newName={newItem.description.trim()}
+        adding={adding}
         onReveal={reveal}
       />
-      <LeaveQuestion sim={sim} isTyping={isTyping} onReveal={reveal} />
+      <LeaveQuestion sim={sim} newProblem={adding.problem} onReveal={reveal} />
     </div>
   );
 }
@@ -264,9 +248,7 @@ function focusIn(row: string) {
 function goDown(from: HTMLElement) {
   const column = from.dataset["field"]?.split("-")[0] ?? "";
   const fields = [...document.querySelectorAll<HTMLElement>(`tbody [data-field^="${column}-"]`)];
-  (
-    fields[fields.indexOf(from) + 1] ?? document.querySelector<HTMLElement>(NEW_DESCRIPTION)
-  )?.focus();
+  (fields[fields.indexOf(from) + 1] ?? document.querySelector<HTMLElement>(NEXT_ITEM))?.focus();
 }
 
 // Stands where the item was, until the next one is removed or the agent is asked again.
@@ -782,90 +764,6 @@ function Why({ line, sim }: { line: Line; sim: Sim }) {
   );
 }
 
-// The next item: type, Tab across, Enter adds it and starts another. What is typed belongs to
-// the sheet, which knows about it when the Adjuster asks or leaves.
-function NewRow({
-  sim,
-  isReading,
-  typed,
-  onType,
-}: {
-  sim: Sim;
-  isReading: boolean;
-  typed: NewItem;
-  onType: (typed: NewItem) => void;
-}) {
-  const [hasTried, setHasTried] = useState(false);
-  const cost = readNumber(typed.cost, "cost");
-  const age = readNumber(typed.age, "age");
-  const problems = {
-    description: typed.description.trim() === "" ? "Say what was damaged" : null,
-    cost: cost.problem,
-    age: age.problem,
-  };
-  const keys = ["description", "cost", "age"] as const;
-  const add = () => {
-    const wrong = keys.find((key) => problems[key] !== null);
-    if (wrong !== undefined || cost.value === null) {
-      setHasTried(true);
-      focusOn(`[data-new="${wrong ?? "cost"}"]`);
-      return;
-    }
-    sim.addItem({
-      description: typed.description.trim(),
-      location: typed.location,
-      cost: cost.value,
-      age: age.value,
-      condition: "",
-    });
-    setHasTried(false);
-    onType({ ...typed, description: "", cost: "", age: "" });
-    focusOn(NEW_DESCRIPTION);
-  };
-  const first = hasTried ? keys.find((key) => problems[key] !== null) : undefined;
-  const input = (key: (typeof keys)[number], label: string, className?: string) => (
-    <span className="relative block">
-      <Input
-        data-new={key}
-        aria-label={`New item: ${label === "$" ? "New cost" : label}`}
-        aria-invalid={first === key}
-        placeholder={label}
-        className={cn("h-8", className)}
-        value={typed[key]}
-        onChange={(e) => {
-          onType({ ...typed, [key]: e.target.value });
-        }}
-        onKeyDown={(e) => {
-          if (e.key === "Enter") add();
-        }}
-      />
-      {first === key && <ProblemText>{problems[key] ?? ""}</ProblemText>}
-    </span>
-  );
-  return (
-    <tr className="border-b">
-      <td className="text-muted-foreground">+</td>
-      <td className="py-1.5 pr-1">{input("description", "Add an item: what and how many")}</td>
-      <td className="pr-1">
-        <LocationSelect
-          className="pr-7 pl-2"
-          value={typed.location}
-          onChange={(location) => {
-            onType({ ...typed, location });
-          }}
-        />
-      </td>
-      <td className="pr-1">{input("cost", "$", "text-right")}</td>
-      <td>{input("age", "Age", "text-right")}</td>
-      <td colSpan={sim.settlement === null ? 1 : isReading ? 3 : 5} className="px-2">
-        <Button size="icon-xs" variant="outline" aria-label="Add this item" onClick={add}>
-          <Plus aria-hidden />
-        </Button>
-      </td>
-    </tr>
-  );
-}
-
 function TotalRows({
   total,
   hasLeftOut,
@@ -990,22 +888,18 @@ function ActionBar({
   sim,
   isReading,
   isStale,
-  isTyping,
-  newName,
+  adding,
   onReveal,
 }: {
   sim: Sim;
   isReading: boolean;
   isStale: boolean;
-  isTyping: boolean;
-  newName: string;
+  adding: Adding;
   onReveal: (id: string) => void;
 }) {
   const { settlement, run } = sim;
   const checks = useChecks(sim, onReveal);
-  const askProblem =
-    sim.askProblem ??
-    (isTyping ? `${newName === "" ? "The new item" : `“${newName}”`} isn't added yet` : null);
+  const askProblem = sim.askProblem ?? adding.problem;
   const drafts = Object.keys(sim.drafts);
   let status: ReactNode = null;
   if (sim.isLocked) status = "Settlement Proposed. Items and facts are locked.";
@@ -1022,7 +916,7 @@ function ActionBar({
         </span>
       </span>
     );
-  else if (askProblem !== null && (settlement === null || sim.isOutdated || isTyping))
+  else if (askProblem !== null && (settlement === null || sim.isOutdated || adding.isTyping))
     status = askProblem;
   else if (sim.isOutdated) status = "Items or facts changed. Ask again first.";
   else if (settlement === null)
@@ -1128,7 +1022,7 @@ function ActionBar({
                 <Button
                   size="sm"
                   data-propose
-                  disabled={!sim.canPropose || isTyping}
+                  disabled={!sim.canPropose || adding.isTyping}
                   onClick={() => {
                     sim.askProposal(true);
                   }}
@@ -1214,15 +1108,15 @@ function ProposeQuestion({ sim }: { sim: Sim }) {
 // Every way out of the Claim goes through the router: links, Back, Escape, j and k.
 function LeaveQuestion({
   sim,
-  isTyping,
+  newProblem,
   onReveal,
 }: {
   sim: Sim;
-  isTyping: boolean;
+  newProblem: string | null;
   onReveal: (id: string) => void;
 }) {
   const [id] = sim.unsaved;
-  const isUnsaved = id !== undefined || isTyping;
+  const isUnsaved = id !== undefined || newProblem !== null;
   const leaving = useBlocker({
     withResolver: true,
     enableBeforeUnload: false,
@@ -1239,7 +1133,7 @@ function LeaveQuestion({
   const stay = () => {
     leaving.reset();
     if (id === undefined) {
-      focusOn(NEW_DESCRIPTION);
+      focusOn(NEXT_ITEM);
       return;
     }
     onReveal(id);
@@ -1262,7 +1156,7 @@ function LeaveQuestion({
         <p id="leave-what" className="flex-1">
           <strong className="font-semibold">Leave this Claim?</strong>{" "}
           {id === undefined
-            ? "The new item isn't added yet and will be lost."
+            ? `${newProblem ?? ""} and will be lost.`
             : `Your edit of “${name}” isn't saved and will be lost.`}
         </p>
         <Button autoFocus size="sm" variant="outline" onClick={stay}>

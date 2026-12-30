@@ -260,6 +260,13 @@ export function focusField(key: string) {
 }
 
 // What is wrong with a field, right below it, over whatever is there.
+// Focus moves once the page has changed.
+export function focusOn(selector: string) {
+  requestAnimationFrame(() => {
+    document.querySelector<HTMLElement>(selector)?.focus();
+  });
+}
+
 export function ProblemText({ id, children }: { id?: string; children: string }) {
   return (
     <span
