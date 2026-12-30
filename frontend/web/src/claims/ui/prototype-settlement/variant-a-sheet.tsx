@@ -740,7 +740,12 @@ function SheetRow({
         <tr className="border-b bg-muted/40" onKeyDown={collapse}>
           <td />
           <td colSpan={isReading ? 7 : 9} className="p-3">
-            <div className="grid gap-6 max-lg:sticky max-lg:left-3 max-lg:w-[calc(100vw-5rem)] lg:grid-cols-2">
+            <div
+              className={cn(
+                "grid gap-6 max-lg:sticky max-lg:left-3 max-lg:w-[calc(100vw-5rem)]",
+                isEditing || isEdited ? "lg:grid-cols-2" : "max-w-3xl",
+              )}
+            >
               <Why line={agent} sim={sim} />
               <RowEditContext
                 value={{
@@ -753,7 +758,8 @@ function SheetRow({
                   onReset: focusNotice,
                 }}
               >
-                <Decision line={line} agent={agent} sim={sim} />
+                {/* The pencil in the row starts an edit; until then the reasons have the room. */}
+                {(isEditing || isEdited) && <Decision line={line} agent={agent} sim={sim} />}
               </RowEditContext>
             </div>
           </td>
