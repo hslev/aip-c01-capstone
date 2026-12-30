@@ -22,7 +22,7 @@ async function shot(name: string, query: string, act?: (p: Page) => Promise<void
   await page.waitForLoadState("networkidle");
   await page.addStyleTag({
     content:
-      "[data-prototype-switcher], .fixed.right-4.bottom-4 { display: none !important; } .fixed.bottom-12 { position: static !important; }",
+      "[data-prototype-switcher], .fixed.right-4.bottom-4 { display: none !important; } .fixed.bottom-12, thead { position: static !important; }",
   });
   try {
     await act?.(page);
@@ -56,7 +56,7 @@ for (const v of ["A", "B", "C"]) {
   await s("proposed");
 }
 await shot("a-why-open", "variant=A&scenario=recommended", async (p) => {
-  await click("Why item 9")(p);
+  await click("Details of item 9")(p);
   await click("III.A.8.a.3")(p);
 });
 await shot("b-cite", "variant=B&scenario=recommended", async (p) => {
@@ -80,7 +80,7 @@ await shot("fields-from-fact", "variant=B&scenario=ready", click("$250,000"));
 await shot("path-document", "variant=A&view=document");
 await shot("path-review", "open=demo-1&variant=A");
 await shot("a-policy", "variant=A&scenario=recommended", async (p) => {
-  await click("Why item 9")(p);
+  await click("Details of item 9")(p);
   await click("III.A.8.a.3")(p);
   await p.setViewportSize({ width: 1280, height: 1300 });
   await click("Show in the Policy")(p);
@@ -113,5 +113,22 @@ await shot("a-removing", "variant=A&scenario=recommended", click("Remove item 6"
 await shot("a-removed", "variant=A&scenario=recommended", async (p) => {
   await click("Remove item 6")(p);
   await p.getByRole("button", { name: "Remove", exact: true }).click();
+});
+await shot("a-proposing", "variant=A&scenario=warnings", click("Accept recommendation"));
+await shot("a-ask-discards", "variant=A&scenario=edited", click(/^Ask again/));
+await shot("a-asked-again", "variant=A&scenario=outdated", async (p) => {
+  await p.getByLabel("Age in years, item 5").fill("4");
+  await click(/^Ask again/)(p);
+  await p.getByRole("button", { name: "Ask again", exact: true }).click();
+  await p.getByText("marked “Was” below").waitFor({ timeout: 20000 });
+});
+await shot("a-leaving", "variant=A&scenario=recommended", async (p) => {
+  await click("Edit item 6")(p);
+  await p.getByLabel("Your reasoning").fill("Photos show normal wear.");
+  await p.getByRole("link", { name: "My Claims" }).first().click();
+});
+await shot("a-mistyped", "variant=A&scenario=recommended", async (p) => {
+  await p.getByLabel("Age in years, item 4").fill("six");
+  await p.keyboard.press("Enter");
 });
 await browser.close();

@@ -97,7 +97,9 @@ function settlementNote(sim: Sim): string {
   }
   if (sim.items.length === 0) return "List the damaged items";
   if (sim.settlement === null) return "Ask for a recommendation";
-  return sim.blockers[0] ?? "Ready to accept";
+  return (
+    sim.blockers[0] ?? (sim.editCount > 0 || sim.isByHand ? "Ready to propose" : "Ready to accept")
+  );
 }
 
 function settlementTone(sim: Sim): Tone {

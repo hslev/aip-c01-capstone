@@ -126,7 +126,30 @@ export function money(n: number): string {
   return n < 0 ? `−${text}` : text;
 }
 
+export type NumberKind = "cost" | "age" | "money";
+
+// What was typed in a number field: a value to keep (null is blank), or what is wrong with it.
+export function readNumber(
+  text: string,
+  kind: NumberKind,
+): { value: number | null; problem: null } | { value: null; problem: string } {
+  const plain = text.replaceAll(/[$,\s]/g, "");
+  const n = /^(?:\d+\.?\d*|\.\d+)$/u.test(plain) ? Number(plain) : Number.NaN;
+  if (plain === "" && kind !== "cost") return { value: null, problem: null };
+  const problem = {
+    cost: n > 0 && n <= 10_000_000 ? null : "Enter a cost above $0",
+    age: Number.isInteger(n) && n <= 150 ? null : "Enter whole years, 0 to 150, or leave blank",
+    money: n >= 0 && n <= 100_000_000 ? null : "Enter an amount, or leave blank",
+  }[kind];
+  return problem === null ? { value: n, problem } : { value: null, problem };
+}
+
 const NFIP_MAX_A = 250_000;
+
+// At the maximum limit the house counts as insured to its value, whatever it costs.
+export function needsFullCost(f: Facts): boolean {
+  return f.limitA === null || f.limitA < NFIP_MAX_A;
+}
 
 // Whether the house is paid at replacement cost, or the facts that decide it are missing.
 function settlement(f: Facts): "RC" | "ACV" | { missing: string[] } {

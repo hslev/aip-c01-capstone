@@ -227,6 +227,7 @@ function Detail({
           <label className="flex flex-col gap-1">
             Replacement cost
             <NumberField
+              kind="cost"
               label="Replacement cost"
               prefix="$"
               className="w-28"
@@ -240,6 +241,7 @@ function Detail({
           <label className="flex flex-col gap-1">
             Age
             <NumberField
+              kind="age"
               label="Age in years"
               field={`age-${item.id}`}
               className="w-16"

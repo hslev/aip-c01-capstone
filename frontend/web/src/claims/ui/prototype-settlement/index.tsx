@@ -2,7 +2,7 @@
 // panel" (#161). Three variants of settling a Reviewed Claim, on the existing Claim page,
 // switchable via ?variant=A|B|C; ?scenario= picks the state to look at.
 import { useNavigate, useSearch } from "@tanstack/react-router";
-import { useState } from "react";
+import { useEffect, useState } from "react";
 
 import { PrototypeSwitcher } from "@/shared/prototype-switcher";
 import { Tabs, TabsContent } from "@/shared/ui/tabs";
@@ -111,6 +111,16 @@ function Flow({
   onView: (view: View, replace: boolean) => void;
 }) {
   const sim = useSettlementSim(scenario);
+  // Whatever takes the focus stays clear of the bar at the bottom and the table's headings.
+  useEffect(() => {
+    const page = document.documentElement.style;
+    page.scrollPaddingBottom = "12rem";
+    page.scrollPaddingTop = "3.5rem";
+    return () => {
+      page.scrollPaddingBottom = "";
+      page.scrollPaddingTop = "";
+    };
+  }, []);
   const [selected, setSelected] = useState<FieldKey | null>(null);
   const [jumps, setJumps] = useState(0);
   // B splits the settlement in two, which sit beside the fields: no tabs within tabs.

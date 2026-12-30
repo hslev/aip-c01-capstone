@@ -22,7 +22,7 @@ import { ARTICLES, clause, POLICY, POLICY_EDITION, trail } from "./policy";
 import type { Sim } from "./use-settlement-sim";
 
 // The words cited in the clause, and the item whose edit wants clauses.
-type Asked = { quote?: string | undefined; itemId?: string };
+type Asked = { quote?: string | undefined; itemId?: string; others?: string[] };
 type Reader = {
   // The clause on show, or null while the Policy is closed.
   cited: string | null;
@@ -36,7 +36,7 @@ const PolicyReaderContext = createContext<Reader | null>(null);
 // One place that cites clauses. A clause is read in one spot at a time: quoted here while the
 // Policy is closed, in the Policy while it is open. Closing brings the quotations back, and
 // with them the clause read last.
-export function useQuotation(quotes: Record<string, string> = {}) {
+export function useQuotation(quotes: Record<string, string> = {}, others: string[] = []) {
   const reader = useContext(PolicyReaderContext);
   const origin = useId();
   const [open, setOpen] = useState<{ id: string; isByHand: boolean } | null>(null);
@@ -52,7 +52,7 @@ export function useQuotation(quotes: Record<string, string> = {}) {
       if (isReading) {
         // What was quoted here before comes back only if it is the same clause.
         setOpen({ id, isByHand: open?.isByHand === true && open.id === id });
-        reader.show(id, origin, from, { quote: quotes[id] });
+        reader.show(id, origin, from, { quote: quotes[id], others });
       } else if (quoted === id) {
         setOpen(null);
       } else {
@@ -82,21 +82,23 @@ export function useQuotation(quotes: Record<string, string> = {}) {
           ? undefined
           : () => {
               if (button.current !== null)
-                reader.show(quoted, origin, button.current, { quote: quotes[quoted] });
+                reader.show(quoted, origin, button.current, { quote: quotes[quoted], others });
             },
     },
   };
 }
 
 // Fades from one layout to the other, instead of a jump.
-function change(update: () => void) {
+function change(update: () => void, then?: () => void) {
   const isCalm = window.matchMedia("(prefers-reduced-motion: reduce)").matches;
   if (isCalm || !("startViewTransition" in document)) {
-    update();
+    flushSync(update);
+    then?.();
     return;
   }
   document.startViewTransition(() => {
     flushSync(update);
+    then?.();
   });
 }
 
@@ -105,7 +107,8 @@ function isOnScreen(element: HTMLElement): boolean {
   return element.isConnected && bottom > 0 && top < window.innerHeight;
 }
 
-// Room for both: the page's margins first, then a tighter sheet. Below that, over the page.
+// Room for both: the page's margins first, then a tighter sheet. Below that, docked at the
+// bottom, where it covers no column.
 const BESIDE =
   "xl:mx-[max(-11.5rem,calc((72rem-100vw)/2))] xl:grid xl:grid-cols-[minmax(0,1fr)_22rem] xl:gap-4";
 
@@ -133,6 +136,7 @@ export function WithPolicyReader({
     id: string;
     times: number;
     quote: string | undefined;
+    others: string[];
   } | null>(null);
   const [origin, setOrigin] = useState<string | null>(null);
   const asked = useRef<HTMLElement | null>(null);
@@ -146,6 +150,17 @@ export function WithPolicyReader({
       window.scrollBy(0, element.getBoundingClientRect().top - top);
     }
     held.current = null;
+  }, [isReading]);
+
+  // Docked, it hides the lower half: what takes the focus has to stay above it.
+  useEffect(() => {
+    if (!isReading || window.matchMedia("(min-width: 80rem)").matches) return undefined;
+    const page = document.documentElement.style;
+    page.scrollPaddingBottom = "calc(45svh + 12rem)";
+    asked.current?.scrollIntoView({ block: "nearest" });
+    return () => {
+      page.scrollPaddingBottom = "12rem";
+    };
   }, [isReading]);
 
   const hold = () => {
@@ -162,20 +177,25 @@ export function WithPolicyReader({
         ? null
         : { element, top: element.getBoundingClientRect().top };
   };
-  const show: Reader["show"] = (id, from, button, { itemId, quote } = {}) => {
+  const show: Reader["show"] = (id, from, button, { itemId, quote, others = [] } = {}) => {
     asked.current = button;
     const update = () => {
       setOrigin(from);
       if (itemId !== undefined) setCiteFor(itemId);
-      setRequest({ id, times: (request?.times ?? 0) + 1, quote });
+      setRequest({ id, times: (request?.times ?? 0) + 1, quote, others });
+    };
+    // Choosing a clause goes on in the Policy, so the keyboard goes there too.
+    const focusNext = () => {
+      const cite = document.querySelector<HTMLElement>('[data-cite][tabindex="0"]');
+      (itemId !== undefined && cite !== null ? cite : button).focus({ preventScroll: true });
     };
     if (isReading) {
-      update();
+      flushSync(update);
+      if (itemId !== undefined) focusNext();
       return;
     }
     hold();
-    change(update);
-    button.focus({ preventScroll: true });
+    change(update, focusNext);
   };
   const close = () => {
     hold();
@@ -222,6 +242,7 @@ export function WithPolicyReader({
             cited={request.id}
             times={request.times}
             quote={request.quote}
+            others={request.others}
             citing={citing}
             onClose={close}
           />
@@ -235,15 +256,18 @@ function PolicyReader({
   cited,
   times,
   quote,
+  others,
   citing,
   onClose,
 }: {
   cited: string;
   times: number;
   quote: string | undefined;
+  others: string[];
   citing: Citing | null;
   onClose: () => void;
 }) {
+  const [stop, setStop] = useState<string | null>(null);
   const ref = useRef<HTMLDivElement>(null);
   const scrollTo = (id: string) => {
     const box = ref.current;
@@ -252,6 +276,7 @@ function PolicyReader({
   };
   useEffect(() => {
     scrollTo(cited);
+    setStop(null);
   }, [cited, times]);
   useEffect(() => {
     const onKey = (e: KeyboardEvent) => {
@@ -265,11 +290,14 @@ function PolicyReader({
       window.removeEventListener("keydown", onKey, { capture: true });
     };
   });
+  // One Tab stop among some 400 "Cite" buttons; the arrow keys go from clause to clause.
+  const isStopKnown = POLICY.some((c) => c.id === (stop ?? cited) && canCite(c));
+  const tabStop = isStopKnown ? (stop ?? cited) : POLICY.find(canCite)?.id;
   const isCited = (own: string) => own === cited || own.startsWith(`${cited}.`);
   return (
     <aside
       aria-label="The Policy"
-      className="z-30 flex flex-col rounded-lg border bg-background max-xl:fixed max-xl:top-2 max-xl:right-2 max-xl:bottom-28 max-xl:w-[min(24rem,calc(100vw-1rem))] max-xl:shadow-xl xl:sticky xl:top-4 xl:h-[calc(100svh-9.5rem)] xl:self-start"
+      className="z-30 flex flex-col rounded-lg border bg-background max-xl:fixed max-xl:inset-x-2 max-xl:bottom-28 max-xl:h-[45svh] max-xl:shadow-xl xl:sticky xl:top-4 xl:h-[calc(100svh-9.5rem)] xl:self-start"
     >
       <div className="flex flex-col gap-2 border-b p-3 text-sm">
         <div className="flex items-start justify-between gap-2">
@@ -298,6 +326,8 @@ function PolicyReader({
             value=""
             onChange={(e) => {
               scrollTo(e.target.value);
+              const from = POLICY.findIndex((c) => c.id === e.target.value);
+              setStop(POLICY.slice(from).find(canCite)?.id ?? null);
             }}
           >
             <NativeSelectOption value="">Go to…</NativeSelectOption>
@@ -321,12 +351,23 @@ function PolicyReader({
           <p className="rounded-md bg-blue-600/10 px-2 py-1.5 text-xs">
             Drag over the words to cite, or choose “Cite” beside a clause. For your edit of{" "}
             <strong className="font-medium">{citing.name}</strong>.
+            <span className="sr-only"> On “Cite”, the up and down arrows go to other clauses.</span>
           </p>
         )}
       </div>
       <div
         ref={ref}
         tabIndex={0}
+        onKeyDown={(e) => {
+          const step = { ArrowDown: 1, ArrowUp: -1 }[e.key];
+          const from = e.target instanceof Element ? e.target.closest("[data-cite]") : null;
+          if (step === undefined || from === null) return;
+          e.preventDefault();
+          const all = [...e.currentTarget.querySelectorAll<HTMLElement>("[data-cite]")];
+          const next = all[all.indexOf(from as HTMLElement) + step];
+          next?.focus();
+          setStop(next?.dataset["cite"] ?? stop);
+        }}
         role="region"
         aria-label="Policy text"
         className="relative flex-1 overflow-y-auto p-3 text-sm leading-relaxed"
@@ -341,6 +382,11 @@ function PolicyReader({
               citing !== null && "group flex items-start justify-between gap-2 hover:bg-muted",
               c.level < 2 && c.id !== null && "pt-3 font-semibold",
               isCited(c.id ?? c.under ?? "") && "bg-yellow-200/70 dark:bg-yellow-800/60",
+              // The item's own sub-clause, within a longer list that it cites.
+              c.id !== null &&
+                c.id !== cited &&
+                others.includes(c.id) &&
+                "bg-yellow-300 font-medium dark:bg-yellow-700",
             )}
           >
             <span>
@@ -355,8 +401,13 @@ function PolicyReader({
                 />
               </span>
             </span>
-            {citing !== null && c.id !== null && c.level > 0 && (
-              <CiteButton id={c.id} citing={citing} isOffered={c.id === cited} />
+            {citing !== null && c.id !== null && canCite(c) && (
+              <CiteButton
+                id={c.id}
+                citing={citing}
+                isOffered={c.id === cited}
+                isStop={c.id === tabStop}
+              />
             )}
           </p>
         ))}
@@ -366,18 +417,32 @@ function PolicyReader({
   );
 }
 
+const canCite = (c: (typeof POLICY)[number]) => c.id !== null && c.level > 0;
+
 export function toggled(ids: string[], id: string): string[] {
   return ids.includes(id) ? ids.filter((i) => i !== id) : [...ids, id];
 }
 
 // Shown on the clause under the pointer or the keyboard; always on touch, and once cited.
-function CiteButton({ id, citing, isOffered }: { id: string; citing: Citing; isOffered: boolean }) {
+function CiteButton({
+  id,
+  citing,
+  isOffered,
+  isStop,
+}: {
+  id: string;
+  citing: Citing;
+  isOffered: boolean;
+  isStop: boolean;
+}) {
   const isOn = citing.ids.includes(id);
   return (
     <Button
       size="xs"
       variant={isOn ? "default" : "outline"}
       aria-pressed={isOn}
+      data-cite={id}
+      tabIndex={isStop ? 0 : -1}
       aria-label={`Cite ${id}`}
       className={cn(
         "shrink-0 font-normal select-none",

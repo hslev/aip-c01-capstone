@@ -184,6 +184,7 @@ function ItemDialog({ item, sim, onClose }: { item: Item | null; sim: Sim; onClo
           <label className="flex flex-1 flex-col gap-1">
             Replacement cost, all together
             <NumberField
+              kind="cost"
               label="Replacement cost"
               prefix="$"
               value={draft.cost === 0 ? null : draft.cost}
@@ -195,6 +196,7 @@ function ItemDialog({ item, sim, onClose }: { item: Item | null; sim: Sim; onClo
           <label className="flex flex-1 flex-col gap-1">
             Age in years (optional)
             <NumberField
+              kind="age"
               label="Age"
               value={draft.age}
               onChange={(age) => {

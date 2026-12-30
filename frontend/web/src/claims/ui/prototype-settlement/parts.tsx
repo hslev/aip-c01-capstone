@@ -35,9 +35,12 @@ import {
   type Location,
   LOCATIONS,
   money,
+  needsFullCost,
+  type NumberKind,
   OCCUPANCIES,
   type Outcome,
   OUTCOMES,
+  readNumber,
   SIDES,
 } from "./model";
 import type { FieldKey } from "../../hooks/use-claim";
@@ -51,10 +54,23 @@ const LOOK = {
   undetermined: [CircleHelp, "text-amber-700 dark:text-amber-400"],
 } as const;
 
-export function OutcomeMark({ outcome, isShort = false }: { outcome: Outcome; isShort?: boolean }) {
+export function OutcomeMark({
+  outcome,
+  isShort = false,
+  isMuted = false,
+}: {
+  outcome: Outcome;
+  isShort?: boolean;
+  isMuted?: boolean;
+}) {
   const [Icon, color] = LOOK[outcome];
   return (
-    <span className={cn("inline-flex items-center gap-1 font-medium whitespace-nowrap", color)}>
+    <span
+      className={cn(
+        "inline-flex items-center gap-1 font-medium whitespace-nowrap",
+        isMuted ? "text-muted-foreground" : color,
+      )}
+    >
       <Icon aria-hidden className="size-4 shrink-0" />
       <span className={cn(isShort && "sr-only")}>{OUTCOMES[outcome]}</span>
     </span>
@@ -87,7 +103,12 @@ export function Warnings({ warnings }: { warnings: Warning[] }) {
   if (warnings.length === 0) return null;
   return (
     <Notice>
-      <ul className="flex flex-col gap-1">
+      <ul
+        aria-label="Warnings"
+        data-field="warnings"
+        tabIndex={-1}
+        className="flex flex-col gap-1 outline-none"
+      >
         {warnings.map((w) => (
           <li key={w.title}>
             <strong className="font-medium">{w.title}.</strong> {w.text}{" "}
@@ -134,11 +155,14 @@ export function ClauseRef({ id }: { id: string }) {
 export function ClauseText({
   id,
   quote,
+  others = [],
   onShow,
   ...rest
 }: {
   id: string;
   quote?: string | undefined;
+  // Cited for the same item: they stand out from the rest of a long list.
+  others?: string[];
   onShow?: (() => void) | undefined;
   "data-quotation"?: string;
 }) {
@@ -146,7 +170,7 @@ export function ClauseText({
   const isOpening = own !== undefined && (/[:—]$/u.test(own.text) || own.text.length < 40);
   const parts = isOpening ? passage(id) : [own].filter((c) => c !== undefined);
   return (
-    <div {...rest} className="flex scroll-mb-32 flex-col items-start gap-2">
+    <div {...rest} className="flex flex-col items-start gap-2">
       <blockquote
         // Focusable where it scrolls, so that the keyboard can read on.
         tabIndex={isOpening ? 0 : undefined}
@@ -158,7 +182,10 @@ export function ClauseText({
             .join(" › ")}
         </div>
         {parts.map((c, i) => (
-          <p key={c.id ?? i}>
+          <p
+            key={c.id ?? i}
+            className={cn(c.id !== null && c.id !== id && others.includes(c.id) && CITED)}
+          >
             {c.label !== "" && <span className="font-medium">{c.label} </span>}
             <Marked text={c.text} quote={c.id === id ? quote : undefined} />
           </p>
@@ -223,15 +250,36 @@ export function findField(itemId: string, fact: string) {
       "Building deductible": "fact-deductibleA",
       "Contents deductible": "fact-deductibleB",
     }[fact];
-  const field = document.querySelector<HTMLElement>(`[data-field="${key ?? ""}"]`);
-  field?.scrollIntoView({ block: "center" });
-  field?.focus();
+  focusField(key ?? "");
 }
 
-// A number that may be half typed; blank is null.
+export function focusField(key: string) {
+  const field = document.querySelector<HTMLElement>(`[data-field="${key}"]`);
+  field?.scrollIntoView({ block: "center" });
+  field?.focus({ preventScroll: true });
+}
+
+// What is wrong with a field, right below it, over whatever is there.
+export function ProblemText({ id, children }: { id?: string; children: string }) {
+  return (
+    <span
+      id={id}
+      role="alert"
+      className="absolute top-full right-0 z-20 mt-1 w-max max-w-52 rounded-md border border-destructive/50 bg-background px-2 py-1 text-left text-xs text-destructive shadow-md"
+    >
+      {children}
+    </span>
+  );
+}
+
+// A number that may be half typed; blank is null. What can't be read stays in the field,
+// marked, and never becomes the value.
 export function NumberField({
   value,
   onChange,
+  onProblem,
+  onEnter,
+  kind = "money",
   field,
   label,
   prefix = "",
@@ -240,6 +288,10 @@ export function NumberField({
 }: {
   value: number | null;
   onChange: (value: number | null) => void;
+  onProblem?: (problem: string | null) => void;
+  // Enter keeps the value; this says where to go from there.
+  onEnter?: (from: HTMLElement) => void;
+  kind?: NumberKind;
   field?: string;
   label: string;
   prefix?: string;
@@ -247,28 +299,50 @@ export function NumberField({
   disabled?: boolean;
 }) {
   const [draft, setDraft] = useState<string | null>(null);
+  const [problem, setProblem] = useState<string | null>(null);
+  const problemId = useId();
   const shown = value === null ? "" : prefix + value.toLocaleString("en-US");
+  const commit = (): boolean => {
+    if (draft === null) return true;
+    const read = readNumber(draft, kind);
+    if (read.problem !== problem) {
+      setProblem(read.problem);
+      onProblem?.(read.problem);
+    }
+    if (read.problem !== null) return false;
+    if (read.value !== value) onChange(read.value);
+    setDraft(null);
+    return true;
+  };
   return (
-    <Input
-      aria-label={label}
-      data-field={field}
-      inputMode="decimal"
-      disabled={disabled}
-      className={cn("h-8 text-right tabular-nums", className)}
-      value={draft ?? shown}
-      onChange={(e) => {
-        setDraft(e.target.value);
-      }}
-      onBlur={() => {
-        if (draft === null) return;
-        const n = Number(draft.replaceAll(/[$,\s]/g, ""));
-        onChange(draft.trim() === "" || Number.isNaN(n) || n < 0 ? null : n);
-        setDraft(null);
-      }}
-      onKeyDown={(e) => {
-        if (e.key === "Enter") e.currentTarget.blur();
-      }}
-    />
+    <span className="relative block">
+      <Input
+        aria-label={label}
+        aria-invalid={problem !== null}
+        aria-describedby={problem === null ? undefined : problemId}
+        data-field={field}
+        inputMode="decimal"
+        disabled={disabled}
+        className={cn("h-8 text-right tabular-nums", className)}
+        value={draft ?? shown}
+        onChange={(e) => {
+          setDraft(e.target.value);
+        }}
+        onBlur={commit}
+        onKeyDown={(e) => {
+          if (e.key !== "Enter") return;
+          e.preventDefault();
+          const input = e.currentTarget;
+          if (commit()) onEnter?.(input);
+          // The bar grows by a line for the problem, and mustn't cover the field it is about.
+          else
+            requestAnimationFrame(() => {
+              input.parentElement?.scrollIntoView({ block: "nearest" });
+            });
+        }}
+      />
+      {problem !== null && <ProblemText id={problemId}>{problem}</ProblemText>}
+    </span>
   );
 }
 
@@ -336,16 +410,37 @@ export function FactsFields({ sim, className }: { sim: Sim; className?: string }
     if (typeof v === "number") return money(v);
     return { ...BUILDING_TYPES, ...OCCUPANCIES }[String(v) as keyof typeof BUILDING_TYPES] ?? "";
   };
+  // How many items wait for a fact: its field says so, not only their rows.
+  const waiting = (fact: string) =>
+    sim.settlement?.lines.filter((l) => l.outcome === "undetermined" && l.missing.includes(fact))
+      .length ?? 0;
+  const forCost = waiting("Full replacement cost");
+  const problemOf = (key: string) => (problem: string | null) => {
+    sim.setProblem(key, problem);
+  };
   return (
     <div className={cn("flex flex-wrap items-end gap-x-6 gap-y-3 text-sm", className)}>
       <label className="flex flex-col gap-1">
-        <span>Full replacement cost of the house</span>
+        <span>
+          Full replacement cost of the house{" "}
+          {forCost > 0 ? (
+            <span className="text-amber-700 dark:text-amber-400">
+              (needed for {forCost} {forCost === 1 ? "item" : "items"})
+            </span>
+          ) : (
+            facts.fullCost === null &&
+            !needsFullCost(facts) && (
+              <span className="text-muted-foreground">(not needed at the maximum coverage)</span>
+            )
+          )}
+        </span>
         <NumberField
           label="Full replacement cost of the house"
           field="fact-fullCost"
           prefix="$"
-          className="w-40"
+          className={cn("w-40", forCost > 0 && "border-amber-500")}
           disabled={isLocked}
+          onProblem={problemOf("fact-fullCost")}
           value={facts.fullCost}
           onChange={(fullCost) => {
             setFacts({ fullCost });
@@ -356,6 +451,7 @@ export function FactsFields({ sim, className }: { sim: Sim; className?: string }
         <span>Elevated, with below-floor limits</span>
         <NativeSelect
           size="sm"
+          data-field="fact-elevated"
           disabled={isLocked}
           value={facts.elevated}
           onChange={(e) => {
@@ -376,8 +472,9 @@ export function FactsFields({ sim, className }: { sim: Sim; className?: string }
             label={name}
             field={`fact-${key}`}
             prefix="$"
-            className="w-40"
+            className={cn("w-40", facts[key] === null && "border-amber-500")}
             disabled={isLocked}
+            onProblem={problemOf(`fact-${key}`)}
             value={facts[key] as number | null}
             onChange={(value) => {
               setFacts({ [key]: value });
@@ -417,7 +514,7 @@ function focusDecision(id: string) {
   });
 }
 
-const decisionOf = (line: Line) =>
+export const decisionOf = (line: Line) =>
   line.outcome === "covered" ? `${OUTCOMES.covered}, ${money(line.net)}` : OUTCOMES[line.outcome];
 
 // Clauses as chips that open their text; in a form they can be taken off again.
@@ -783,7 +880,8 @@ export function EditedDecision({ line, agent, sim }: { line: Line; agent: Line; 
   const edit = sim.edits[id];
   if (edit === undefined) return null;
   const without = sim.settlementWith(id, null);
-  const total = (s: Sim["settlement"]) => (s?.payable == null ? "No total yet" : money(s.payable));
+  const now = sim.settlement?.payable ?? null;
+  const change = without?.payable == null || now === null ? null : now - without.payable;
   const amount = (l: Line, n: number) => (l.outcome === "covered" ? money(n) : "—");
   const special = (l: Line) => (l.group === "special" ? "Yes" : "No");
   const rows: [string, string, string][] = [
@@ -797,8 +895,7 @@ export function EditedDecision({ line, agent, sim }: { line: Line; agent: Line; 
     ...(agent.group === line.group
       ? []
       : [["Shares the $2,500 limit", special(agent), special(line)] as [string, string, string]]),
-    ["Counts", amount(agent, agent.net), amount(line, line.net)],
-    ["Settlement", total(without), total(sim.settlement)],
+    ["After depreciation", amount(agent, agent.net), amount(line, line.net)],
   ];
   return (
     <div className="flex w-full flex-col gap-3 text-sm">
@@ -830,6 +927,13 @@ export function EditedDecision({ line, agent, sim }: { line: Line; agent: Line; 
             ))}
           </tbody>
         </table>
+      )}
+      {!sim.isByHand && change !== null && now !== null && (
+        <p>
+          {change === 0
+            ? "This edit doesn't change the settlement."
+            : `This edit ${change > 0 ? "adds" : "takes"} ${money(Math.abs(Math.round(change * 100) / 100))} ${change > 0 ? "to" : "off"} the settlement, now ${money(now)}.`}
+        </p>
       )}
       <div className="flex flex-col items-start gap-2">
         <h3 className="text-xs font-medium text-muted-foreground">Your reasoning</h3>
@@ -881,11 +985,21 @@ export function Decision({
     ref.current?.scrollIntoView({ block: "nearest" });
   }, [isEditing, isEdited]);
   return (
-    <div
-      ref={ref}
-      data-decision={id}
-      className="flex w-full scroll-mt-4 scroll-mb-32 flex-col items-start gap-3"
-    >
+    <div ref={ref} data-decision={id} className="flex w-full flex-col items-start gap-3">
+      {!isEditing && sim.discarded[id] !== undefined && !sim.isLocked && !sim.isOutdated && (
+        <p className="flex items-center gap-2 text-sm text-muted-foreground">
+          Your typing was discarded.
+          <Button
+            size="xs"
+            variant="outline"
+            onClick={() => {
+              sim.undoDiscard(id);
+            }}
+          >
+            Undo
+          </Button>
+        </p>
+      )}
       {isEditing ? (
         <EditFields line={line} agent={agent} sim={sim} />
       ) : isEdited ? (
@@ -918,38 +1032,77 @@ export function Decision({
 }
 
 // Asking, asking again with a note, and what a run says while it goes on.
-export function AskControl({ sim, isProminent = true }: { sim: Sim; isProminent?: boolean }) {
+export function AskControl({
+  sim,
+  isProminent = true,
+  problem = sim.askProblem,
+  onAsk,
+}: {
+  sim: Sim;
+  isProminent?: boolean;
+  // Why asking has to wait.
+  problem?: string | null;
+  onAsk?: () => void;
+}) {
   const [isAsking, setIsAsking] = useState(false);
   const [note, setNote] = useState("");
   if (sim.isLocked || sim.run !== null) return null;
+  const lost = new Set([...Object.keys(sim.edits), ...sim.unsaved]).size;
+  const work = `${lost} ${sim.isByHand ? "decision" : "edit"}${lost === 1 ? "" : "s"}`;
   const isAgain = sim.latest !== null;
-  if (isAgain && isAsking) {
+  const name = isAgain || sim.failure !== null ? "Ask again" : "Ask for a recommendation";
+  const hasForm = isAgain || lost > 0;
+  const ask = () => {
+    sim.ask(note);
+    setIsAsking(false);
+    setNote("");
+    onAsk?.();
+  };
+  if (hasForm && isAsking) {
     return (
       <form
-        className="flex flex-wrap items-center gap-2"
+        className="flex flex-wrap items-center justify-end gap-2"
         onSubmit={(e) => {
           e.preventDefault();
-          sim.ask(note);
+          if (problem === null) ask();
+        }}
+        onKeyDown={(e) => {
+          if (e.key !== "Escape") return;
+          e.stopPropagation();
           setIsAsking(false);
-          setNote("");
         }}
       >
+        {lost > 0 && (
+          <span className="text-sm text-amber-700 dark:text-amber-400">
+            Asking again discards your {work}.
+          </span>
+        )}
         <Input
           autoFocus
           aria-label="Note for the agent"
-          className="h-8 w-72"
+          className="h-8 w-64"
           maxLength={300}
           placeholder="Note for the agent (optional)"
           value={note}
           onChange={(e) => {
             setNote(e.target.value);
           }}
+          onKeyDown={(e) => {
+            // Work is thrown away by the button that says so, not by Enter in a note.
+            if (e.key === "Enter" && lost > 0) e.preventDefault();
+          }}
         />
-        <Button size="sm" type="submit">
-          Ask again
+        <Button
+          size="sm"
+          type="submit"
+          variant={lost > 0 ? "destructive" : "default"}
+          disabled={problem !== null}
+        >
+          {lost > 0 ? `Ask again and discard ${work}` : "Ask again"}
         </Button>
         <Button
           size="sm"
+          type="button"
           variant="ghost"
           onClick={() => {
             setIsAsking(false);
@@ -957,11 +1110,6 @@ export function AskControl({ sim, isProminent = true }: { sim: Sim; isProminent?
         >
           Cancel
         </Button>
-        {sim.editCount + sim.draftCount > 0 && (
-          <span className="text-xs text-amber-700 dark:text-amber-400">
-            Your {sim.editCount + sim.draftCount === 1 ? "edit" : "edits"} will be lost.
-          </span>
-        )}
       </form>
     );
   }
@@ -969,13 +1117,13 @@ export function AskControl({ sim, isProminent = true }: { sim: Sim; isProminent?
     <Button
       size="sm"
       variant={isProminent ? "default" : "outline"}
-      disabled={sim.items.length === 0}
+      disabled={sim.items.length === 0 || problem !== null}
       onClick={() => {
-        if (isAgain) setIsAsking(true);
-        else sim.ask("");
+        if (hasForm) setIsAsking(true);
+        else ask();
       }}
     >
-      {isAgain ? "Ask again…" : "Ask for a recommendation"}
+      {hasForm ? `${name}…` : name}
     </Button>
   );
 }
@@ -996,22 +1144,54 @@ export function RunProgress({ sim }: { sim: Sim }) {
   );
 }
 
-export function FailureNotice({ sim }: { sim: Sim }) {
+export function FailureNotice({
+  sim,
+  hasAsk = true,
+  onByHand,
+}: {
+  sim: Sim;
+  // Where a bar already has the button to ask, a second one only competes with it.
+  hasAsk?: boolean;
+  onByHand?: () => void;
+}) {
   if (sim.failure === null || sim.isByHand) return null;
+  const { itemId } = sim.failure;
+  const place = sim.items.findIndex((i) => i.id === itemId);
   return (
     <Notice tone="error">
       <div className="flex flex-wrap items-center gap-3">
         <span className="flex-1">{sim.failure.text}</span>
+        {hasAsk && (
+          <Button
+            size="sm"
+            variant="outline"
+            disabled={sim.askProblem !== null}
+            onClick={() => {
+              sim.ask("");
+            }}
+          >
+            Ask again
+          </Button>
+        )}
+        {!hasAsk && itemId !== undefined && place >= 0 && (
+          <Button
+            size="sm"
+            variant="outline"
+            onClick={() => {
+              focusField(`condition-${itemId}`);
+            }}
+          >
+            Go to item {place + 1}
+          </Button>
+        )}
         <Button
           size="sm"
-          variant="outline"
+          variant="ghost"
           onClick={() => {
-            sim.ask("");
+            sim.decideByHand();
+            onByHand?.();
           }}
         >
-          Ask again
-        </Button>
-        <Button size="sm" variant="ghost" onClick={sim.decideByHand}>
           Decide by hand
         </Button>
       </div>
