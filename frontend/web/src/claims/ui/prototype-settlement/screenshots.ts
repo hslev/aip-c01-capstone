@@ -109,5 +109,9 @@ await shot("a-cite-words", "variant=A&scenario=editing", async (p) => {
   await p.mouse.up();
   await click(/^Cite from/)(p);
 });
-await shot("a-removed", "variant=A&scenario=recommended", click("Remove item 6"));
+await shot("a-removing", "variant=A&scenario=recommended", click("Remove item 6"));
+await shot("a-removed", "variant=A&scenario=recommended", async (p) => {
+  await click("Remove item 6")(p);
+  await p.getByRole("button", { name: "Remove", exact: true }).click();
+});
 await browser.close();

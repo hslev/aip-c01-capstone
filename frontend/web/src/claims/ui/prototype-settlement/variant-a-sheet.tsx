@@ -208,12 +208,21 @@ function SheetRow({
   const isEdited = sim.edits[item.id] !== undefined;
   const isEditing = sim.drafts[item.id] !== undefined;
   const [shows, setShows] = useState(isEditing || (isEdited && !sim.isLocked));
+  const [asksRemoval, setAsksRemoval] = useState(false);
+  const isRemoving = asksRemoval && !sim.isLocked;
   const changed = sim.changed(item.id);
   const isAtFault = sim.failure?.itemId === item.id;
   const wasCovered = agent?.outcome === "covered";
   return (
     <>
-      <tr data-row={item.id} className={cn("border-b align-top", isAtFault && "bg-destructive/10")}>
+      <tr
+        data-row={item.id}
+        className={cn(
+          "border-b align-top",
+          (isAtFault || isRemoving) && "bg-destructive/10",
+          isRemoving && "border-b-0",
+        )}
+      >
         <td className="py-2.5 text-muted-foreground tabular-nums">{index + 1}</td>
         <td>
           <textarea
@@ -346,9 +355,10 @@ function SheetRow({
                   variant="ghost"
                   data-removal
                   aria-label={`Remove item ${index + 1}`}
+                  aria-expanded={isRemoving}
+                  className="hover:bg-destructive/10 hover:text-destructive aria-expanded:bg-destructive/10 aria-expanded:text-destructive"
                   onClick={() => {
-                    sim.removeItem(item.id);
-                    focusIn("removed");
+                    setAsksRemoval(!isRemoving);
                   }}
                 >
                   <Trash2 aria-hidden />
@@ -371,6 +381,57 @@ function SheetRow({
           </div>
         </td>
       </tr>
+      {isRemoving && (
+        <tr className="border-b bg-destructive/10">
+          <td />
+          <td colSpan={sim.settlement === null ? 5 : 9} className="px-3 pb-2.5">
+            <div
+              role="alertdialog"
+              aria-label={`Remove item ${index + 1}?`}
+              aria-describedby={`remove-${item.id}`}
+              className="flex flex-wrap items-center justify-end gap-2"
+              onKeyDown={(e) => {
+                if (e.key !== "Escape") return;
+                // Escape would leave the Claim.
+                e.stopPropagation();
+                setAsksRemoval(false);
+                focusIn(item.id);
+              }}
+            >
+              <p id={`remove-${item.id}`} className="mr-2 text-destructive">
+                <strong className="font-medium">Are you sure?</strong> This removes “
+                {item.description}”{(isEdited || isEditing) && " and your edit"}.
+                {line !== undefined &&
+                  !sim.isByHand &&
+                  !sim.isOutdated &&
+                  " You'll have to ask the agent again."}
+              </p>
+              <Button
+                // The safe answer is the one that Enter gives.
+                autoFocus
+                size="xs"
+                variant="outline"
+                onClick={() => {
+                  setAsksRemoval(false);
+                  focusIn(item.id);
+                }}
+              >
+                Keep
+              </Button>
+              <Button
+                size="xs"
+                className="bg-destructive text-white hover:bg-destructive/90"
+                onClick={() => {
+                  sim.removeItem(item.id);
+                  focusIn("removed");
+                }}
+              >
+                Remove
+              </Button>
+            </div>
+          </td>
+        </tr>
+      )}
       {shows && line !== undefined && agent !== undefined && (
         <tr className="border-b bg-muted/40">
           <td />
