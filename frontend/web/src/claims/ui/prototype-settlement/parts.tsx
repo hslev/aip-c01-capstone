@@ -690,6 +690,47 @@ function ClausePicker({
   );
 }
 
+// Three ways to change your mind in a row of the sheet, to compare (?row=).
+export const ROW_WAYS = {
+  x: "Pencil becomes X",
+  fold: "Pencil folds, keeps text",
+  strip: "Save and Cancel in a line",
+};
+export type RowWay = keyof typeof ROW_WAYS;
+
+// In the sheet the row leads: it knows where the focus came from, and whether it was open.
+export const RowEditContext = createContext<{
+  way: RowWay;
+  onStart: () => void;
+  onCancel: () => void;
+  onSaved: () => void;
+  onReset: () => void;
+} | null>(null);
+
+// What an open edit would do, or what keeps it from being saved.
+export function draftState(line: Line, sim: Sim) {
+  const id = line.item.id;
+  const edit = sim.drafts[id];
+  if (edit === undefined) return null;
+  const after = sim.settlementWith(id, edit);
+  const lineAfter = after?.lines.find((l) => l.item.id === id);
+  // A new reason or clause alone is an edit too: the same decision, better supported.
+  const isUnchanged = JSON.stringify(sim.edits[id] ?? firstEdit(line)) === JSON.stringify(edit);
+  const problem = sim.isOutdated
+    ? "Items or facts changed. Ask again first."
+    : isUnchanged
+      ? "Nothing changed yet"
+      : editProblem(edit, line.item);
+  const text =
+    problem ??
+    (lineAfter === undefined
+      ? ""
+      : `After saving: ${decisionOf(lineAfter)} (now ${decisionOf(line)})${
+          after?.payable == null ? "" : ` · settlement ${money(after.payable)}`
+        }`);
+  return { isUnchanged, problem, text };
+}
+
 // The form of an open edit. Nothing outside it changes before Save.
 export function EditFields({
   line,
@@ -703,26 +744,23 @@ export function EditFields({
   onDone?: () => void;
 }) {
   const id = line.item.id;
+  const row = useContext(RowEditContext);
   const edit = sim.drafts[id];
-  if (edit === undefined) return null;
+  const state = draftState(line, sim);
+  if (edit === undefined || state === null) return null;
+  const { isUnchanged, problem, text } = state;
   const set = (changes: Partial<Edit>) => {
     sim.setDraft(id, { ...edit, ...changes });
   };
-  const saved = sim.edits[id];
-  const after = sim.settlementWith(id, edit);
-  const lineAfter = after?.lines.find((l) => l.item.id === id);
-  // A new reason or clause alone is an edit too: the same decision, better supported.
-  const isUnchanged = JSON.stringify(saved ?? firstEdit(line)) === JSON.stringify(edit);
-  const problem = sim.isOutdated
-    ? "Items or facts changed. Ask again first."
-    : isUnchanged
-      ? "Nothing changed yet"
-      : editProblem(edit, line.item);
   const close = () => {
     onDone?.();
     focusDecision(id);
   };
   const cancel = () => {
+    if (row !== null) {
+      row.onCancel();
+      return;
+    }
     sim.cancelEdit(id);
     close();
   };
@@ -734,10 +772,16 @@ export function EditFields({
         e.preventDefault();
         if (problem !== null) return;
         sim.saveEdit(id);
-        close();
+        if (row === null) close();
+        else row.onSaved();
       }}
       onKeyDown={(e) => {
-        if (e.key !== "Escape") return;
+        if (e.key === "Enter" && (e.metaKey || e.ctrlKey)) {
+          e.preventDefault();
+          e.currentTarget.requestSubmit();
+        }
+        // In the sheet the row answers Escape.
+        if (e.key !== "Escape" || row !== null) return;
         // Escape would leave the Claim. It closes an untouched form, but never drops typed text.
         e.stopPropagation();
         if (isUnchanged) cancel();
@@ -747,7 +791,8 @@ export function EditFields({
         <label className="flex flex-col gap-1">
           Outcome
           <NativeSelect
-            autoFocus
+            // The sheet says when: unfolding a row again isn't starting to edit.
+            autoFocus={row === null}
             size="sm"
             value={edit.outcome}
             onChange={(e) => {
@@ -832,21 +877,24 @@ export function EditFields({
           set({ clauses, quotes });
         }}
       />
-      <p className="text-xs text-muted-foreground" aria-live="polite">
-        {problem ??
-          (lineAfter !== undefined &&
-            `After saving: ${decisionOf(lineAfter)} (now ${decisionOf(line)})${
-              after?.payable == null ? "" : ` · settlement ${money(after.payable)}`
-            }`)}
-      </p>
-      <div className="flex items-center gap-2">
-        <Button size="xs" type="submit" disabled={problem !== null}>
-          Save
-        </Button>
-        <Button size="xs" type="button" variant="outline" onClick={cancel}>
-          Cancel
-        </Button>
-      </div>
+      {row?.way === "strip" ? (
+        // Enter in a field still saves; the buttons are in the row's line.
+        <button type="submit" hidden disabled={problem !== null} />
+      ) : (
+        <>
+          <p className="text-xs text-muted-foreground" aria-live="polite">
+            {text}
+          </p>
+          <div className="flex items-center gap-2">
+            <Button size="xs" type="submit" disabled={problem !== null}>
+              Save
+            </Button>
+            <Button size="xs" type="button" variant="outline" data-cancel={id} onClick={cancel}>
+              {row?.way === "fold" && !isUnchanged ? "Discard" : "Cancel"}
+            </Button>
+          </div>
+        </>
+      )}
     </form>
   );
 }
@@ -860,6 +908,7 @@ export function EditButton({
   sim: Sim;
   children?: string;
 }) {
+  const row = useContext(RowEditContext);
   if (sim.isLocked || sim.isOutdated || sim.drafts[line.item.id] !== undefined) return null;
   return (
     <Button
@@ -867,6 +916,7 @@ export function EditButton({
       variant="outline"
       onClick={() => {
         sim.startEdit(line);
+        row?.onStart();
       }}
     >
       {children}
@@ -877,6 +927,7 @@ export function EditButton({
 // A saved edit: both decisions side by side, and only below them the way back.
 export function EditedDecision({ line, agent, sim }: { line: Line; agent: Line; sim: Sim }) {
   const id = line.item.id;
+  const row = useContext(RowEditContext);
   const edit = sim.edits[id];
   if (edit === undefined) return null;
   const without = sim.settlementWith(id, null);
@@ -950,7 +1001,8 @@ export function EditedDecision({ line, agent, sim }: { line: Line; agent: Line; 
             variant="outline"
             onClick={() => {
               sim.resetEdit(id);
-              focusDecision(id);
+              if (row === null) focusDecision(id);
+              else row.onReset();
             }}
           >
             {sim.isByHand ? "Clear" : "Reset to the agent's decision"}
@@ -976,6 +1028,8 @@ export function Decision({
   const id = line.item.id;
   const isEditing = sim.drafts[id] !== undefined;
   const isEdited = sim.edits[id] !== undefined;
+  // The sheet says it in the row's own line, where folding doesn't hide it.
+  const hasNotices = useContext(RowEditContext) === null;
   const ref = useRef<HTMLDivElement>(null);
   const shown = useRef({ isEditing, isEdited });
   // Each state has another height: keep its buttons clear of the bar at the bottom.
@@ -986,27 +1040,31 @@ export function Decision({
   }, [isEditing, isEdited]);
   return (
     <div ref={ref} data-decision={id} className="flex w-full flex-col items-start gap-3">
-      {!isEditing && sim.discarded[id] !== undefined && !sim.isLocked && !sim.isOutdated && (
-        <p className="flex items-center gap-2 text-sm text-muted-foreground">
-          Your typing was discarded.
-          <Button
-            size="xs"
-            variant="outline"
-            onClick={() => {
-              sim.undoDiscard(id);
-            }}
-          >
-            Undo
-          </Button>
-        </p>
-      )}
+      {hasNotices &&
+        !isEditing &&
+        sim.discarded[id] !== undefined &&
+        !sim.isLocked &&
+        !sim.isOutdated && (
+          <p className="flex items-center gap-2 text-sm text-muted-foreground">
+            Your typing was discarded.
+            <Button
+              size="xs"
+              variant="outline"
+              onClick={() => {
+                sim.undoDiscard(id);
+              }}
+            >
+              Undo
+            </Button>
+          </p>
+        )}
       {isEditing ? (
         <EditFields line={line} agent={agent} sim={sim} />
       ) : isEdited ? (
         <EditedDecision line={line} agent={agent} sim={sim} />
       ) : (
         <>
-          {sim.undo[id] !== undefined && !sim.isLocked && (
+          {hasNotices && sim.undo[id] !== undefined && !sim.isLocked && (
             <p className="flex items-center gap-2 text-sm text-muted-foreground">
               {sim.isByHand ? "Your decision was cleared." : "Back to the agent's decision."}
               <Button

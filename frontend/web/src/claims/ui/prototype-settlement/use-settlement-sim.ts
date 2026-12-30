@@ -99,6 +99,8 @@ const EDITS: Record<string, Edit> = {
   },
 };
 
+const OWN = ["edits", "drafts", "undo", "discarded"] as const;
+
 type State = {
   items: Item[];
   facts: Facts;
@@ -121,7 +123,12 @@ type State = {
   // The item whose row asks "Are you sure?".
   asksRemoval: string | null;
   // The item removed last, to put back where it was.
-  removed: { item: Item; index: number; edit?: Edit | undefined; draft?: Edit | undefined } | null;
+  removed: {
+    item: Item;
+    index: number;
+    // Everything of the Adjuster's that went with it.
+    own: Record<(typeof OWN)[number], Edit | undefined>;
+  } | null;
   isProposed: boolean;
 };
 
@@ -448,16 +455,31 @@ export function useSettlementSim(scenario: Scenario) {
         removed:
           item === undefined
             ? null
-            : { item, index, edit: state.edits[id], draft: state.drafts[id] },
+            : {
+                item,
+                index,
+                own: {
+                  edits: state.edits[id],
+                  drafts: state.drafts[id],
+                  undo: state.undo[id],
+                  discarded: state.discarded[id],
+                },
+              },
       });
     },
     putBack: () => {
       if (state.removed === null) return;
-      const { item, index, edit, draft } = state.removed;
+      const { item, index, own } = state.removed;
+      const back = (key: (typeof OWN)[number]) => {
+        const edit = own[key];
+        return edit === undefined ? state[key] : { ...state[key], [item.id]: edit };
+      };
       patch({
         items: state.items.toSpliced(index, 0, item),
-        edits: edit === undefined ? state.edits : { ...state.edits, [item.id]: edit },
-        drafts: draft === undefined ? state.drafts : { ...state.drafts, [item.id]: draft },
+        edits: back("edits"),
+        drafts: back("drafts"),
+        undo: back("undo"),
+        discarded: back("discarded"),
         removed: null,
       });
     },
@@ -482,11 +504,8 @@ export function useSettlementSim(scenario: Scenario) {
     },
     startEdit: (line: Line) => {
       const id = line.item.id;
-      patch({
-        drafts: { ...state.drafts, [id]: state.edits[id] ?? firstEdit(line) },
-        undo: without(state.undo, id),
-        discarded: without(state.discarded, id),
-      });
+      // What Undo offers stays: opening the form again isn't an answer to it.
+      patch({ drafts: { ...state.drafts, [id]: state.edits[id] ?? firstEdit(line) } });
     },
     setDraft: (id: string, draft: Edit) => {
       patch({ drafts: { ...state.drafts, [id]: draft } });
@@ -502,15 +521,25 @@ export function useSettlementSim(scenario: Scenario) {
     undoDiscard: (id: string) => {
       const draft = state.discarded[id];
       if (draft === undefined) return;
+      const typed = state.drafts[id];
       patch({
         drafts: { ...state.drafts, [id]: draft },
-        discarded: without(state.discarded, id),
+        // Typed something new meanwhile: the two change places, and neither is lost.
+        discarded:
+          typed !== undefined && unsaved.includes(id)
+            ? { ...state.discarded, [id]: typed }
+            : without(state.discarded, id),
       });
     },
     saveEdit: (id: string) => {
       const draft = state.drafts[id];
       if (draft === undefined) return;
-      patch({ edits: { ...state.edits, [id]: draft }, drafts: without(state.drafts, id) });
+      patch({
+        edits: { ...state.edits, [id]: draft },
+        drafts: without(state.drafts, id),
+        undo: without(state.undo, id),
+        discarded: without(state.discarded, id),
+      });
     },
     resetEdit: (id: string) => {
       const edit = state.edits[id];
@@ -518,14 +547,17 @@ export function useSettlementSim(scenario: Scenario) {
       patch({
         edits: without(state.edits, id),
         undo: { ...state.undo, [id]: edit },
-        // One "Undo" at a time: the one for what was done last.
-        discarded: without(state.discarded, id),
       });
     },
     undoReset: (id: string) => {
       const edit = state.undo[id];
       if (edit === undefined) return;
-      patch({ edits: { ...state.edits, [id]: edit }, undo: without(state.undo, id) });
+      patch({
+        edits: { ...state.edits, [id]: edit },
+        undo: without(state.undo, id),
+        // A form opened on the agent's decision and left alone has nothing to keep.
+        drafts: unsaved.includes(id) ? state.drafts : without(state.drafts, id),
+      });
     },
     // The settlement if this item were decided like that; null is the agent's own decision.
     settlementWith: (id: string, edit: Edit | null) =>
