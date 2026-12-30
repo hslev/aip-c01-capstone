@@ -24,7 +24,7 @@ export function PrototypeSwitcher({ variants, current, onChange, children }: Pro
       const t = e.target;
       if (
         t instanceof HTMLElement &&
-        t.closest("input, textarea, select, [contenteditable]") !== null
+        t.closest("input, textarea, select, [contenteditable], [role=tab]") !== null
       )
         return;
       if (e.key === "ArrowLeft") go(-1);

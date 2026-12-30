@@ -1,7 +1,7 @@
 // PROTOTYPE (throwaway): small pieces all three variants use. Layout stays theirs.
 import { cn } from "cn";
 import { CircleAlert, CircleCheck, CircleHelp, CircleX, TriangleAlert } from "lucide-react";
-import { type ReactNode, useState } from "react";
+import { createContext, useContext, type ReactNode, useState } from "react";
 
 import { Button } from "@/shared/ui/button";
 import { Input } from "@/shared/ui/input";
@@ -23,6 +23,7 @@ import {
   OUTCOMES,
   SIDES,
 } from "./model";
+import type { FieldKey } from "../../hooks/use-claim";
 import { clause, passage, trail } from "./policy";
 import { clock, firstEdit, type Sim, type Warning } from "./use-settlement-sim";
 
@@ -240,8 +241,21 @@ const REVIEW_FACTS = [
   ["deductibleB", "Contents deductible"],
 ] as const;
 
+const FIELD_OF = {
+  buildingType: "building_type",
+  occupancy: "occupancy",
+  limitA: "coverage_a.amount_of_coverage",
+  deductibleA: "coverage_a.deductible",
+  limitB: "coverage_b.amount_of_coverage",
+  deductibleB: "coverage_b.deductible",
+} as const;
+
+// Opens the reviewed field that a fact comes from.
+export const ShowFieldContext = createContext<(field: FieldKey) => void>(() => undefined);
+
 export function FactsFields({ sim, className }: { sim: Sim; className?: string }) {
   const { facts, setFacts, isLocked } = sim;
+  const showField = useContext(ShowFieldContext);
   // The Review's blanks stay fields once filled in here.
   const [blanks] = useState(() => REVIEW_FACTS.filter(([key]) => facts[key] === null));
   const known = REVIEW_FACTS.filter((f) => !blanks.includes(f));
@@ -303,7 +317,18 @@ export function FactsFields({ sim, className }: { sim: Sim; className?: string }
         {known.map(([key, name]) => (
           <div key={key} className="flex gap-1">
             <dt>{name}:</dt>
-            <dd className="text-foreground">{text(key)}</dd>
+            <dd>
+              <button
+                type="button"
+                title="Show in the Reviewed fields"
+                className="text-left text-foreground underline decoration-dotted underline-offset-4 hover:decoration-solid"
+                onClick={() => {
+                  showField(FIELD_OF[key]);
+                }}
+              >
+                {text(key)}
+              </button>
+            </dd>
           </div>
         ))}
       </dl>

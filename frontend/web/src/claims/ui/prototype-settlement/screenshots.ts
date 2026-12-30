@@ -66,4 +66,12 @@ await shot("c-weak", "variant=C&scenario=recommended", async (p) => {
   await click(/enclosure/)(p);
 });
 await shot("c-again-note", "variant=C&scenario=edited", click(/^Ask again/));
+await shot("fields-plain", "variant=A&view=fields");
+await shot("fields-picked", "variant=A&view=fields", (p) =>
+  p.locator('[data-field="coverage_b.amount_claimed"]').click(),
+);
+await shot("fields-warnings", "variant=A&scenario=warnings&view=fields", (p) =>
+  p.locator('[data-field="signature_present"]').click(),
+);
+await shot("fields-from-fact", "variant=B&scenario=ready", click("$250,000"));
 await browser.close();

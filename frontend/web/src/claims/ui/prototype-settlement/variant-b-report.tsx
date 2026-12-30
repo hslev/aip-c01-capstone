@@ -7,7 +7,7 @@ import { useEffect, useRef, useState } from "react";
 import { Button } from "@/shared/ui/button";
 import { Dialog } from "@/shared/ui/dialog";
 import { Input } from "@/shared/ui/input";
-import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/shared/ui/tabs";
+import { TabsContent } from "@/shared/ui/tabs";
 
 import { type Item, type Line, LOCATIONS, money, OUTCOMES, SIDES } from "./model";
 import {
@@ -34,38 +34,17 @@ import type { Sim } from "./use-settlement-sim";
 
 export const NAME = "Report + Policy";
 
-export function VariantB({ sim }: { sim: Sim }) {
-  const hasReport = sim.settlement !== null || sim.run !== null || sim.failure !== null;
-  const [tab, setTab] = useState(hasReport ? "report" : "items");
-  const [seen, setSeen] = useState(hasReport);
-  // Asking moves on to the report, where the wait is shown.
-  if (hasReport !== seen) {
-    setSeen(hasReport);
-    if (hasReport) setTab("report");
-  }
+// Its tabs stand beside "Reviewed fields", in index.tsx.
+export function VariantB({ sim, onItems }: { sim: Sim; onItems: () => void }) {
   return (
-    <Tabs value={tab} onValueChange={setTab} className="gap-4 pb-20">
-      <TabsList>
-        <TabsTrigger value="items" className="px-4">
-          1 · Damaged Items ({sim.items.length})
-        </TabsTrigger>
-        <TabsTrigger value="report" className="px-4" disabled={!hasReport}>
-          2 · {sim.isLocked ? "Proposed Settlement" : "Recommendation"}
-          {sim.isOutdated && " (Outdated)"}
-        </TabsTrigger>
-      </TabsList>
-      <TabsContent value="items">
+    <>
+      <TabsContent value="items" className="pb-20">
         <ItemsStep sim={sim} />
       </TabsContent>
-      <TabsContent value="report">
-        <Report
-          sim={sim}
-          onItems={() => {
-            setTab("items");
-          }}
-        />
+      <TabsContent value="report" className="pb-20">
+        <Report sim={sim} onItems={onItems} />
       </TabsContent>
-    </Tabs>
+    </>
   );
 }
 
