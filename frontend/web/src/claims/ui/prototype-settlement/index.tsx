@@ -9,7 +9,7 @@ import { Tabs, TabsContent } from "@/shared/ui/tabs";
 
 import type { ClaimDetail, FieldKey } from "../../hooks/use-claim";
 import { LifecycleTabs, stepsOfReviewed } from "./lifecycle";
-import { ROW_WAYS, type RowWay, ShowFieldContext } from "./parts";
+import { ShowFieldContext } from "./parts";
 import { DocumentPages, ReviewedFieldsView } from "./reviewed-fields-view";
 import { type Scenario, SCENARIOS, type Sim, useSettlementSim } from "./use-settlement-sim";
 import { NAME as A_NAME, VariantA } from "./variant-a-sheet";
@@ -23,7 +23,7 @@ const VARIANTS = [
 ];
 
 export function PrototypeSettlement({ claim }: { claim: ClaimDetail }) {
-  const search: { variant?: string; scenario?: string; view?: string; row?: string } = useSearch({
+  const search: { variant?: string; scenario?: string; view?: string } = useSearch({
     strict: false,
   });
   const navigate = useNavigate();
@@ -31,7 +31,6 @@ export function PrototypeSettlement({ claim }: { claim: ClaimDetail }) {
   const scenario = (
     search.scenario !== undefined && search.scenario in SCENARIOS ? search.scenario : "recommended"
   ) as Scenario;
-  const way = (search.row !== undefined && search.row in ROW_WAYS ? search.row : "x") as RowWay;
   const set = (patch: Partial<typeof search>, replace = true) =>
     void navigate({ to: "/", search: { ...search, ...patch }, replace });
   return (
@@ -41,7 +40,6 @@ export function PrototypeSettlement({ claim }: { claim: ClaimDetail }) {
         claim={inScenario(claim, scenario)}
         variant={variant}
         scenario={scenario}
-        way={way}
         view={search.view === "fields" || search.view === "document" ? search.view : "settlement"}
         onView={(view, replace) => {
           set({ view }, replace);
@@ -68,22 +66,6 @@ export function PrototypeSettlement({ claim }: { claim: ClaimDetail }) {
             </option>
           ))}
         </select>
-        {variant === "A" && (
-          <select
-            aria-label="Row buttons"
-            className="rounded bg-neutral-800 px-1 py-0.5"
-            value={way}
-            onChange={(e) => {
-              set({ row: e.target.value });
-            }}
-          >
-            {Object.entries(ROW_WAYS).map(([key, name]) => (
-              <option key={key} value={key}>
-                {name}
-              </option>
-            ))}
-          </select>
-        )}
       </PrototypeSwitcher>
     </>
   );
@@ -119,14 +101,12 @@ function Flow({
   claim,
   variant,
   scenario,
-  way,
   view,
   onView,
 }: {
   claim: ClaimDetail;
   variant: string;
   scenario: Scenario;
-  way: RowWay;
   view: View;
   onView: (view: View, replace: boolean) => void;
 }) {
@@ -134,7 +114,7 @@ function Flow({
   // Whatever takes the focus stays clear of the bar at the bottom and the table's headings.
   useEffect(() => {
     const page = document.documentElement.style;
-    page.scrollPaddingBottom = "12rem";
+    page.scrollPaddingBottom = "14rem";
     page.scrollPaddingTop = "3.5rem";
     return () => {
       page.scrollPaddingBottom = "";
@@ -200,7 +180,7 @@ function Flow({
           />
         ) : (
           <TabsContent value="settlement" forceMount className="data-[state=inactive]:hidden">
-            {variant === "C" ? <VariantC sim={sim} /> : <VariantA sim={sim} way={way} />}
+            {variant === "C" ? <VariantC sim={sim} /> : <VariantA sim={sim} />}
           </TabsContent>
         )}
       </Tabs>

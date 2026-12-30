@@ -690,19 +690,9 @@ function ClausePicker({
   );
 }
 
-// Three ways to change your mind in a row of the sheet, to compare (?row=).
-export const ROW_WAYS = {
-  x: "Pencil becomes X",
-  fold: "Pencil folds, keeps text",
-  strip: "Save and Cancel in a line",
-};
-export type RowWay = keyof typeof ROW_WAYS;
-
 // In the sheet the row leads: it knows where the focus came from, and whether it was open.
 export const RowEditContext = createContext<{
-  way: RowWay;
   onStart: () => void;
-  onCancel: () => void;
   onSaved: () => void;
   onReset: () => void;
 } | null>(null);
@@ -757,10 +747,6 @@ export function EditFields({
     focusDecision(id);
   };
   const cancel = () => {
-    if (row !== null) {
-      row.onCancel();
-      return;
-    }
     sim.cancelEdit(id);
     close();
   };
@@ -877,8 +863,8 @@ export function EditFields({
           set({ clauses, quotes });
         }}
       />
-      {row?.way === "strip" ? (
-        // Enter in a field still saves; the buttons are in the row's line.
+      {row !== null ? (
+        // Enter in a field still saves; the buttons are in the line under the panel.
         <button type="submit" hidden disabled={problem !== null} />
       ) : (
         <>
@@ -889,8 +875,8 @@ export function EditFields({
             <Button size="xs" type="submit" disabled={problem !== null}>
               Save
             </Button>
-            <Button size="xs" type="button" variant="outline" data-cancel={id} onClick={cancel}>
-              {row?.way === "fold" && !isUnchanged ? "Discard" : "Cancel"}
+            <Button size="xs" type="button" variant="outline" onClick={cancel}>
+              Cancel
             </Button>
           </div>
         </>

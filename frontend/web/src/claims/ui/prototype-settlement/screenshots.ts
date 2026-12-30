@@ -131,14 +131,15 @@ await shot("a-mistyped", "variant=A&scenario=recommended", async (p) => {
   await p.getByLabel("Age in years, item 4").fill("six");
   await p.keyboard.press("Enter");
 });
-for (const way of ["x", "fold", "strip"]) {
-  await shot(`row-${way}-editing`, `variant=A&scenario=clean&row=${way}`, click("Edit item 6"));
-  await shot(`row-${way}-left`, `variant=A&scenario=clean&row=${way}`, async (p) => {
-    await click("Edit item 6")(p);
-    await p.getByLabel("Your reasoning").fill("Photos show normal wear.");
-    // The quickest way out that each one offers.
-    if (way === "strip") await p.locator("[data-cancel]").click();
-    else await p.locator("tr[data-row] [data-edit]").nth(5).click();
-  });
-}
+await shot("row-editing", "variant=A&scenario=clean", click("Edit item 6"));
+await shot("row-folded", "variant=A&scenario=clean", async (p) => {
+  await click("Edit item 6")(p);
+  await p.getByLabel("Your reasoning").fill("Photos show normal wear.");
+  await click("Details of item 6")(p);
+});
+await shot("row-left", "variant=A&scenario=clean", async (p) => {
+  await click("Edit item 6")(p);
+  await p.getByLabel("Your reasoning").fill("Photos show normal wear.");
+  await p.locator("[data-cancel]").click();
+});
 await browser.close();

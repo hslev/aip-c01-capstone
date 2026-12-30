@@ -2,7 +2,7 @@
 // spreadsheet. Left half is what the Adjuster typed, right half is what was decided.
 import { useBlocker } from "@tanstack/react-router";
 import { cn } from "cn";
-import { ChevronDown, ChevronRight, Pencil, Plus, Trash2, TriangleAlert, X } from "lucide-react";
+import { ChevronDown, ChevronRight, Pencil, Plus, Trash2, TriangleAlert } from "lucide-react";
 import { Fragment, type KeyboardEvent, type ReactNode, useState } from "react";
 import { createPortal } from "react-dom";
 
@@ -32,7 +32,6 @@ import {
   proposeLabel,
   RATES_TEXT,
   RowEditContext,
-  type RowWay,
   RunProgress,
   Warnings,
   WEAK_TEXT,
@@ -45,10 +44,10 @@ export const NAME = "One sheet";
 const CELL =
   "border-transparent bg-transparent shadow-none hover:border-input disabled:opacity-100 dark:bg-transparent";
 
-export function VariantA({ sim, way }: { sim: Sim; way: RowWay }) {
+export function VariantA({ sim }: { sim: Sim }) {
   return (
     <WithPolicyReader sim={sim}>
-      {(isReading) => <Sheet sim={sim} way={way} isReading={isReading} />}
+      {(isReading) => <Sheet sim={sim} isReading={isReading} />}
     </WithPolicyReader>
   );
 }
@@ -66,7 +65,7 @@ const focusBar = () => {
 };
 const NEW_DESCRIPTION = '[data-new="description"]';
 
-function Sheet({ sim, way, isReading }: { sim: Sim; way: RowWay; isReading: boolean }) {
+function Sheet({ sim, isReading }: { sim: Sim; isReading: boolean }) {
   const { settlement } = sim;
   const isStale = sim.isOutdated || (sim.run !== null && sim.latest !== null);
   const [open, setOpen] = useState<ReadonlySet<string>>(
@@ -196,7 +195,6 @@ function Sheet({ sim, way, isReading }: { sim: Sim; way: RowWay; isReading: bool
                   item={item}
                   index={i}
                   sim={sim}
-                  way={way}
                   line={settlement?.lines.find((l) => l.item.id === item.id)}
                   agent={settlement?.agent.find((l) => l.item.id === item.id)}
                   was={wasOf(item.id)}
@@ -249,9 +247,11 @@ const UNCHECKED_TEXT = "The reasons weren't checked against the Policy.";
 // Opens where it can be read: the form can be far below the row's own buttons.
 function showDecision(id: string) {
   requestAnimationFrame(() => {
-    const decision = document.querySelector(`[data-decision="${id}"]`);
-    decision?.scrollIntoView({ block: "nearest" });
-    decision?.querySelector<HTMLElement>("select, input")?.focus({ preventScroll: true });
+    const field = document.querySelector<HTMLElement>(`[data-decision="${id}"] :is(select, input)`);
+    // Save and Cancel too, as far as there is room; the first field comes before them.
+    document.querySelector(`[data-line="${id}"]`)?.scrollIntoView({ block: "nearest" });
+    field?.scrollIntoView({ block: "nearest" });
+    field?.focus({ preventScroll: true });
   });
 }
 
@@ -303,7 +303,6 @@ function SheetRow({
   line,
   agent,
   sim,
-  way,
   was,
   isReading,
   isStale,
@@ -315,7 +314,6 @@ function SheetRow({
   line: Line | undefined;
   agent: Line | undefined;
   sim: Sim;
-  way: RowWay;
   // The agent's decision the time before.
   was: Line | undefined;
   isReading: boolean;
@@ -355,36 +353,19 @@ function SheetRow({
     closeAfterEdit();
     focusPencil();
   };
-  const fold = () => {
-    sim.askRemoval(null);
-    onShows(false);
-    focusPencil();
-  };
   const goToForm = () => {
     if (!shows) setIsOpenedToEdit(true);
     onShows(true);
     showDecision(item.id);
   };
   const pressPencil = () => {
-    if (!isEditing) {
-      if (line === undefined) return;
-      sim.startEdit(line);
-      goToForm();
-    } else if (way === "x") cancel();
-    else if (way === "fold" && shows) {
-      if (hasTyped) fold();
-      else cancel();
-    } else {
-      sim.askRemoval(null);
-      goToForm();
-    }
+    if (line === undefined) return;
+    // Pressed again, it leads back to the open form.
+    if (isEditing) sim.askRemoval(null);
+    else sim.startEdit(line);
+    goToForm();
   };
-  const isX = isEditing && way === "x";
-  const isKept = isEditing && way === "fold" && !shows && hasTyped;
   const verb = sim.isByHand && !isEdited ? "Decide" : "Edit";
-  const pencilName = isX
-    ? `Cancel ${verb === "Edit" ? "editing" : "deciding"} item ${index + 1}`
-    : `${verb} item ${index + 1}${isKept ? ", draft kept" : ""}`;
   const notices =
     line === undefined || sim.isLocked || sim.isOutdated || sim.run !== null
       ? []
@@ -420,7 +401,6 @@ function SheetRow({
     e.stopPropagation();
     if (isEditing) {
       if (!hasTyped) cancel();
-      else if (way === "fold") fold();
       // Typed text isn't dropped by a key; Enter then does it.
       else focusOn(`[data-cancel="${item.id}"]`);
       return;
@@ -430,6 +410,8 @@ function SheetRow({
     focusOn(`[data-row="${item.id}"] [data-expand]`);
   };
   const isRemoving = sim.asksRemoval === item.id && !sim.isLocked;
+  // Save and Cancel, or the way back from the last change of mind.
+  const hasLine = !isRemoving && (notices.length > 0 || draft !== null);
   const changed = sim.changed(item.id);
   const isAtFault = sim.failure?.itemId === item.id;
   const wasCovered = agent?.outcome === "covered";
@@ -581,34 +563,19 @@ function SheetRow({
               <>
                 {line !== undefined && (
                   // A button that is off shows no title of its own.
-                  <span title={isOff ? "Ask again before editing" : isX ? pencilName : undefined}>
+                  <span title={isOff ? "Ask again before editing" : undefined}>
                     <Button
                       size="icon-xs"
                       variant="ghost"
                       data-edit
-                      className={cn(
-                        "relative",
-                        isEditing && !isX && "text-blue-700 dark:text-blue-400",
-                        isEditing && !isX && !isKept && "bg-blue-600/10",
-                      )}
-                      aria-label={pencilName}
-                      aria-expanded={way === "fold" ? isEditing && shows : undefined}
-                      aria-pressed={way === "strip" ? isEditing : undefined}
+                      className={cn(isEditing && "bg-blue-600/10 text-blue-700 dark:text-blue-400")}
+                      aria-label={`${verb} item ${index + 1}`}
+                      aria-pressed={isEditing}
                       // An Outdated decision is asked for again, not edited; an open form can still be reached.
                       disabled={isOff}
-                      onClick={(e) => {
-                        // A double click would open the form and shut it again.
-                        if (e.detail > 1) return;
-                        pressPencil();
-                      }}
+                      onClick={pressPencil}
                     >
-                      {isX ? <X aria-hidden className="size-4!" /> : <Pencil aria-hidden />}
-                      {isKept && (
-                        <span
-                          aria-hidden
-                          className="absolute top-0 right-0 size-2 rounded-full bg-blue-600 dark:bg-blue-400"
-                        />
-                      )}
+                      <Pencil aria-hidden />
                     </Button>
                   </span>
                 )}
@@ -699,12 +666,44 @@ function SheetRow({
           </td>
         </tr>
       )}
-      {!isRemoving && (notices.length > 0 || (way === "strip" && draft !== null)) && (
-        <tr className="border-b bg-muted/40 text-muted-foreground" onKeyDown={collapse}>
+      {shows && line !== undefined && agent !== undefined && (
+        <tr className={cn("bg-muted/40", !hasLine && "border-b")} onKeyDown={collapse}>
+          <td />
+          <td colSpan={isReading ? 7 : 9} className="p-3">
+            <div
+              className={cn(
+                "grid gap-6 max-lg:sticky max-lg:left-3 max-lg:w-[calc(100vw-5rem)]",
+                isEditing || isEdited ? "lg:grid-cols-2" : "max-w-3xl",
+              )}
+            >
+              <Why line={agent} sim={sim} />
+              <RowEditContext
+                value={{
+                  onStart: () => {
+                    showDecision(item.id);
+                  },
+                  onSaved,
+                  onReset: focusNotice,
+                }}
+              >
+                {/* The pencil in the row starts an edit; until then the reasons have the room. */}
+                {(isEditing || isEdited) && <Decision line={line} agent={agent} sim={sim} />}
+              </RowEditContext>
+            </div>
+          </td>
+        </tr>
+      )}
+      {/* Under the panel: where the form ends. With the panel folded, right under the row. */}
+      {hasLine && (
+        <tr
+          data-line={item.id}
+          className="border-b bg-muted/40 text-muted-foreground"
+          onKeyDown={collapse}
+        >
           <td />
           <td colSpan={isReading ? 7 : 9} className="px-3 py-1.5">
-            <div className="flex flex-col items-end gap-1.5">
-              {way === "strip" && draft !== null && (
+            <div className="flex flex-col items-end gap-1.5 max-lg:sticky max-lg:left-3 max-lg:w-[calc(100vw-5rem)]">
+              {draft !== null && (
                 <div className="flex flex-wrap items-center justify-end gap-2">
                   <p className="mr-2 text-xs" aria-live="polite">
                     <span className={OWN}>Editing.</span> {draft.text}
@@ -732,35 +731,6 @@ function SheetRow({
                   </Button>
                 </p>
               ))}
-            </div>
-          </td>
-        </tr>
-      )}
-      {shows && line !== undefined && agent !== undefined && (
-        <tr className="border-b bg-muted/40" onKeyDown={collapse}>
-          <td />
-          <td colSpan={isReading ? 7 : 9} className="p-3">
-            <div
-              className={cn(
-                "grid gap-6 max-lg:sticky max-lg:left-3 max-lg:w-[calc(100vw-5rem)]",
-                isEditing || isEdited ? "lg:grid-cols-2" : "max-w-3xl",
-              )}
-            >
-              <Why line={agent} sim={sim} />
-              <RowEditContext
-                value={{
-                  way,
-                  onStart: () => {
-                    showDecision(item.id);
-                  },
-                  onCancel: cancel,
-                  onSaved,
-                  onReset: focusNotice,
-                }}
-              >
-                {/* The pencil in the row starts an edit; until then the reasons have the room. */}
-                {(isEditing || isEdited) && <Decision line={line} agent={agent} sim={sim} />}
-              </RowEditContext>
             </div>
           </td>
         </tr>
