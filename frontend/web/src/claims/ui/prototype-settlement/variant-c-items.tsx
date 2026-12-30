@@ -10,6 +10,7 @@ import { Input } from "@/shared/ui/input";
 import { type Item, type Line, money, SIDES } from "./model";
 import {
   AskControl,
+  ClauseRef,
   ClauseText,
   ComparisonText,
   EditButton,
@@ -316,10 +317,10 @@ function Detail({
                 </div>
               ))}
               {line.how !== "" && (
-                <p className="text-xs text-muted-foreground">
-                  {line.how} {line.howClause !== null && <code>{line.howClause}</code>}
+                <div className="text-xs text-muted-foreground">
+                  {line.how} {line.howClause !== null && <ClauseRef id={line.howClause} />}
                   {line.depreciation > 0 && edit === undefined && ` ${RATES_TEXT}`}
-                </p>
+                </div>
               )}
             </>
           )}
@@ -371,7 +372,7 @@ function Ledger({ sim }: { sim: Sim }) {
               {t.reductions.map((r) => (
                 <div key={r.label} className="col-span-2 grid grid-cols-subgrid">
                   <dt className="text-muted-foreground">
-                    {r.label} <code className="text-xs">{r.clause}</code>
+                    {r.label} <ClauseRef id={r.clause} />
                   </dt>
                   <dd className="text-right tabular-nums">{money(-r.amount)}</dd>
                 </div>

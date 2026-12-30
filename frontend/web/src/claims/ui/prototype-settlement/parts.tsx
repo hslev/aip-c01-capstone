@@ -73,7 +73,7 @@ export function Warnings({ warnings }: { warnings: Warning[] }) {
         {warnings.map((w) => (
           <li key={w.title}>
             <strong className="font-medium">{w.title}.</strong> {w.text}{" "}
-            {w.clause !== undefined && <code className="text-xs">{w.clause}</code>}
+            {w.clause !== undefined && <ClauseRef id={w.clause} />}
           </li>
         ))}
       </ul>
@@ -81,11 +81,43 @@ export function Warnings({ warnings }: { warnings: Warning[] }) {
   );
 }
 
-// The Policy's own words, with the headings they stand under.
-export function ClauseText({ id, isWhole = false }: { id: string; isWhole?: boolean }) {
-  const parts = isWhole ? passage(id) : [clause(id)].filter((c) => c !== undefined);
+// A clause mentioned in a line of text. Its words open right below the line.
+export function ClauseRef({ id }: { id: string }) {
+  const [isOpen, setIsOpen] = useState(false);
   return (
-    <blockquote className="border-l-2 pl-3 text-sm">
+    <>
+      <button
+        type="button"
+        aria-expanded={isOpen}
+        title="Read the clause"
+        className="font-mono text-xs underline decoration-dotted underline-offset-4 hover:decoration-solid"
+        onClick={() => {
+          setIsOpen(!isOpen);
+        }}
+      >
+        {id}
+      </button>
+      {isOpen && (
+        <div className="my-2 font-normal text-foreground">
+          <ClauseText id={id} />
+        </div>
+      )}
+    </>
+  );
+}
+
+// The Policy's own words, with the headings they stand under. A clause that only opens a
+// list ("provided:") says nothing without it, so the list comes along.
+export function ClauseText({ id }: { id: string }) {
+  const own = clause(id);
+  const isOpening = own !== undefined && (/[:—]$/u.test(own.text) || own.text.length < 40);
+  const parts = isOpening ? passage(id) : [own].filter((c) => c !== undefined);
+  return (
+    <blockquote
+      // Focusable where it scrolls, so that the keyboard can read on.
+      tabIndex={isOpening ? 0 : undefined}
+      className="max-h-72 overflow-y-auto border-l-2 pl-3 text-sm"
+    >
       <div className="text-xs text-muted-foreground">
         {trail(id)
           .map((c) => `${c.label} ${c.text.length > 90 ? `${c.text.slice(0, 90)}…` : c.text}`)

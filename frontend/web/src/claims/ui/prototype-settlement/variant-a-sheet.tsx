@@ -10,6 +10,7 @@ import { Input } from "@/shared/ui/input";
 import { type Item, type Line, money, SIDES } from "./model";
 import {
   AskControl,
+  ClauseRef,
   ClauseText,
   ComparisonText,
   EditButton,
@@ -352,9 +353,9 @@ function Why({ line, sim }: { line: Line; sim: Sim }) {
       </div>
       {open !== null && <ClauseText id={open} />}
       {line.how !== "" && (
-        <p className="text-xs text-muted-foreground">
-          {line.how} {line.howClause !== null && <code>{line.howClause}</code>}
-        </p>
+        <div className="text-xs text-muted-foreground">
+          {line.how} {line.howClause !== null && <ClauseRef id={line.howClause} />}
+        </div>
       )}
     </div>
   );
@@ -439,7 +440,7 @@ function TotalRows({
         <tr key={r.label} className="text-muted-foreground">
           <td colSpan={5} />
           <td colSpan={3} className="border-l px-3">
-            {r.label} <code className="text-xs">{r.clause}</code>
+            {r.label} <ClauseRef id={r.clause} />
           </td>
           <td className={row}>{money(-r.amount)}</td>
           <td />
