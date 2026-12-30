@@ -2,15 +2,15 @@
 // spreadsheet. Left half is what the Adjuster typed, right half is what was decided.
 import { useBlocker } from "@tanstack/react-router";
 import { cn } from "cn";
-import { ChevronDown, ChevronRight, Pencil, Plus, Trash2, TriangleAlert } from "lucide-react";
+import { ChevronDown, ChevronRight, Pencil, Trash2, TriangleAlert } from "lucide-react";
 import { Fragment, type KeyboardEvent, type ReactNode, useState } from "react";
 import { createPortal } from "react-dom";
 
 import { Button } from "@/shared/ui/button";
 import { Input } from "@/shared/ui/input";
 
-import { type Item, type Line, money, readNumber, SIDES } from "./model";
-import { AddItem, type Adding, type AddWay, NEXT_ITEM, useAdding } from "./add-item";
+import { type Item, type Line, money, SIDES } from "./model";
+import { AddItem, type Adding, NEXT_ITEM, useAdding } from "./add-item";
 import {
   AskControl,
   CITED,
@@ -30,7 +30,6 @@ import {
   Notice,
   NumberField,
   OutcomeMark,
-  ProblemText,
   proposeLabel,
   RATES_TEXT,
   RowEditContext,
@@ -46,10 +45,10 @@ export const NAME = "One sheet";
 const CELL =
   "border-transparent bg-transparent shadow-none hover:border-input disabled:opacity-100 dark:bg-transparent";
 
-export function VariantA({ sim, way }: { sim: Sim; way: AddWay }) {
+export function VariantA({ sim }: { sim: Sim }) {
   return (
     <WithPolicyReader sim={sim}>
-      {(isReading) => <Sheet sim={sim} way={way} isReading={isReading} />}
+      {(isReading) => <Sheet sim={sim} isReading={isReading} />}
     </WithPolicyReader>
   );
 }
@@ -58,7 +57,7 @@ const focusBar = () => {
   focusOn("[data-bar]");
 };
 
-function Sheet({ sim, way, isReading }: { sim: Sim; way: AddWay; isReading: boolean }) {
+function Sheet({ sim, isReading }: { sim: Sim; isReading: boolean }) {
   const { settlement } = sim;
   const isStale = sim.isOutdated || (sim.run !== null && sim.latest !== null);
   const [open, setOpen] = useState<ReadonlySet<string>>(
@@ -76,7 +75,7 @@ function Sheet({ sim, way, isReading }: { sim: Sim; way: AddWay; isReading: bool
       row?.querySelector<HTMLElement>("[data-expand]")?.focus({ preventScroll: true });
     });
   };
-  const adding = useAdding(sim, way);
+  const adding = useAdding(sim);
   const wasOf = (id: string) => sim.before?.find((l) => l.item.id === id);
   const changedCount =
     settlement?.agent.filter((l) => {

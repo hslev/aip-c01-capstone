@@ -142,21 +142,16 @@ await shot("row-left", "variant=A&scenario=clean", async (p) => {
   await p.getByLabel("Your reasoning").fill("Photos show normal wear.");
   await p.locator("[data-cancel]").click();
 });
-for (const way of ["row", "form", "list"]) {
-  await shot(`add-${way}-closed`, `variant=A&scenario=clean&add=${way}`);
-  await shot(`add-${way}-open`, `variant=A&scenario=clean&add=${way}`, async (p) => {
-    await p.locator("[data-add]").click();
-    if (way === "list") {
-      await p
-        .locator('[data-new="description"]')
-        .fill(
-          "Desk, living room, $450, 6 years\nBookshelf, 2 of them, $300\nLawn mower, garage, $620, 3 years",
-        );
-      return;
-    }
-    await p.locator('[data-new="description"]').fill("Desk");
-    await p.locator('[data-new="cost"]').fill("450");
-  });
-  await shot(`add-${way}-empty`, `variant=A&scenario=empty&add=${way}`);
-}
+await shot("add-closed", "variant=A&scenario=clean");
+await shot("add-open", "variant=A&scenario=clean", async (p) => {
+  await p.locator("[data-add]").click();
+  await p.locator('[data-new="description"]').fill("Desk");
+  await p.locator('[data-new="cost"]').fill("450");
+});
+await shot("add-added", "variant=A&scenario=clean", async (p) => {
+  await p.locator("[data-add]").click();
+  await p.locator('[data-new="description"]').fill("Desk");
+  await p.locator('[data-new="cost"]').fill("450");
+  await p.keyboard.press("Enter");
+});
 await browser.close();

@@ -12,5 +12,4 @@ export const ClaimsSearch = z.object({
   variant: z.string().optional().catch(undefined),
   scenario: z.string().optional().catch(undefined),
   view: z.string().optional().catch(undefined),
-  add: z.string().optional().catch(undefined),
 });
