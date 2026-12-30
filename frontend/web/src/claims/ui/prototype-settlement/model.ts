@@ -52,6 +52,8 @@ export type Edit = {
   // The Adjuster's own reasoning, and the Policy clauses it rests on, if any.
   reason: string;
   clauses: string[];
+  // The words picked out of a cited clause; a clause without any is cited as a whole.
+  quotes: Record<string, string>;
 };
 
 export type Line = {

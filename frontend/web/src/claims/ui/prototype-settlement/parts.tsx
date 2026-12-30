@@ -42,7 +42,7 @@ import {
 } from "./model";
 import type { FieldKey } from "../../hooks/use-claim";
 import { clause, findClauses, passage, trail } from "./policy";
-import { useQuotation } from "./policy-reader";
+import { Marked, useQuotation } from "./policy-reader";
 import { clock, firstEdit, type Sim, type Warning } from "./use-settlement-sim";
 
 const LOOK = {
@@ -133,10 +133,12 @@ export function ClauseRef({ id }: { id: string }) {
 // list ("provided:") says nothing without it, so the list comes along.
 export function ClauseText({
   id,
+  quote,
   onShow,
   ...rest
 }: {
   id: string;
+  quote?: string | undefined;
   onShow?: (() => void) | undefined;
   "data-quotation"?: string;
 }) {
@@ -158,7 +160,7 @@ export function ClauseText({
         {parts.map((c, i) => (
           <p key={c.id ?? i}>
             {c.label !== "" && <span className="font-medium">{c.label} </span>}
-            {c.text}
+            <Marked text={c.text} quote={c.id === id ? quote : undefined} />
           </p>
         ))}
       </blockquote>
@@ -419,14 +421,22 @@ const decisionOf = (line: Line) =>
   line.outcome === "covered" ? `${OUTCOMES.covered}, ${money(line.net)}` : OUTCOMES[line.outcome];
 
 // Clauses as chips that open their text; in a form they can be taken off again.
-function ClauseChips({ ids, onRemove }: { ids: string[]; onRemove?: (id: string) => void }) {
-  const { quoted, isCited, pick, quotation } = useQuotation();
+function ClauseChips({
+  ids,
+  quotes,
+  onRemove,
+}: {
+  ids: string[];
+  quotes: Record<string, string>;
+  onRemove?: (id: string) => void;
+}) {
+  const { quoted, isCited, pick, quotation } = useQuotation(quotes);
   const shown = quoted !== null && ids.includes(quoted) ? quoted : null;
   return (
     <>
       <ul className="flex flex-wrap gap-1.5">
         {ids.map((id) => (
-          <li key={id} className="flex">
+          <li key={id} className={cn("flex items-start", quotes[id] !== undefined && "w-full")}>
             <Button
               type="button"
               size="xs"
@@ -457,10 +467,11 @@ function ClauseChips({ ids, onRemove }: { ids: string[]; onRemove?: (id: string)
                 <X aria-hidden />
               </Button>
             )}
+            {quotes[id] !== undefined && <q className="ml-2 min-w-0 flex-1">{quotes[id]}</q>}
           </li>
         ))}
       </ul>
-      {shown !== null && <ClauseText id={shown} {...quotation} />}
+      {shown !== null && <ClauseText id={shown} quote={quotes[shown]} {...quotation} />}
     </>
   );
 }
@@ -469,15 +480,17 @@ function ClauseChips({ ids, onRemove }: { ids: string[]; onRemove?: (id: string)
 function ClausePicker({
   itemId,
   ids,
+  quotes,
   suggested,
   onChange,
 }: {
   itemId: string;
   ids: string[];
+  quotes: Record<string, string>;
   suggested: string[];
   onChange: (ids: string[]) => void;
 }) {
-  const { choose } = useQuotation();
+  const { choose } = useQuotation(quotes);
   const [query, setQuery] = useState("");
   const inputId = useId();
   const found = findClauses(query);
@@ -494,6 +507,7 @@ function ClausePicker({
       {ids.length > 0 && (
         <ClauseChips
           ids={ids}
+          quotes={quotes}
           onRemove={(id) => {
             onChange(ids.filter((i) => i !== id));
           }}
@@ -707,13 +721,18 @@ export function EditFields({
       <ClausePicker
         itemId={id}
         ids={edit.clauses}
+        quotes={edit.quotes}
         suggested={
           sim.isByHand
             ? []
             : [...agent.clauses, ...(agent.howClause === null ? [] : [agent.howClause])]
         }
         onChange={(clauses) => {
-          set({ clauses });
+          // A clause taken off takes its words with it.
+          const quotes = Object.fromEntries(
+            Object.entries(edit.quotes).filter(([clauseId]) => clauses.includes(clauseId)),
+          );
+          set({ clauses, quotes });
         }}
       />
       <p className="text-xs text-muted-foreground" aria-live="polite">
@@ -815,7 +834,7 @@ export function EditedDecision({ line, agent, sim }: { line: Line; agent: Line; 
       <div className="flex flex-col items-start gap-2">
         <h3 className="text-xs font-medium text-muted-foreground">Your reasoning</h3>
         <p className="whitespace-pre-line">{edit.reason}</p>
-        {edit.clauses.length > 0 && <ClauseChips ids={edit.clauses} />}
+        {edit.clauses.length > 0 && <ClauseChips ids={edit.clauses} quotes={edit.quotes} />}
       </div>
       {!sim.isLocked && (
         <div className="flex flex-wrap items-center gap-2">

@@ -5,6 +5,7 @@ import { X } from "lucide-react";
 import {
   createContext,
   type ReactNode,
+  type RefObject,
   useContext,
   useEffect,
   useId,
@@ -20,12 +21,14 @@ import { NativeSelect, NativeSelectOption } from "@/shared/ui/native-select";
 import { ARTICLES, clause, POLICY, POLICY_EDITION, trail } from "./policy";
 import type { Sim } from "./use-settlement-sim";
 
+// The words cited in the clause, and the item whose edit wants clauses.
+type Asked = { quote?: string | undefined; itemId?: string };
 type Reader = {
   // The clause on show, or null while the Policy is closed.
   cited: string | null;
   // Which place in the sheet asked last; stays after closing.
   origin: string | null;
-  show: (id: string, origin: string, from: HTMLElement, citeFor?: string) => void;
+  show: (id: string, origin: string, from: HTMLElement, more?: Asked) => void;
 };
 // null where a page has no reader of this kind.
 const PolicyReaderContext = createContext<Reader | null>(null);
@@ -33,7 +36,7 @@ const PolicyReaderContext = createContext<Reader | null>(null);
 // One place that cites clauses. A clause is read in one spot at a time: quoted here while the
 // Policy is closed, in the Policy while it is open. Closing brings the quotations back, and
 // with them the clause read last.
-export function useQuotation() {
+export function useQuotation(quotes: Record<string, string> = {}) {
   const reader = useContext(PolicyReaderContext);
   const origin = useId();
   const [open, setOpen] = useState<{ id: string; isByHand: boolean } | null>(null);
@@ -49,7 +52,7 @@ export function useQuotation() {
       if (isReading) {
         // What was quoted here before comes back only if it is the same clause.
         setOpen({ id, isByHand: open?.isByHand === true && open.id === id });
-        reader.show(id, origin, from);
+        reader.show(id, origin, from, { quote: quotes[id] });
       } else if (quoted === id) {
         setOpen(null);
       } else {
@@ -69,7 +72,7 @@ export function useQuotation() {
         : (id: string, from: HTMLElement, itemId: string) => {
             button.current = from;
             setOpen(null);
-            reader.show(id, origin, from, itemId);
+            reader.show(id, origin, from, { itemId, quote: quotes[id] });
           },
     // For the quotation itself.
     quotation: {
@@ -78,7 +81,8 @@ export function useQuotation() {
         reader === null || quoted === null
           ? undefined
           : () => {
-              if (button.current !== null) reader.show(quoted, origin, button.current);
+              if (button.current !== null)
+                reader.show(quoted, origin, button.current, { quote: quotes[quoted] });
             },
     },
   };
@@ -106,7 +110,15 @@ const BESIDE =
   "xl:mx-[max(-11.5rem,calc((72rem-100vw)/2))] xl:grid xl:grid-cols-[minmax(0,1fr)_22rem] xl:gap-4";
 
 // The open edit that clauses can be attached to from the Policy.
-type Citing = { name: string; ids: string[]; onToggle: (id: string) => void };
+type Citing = {
+  name: string;
+  ids: string[];
+  quotes: Record<string, string>;
+  onToggle: (id: string) => void;
+  onQuote: (picked: Picked[]) => void;
+};
+// Words dragged over in one clause; null is all of it.
+type Picked = { id: string; quote: string | null };
 
 export function WithPolicyReader({
   sim,
@@ -117,7 +129,11 @@ export function WithPolicyReader({
 }) {
   const [citeFor, setCiteFor] = useState<string | null>(null);
   // `times` tells a second request for the same clause from the first.
-  const [request, setRequest] = useState<{ id: string; times: number } | null>(null);
+  const [request, setRequest] = useState<{
+    id: string;
+    times: number;
+    quote: string | undefined;
+  } | null>(null);
   const [origin, setOrigin] = useState<string | null>(null);
   const asked = useRef<HTMLElement | null>(null);
   const held = useRef<{ element: Element; top: number } | null>(null);
@@ -146,12 +162,12 @@ export function WithPolicyReader({
         ? null
         : { element, top: element.getBoundingClientRect().top };
   };
-  const show: Reader["show"] = (id, from, button, itemId) => {
+  const show: Reader["show"] = (id, from, button, { itemId, quote } = {}) => {
     asked.current = button;
     const update = () => {
       setOrigin(from);
       if (itemId !== undefined) setCiteFor(itemId);
-      setRequest({ id, times: (request?.times ?? 0) + 1 });
+      setRequest({ id, times: (request?.times ?? 0) + 1, quote });
     };
     if (isReading) {
       update();
@@ -181,8 +197,20 @@ export function WithPolicyReader({
       : {
           name: sim.items.find((i) => i.id === target)?.description ?? "",
           ids: draft.clauses,
+          quotes: draft.quotes,
           onToggle: (id) => {
-            sim.setDraft(target, { ...draft, clauses: toggled(draft.clauses, id) });
+            sim.setDraft(target, {
+              ...draft,
+              clauses: toggled(draft.clauses, id),
+              quotes: withQuotes(draft.quotes, [{ id, quote: null }]),
+            });
+          },
+          onQuote: (picked) => {
+            sim.setDraft(target, {
+              ...draft,
+              clauses: [...new Set([...draft.clauses, ...picked.map((p) => p.id)])],
+              quotes: withQuotes(draft.quotes, picked),
+            });
           },
         };
   return (
@@ -190,7 +218,13 @@ export function WithPolicyReader({
       <div className={cn(isReading && BESIDE)}>
         <div className="min-w-0">{children(isReading)}</div>
         {request !== null && (
-          <PolicyReader cited={request.id} times={request.times} citing={citing} onClose={close} />
+          <PolicyReader
+            cited={request.id}
+            times={request.times}
+            quote={request.quote}
+            citing={citing}
+            onClose={close}
+          />
         )}
       </div>
     </PolicyReaderContext>
@@ -200,11 +234,13 @@ export function WithPolicyReader({
 function PolicyReader({
   cited,
   times,
+  quote,
   citing,
   onClose,
 }: {
   cited: string;
   times: number;
+  quote: string | undefined;
   citing: Citing | null;
   onClose: () => void;
 }) {
@@ -212,7 +248,7 @@ function PolicyReader({
   const scrollTo = (id: string) => {
     const box = ref.current;
     const target = box?.querySelector<HTMLElement>(`[data-clause="${id}"]`);
-    if (box && target) box.scrollTop = target.offsetTop - box.offsetTop - 48;
+    if (box && target) box.scrollTop = target.offsetTop - 48;
   };
   useEffect(() => {
     scrollTo(cited);
@@ -283,7 +319,7 @@ function PolicyReader({
         </div>
         {citing !== null && (
           <p className="rounded-md bg-blue-600/10 px-2 py-1.5 text-xs">
-            Choose “Cite” beside a clause to attach it to your edit of{" "}
+            Drag over the words to cite, or choose “Cite” beside a clause. For your edit of{" "}
             <strong className="font-medium">{citing.name}</strong>.
           </p>
         )}
@@ -293,7 +329,7 @@ function PolicyReader({
         tabIndex={0}
         role="region"
         aria-label="Policy text"
-        className="flex-1 overflow-y-auto p-3 text-sm leading-relaxed"
+        className="relative flex-1 overflow-y-auto p-3 text-sm leading-relaxed"
       >
         {POLICY.map((c, i) => (
           <p
@@ -308,13 +344,23 @@ function PolicyReader({
             )}
           >
             <span>
-              {c.label} {c.text}
+              {c.label}{" "}
+              <span data-words={c.level > 0 ? (c.id ?? c.under) : undefined}>
+                <Marked
+                  text={c.text}
+                  quote={
+                    citing?.quotes[c.id ?? c.under ?? ""] ??
+                    ((c.id ?? c.under) === cited ? quote : undefined)
+                  }
+                />
+              </span>
             </span>
             {citing !== null && c.id !== null && c.level > 0 && (
               <CiteButton id={c.id} citing={citing} isOffered={c.id === cited} />
             )}
           </p>
         ))}
+        {citing !== null && <CiteSelection box={ref} onCite={citing.onQuote} />}
       </div>
     </aside>
   );
@@ -334,7 +380,7 @@ function CiteButton({ id, citing, isOffered }: { id: string; citing: Citing; isO
       aria-pressed={isOn}
       aria-label={`Cite ${id}`}
       className={cn(
-        "shrink-0 font-normal",
+        "shrink-0 font-normal select-none",
         !isOn &&
           !isOffered &&
           "opacity-0 group-hover:opacity-100 focus-visible:opacity-100 pointer-coarse:opacity-100",
@@ -344,6 +390,139 @@ function CiteButton({ id, citing, isOffered }: { id: string; citing: Citing; isO
       }}
     >
       {isOn ? "Cited" : "Cite"}
+    </Button>
+  );
+}
+
+function withQuotes(quotes: Record<string, string>, picked: Picked[]): Record<string, string> {
+  const ids = new Set(picked.map((p) => p.id));
+  return Object.fromEntries([
+    ...Object.entries(quotes).filter(([id]) => !ids.has(id)),
+    ...picked.flatMap((p) => (p.quote === null ? [] : [[p.id, p.quote] as const])),
+  ]);
+}
+
+// The clause's text with the cited words marked.
+export function Marked({ text, quote }: { text: string; quote: string | undefined }) {
+  const start = quote === undefined ? -1 : text.indexOf(quote);
+  if (quote === undefined || start < 0) return text;
+  return (
+    <>
+      {text.slice(0, start)}
+      <mark className="bg-yellow-300 text-foreground dark:bg-yellow-700">{quote}</mark>
+      {text.slice(start + quote.length)}
+    </>
+  );
+}
+
+// What is selected in the box, clause by clause, in whole words.
+function pickedIn(box: HTMLElement, range: Range): Picked[] {
+  const picked: Picked[] = [];
+  for (const words of box.querySelectorAll<HTMLElement>("[data-words]")) {
+    const id = words.dataset["words"];
+    if (id === undefined || !range.intersectsNode(words)) continue;
+    const text = words.textContent;
+    const offset = (node: Node, at: number) => {
+      const before = document.createRange();
+      before.selectNodeContents(words);
+      before.setEnd(node, at);
+      return before.toString().length;
+    };
+    let from = words.contains(range.startContainer)
+      ? offset(range.startContainer, range.startOffset)
+      : 0;
+    let to = words.contains(range.endContainer)
+      ? offset(range.endContainer, range.endOffset)
+      : text.length;
+    if (text.slice(from, to).trim() === "") continue;
+    while (/\s/u.test(text.charAt(from))) from += 1;
+    while (/\s/u.test(text.charAt(to - 1))) to -= 1;
+    while (from > 0 && /\S/u.test(text.charAt(from - 1))) from -= 1;
+    while (to < text.length && /\S/u.test(text.charAt(to))) to += 1;
+    const isWhole = from === 0 && to === text.length;
+    // A clause's further paragraphs carry its id too: the first one touched counts.
+    if (!picked.some((p) => p.id === id)) {
+      picked.push({ id, quote: isWhole ? null : text.slice(from, to) });
+    }
+  }
+  return picked;
+}
+
+// Appears at the end of a selection. The keyboard has the "Cite" beside each clause instead.
+function CiteSelection({
+  box,
+  onCite,
+}: {
+  box: RefObject<HTMLDivElement | null>;
+  onCite: (picked: Picked[]) => void;
+}) {
+  const [offer, setOffer] = useState<{ picked: Picked[]; top: number; left: number } | null>(null);
+  useEffect(() => {
+    let isDragging = false;
+    const read = () => {
+      const selection = document.getSelection();
+      const inside = box.current;
+      if (inside === null || selection === null || selection.isCollapsed) {
+        setOffer(null);
+        return;
+      }
+      const range = selection.getRangeAt(0);
+      const picked = inside.contains(range.commonAncestorContainer) ? pickedIn(inside, range) : [];
+      const last = [...range.getClientRects()].at(-1);
+      if (picked.length === 0 || last === undefined) {
+        setOffer(null);
+        return;
+      }
+      const around = inside.getBoundingClientRect();
+      const below = last.bottom + 40 < around.bottom ? last.bottom + 4 : last.top - 32;
+      setOffer({
+        picked,
+        top: below - around.top + inside.scrollTop,
+        left: Math.max(8, Math.min(last.right - around.left - 60, around.width - 150)),
+      });
+    };
+    const onDown = () => {
+      isDragging = true;
+    };
+    const onUp = () => {
+      isDragging = false;
+      // A click clears the selection only after this event.
+      requestAnimationFrame(read);
+    };
+    const onChange = () => {
+      if (!isDragging) read();
+    };
+    document.addEventListener("pointerdown", onDown);
+    document.addEventListener("pointerup", onUp);
+    document.addEventListener("pointercancel", onUp);
+    document.addEventListener("selectionchange", onChange);
+    return () => {
+      document.removeEventListener("pointerdown", onDown);
+      document.removeEventListener("pointerup", onUp);
+      document.removeEventListener("pointercancel", onUp);
+      document.removeEventListener("selectionchange", onChange);
+    };
+  }, [box]);
+  if (offer === null) return null;
+  const [first] = offer.picked;
+  return (
+    <Button
+      size="xs"
+      className="absolute z-10 shadow-md select-none"
+      style={{ top: offer.top, left: offer.left }}
+      // Pressing it must not clear the selection first.
+      onMouseDown={(e) => {
+        e.preventDefault();
+      }}
+      onClick={() => {
+        onCite(offer.picked);
+        document.getSelection()?.removeAllRanges();
+        setOffer(null);
+      }}
+    >
+      {offer.picked.length === 1
+        ? `Cite from ${first?.id ?? ""}`
+        : `Cite ${offer.picked.length} clauses`}
     </Button>
   );
 }

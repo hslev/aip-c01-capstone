@@ -79,6 +79,7 @@ const EDITS: Record<string, Edit> = {
     isSpecial: false,
     reason: "The receipt shows it was bought in 2022.",
     clauses: ["III.B.4.d"],
+    quotes: {},
   },
   sofa: {
     outcome: "covered",
@@ -87,6 +88,7 @@ const EDITS: Record<string, Edit> = {
     isSpecial: false,
     reason: "Photos from before the flood show normal wear.",
     clauses: ["VII.R.4.e"],
+    quotes: {},
   },
 };
 
@@ -432,6 +434,7 @@ export function firstEdit(line: Line): Edit {
     isSpecial: line.group === "special",
     reason: "",
     clauses: [],
+    quotes: {},
   };
 }
 export function clock(seconds: number): string {

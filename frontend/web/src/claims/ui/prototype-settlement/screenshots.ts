@@ -89,4 +89,24 @@ await shot("a-cite-in-policy", "variant=A&scenario=editing", async (p) => {
   await p.setViewportSize({ width: 1440, height: 1300 });
   await click("Choose in the Policy")(p);
 });
+await shot("a-cite-words", "variant=A&scenario=editing", async (p) => {
+  await p.setViewportSize({ width: 1440, height: 1300 });
+  await click("Choose in the Policy")(p);
+  // A real drag, held to the last words of one clause.
+  const words = p.locator('[data-words="III.B.4.d"]').first();
+  await words.scrollIntoViewIfNeeded();
+  const box = await words.evaluate((el) => {
+    const range = document.createRange();
+    range.selectNodeContents(el);
+    const rects = [...range.getClientRects()];
+    const first = rects[0];
+    return first === undefined ? null : { x: first.left, y: first.top + 8, right: first.right };
+  });
+  if (box === null) throw new Error("no words");
+  await p.mouse.move(box.x + 2, box.y);
+  await p.mouse.down();
+  await p.mouse.move((box.x + box.right) / 2, box.y, { steps: 4 });
+  await p.mouse.up();
+  await click(/^Cite from/)(p);
+});
 await browser.close();
