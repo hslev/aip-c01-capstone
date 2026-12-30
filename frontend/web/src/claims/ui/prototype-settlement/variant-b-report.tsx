@@ -352,10 +352,11 @@ function Report({ sim, onItems }: { sim: Sim; onItems: () => void }) {
         </footer>
       </article>
       <PolicyReader cited={cited} />
-      {edited !== undefined && sim.edits[edited.item.id] !== undefined && (
+      {edited !== undefined && sim.drafts[edited.item.id] !== undefined && (
         <Dialog
           title={sim.isByHand ? "Decide" : "Edit the decision"}
           onClose={() => {
+            sim.cancelEdit(edited.item.id);
             setEditing(null);
           }}
         >
@@ -364,6 +365,9 @@ function Report({ sim, onItems }: { sim: Sim; onItems: () => void }) {
             line={edited}
             agent={settlement.agent.find((l) => l.item.id === editing) ?? edited}
             sim={sim}
+            onDone={() => {
+              setEditing(null);
+            }}
           />
         </Dialog>
       )}
@@ -451,19 +455,24 @@ function Entry({
         </span>
         {!sim.isLocked && !sim.isOutdated && (
           <span
-            // The first click makes the edit; this only opens the dialog on it.
+            // The button starts the edit; this only opens the dialog on it.
             onClickCapture={onEdit}
           >
-            {edit === undefined ? (
-              <EditButton line={line} sim={sim}>
-                {sim.isByHand ? "Decide" : "Edit"}
-              </EditButton>
-            ) : (
-              <Button size="xs" variant="outline">
-                Change
-              </Button>
-            )}
+            <EditButton line={line} sim={sim}>
+              {edit !== undefined ? "Change" : sim.isByHand ? "Decide" : "Edit"}
+            </EditButton>
           </span>
+        )}
+        {edit !== undefined && !sim.isLocked && (
+          <Button
+            size="xs"
+            variant="ghost"
+            onClick={() => {
+              sim.resetEdit(line.item.id);
+            }}
+          >
+            Reset
+          </Button>
         )}
       </div>
     </div>

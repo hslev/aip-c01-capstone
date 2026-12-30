@@ -13,8 +13,8 @@ import {
   ClauseRef,
   ClauseText,
   ComparisonText,
+  Decision,
   EditButton,
-  EditFields,
   FactsFields,
   FailureNotice,
   findField,
@@ -285,19 +285,17 @@ function Detail({
               </span>
             )}
             <span className="ml-auto">
-              <EditButton line={line} sim={sim}>
-                {sim.isByHand ? "Decide" : "Edit"}
-              </EditButton>
+              {edit === undefined && (
+                <EditButton line={line} sim={sim}>
+                  {sim.isByHand ? "Decide" : "Edit"}
+                </EditButton>
+              )}
             </span>
           </div>
           <MissingText line={line} onFind={onFind} />
-          {edit !== undefined && (
+          {(edit !== undefined || sim.drafts[item.id] !== undefined) && (
             <div className="rounded-md bg-muted/50 p-3">
-              {sim.isLocked ? (
-                <>Your reason: {edit.reason}</>
-              ) : (
-                <EditFields line={line} agent={agent} sim={sim} />
-              )}
+              <Decision line={line} agent={agent} sim={sim} />
             </div>
           )}
           {!sim.isByHand && (

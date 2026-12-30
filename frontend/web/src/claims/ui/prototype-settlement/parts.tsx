@@ -8,7 +8,7 @@ import {
   CircleX,
   TriangleAlert,
 } from "lucide-react";
-import { createContext, type ReactNode, useContext, useState } from "react";
+import { createContext, type ReactNode, useContext, useEffect, useRef, useState } from "react";
 
 import { Button } from "@/shared/ui/button";
 import { Input } from "@/shared/ui/input";
@@ -33,7 +33,7 @@ import {
 import type { FieldKey } from "../../hooks/use-claim";
 import { clause, passage, trail } from "./policy";
 import { useQuotation } from "./policy-reader";
-import { clock, firstEdit, type Sim, type Warning } from "./use-settlement-sim";
+import { clock, type Sim, type Warning } from "./use-settlement-sim";
 
 const LOOK = {
   covered: [CircleCheck, "text-emerald-700 dark:text-emerald-400"],
@@ -396,19 +396,83 @@ export function FactsFields({ sim, className }: { sim: Sim; className?: string }
   );
 }
 
-export function EditFields({ line, agent, sim }: { line: Line; agent: Line; sim: Sim }) {
-  const edit = sim.edits[line.item.id];
+// After a button that removes itself, the keyboard goes on from the item's next one.
+function focusDecision(id: string) {
+  requestAnimationFrame(() => {
+    document
+      .querySelector<HTMLElement>(`[data-decision="${id}"] button:not([data-remove])`)
+      ?.focus({ preventScroll: true });
+  });
+}
+
+const decisionOf = (line: Line) =>
+  line.outcome === "covered" ? `${OUTCOMES.covered}, ${money(line.net)}` : OUTCOMES[line.outcome];
+
+function isSameDecision(a: Line, b: Line): boolean {
+  if (a.outcome !== b.outcome) return false;
+  return a.outcome !== "covered" || (a.side === b.side && a.net === b.net && a.group === b.group);
+}
+
+// The form of an open edit. Nothing outside it changes before Save.
+export function EditFields({
+  line,
+  agent,
+  sim,
+  onDone,
+}: {
+  line: Line;
+  agent: Line;
+  sim: Sim;
+  onDone?: () => void;
+}) {
+  const id = line.item.id;
+  const edit = sim.drafts[id];
   if (edit === undefined) return null;
   const set = (changes: Partial<Edit>) => {
-    sim.setEdit(line.item.id, { ...edit, ...changes });
+    sim.setDraft(id, { ...edit, ...changes });
   };
-  const problem = editProblem(edit, line.item);
+  const saved = sim.edits[id];
+  const after = sim.settlementWith(id, edit);
+  const lineAfter = after?.lines.find((l) => l.item.id === id);
+  const isUnchanged =
+    saved !== undefined
+      ? JSON.stringify(saved) === JSON.stringify(edit)
+      : !sim.isByHand && lineAfter !== undefined && isSameDecision(lineAfter, agent);
+  const problem = sim.isOutdated
+    ? "Items or facts changed. Ask again first."
+    : isUnchanged
+      ? "Nothing changed yet"
+      : editProblem(edit, line.item);
+  const close = () => {
+    onDone?.();
+    focusDecision(id);
+  };
+  const cancel = () => {
+    sim.cancelEdit(id);
+    close();
+  };
   return (
-    <div className="flex flex-col gap-3 text-sm">
+    <form
+      aria-label="Edit this decision"
+      className="flex w-full flex-col gap-3 text-sm"
+      onSubmit={(e) => {
+        e.preventDefault();
+        if (problem !== null) return;
+        sim.saveEdit(id);
+        close();
+      }}
+      onKeyDown={(e) => {
+        if (e.key !== "Escape") return;
+        // Escape would leave the Claim.
+        e.stopPropagation();
+        cancel();
+      }}
+    >
       <div className="flex flex-wrap items-end gap-3">
         <label className="flex flex-col gap-1">
           Outcome
           <NativeSelect
+            autoFocus
             size="sm"
             value={edit.outcome}
             onChange={(e) => {
@@ -475,23 +539,22 @@ export function EditFields({ line, agent, sim }: { line: Line; agent: Line; sim:
           }}
         />
       </label>
-      <div className="flex items-center gap-3">
-        <Button
-          size="xs"
-          variant="outline"
-          onClick={() => {
-            sim.setEdit(line.item.id, null);
-          }}
-        >
-          {sim.isByHand ? "Clear" : "Back to the agent's decision"}
+      <p className="text-xs text-muted-foreground" aria-live="polite">
+        {problem ??
+          (lineAfter !== undefined &&
+            `After saving: ${decisionOf(lineAfter)} (now ${decisionOf(line)})${
+              after?.payable == null ? "" : ` · settlement ${money(after.payable)}`
+            }`)}
+      </p>
+      <div className="flex items-center gap-2">
+        <Button size="xs" type="submit" disabled={problem !== null}>
+          Save
         </Button>
-        <span className="text-xs text-muted-foreground">
-          {problem ?? (line.outcome === "covered" ? `Counts ${money(line.net)}` : "Counts nothing")}
-          {!sim.isByHand &&
-            ` · the agent: ${OUTCOMES[agent.outcome]}${agent.outcome === "covered" ? `, ${money(agent.net)}` : ""}`}
-        </span>
+        <Button size="xs" type="button" variant="outline" onClick={cancel}>
+          Cancel
+        </Button>
       </div>
-    </div>
+    </form>
   );
 }
 
@@ -504,17 +567,155 @@ export function EditButton({
   sim: Sim;
   children?: string;
 }) {
-  if (sim.isLocked || sim.isOutdated || sim.edits[line.item.id] !== undefined) return null;
+  if (sim.isLocked || sim.isOutdated || sim.drafts[line.item.id] !== undefined) return null;
   return (
     <Button
       size="xs"
       variant="outline"
       onClick={() => {
-        sim.setEdit(line.item.id, firstEdit(line));
+        sim.startEdit(line);
       }}
     >
       {children}
     </Button>
+  );
+}
+
+// A saved edit: both decisions side by side, and only below them the way back.
+export function EditedDecision({ line, agent, sim }: { line: Line; agent: Line; sim: Sim }) {
+  const id = line.item.id;
+  const edit = sim.edits[id];
+  if (edit === undefined) return null;
+  const without = sim.settlementWith(id, null);
+  const total = (s: Sim["settlement"]) => (s?.payable == null ? "No total yet" : money(s.payable));
+  const amount = (l: Line, n: number) => (l.outcome === "covered" ? money(n) : "—");
+  const special = (l: Line) => (l.group === "special" ? "Yes" : "No");
+  const rows: [string, string, string][] = [
+    ["Outcome", OUTCOMES[agent.outcome], OUTCOMES[line.outcome]],
+    [
+      "Coverage",
+      agent.outcome === "covered" ? SIDES[agent.side] : "—",
+      line.outcome === "covered" ? SIDES[line.side] : "—",
+    ],
+    ["Depreciation", amount(agent, agent.depreciation), amount(line, line.depreciation)],
+    ...(agent.group === line.group
+      ? []
+      : [["Shares the $2,500 limit", special(agent), special(line)] as [string, string, string]]),
+    ["Counts", amount(agent, agent.net), amount(line, line.net)],
+    ["Settlement", total(without), total(sim.settlement)],
+  ];
+  return (
+    <div className="flex w-full flex-col gap-3 text-sm">
+      {sim.isByHand ? (
+        <p>{decisionOf(line)}</p>
+      ) : (
+        <table className="w-full max-w-md text-left">
+          <thead className="text-xs text-muted-foreground">
+            <tr className="border-b">
+              <td />
+              <th className="py-1 pr-3 text-right font-medium">The agent</th>
+              <th className="py-1 text-right font-medium">You</th>
+            </tr>
+          </thead>
+          <tbody>
+            {rows.map(([name, theirs, yours]) => (
+              <tr key={name} className="border-b last:border-0">
+                <th className="py-1 pr-3 font-normal text-muted-foreground">{name}</th>
+                <td className="py-1 pr-3 text-right tabular-nums">{theirs}</td>
+                <td
+                  className={cn(
+                    "py-1 text-right tabular-nums",
+                    theirs !== yours && "font-semibold",
+                  )}
+                >
+                  {yours}
+                </td>
+              </tr>
+            ))}
+          </tbody>
+        </table>
+      )}
+      <p>
+        <span className="text-muted-foreground">Your reason:</span> {edit.reason}
+      </p>
+      {!sim.isLocked && (
+        <div className="flex flex-wrap items-center gap-2">
+          <EditButton line={line} sim={sim}>
+            {sim.isByHand ? "Change" : "Change your edit"}
+          </EditButton>
+          <Button
+            size="xs"
+            variant="outline"
+            onClick={() => {
+              sim.resetEdit(id);
+              focusDecision(id);
+            }}
+          >
+            {sim.isByHand ? "Clear" : "Reset to the agent's decision"}
+          </Button>
+        </div>
+      )}
+    </div>
+  );
+}
+
+// One item's decision in its three states: as recommended, being edited, edited.
+export function Decision({
+  line,
+  agent,
+  sim,
+  children,
+}: {
+  line: Line;
+  agent: Line;
+  sim: Sim;
+  children?: ReactNode;
+}) {
+  const id = line.item.id;
+  const isEditing = sim.drafts[id] !== undefined;
+  const isEdited = sim.edits[id] !== undefined;
+  const ref = useRef<HTMLDivElement>(null);
+  const shown = useRef({ isEditing, isEdited });
+  // Each state has another height: keep its buttons clear of the bar at the bottom.
+  useEffect(() => {
+    if (shown.current.isEditing === isEditing && shown.current.isEdited === isEdited) return;
+    shown.current = { isEditing, isEdited };
+    ref.current?.scrollIntoView({ block: "nearest" });
+  }, [isEditing, isEdited]);
+  return (
+    <div
+      ref={ref}
+      data-decision={id}
+      className="flex w-full scroll-mt-4 scroll-mb-32 flex-col items-start gap-3"
+    >
+      {isEditing ? (
+        <EditFields line={line} agent={agent} sim={sim} />
+      ) : isEdited ? (
+        <EditedDecision line={line} agent={agent} sim={sim} />
+      ) : (
+        <>
+          {sim.undo[id] !== undefined && !sim.isLocked && (
+            <p className="flex items-center gap-2 text-sm text-muted-foreground">
+              {sim.isByHand ? "Your decision was cleared." : "Back to the agent's decision."}
+              <Button
+                size="xs"
+                variant="outline"
+                onClick={() => {
+                  sim.undoReset(id);
+                  focusDecision(id);
+                }}
+              >
+                Undo
+              </Button>
+            </p>
+          )}
+          <EditButton line={line} sim={sim}>
+            {sim.isByHand ? "Decide" : "Edit this decision"}
+          </EditButton>
+        </>
+      )}
+      {children}
+    </div>
   );
 }
 
@@ -558,9 +759,9 @@ export function AskControl({ sim, isProminent = true }: { sim: Sim; isProminent?
         >
           Cancel
         </Button>
-        {sim.editCount > 0 && (
+        {sim.editCount + sim.draftCount > 0 && (
           <span className="text-xs text-amber-700 dark:text-amber-400">
-            Your {sim.editCount === 1 ? "edit" : `${sim.editCount} edits`} will be lost.
+            Your {sim.editCount + sim.draftCount === 1 ? "edit" : "edits"} will be lost.
           </span>
         )}
       </form>

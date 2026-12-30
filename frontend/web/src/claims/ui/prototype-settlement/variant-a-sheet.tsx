@@ -14,8 +14,7 @@ import {
   ClauseRef,
   ClauseText,
   ComparisonText,
-  EditButton,
-  EditFields,
+  Decision,
   FactsFields,
   FailureNotice,
   findField,
@@ -157,10 +156,10 @@ function SheetRow({
   agent: Line | undefined;
   sim: Sim;
 }) {
-  const [isOpen, setIsOpen] = useState(false);
   const isEdited = sim.edits[item.id] !== undefined;
+  const isEditing = sim.drafts[item.id] !== undefined;
+  const [shows, setShows] = useState(isEditing || (isEdited && !sim.isLocked));
   const changed = sim.changed(item.id);
-  const shows = isOpen || (isEdited && !sim.isLocked);
   const isAtFault = sim.failure?.itemId === item.id;
   const wasCovered = agent?.outcome === "covered";
   return (
@@ -235,9 +234,14 @@ function SheetRow({
               <td className={cn("border-l px-3 py-2", sim.isOutdated && "opacity-60")}>
                 <OutcomeMark outcome={line.outcome} />
                 <div className="text-xs text-muted-foreground">
+                  {isEditing && (
+                    <div className="font-medium text-blue-700 dark:text-blue-400">
+                      Editing, not saved
+                    </div>
+                  )}
                   <div>
                     {[
-                      ...(isEdited ? ["Edited"] : []),
+                      ...(isEdited ? [sim.isByHand ? "Decided by you" : "Edited"] : []),
                       ...(line.isByRule ? ["Set by a rule"] : []),
                       ...(changed === "changed" ? ["Item changed since"] : []),
                     ].join(" · ")}
@@ -290,7 +294,7 @@ function SheetRow({
               aria-expanded={shows}
               aria-label={`Why item ${index + 1}`}
               onClick={() => {
-                setIsOpen(!isOpen);
+                setShows(!shows);
               }}
             >
               {shows ? <ChevronDown aria-hidden /> : <ChevronRight aria-hidden />}
@@ -304,26 +308,21 @@ function SheetRow({
           <td colSpan={9} className="p-3">
             <div className="grid gap-6 lg:grid-cols-2">
               <Why line={agent} sim={sim} />
-              <div className="flex flex-col items-start gap-3">
-                <EditFields line={line} agent={agent} sim={sim} />
-                {sim.isLocked && isEdited && <p>Your reason: {sim.edits[item.id]?.reason}</p>}
-                <div className="flex gap-2">
-                  <EditButton line={line} sim={sim}>
-                    {sim.isByHand ? "Decide" : "Edit this decision"}
-                  </EditButton>
-                  {!sim.isLocked && (
-                    <Button
-                      size="xs"
-                      variant="ghost"
-                      onClick={() => {
-                        sim.removeItem(item.id);
-                      }}
-                    >
-                      Remove item
-                    </Button>
-                  )}
-                </div>
-              </div>
+              <Decision line={line} agent={agent} sim={sim}>
+                {!sim.isLocked && !isEditing && (
+                  <Button
+                    data-remove
+                    size="xs"
+                    variant="ghost"
+                    className="-ml-2"
+                    onClick={() => {
+                      sim.removeItem(item.id);
+                    }}
+                  >
+                    Remove item
+                  </Button>
+                )}
+              </Decision>
             </div>
           </td>
         </tr>

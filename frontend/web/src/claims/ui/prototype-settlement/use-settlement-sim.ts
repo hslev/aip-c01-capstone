@@ -26,6 +26,7 @@ export const SCENARIOS = {
   running: "Run in progress",
   clean: "Recommended, ready to accept",
   outdated: "Outdated",
+  editing: "Editing, not saved",
   edited: "Edited by the Adjuster",
   failed: "Run failed",
   blocked: "Blocked by the input check",
@@ -94,7 +95,12 @@ type State = {
   run: { seconds: number; note: string; isFrozen: boolean } | null;
   failure: Failure | null;
   isByHand: boolean;
+  // Saved by the Adjuster. Only these count.
   edits: Record<string, Edit>;
+  // Open in a form, not saved: they change nothing outside it.
+  drafts: Record<string, Edit>;
+  // What a reset took away, for Undo.
+  undo: Record<string, Edit>;
   isProposed: boolean;
 };
 
@@ -107,6 +113,8 @@ function start(scenario: Scenario): State {
     failure: null,
     isByHand: false,
     edits: {},
+    drafts: {},
+    undo: {},
     isProposed: false,
   };
   const none = { ...base, recs: [] };
@@ -123,6 +131,8 @@ function start(scenario: Scenario): State {
       return { ...base, items: withAge, recs: [recommend(1, withAge, FACTS)] };
     case "outdated":
       return { ...base, items: withAge };
+    case "editing":
+      return { ...base, drafts: { sofa: EDITS["sofa"]! } };
     case "edited":
       return { ...base, edits: EDITS };
     case "failed":
@@ -212,6 +222,11 @@ function claimWarnings(scenario: Scenario, facts: Facts): Warning[] {
   ];
 }
 
+function without<T>(all: Record<string, T>, id: string): Record<string, T> {
+  const { [id]: _, ...others } = all;
+  return others;
+}
+
 const SIM_SPEED = 20; // Seconds shown per real second.
 const RUN_LASTS = 100;
 
@@ -265,6 +280,7 @@ export function useSettlementSim(scenario: Scenario) {
     judged === null ? null : calculate(judged.items, judged.judgments, judged.facts, {}, CLAIMED);
 
   const editCount = Object.keys(state.edits).length;
+  const draftCount = Object.keys(state.drafts).length;
   const openEdits =
     settlement?.lines.filter((l) => {
       const edit = state.edits[l.item.id];
@@ -284,6 +300,9 @@ export function useSettlementSim(scenario: Scenario) {
           `${openEdits.length} ${openEdits.length === 1 ? "edit needs" : "edits need"} a reason or an amount`,
         ]
       : []),
+    ...(draftCount > 0
+      ? [`Save or cancel ${draftCount === 1 ? "your open edit" : `${draftCount} open edits`}`]
+      : []),
   ];
 
   return {
@@ -293,6 +312,7 @@ export function useSettlementSim(scenario: Scenario) {
     settlement,
     original,
     editCount,
+    draftCount,
     blockers,
     canPropose: settlement !== null && blockers.length === 0 && state.run === null,
     warnings: claimWarnings(scenario, state.facts),
@@ -317,7 +337,12 @@ export function useSettlementSim(scenario: Scenario) {
       return id;
     },
     removeItem: (id: string) => {
-      patch({ items: state.items.filter((i) => i.id !== id) });
+      patch({
+        items: state.items.filter((i) => i.id !== id),
+        edits: without(state.edits, id),
+        drafts: without(state.drafts, id),
+        undo: without(state.undo, id),
+      });
     },
     setFacts: (changes: Partial<Facts>) => {
       patch({ facts: { ...state.facts, ...changes } });
@@ -329,15 +354,52 @@ export function useSettlementSim(scenario: Scenario) {
         failure: null,
         isByHand: false,
         edits: {},
+        drafts: {},
+        undo: {},
       });
     },
     decideByHand: () => {
-      patch({ isByHand: true, edits: {} });
+      patch({ isByHand: true, edits: {}, drafts: {}, undo: {} });
     },
-    setEdit: (id: string, edit: Edit | null) => {
-      const { [id]: _, ...others } = state.edits;
-      patch({ edits: edit === null ? others : { ...others, [id]: edit } });
+    startEdit: (line: Line) => {
+      const id = line.item.id;
+      patch({
+        drafts: { ...state.drafts, [id]: state.edits[id] ?? firstEdit(line) },
+        undo: without(state.undo, id),
+      });
     },
+    setDraft: (id: string, draft: Edit) => {
+      patch({ drafts: { ...state.drafts, [id]: draft } });
+    },
+    cancelEdit: (id: string) => {
+      patch({ drafts: without(state.drafts, id) });
+    },
+    saveEdit: (id: string) => {
+      const draft = state.drafts[id];
+      if (draft === undefined) return;
+      patch({ edits: { ...state.edits, [id]: draft }, drafts: without(state.drafts, id) });
+    },
+    resetEdit: (id: string) => {
+      const edit = state.edits[id];
+      if (edit === undefined) return;
+      patch({ edits: without(state.edits, id), undo: { ...state.undo, [id]: edit } });
+    },
+    undoReset: (id: string) => {
+      const edit = state.undo[id];
+      if (edit === undefined) return;
+      patch({ edits: { ...state.edits, [id]: edit }, undo: without(state.undo, id) });
+    },
+    // The settlement if this item were decided like that; null is the agent's own decision.
+    settlementWith: (id: string, edit: Edit | null) =>
+      judged === null
+        ? null
+        : calculate(
+            judged.items,
+            judged.judgments,
+            judged.facts,
+            edit === null ? without(state.edits, id) : { ...state.edits, [id]: edit },
+            CLAIMED,
+          ),
     propose: () => {
       patch({ isProposed: true });
     },
@@ -360,7 +422,7 @@ function summaryOf(lines: Line[], payable: number | null): string {
     : `${total}${left}. Most of it is the damaged interior: drywall, cabinets and flooring. The jewelry reaches the special limit. The deck and the enclosure's drywall aren't insured where they stand.`;
 }
 
-export function firstEdit(line: Line): Edit {
+function firstEdit(line: Line): Edit {
   return {
     outcome: line.outcome,
     side: line.side,

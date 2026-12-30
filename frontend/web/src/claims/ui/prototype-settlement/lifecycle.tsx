@@ -103,7 +103,10 @@ function settlementNote(sim: Sim): string {
 function settlementTone(sim: Sim): Tone {
   if (sim.run !== null) return "working";
   const isStuck = sim.isOutdated || (sim.failure !== null && !sim.isByHand);
-  return isStuck || (sim.settlement !== null && sim.blockers.length > 0) ? "attention" : "active";
+  // An open edit is work in progress, not a problem.
+  return isStuck || (sim.settlement !== null && sim.blockers.length > (sim.draftCount > 0 ? 1 : 0))
+    ? "attention"
+    : "active";
 }
 
 // How much of the recommendation is there: preparing it is the first half, and each

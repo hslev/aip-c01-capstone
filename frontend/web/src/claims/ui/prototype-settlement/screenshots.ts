@@ -43,6 +43,7 @@ for (const v of ["A", "B", "C"]) {
   await s("ready");
   await s("running");
   await s("recommended");
+  await s("editing");
   await s("edited");
   await s("outdated");
   await s("failed");
