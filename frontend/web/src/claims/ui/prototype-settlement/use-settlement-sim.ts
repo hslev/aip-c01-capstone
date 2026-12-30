@@ -105,6 +105,8 @@ type State = {
   drafts: Record<string, Edit>;
   // What a reset took away, for Undo.
   undo: Record<string, Edit>;
+  // The item removed last, to put back where it was.
+  removed: { item: Item; index: number; edit?: Edit | undefined; draft?: Edit | undefined } | null;
   isProposed: boolean;
 };
 
@@ -119,6 +121,7 @@ function start(scenario: Scenario): State {
     edits: {},
     drafts: {},
     undo: {},
+    removed: null,
     isProposed: false,
   };
   const none = { ...base, recs: [] };
@@ -341,11 +344,27 @@ export function useSettlementSim(scenario: Scenario) {
       return id;
     },
     removeItem: (id: string) => {
+      const index = state.items.findIndex((i) => i.id === id);
+      const item = state.items[index];
       patch({
         items: state.items.filter((i) => i.id !== id),
         edits: without(state.edits, id),
         drafts: without(state.drafts, id),
         undo: without(state.undo, id),
+        removed:
+          item === undefined
+            ? null
+            : { item, index, edit: state.edits[id], draft: state.drafts[id] },
+      });
+    },
+    putBack: () => {
+      if (state.removed === null) return;
+      const { item, index, edit, draft } = state.removed;
+      patch({
+        items: state.items.toSpliced(index, 0, item),
+        edits: edit === undefined ? state.edits : { ...state.edits, [item.id]: edit },
+        drafts: draft === undefined ? state.drafts : { ...state.drafts, [item.id]: draft },
+        removed: null,
       });
     },
     setFacts: (changes: Partial<Facts>) => {
@@ -360,10 +379,11 @@ export function useSettlementSim(scenario: Scenario) {
         edits: {},
         drafts: {},
         undo: {},
+        removed: null,
       });
     },
     decideByHand: () => {
-      patch({ isByHand: true, edits: {}, drafts: {}, undo: {} });
+      patch({ isByHand: true, edits: {}, drafts: {}, undo: {}, removed: null });
     },
     startEdit: (line: Line) => {
       const id = line.item.id;
@@ -405,7 +425,7 @@ export function useSettlementSim(scenario: Scenario) {
             CLAIMED,
           ),
     propose: () => {
-      patch({ isProposed: true });
+      patch({ isProposed: true, removed: null });
     },
   };
 }

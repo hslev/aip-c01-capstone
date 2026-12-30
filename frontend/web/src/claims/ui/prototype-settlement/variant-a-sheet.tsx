@@ -1,8 +1,8 @@
 // PROTOTYPE (throwaway), variant A "One sheet": items and decisions share one row, like a
 // spreadsheet. Left half is what the Adjuster typed, right half is what was decided.
 import { cn } from "cn";
-import { ChevronDown, ChevronRight, Trash2 } from "lucide-react";
-import { type RefObject, useRef, useState } from "react";
+import { ChevronDown, ChevronRight, Pencil, Trash2 } from "lucide-react";
+import { Fragment, type RefObject, useRef, useState } from "react";
 
 import { Button } from "@/shared/ui/button";
 import { Input } from "@/shared/ui/input";
@@ -98,7 +98,7 @@ function Sheet({ sim, isReading }: { sim: Sim; isReading: boolean }) {
               <col className="w-24" />
             </>
           )}
-          <col className="w-8" />
+          <col className={settlement === null ? "w-8" : "w-20"} />
         </colgroup>
         <thead className="border-b text-muted-foreground">
           <tr>
@@ -120,15 +120,20 @@ function Sheet({ sim, isReading }: { sim: Sim; isReading: boolean }) {
         </thead>
         <tbody>
           {sim.items.map((item, i) => (
-            <SheetRow
-              key={item.id}
-              item={item}
-              index={i}
-              sim={sim}
-              line={settlement?.lines.find((l) => l.item.id === item.id)}
-              agent={settlement?.agent.find((l) => l.item.id === item.id)}
-            />
+            <Fragment key={item.id}>
+              {sim.removed?.index === i && <RemovedRow sim={sim} />}
+              <SheetRow
+                item={item}
+                index={i}
+                sim={sim}
+                line={settlement?.lines.find((l) => l.item.id === item.id)}
+                agent={settlement?.agent.find((l) => l.item.id === item.id)}
+              />
+            </Fragment>
           ))}
+          {sim.removed !== null && sim.removed.index >= sim.items.length && (
+            <RemovedRow sim={sim} />
+          )}
           {!sim.isLocked && <NewRow key={sim.items.length} sim={sim} />}
         </tbody>
         {settlement !== null && (
@@ -142,6 +147,48 @@ function Sheet({ sim, isReading }: { sim: Sim; isReading: boolean }) {
       {settlement !== null && <p className="text-xs text-muted-foreground">{RATES_TEXT}</p>}
       <ActionBar sim={sim} />
     </div>
+  );
+}
+
+// Opens where it can be read: the form can be far below the row's own buttons.
+function showDecision(id: string) {
+  requestAnimationFrame(() => {
+    const decision = document.querySelector(`[data-decision="${id}"]`);
+    decision?.scrollIntoView({ block: "nearest" });
+    decision?.querySelector<HTMLElement>("select, input")?.focus({ preventScroll: true });
+  });
+}
+
+// The button that was pressed is gone with its row, or comes back with it.
+function focusIn(row: string) {
+  requestAnimationFrame(() => {
+    document.querySelector<HTMLElement>(`[data-row="${row}"] [data-removal]`)?.focus();
+  });
+}
+
+// Stands where the item was, until the next one is removed or the agent is asked again.
+function RemovedRow({ sim }: { sim: Sim }) {
+  if (sim.removed === null) return null;
+  const { item } = sim.removed;
+  return (
+    <tr data-row="removed" className="border-b bg-muted/40 text-muted-foreground">
+      <td />
+      <td colSpan={sim.settlement === null ? 5 : 9} className="px-3 py-2">
+        <span role="status">Removed “{item.description}”.</span>{" "}
+        <Button
+          data-removal
+          size="xs"
+          variant="outline"
+          className="ml-2"
+          onClick={() => {
+            sim.putBack();
+            focusIn(item.id);
+          }}
+        >
+          Undo
+        </Button>
+      </td>
+    </tr>
   );
 }
 
@@ -166,7 +213,7 @@ function SheetRow({
   const wasCovered = agent?.outcome === "covered";
   return (
     <>
-      <tr className={cn("border-b align-top", isAtFault && "bg-destructive/10")}>
+      <tr data-row={item.id} className={cn("border-b align-top", isAtFault && "bg-destructive/10")}>
         <td className="py-2.5 text-muted-foreground tabular-nums">{index + 1}</td>
         <td>
           <textarea
@@ -273,33 +320,55 @@ function SheetRow({
               </td>
             </>
           ))}
-        <td className="py-1 text-right">
-          {line === undefined ? (
-            !sim.isLocked && (
+        <td className="py-1">
+          <div className="flex justify-end">
+            {!sim.isLocked && (
+              <>
+                {line !== undefined && (
+                  <Button
+                    size="icon-xs"
+                    variant="ghost"
+                    className={cn(isEditing && "text-blue-700 dark:text-blue-400")}
+                    aria-label={`${sim.isByHand && !isEdited ? "Decide" : "Edit"} item ${index + 1}`}
+                    // An Outdated decision is asked for again, not edited; an open form can still be reached.
+                    disabled={sim.isOutdated && !isEditing}
+                    onClick={() => {
+                      setShows(true);
+                      if (!isEditing) sim.startEdit(line);
+                      showDecision(item.id);
+                    }}
+                  >
+                    <Pencil aria-hidden />
+                  </Button>
+                )}
+                <Button
+                  size="icon-xs"
+                  variant="ghost"
+                  data-removal
+                  aria-label={`Remove item ${index + 1}`}
+                  onClick={() => {
+                    sim.removeItem(item.id);
+                    focusIn("removed");
+                  }}
+                >
+                  <Trash2 aria-hidden />
+                </Button>
+              </>
+            )}
+            {line !== undefined && (
               <Button
                 size="icon-xs"
                 variant="ghost"
-                aria-label={`Remove item ${index + 1}`}
+                aria-expanded={shows}
+                aria-label={`Why item ${index + 1}`}
                 onClick={() => {
-                  sim.removeItem(item.id);
+                  setShows(!shows);
                 }}
               >
-                <Trash2 aria-hidden />
+                {shows ? <ChevronDown aria-hidden /> : <ChevronRight aria-hidden />}
               </Button>
-            )
-          ) : (
-            <Button
-              size="icon-xs"
-              variant="ghost"
-              aria-expanded={shows}
-              aria-label={`Why item ${index + 1}`}
-              onClick={() => {
-                setShows(!shows);
-              }}
-            >
-              {shows ? <ChevronDown aria-hidden /> : <ChevronRight aria-hidden />}
-            </Button>
-          )}
+            )}
+          </div>
         </td>
       </tr>
       {shows && line !== undefined && agent !== undefined && (
@@ -308,21 +377,7 @@ function SheetRow({
           <td colSpan={9} className="p-3">
             <div className="grid gap-6 lg:grid-cols-2">
               <Why line={agent} sim={sim} />
-              <Decision line={line} agent={agent} sim={sim}>
-                {!sim.isLocked && !isEditing && (
-                  <Button
-                    data-remove
-                    size="xs"
-                    variant="ghost"
-                    className="-ml-2"
-                    onClick={() => {
-                      sim.removeItem(item.id);
-                    }}
-                  >
-                    Remove item
-                  </Button>
-                )}
-              </Decision>
+              <Decision line={line} agent={agent} sim={sim} />
             </div>
           </td>
         </tr>

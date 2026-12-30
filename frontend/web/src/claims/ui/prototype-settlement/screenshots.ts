@@ -109,4 +109,5 @@ await shot("a-cite-words", "variant=A&scenario=editing", async (p) => {
   await p.mouse.up();
   await click(/^Cite from/)(p);
 });
+await shot("a-removed", "variant=A&scenario=recommended", click("Remove item 6"));
 await browser.close();
