@@ -2,6 +2,7 @@ import { Link, useSearch } from "@tanstack/react-router";
 import { type ReactNode, useEffect, useRef } from "react";
 
 import { type ClaimDetail, useClaim } from "../hooks/use-claim";
+import { useReviewProgress } from "../hooks/use-review";
 import type { ApiFailure, ClaimId, ClaimSummary } from "../hooks/use-claims";
 import { AttachDocument } from "./attach-document";
 import { ClaimFieldsTable } from "./claim-fields-table";
@@ -100,6 +101,7 @@ export function ClaimPage({
   onReviewed: OnReviewed;
 }) {
   const { claim, failure, isLoading, isWaiting, isBeingRead } = useClaim(id);
+  const progressOf = useReviewProgress();
   const { variant }: { variant?: string } = useSearch({ strict: false });
 
   return (
@@ -113,7 +115,7 @@ export function ClaimPage({
       </div>
       {/* PROTOTYPE (#161): a Reviewed Claim has the same path, to click on. */}
       {claim !== undefined && claim.state !== "reviewed" && (
-        <LifecyclePath steps={stepsBeforeReviewed(claim, variant ?? "A")} />
+        <LifecyclePath steps={stepsBeforeReviewed(claim, variant ?? "A", progressOf(claim.id))} />
       )}
       {/* Always there, so a screen reader announces each change of its text. */}
       <output className="text-sm empty:hidden">
