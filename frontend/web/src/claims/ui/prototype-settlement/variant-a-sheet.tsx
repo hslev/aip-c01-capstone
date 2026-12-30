@@ -235,11 +235,13 @@ function SheetRow({
               <td className={cn("border-l px-3 py-2", sim.isOutdated && "opacity-60")}>
                 <OutcomeMark outcome={line.outcome} />
                 <div className="text-xs text-muted-foreground">
-                  {[
-                    ...(isEdited ? ["Edited"] : []),
-                    ...(line.isByRule ? ["Set by a rule"] : []),
-                    ...(changed === "changed" ? ["Item changed since"] : []),
-                  ].join(" · ")}
+                  <div>
+                    {[
+                      ...(isEdited ? ["Edited"] : []),
+                      ...(line.isByRule ? ["Set by a rule"] : []),
+                      ...(changed === "changed" ? ["Item changed since"] : []),
+                    ].join(" · ")}
+                  </div>
                   {line.isWeak && (
                     <span className="text-amber-700 dark:text-amber-400">Check the clauses</span>
                   )}

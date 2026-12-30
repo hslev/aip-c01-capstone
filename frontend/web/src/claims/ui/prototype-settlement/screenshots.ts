@@ -9,6 +9,8 @@ const browser = await chromium.launch();
 const page = await browser.newPage({
   viewport: { width: 1280, height: 900 },
   colorScheme: "light",
+  // No fades: a picture taken halfway through one comes out squashed.
+  reducedMotion: "reduce",
 });
 page.on("pageerror", (e) => {
   console.log("PAGE ERROR", e.message);
@@ -79,6 +81,7 @@ await shot("path-review", "open=demo-1&variant=A");
 await shot("a-policy", "variant=A&scenario=recommended", async (p) => {
   await click("Why item 9")(p);
   await click("III.A.8.a.3")(p);
+  await p.setViewportSize({ width: 1280, height: 1300 });
   await click("Show in the Policy")(p);
 });
 await browser.close();
