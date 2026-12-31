@@ -49,4 +49,7 @@ locals {
   data_automation_profile     = "data-automation-profile/us.data-automation-v1"
   data_automation_regions     = ["us-east-1", "us-east-2", "us-west-1", "us-west-2"]
   data_automation_profile_arn = "arn:aws:bedrock:${var.region}:${var.aws_account_id}:${local.data_automation_profile}"
+
+  # A job's id is only known once it has started.
+  data_automation_jobs = "arn:aws:bedrock:${var.region}:${var.aws_account_id}:data-automation-invocation/*"
 }

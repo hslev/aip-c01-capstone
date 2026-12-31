@@ -83,12 +83,14 @@ data "aws_iam_policy_document" "start_extraction" {
     resources = [aws_s3_bucket.intake.arn]
   }
 
+  # Since the end of December 2026 BDA also checks the job it is about to make, which
+  # AWS's service authorization reference doesn't list for this action.
   statement {
     sid     = "StartExtractionJobs"
     effect  = "Allow"
     actions = ["bedrock:InvokeDataAutomationAsync"]
     resources = concat(
-      [aws_bedrockdataautomation_project.proof_of_loss.arn],
+      [aws_bedrockdataautomation_project.proof_of_loss.arn, local.data_automation_jobs],
       [for region in local.data_automation_regions : "arn:aws:bedrock:${region}:${var.aws_account_id}:${local.data_automation_profile}"],
     )
   }
@@ -110,7 +112,7 @@ data "aws_iam_policy_document" "check_extraction" {
     sid       = "ReadJobStatus"
     effect    = "Allow"
     actions   = ["bedrock:GetDataAutomationStatus"]
-    resources = ["arn:aws:bedrock:${var.region}:${var.aws_account_id}:data-automation-invocation/*"]
+    resources = [local.data_automation_jobs]
   }
 }
 
