@@ -128,6 +128,8 @@ def test_an_uploaded_proof_of_loss_is_read_as_its_source_record_says_and_reviewe
     claim = _wait_until_extracted(client, claim_id)
 
     assert claim.json["state"] == "awaiting_review"
+    # Before the fields, which are empty then. The pipeline's log has the rest.
+    assert claim.json["extraction_failure"] is None, f"see the log of Claim {claim_id}"
     truth = {field: known["value"] for field, known in source.items()}
     read = {field["field"]: field["normalised"] for field in claim.json["fields"]}
     assert read == truth

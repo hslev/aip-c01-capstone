@@ -3,6 +3,7 @@
 import logging
 from typing import TYPE_CHECKING, Any
 
+from capstone_platform.aws_refusals import refusal_fields
 from capstone_platform.step_functions import task_error
 
 if TYPE_CHECKING:
@@ -70,6 +71,7 @@ class LambdaShell[UseCases]:
                 self._failed,
                 extra={
                     **fields,
+                    **refusal_fields(error),
                     "error_category": type(failure).__name__,
                     "error_leaf": type(error).__name__,
                 },

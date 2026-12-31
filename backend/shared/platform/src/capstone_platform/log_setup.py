@@ -20,6 +20,9 @@ if TYPE_CHECKING:
 # What any deployable may log. A context adds its own ids through `fields`.
 TECHNICAL_FIELDS = frozenset(
     {
+        "aws_denied_resource",
+        "aws_error_code",
+        "aws_request_id",
         "count",
         "dependency",
         "duration_ms",
