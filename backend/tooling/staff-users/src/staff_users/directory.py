@@ -29,6 +29,10 @@ class NotInvitableError(Exception):
     """The user can't be invited again; the message says what to do instead."""
 
 
+class EmailTakenError(Exception):
+    """Another user has the email, and it can sign in only one of them."""
+
+
 @dataclass(frozen=True, slots=True, kw_only=True)
 class StaffDirectory:
     """Writes users so that a rerun repairs or changes them, never duplicates them."""
@@ -42,6 +46,9 @@ class StaffDirectory:
         Cognito emails an invited new user a temporary password. An existing
         user keeps their password. Role and Region reach the user's
         tokens at their next refresh, within an hour.
+
+        Raises:
+            EmailTakenError: another user has the email; nothing was changed.
         """
         attributes: list[AttributeTypeTypeDef] = [
             {"Name": "name", "Value": user.name},
@@ -56,11 +63,7 @@ class StaffDirectory:
             ]
         created = self._create(user, attributes, invite=invite)
         if not created:
-            self.cognito.admin_update_user_attributes(
-                UserPoolId=self.user_pool_id,
-                Username=user.username,
-                UserAttributes=attributes,
-            )
+            self._update(user, attributes)
         self._set_only_role(user)
         return created
 
@@ -102,6 +105,7 @@ class StaffDirectory:
     def _create(
         self, user: StaffUser, attributes: list[AttributeTypeTypeDef], *, invite: bool
     ) -> bool:
+        """False if the username or the email is taken; Cognito doesn't say which."""
         try:
             if invite:
                 self.cognito.admin_create_user(
@@ -117,9 +121,32 @@ class StaffDirectory:
                     UserAttributes=attributes,
                     MessageAction="SUPPRESS",
                 )
-        except self.cognito.exceptions.UsernameExistsException:
+        except (
+            self.cognito.exceptions.UsernameExistsException,
+            # AWS documents this one for a taken email, but not in the list of errors.
+            self.cognito.exceptions.AliasExistsException,
+        ):
             return False
         return True
+
+    def _update(self, user: StaffUser, attributes: list[AttributeTypeTypeDef]) -> None:
+        """Change a user that `_create` didn't create."""
+        try:
+            self.cognito.admin_update_user_attributes(
+                UserPoolId=self.user_pool_id,
+                Username=user.username,
+                UserAttributes=attributes,
+            )
+        except (
+            # The username is free, so what `_create` found taken was the email.
+            self.cognito.exceptions.UserNotFoundException,
+            self.cognito.exceptions.AliasExistsException,
+        ) as error:
+            message = (
+                "that email already belongs to another user:"
+                " use a different one, for example a +dev address"
+            )
+            raise EmailTakenError(message) from error
 
     def _set_only_role(self, user: StaffUser) -> None:
         """Leave every other group first, so the user never holds two roles."""

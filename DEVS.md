@@ -206,10 +206,10 @@ Test Claims don't pile up: every day at 07:00 UTC the sweeper Lambda deletes the
 - **The `developer` group.** Who is in it may become any Persona. It is not a staff role: the APIs refuse a developer until they have become a Persona.
 - **The Persona token service**, at `POST /dev-tools/persona-token` on the site's own address. It takes a Persona's id and answers with that Persona's ID token and when it expires. It serves only a developer who signed in on the site itself, so a Persona's token can't get the next one. The code is in [persona-tokens](backend/tooling/persona-tokens/).
 
-**To get a developer login**, create one with your own email address. `--region` is required for every user, but means nothing for a developer:
+**To get a developer login**, create one with your own email address. An email address also works for signing in, so it can belong to one user only: if your staff user already has yours, add `+dev` to it as here, which most mail providers still deliver to you. `--region` is required for every user, but means nothing for a developer:
 
 ```sh
-mise run //infra:users:create --username ada-dev --email ada@example.com --name "Ada Developer" --role developer --region TX
+mise run //infra:users:create --username ada-dev --email ada+dev@example.com --name "Ada Developer" --role developer --region TX
 ```
 
 A user has one role. So running this for a user who is an Adjuster takes that role away: use a separate username. The change counts from their next sign-in.

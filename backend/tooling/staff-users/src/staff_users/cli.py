@@ -20,6 +20,7 @@ from botocore.exceptions import BotoCoreError, ClientError
 from staff_users.directory import (
     DEVELOPER,
     ROLES,
+    EmailTakenError,
     NotInvitableError,
     StaffDirectory,
     StaffUser,
@@ -224,7 +225,12 @@ def main(argv: list[str] | None = None) -> int:
             cognito=session.client("cognito-idp"), user_pool_id=pool.get("Value", "")
         )
         done = _run(arguments, ssm, users)
-    except (BotoCoreError, ClientError, NotInvitableError) as error:
+    except (
+        BotoCoreError,
+        ClientError,
+        EmailTakenError,
+        NotInvitableError,
+    ) as error:
         print(error, file=sys.stderr)  # noqa: T201 -- CLI output (expires 2027-12-31)
         return 1
     print(done)  # noqa: T201 -- CLI output (expires 2027-12-31)
