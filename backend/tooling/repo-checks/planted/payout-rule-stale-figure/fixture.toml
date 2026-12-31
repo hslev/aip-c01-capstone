@@ -1,0 +1,3 @@
+why = "The Policy's special limit isn't the $2,500 that the settlement calculation uses"
+task = "//backend/claims-handling/core:payout-rules"
+rule = "SPECIAL_LIMIT: III.B.8 doesn't say 'no more than $2,500 for any one loss'"
