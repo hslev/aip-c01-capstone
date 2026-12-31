@@ -297,6 +297,20 @@ MISE_ENV=dev mise run //infra:macie:verify-redacted
 aws s3 rm "s3://$bucket/redacted/macie-test/finding.txt"
 ```
 
+#### Transaction Search
+
+X-Ray writes every span it receives to the log group `aws/spans`, and indexes all of them, so that a trace is found by its `claim_id`. It is one setting for the whole account and lives in the `foundation` stack ([traces.tf](infra/stacks/foundation/traces.tf)). ADR 0002 says why.
+
+**The first time, apply `foundation` twice.** AWS makes `aws/spans` itself, during the apply that turns Transaction Search on, and lets nobody else create that name. The next plan of `foundation` finds the group, imports it and sets its retention to 30 days. Until then it keeps spans for as long as AWS chose. The next deploy does it by itself, or do it right away:
+
+```sh
+export MISE_ENV=dev
+mise run //infra:plan foundation && mise run //infra:apply foundation   # "1 to import"
+aws logs describe-log-groups --log-group-name-prefix aws/spans --query 'logGroups[].retentionInDays'   # [30]
+```
+
+It can take 10 minutes after the first apply until new spans can be searched, so the `cloud` test that looks for a trace may fail once. Rerun it.
+
 #### When an alarm arrives
 
 CloudWatch emails the alert address when something needs a person, and the email says what to do first. The dashboard `<project>-<env>-claims-handling` in the CloudWatch console shows the rest. All of this needs your SSO session.
@@ -339,7 +353,7 @@ A stopped run counts as aborted, not as failed, so no other alarm goes off. If m
 
 **The intake bucket may have become less private.** Macie saw a setting change: public access, sharing with another account, or encryption. The finding in the Macie console names the setting and who changed it. Run `MISE_ENV=dev mise run //infra:plan claims-handling`: the plan shows the change, and applying it puts the setting back.
 
-**To follow one Claim**, open X-Ray traces in the CloudWatch console and search for `annotation[claim_id] = "<id>"`, or the same with `upload_id`. You get one trace per API request and one per pipeline run. A `trace_id` from a log line opens its trace directly.
+**To follow one Claim**, open X-Ray traces in the CloudWatch console and search for `annotation[claim_id] = "<id>"`, or the same with `upload_id`. You get one trace per API request and one per pipeline run. The search works because X-Ray indexes every span (see [Transaction Search](#transaction-search)). A `trace_id` from a log line opens its trace directly.
 
 **From a line in the access log** `/aws/apigateway/<project>-<env>-claims-handling-api` to its trace: that log has no `trace_id`, because API Gateway itself isn't traced. Search the log group `/aws/lambda/<project>-<env>-claims-handling-api` for the line's `request_id`, with `filter request_id = "<id>"`. That line of ours has the `trace_id`. If there is none, because the function crashed or ran out of time, take the line's `function_request_id` and search for `filter record.requestId = "<id>"`: Lambda's own lines name the trace too, after `Root=`. A `function_request_id` of `-` means that the request never reached the function, and `gateway_error` says why.
 
@@ -438,7 +452,7 @@ The job runs `mise run //infra:deploy`:
 
 The first failure stops everything after it. So a failed migration leaves the old API code and the old site running. Deploys queue one after another and are never cancelled halfway.
 
-Then `cloud tests against dev` runs in the `dev-test` environment, signed in as the test users: sign-in, Claims by form and one by upload, who may see which Claims, and a check that the site serves the commit that was merged. The job fetches the one golden document it uploads from Git LFS. CI never runs the other `cloud` tests: the browser's and the Persona token service's are run by hand, the cost-guard's denies every project role and pauses Macie for a while, and the portfolio's needs the NFIP data, which CI doesn't load. The job waits while an Eval Run in CI goes on, which can take an hour, because both sign in as `evals-adjuster`.
+Then `cloud tests against dev` runs in the `dev-test` environment, signed in as the test users: sign-in, Claims by form and one by upload, who may see which Claims, a search for a request's trace, and a check that the site serves the commit that was merged. The job fetches the one golden document it uploads from Git LFS. CI never runs the other `cloud` tests: the browser's and the Persona token service's are run by hand, the cost-guard's denies every project role and pauses Macie for a while, and the portfolio's needs the NFIP data, which CI doesn't load. The job waits while an Eval Run in CI goes on, which can take an hour, because both sign in as `evals-adjuster`.
 
 #### When a deploy fails
 

@@ -280,6 +280,15 @@ run "test_runner_can_invoke_and_touch_test_data_but_not_deploy" {
     error_message = "Of a Policyholder's files the test-runner may read the redacted copies only."
   }
 
+  # A cloud test finds a request's trace by its claim_id (#170). Summaries only: whole
+  # traces need xray:BatchGetTraces.
+  assert {
+    condition = [
+      for a in flatten([for s in data.aws_iam_policy_document.ci_test_runner.statement : s.actions]) : a if startswith(a, "xray:")
+    ] == ["xray:GetTraceSummaries"]
+    error_message = "The test-runner must be able to search for traces, and nothing else in X-Ray."
+  }
+
   assert {
     condition     = aws_iam_role_policy.ci["test_runner"].role == "aip-c01-capstone-dev-ci-test-runner"
     error_message = "The test-runner policy must be attached to the test-runner role."
