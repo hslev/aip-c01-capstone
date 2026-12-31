@@ -321,3 +321,64 @@ test("the fake takes a complete Review once, and names each field that isn't", a
   const again = await api.submitReview(claim.id, complete).catch((error: unknown) => error);
   expect(again).toHaveProperty("failure.kind", "Conflict");
 });
+
+const ITEM = {
+  id: "0197a3b0-0000-7000-8000-00000000000a",
+  description: "Drywall, 620 sq ft",
+  location: "basement",
+  replacement_cost_cents: 186_000,
+  age_years: null,
+  condition_note: null,
+} as const;
+const FACTS = {
+  full_replacement_cost_cents: null,
+  below_floor_limits: "unknown",
+  coverage_a_limit_cents: null,
+  coverage_a_deductible_cents: null,
+  coverage_b_limit_cents: null,
+  coverage_b_deductible_cents: null,
+  building_type: null,
+  occupancy: null,
+} as const;
+const SETTLEMENT = {
+  sheet: { revision: 3, items: [ITEM], facts: FACTS },
+  // Every one of them: slice 9b sends them, and an unknown one would refuse the whole answer.
+  warnings: [
+    { check: "loss_avoidance_only" },
+    { check: "condominium_as_one_unit" },
+    { check: "underinsured" },
+    { check: "building_not_insured" },
+    { check: "payable_above_claimed" },
+  ],
+} as const;
+
+test("the settlement of a Claim is asked for by its id", async () => {
+  const { api, requests } = apiAnswering(SETTLEMENT);
+
+  expect(await api.getSettlement(CLAIM.id)).toEqual(SETTLEMENT);
+
+  expect(requests[0]?.method).toBe("GET");
+  expect(requests[0]?.url).toBe(`https://site.example/api/claims/${CLAIM.id}/settlement`);
+});
+
+// The whole sheet goes with the revision last seen, which is how a stale tab is noticed.
+test("saving a sheet sends all of it with the revision last seen", async () => {
+  const { api, requests } = apiAnswering(SETTLEMENT);
+  const sheet = { revision: 2, items: [ITEM], facts: FACTS };
+
+  expect(await api.replaceSettlementSheet(CLAIM.id, sheet)).toEqual(SETTLEMENT);
+
+  expect(requests[0]?.method).toBe("PUT");
+  expect(requests[0]?.url).toBe(`https://site.example/api/claims/${CLAIM.id}/settlement/sheet`);
+  expect(await requests[0]?.json()).toEqual(sheet);
+});
+
+// Slice 10 sends this state. A page that didn't know it couldn't show My Claims at all.
+test("a Claim in the state settlement_proposed can be listed", async () => {
+  const { api } = apiAnswering({
+    claims: [{ ...SUMMARY, state: "settlement_proposed" }],
+    next_cursor: null,
+  });
+
+  expect((await api.listClaims(null)).claims[0]?.state).toBe("settlement_proposed");
+});

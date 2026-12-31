@@ -1,27 +1,19 @@
 """The ``Claims`` port over the Data API.
 
-One long module, because it is one adapter: its methods share the queries, the
-translation of errors and the mapping of rows.
+One long module, because it is one adapter: its methods share the queries and the
+mapping of rows.
 """
 
-from contextlib import contextmanager
 from dataclasses import asdict
 from datetime import date
 from typing import TYPE_CHECKING
 
-from capstone_platform.data_api import (
-    DataApiError,
-    DatabaseResumingError,
-    DatabaseUnavailableError,
-    Json,
-    UniqueViolationError,
-)
+from capstone_platform.data_api import Json, UniqueViolationError
+from claims_handling.adapters.postgres.translation import translated
 from claims_handling.application import (
     AwaitedRun,
     ClaimAlreadyOpenedError,
     ClaimNotFoundError,
-    ClaimsStoreFailedError,
-    ClaimsUnavailableError,
 )
 from claims_handling.domain import (
     FORM_ORDER,
@@ -49,7 +41,7 @@ from claims_handling.domain import (
 )
 
 if TYPE_CHECKING:
-    from collections.abc import Generator, Mapping
+    from collections.abc import Mapping
     from datetime import datetime
 
     from capstone_platform.data_api import DataApi, Row, SqlExecutor, SqlValue
@@ -60,8 +52,6 @@ if TYPE_CHECKING:
         Replacement,
         Review,
     )
-
-_DEPENDENCY = "aurora"
 
 
 class PostgresClaims:
@@ -78,7 +68,7 @@ class PostgresClaims:
         A repeat breaks the unique opening key, so its transaction rolls back and
         gives the number back; only then is the first Claim read.
         """
-        with _translated():
+        with translated():
             try:
                 async with self._database.transaction() as transaction:
                     return await self._store(transaction, new_claim)
@@ -94,7 +84,7 @@ class PostgresClaims:
 
     async def get(self, claim_id: ClaimId) -> Claim:
         """The Claim, whoever it is assigned to."""
-        with _translated():
+        with translated():
             rows = await self._run(self._database, "find_claim", id=claim_id)
         if not rows:
             raise ClaimNotFoundError(claim_id=claim_id)
@@ -104,7 +94,7 @@ class PostgresClaims:
         self, adjuster: AdjusterId, *, before: ClaimId | None, limit: int
     ) -> tuple[Claim, ...]:
         """An Adjuster's Claims by descending id."""
-        with _translated():
+        with translated():
             rows = await self._run(
                 self._database,
                 "list_assigned_claims",
@@ -116,7 +106,7 @@ class PostgresClaims:
 
     async def field_values(self, claim_id: ClaimId) -> tuple[FieldValue, ...]:
         """The current upload's values, then the typed ones."""
-        with _translated():
+        with translated():
             rows = await self._run(
                 self._database, "list_field_values", claim_id=claim_id
             )
@@ -130,7 +120,7 @@ class PostgresClaims:
     async def receive(self, receipt: Receipt) -> bool:
         """Take it if nobody did, else see whether it was this very run."""
         upload = receipt.upload
-        with _translated():
+        with translated():
             taken = await self._run(
                 self._database,
                 "receive_upload",
@@ -156,7 +146,7 @@ class PostgresClaims:
     ) -> bool:
         """Lock the losses, then store: of two at once, the second sees the first."""
         upload, params = outcome.upload, _to_params(outcome)
-        with _translated():
+        with translated():
             async with self._database.transaction() as transaction:
                 await self._run(
                     transaction,
@@ -189,7 +179,7 @@ class PostgresClaims:
         The loss first, as ``record`` does, or the two could wait for each other.
         """
         upload, at = replacement.upload, replacement.at
-        with _translated():
+        with translated():
             async with self._database.transaction() as transaction:
                 await self._run(
                     transaction,
@@ -226,7 +216,7 @@ class PostgresClaims:
             for field in review.fields
         ]
         day = review.value_of(FieldKey.DATE_OF_LOSS)
-        with _translated():
+        with translated():
             finished = await self._run(
                 self._database,
                 "finish_review",
@@ -244,7 +234,7 @@ class PostgresClaims:
 
     async def forget_task_token(self, claim_id: ClaimId, *, task_token: str) -> None:
         """Clear it wherever the Claim's documents still hold it."""
-        with _translated():
+        with translated():
             await self._run(
                 self._database,
                 "forget_task_token",
@@ -254,7 +244,7 @@ class PostgresClaims:
 
     async def reviewed_fields(self, claim_id: ClaimId) -> tuple[ReviewedField, ...]:
         """The decisions, sorted like the form."""
-        with _translated():
+        with translated():
             rows = await self._run(
                 self._database, "list_review_decisions", claim_id=claim_id
             )
@@ -266,7 +256,7 @@ class PostgresClaims:
         self, moment: datetime, *, adjuster: AdjusterId
     ) -> tuple[ClaimId, ...]:
         """Their ids, oldest first."""
-        with _translated():
+        with translated():
             rows = await self._run(
                 self._database,
                 "list_claims_opened_before",
@@ -277,7 +267,7 @@ class PostgresClaims:
 
     async def unfinished_runs(self, claim_id: ClaimId) -> tuple[str, ...]:
         """Those whose document is being read, or still has a token."""
-        with _translated():
+        with translated():
             rows = await self._run(
                 self._database, "list_unfinished_runs", claim_id=claim_id
             )
@@ -287,7 +277,7 @@ class PostgresClaims:
         self, claim_id: ClaimId, *, adjuster: AdjusterId, opened_before: datetime
     ) -> bool:
         """One statement: the schema deletes what belongs to the Claim."""
-        with _translated():
+        with translated():
             removed = await self._run(
                 self._database,
                 "delete_claim_opened_before",
@@ -405,17 +395,6 @@ def _to_params(outcome: Extraction | FailedExtraction) -> dict[str, SqlValue]:
         "date_of_loss": None if day is None else date.fromisoformat(day),
         "at": outcome.extracted_at,
     }
-
-
-@contextmanager
-def _translated() -> Generator[None]:
-    """Turn the Data API's errors into this port's, by what they mean to a caller."""
-    try:
-        yield
-    except (DatabaseResumingError, DatabaseUnavailableError) as error:
-        raise ClaimsUnavailableError(dependency=_DEPENDENCY) from error
-    except DataApiError as error:
-        raise ClaimsStoreFailedError(dependency=_DEPENDENCY) from error
 
 
 def _to_failure(stored: str | None) -> ExtractionFailure | None:

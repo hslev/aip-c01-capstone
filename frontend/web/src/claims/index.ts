@@ -7,6 +7,7 @@ export type {
   ReviewSubmission,
 } from "./api/claims-api";
 export { claimId, uploadId } from "./api/claims-api";
+export type { Settlement } from "./api/settlement";
 export { ClaimsProvider } from "./claims-provider";
 export { ClaimsSearch } from "./claims-search";
 export { createFakeClaimsApi, type FakeClaim } from "./api/fake-claims-api";

@@ -13,6 +13,8 @@ import { z } from "zod";
 import { createApiContext, type FieldProblem } from "@/shared/api";
 import type { PageArea, Pdf } from "@/shared/pdf";
 
+import type { Settlement, SettlementSheet } from "./settlement";
+
 // The typed interface the claims feature reads and changes server data through.
 // The HTTP implementation serves the deployed site; the in-memory fake backs
 // tests and demo mode.
@@ -199,6 +201,13 @@ export type ClaimsApi = {
   // Rejects with InvalidInput and `/fields/<field>` for each field in the way, and
   // with Conflict if the Claim doesn't await a Review of that document (any more).
   readonly submitReview: (id: ClaimId, review: ReviewSubmission) => Promise<ClaimSummary>;
+  // Everything about settling the Claim. A Claim nobody has begun to settle has an empty sheet.
+  readonly getSettlement: (id: ClaimId) => Promise<Settlement>;
+  // Replaces the whole sheet, given the revision last seen. Rejects with Conflict if it has
+  // changed since, or if the Claim isn't Reviewed (any more), and with InvalidInput and
+  // `/items/<index>/<field>` or `/facts/<fact>` for each value in the way. Safe to repeat:
+  // sending what is stored already succeeds, whatever the revision.
+  readonly replaceSettlementSheet: (id: ClaimId, sheet: SettlementSheet) => Promise<Settlement>;
   // Calls back whenever one of the caller's Claims may have changed, until the function
   // it returns is called. It doesn't say what changed: ask for that.
   readonly onClaimsChanged: (onNews: () => void) => () => void;

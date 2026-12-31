@@ -1,0 +1,2 @@
+-- Create "settlement_sheets" table
+CREATE TABLE "settlement_sheets" ("claim_id" uuid NOT NULL, "revision" integer NOT NULL, "items" jsonb NOT NULL, "facts" jsonb NOT NULL, "changed_at" timestamptz NOT NULL, PRIMARY KEY ("claim_id"), CONSTRAINT "settlement_sheets_claim_id_fkey" FOREIGN KEY ("claim_id") REFERENCES "claims" ("id") ON UPDATE NO ACTION ON DELETE CASCADE, CONSTRAINT "settlement_sheets_revision_check" CHECK (revision >= 1));

@@ -6,6 +6,7 @@ import {
   createFakeClaimsApi,
   type FakeClaim,
   type ReviewSubmission,
+  type Settlement,
 } from "@/claims";
 import { failureOf } from "@/shared/api";
 import { type Caller, callerId, type StaffRole } from "@/shared/auth";
@@ -17,6 +18,26 @@ const REVIEW: ReviewSubmission = {
   decisions: {},
   isDuplicateAcknowledged: false,
 };
+
+const ITEM = {
+  id: "0197a3b0-0000-7000-8000-00000000000a",
+  description: "Drywall, 620 sq ft",
+  location: "basement",
+  replacement_cost_cents: 186_000,
+  age_years: null,
+  condition_note: null,
+} as const;
+const BLANK_FACTS = {
+  full_replacement_cost_cents: null,
+  below_floor_limits: "unknown",
+  coverage_a_limit_cents: null,
+  coverage_a_deductible_cents: null,
+  coverage_b_limit_cents: null,
+  coverage_b_deductible_cents: null,
+  building_type: null,
+  occupancy: null,
+} as const;
+const CONTENTS = { items: [ITEM], facts: BLANK_FACTS };
 
 function caller(role: StaffRole | null, id = "ada"): Caller {
   return { id: callerId(id), displayName: "Ada", role, region: "FL" };
@@ -48,6 +69,8 @@ function callsAbout(api: ClaimsApi, id: string): (() => Promise<unknown>)[] {
     async () => api.getClaim(claimId(id)),
     async () => api.getDocument(claimId(id)),
     async () => api.submitReview(claimId(id), REVIEW),
+    async () => api.getSettlement(claimId(id)),
+    async () => api.replaceSettlementSheet(claimId(id), { ...CONTENTS, revision: 0 }),
   ];
 }
 
@@ -150,4 +173,97 @@ test("without a caller nothing is checked", async () => {
 
   expect((await api.listClaims(null)).claims).toHaveLength(2);
   expect((await api.getClaim(claimId("2"))).claimNumber).toBe("CLM-2026-2");
+});
+
+type Item = Settlement["sheet"]["items"][number];
+type Facts = Settlement["sheet"]["facts"];
+
+const REVIEWED: FakeClaim = { ...claimOf("ada", "1"), state: "reviewed" };
+
+async function refusalOf(call: Promise<unknown>) {
+  try {
+    await call;
+    return null;
+  } catch (error) {
+    return failureOf(error);
+  }
+}
+
+// The fake has to answer as the API does, or the page would be tested against another one
+// (backend: claims_handling/domain/settlement_sheet.py).
+test("a sheet starts empty and is replaced as a whole", async () => {
+  const api = createFakeClaimsApi({ claims: [REVIEWED] });
+  const id = claimId("1");
+
+  expect((await api.getSettlement(id)).sheet).toEqual({
+    revision: 0,
+    items: [],
+    facts: BLANK_FACTS,
+  });
+
+  const saved = await api.replaceSettlementSheet(id, { ...CONTENTS, revision: 0 });
+
+  expect(saved.sheet).toEqual({ ...CONTENTS, revision: 1 });
+  expect(await api.getSettlement(id)).toEqual(saved);
+});
+
+// The second try after a lost answer still carries the old revision.
+test("an old revision is a Conflict, unless it sends exactly what is stored", async () => {
+  const api = createFakeClaimsApi({ claims: [REVIEWED] });
+  const id = claimId("1");
+  await api.replaceSettlementSheet(id, { ...CONTENTS, revision: 0 });
+
+  const again = await api.replaceSettlementSheet(id, { ...CONTENTS, revision: 0 });
+  const other = await refusalOf(
+    api.replaceSettlementSheet(id, { ...CONTENTS, items: [], revision: 0 }),
+  );
+
+  expect(again.sheet.revision).toBe(1);
+  expect(other).toEqual({ kind: "Conflict" });
+});
+
+test.each(["awaiting_review", "settlement_proposed"] as const)(
+  "the sheet of a Claim that is %p can't be changed",
+  async (state) => {
+    const api = createFakeClaimsApi({ claims: [{ ...REVIEWED, state }] });
+
+    const refusal = await refusalOf(
+      api.replaceSettlementSheet(claimId("1"), { ...CONTENTS, revision: 0 }),
+    );
+
+    expect(refusal).toEqual({ kind: "Conflict" });
+  },
+);
+
+test("values the API refuses are named by their place in the request", async () => {
+  const reviewed = [
+    { field: "building_type", decision: "accept", value: "single_family" },
+    { field: "occupancy", decision: "correct", value: null },
+  ] as const;
+  const api = createFakeClaimsApi({ claims: [{ ...REVIEWED, reviewed }] });
+  const replace = async ({
+    items = [],
+    facts,
+  }: {
+    items?: readonly Item[];
+    facts?: Partial<Facts>;
+  }) => {
+    const refusal = await refusalOf(
+      api.replaceSettlementSheet(claimId("1"), {
+        revision: 0,
+        items,
+        facts: { ...BLANK_FACTS, ...facts },
+      }),
+    );
+    return refusal?.kind === "InvalidInput" ? refusal.errors.map(({ path }) => path) : refusal;
+  };
+
+  expect(await replace({ items: [{ ...ITEM, replacement_cost_cents: 0 }] })).toEqual([
+    "/items/0/replacement_cost_cents",
+  ]);
+  expect(await replace({ items: [ITEM, ITEM] })).toEqual(["/items/1/id"]);
+  expect(await replace({ facts: { building_type: "condominium" } })).toEqual([
+    "/facts/building_type",
+  ]);
+  expect(await replace({ facts: { occupancy: "tenant_occupied" } })).toBeNull();
 });

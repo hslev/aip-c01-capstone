@@ -36,6 +36,7 @@ from .http_journey import (
     open_a_claim_and_find_it,
     refuses_a_request_without_a_token,
     review_by_hand,
+    save_and_reload_a_sheet,
     submit_review,
 )
 
@@ -202,7 +203,7 @@ def test_an_adjuster_opens_a_claim_and_finds_it(base_url: str, pool: _Pool) -> N
     open_a_claim_and_find_it(dana)
 
 
-def test_an_adjuster_reviews_a_claim_by_hand(
+def test_an_adjuster_reviews_a_claim_by_hand_and_fills_in_its_sheet(
     base_url: str, pool: _Pool, claims: PostgresClaims
 ) -> None:
     """Its token is of no run, so this also shows that the Review stands without one.
@@ -214,6 +215,7 @@ def test_an_adjuster_reviews_a_claim_by_hand(
     let_extraction_fail(claims, opened.json, failure=ExtractionFailure.NOT_A_PDF)
 
     review_by_hand(dana, opened.json["claim_id"], failure="not_a_pdf")
+    save_and_reload_a_sheet(dana, opened.json["claim_id"])
 
 
 def test_an_adjuster_replaces_a_document_until_the_review(

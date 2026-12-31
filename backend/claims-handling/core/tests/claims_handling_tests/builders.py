@@ -1,6 +1,7 @@
 """Valid Claims Handling objects, with any part overridable."""
 
 import uuid
+from dataclasses import replace
 from datetime import UTC, date, datetime
 from decimal import Decimal
 from typing import TYPE_CHECKING
@@ -11,11 +12,14 @@ from claims_handling.domain import (
     AdjusterId,
     Claim,
     ClaimId,
+    DamagedItem,
+    DamagedItemId,
     Extraction,
     ExtractionFailure,
     FailedExtraction,
     FieldDecision,
     FieldKey,
+    ItemLocation,
     LossDetails,
     NewClaim,
     Opening,
@@ -35,6 +39,8 @@ from claims_handling.domain import (
 
 if TYPE_CHECKING:
     from uuid import UUID
+
+    from claims_handling.application import Claims
 
 ADJUSTER = AdjusterId("adjuster-1")
 OTHER_ADJUSTER = AdjusterId("adjuster-2")
@@ -230,4 +236,37 @@ def review(
         fields=review_fields((), accept_all(**REVIEWED_VALUES)),
         reviewed_at=at,
         is_duplicate_acknowledged=is_duplicate_acknowledged,
+    )
+
+
+async def reviewed_claim(claims: Claims, **corrections: str) -> Claim:
+    """A Claim in ``claims`` whose Review has only the required fields, and these."""
+    claim = await claims.open(new_claim_by_upload())
+    upload = upload_of(claim)
+    await claims.receive(receipt(upload))
+    await claims.record(extraction(upload), task_token=token("t"))
+    values = REVIEWED_VALUES | corrections
+    await claims.finish_review(
+        replace(
+            review(claim.id, upload_id=upload.id),
+            fields=review_fields((), accept_all(**values)),
+        )
+    )
+    return await claims.get(claim.id)
+
+
+def damaged_item(
+    *,
+    item_id: UUID | None = None,
+    description: str = "Refrigerator",
+    location: ItemLocation = ItemLocation.LIVING_AREA,
+) -> DamagedItem:
+    """One Damaged Item, new unless given an id."""
+    return DamagedItem(
+        id=DamagedItemId(item_id or uuid.uuid4()),
+        description=description,
+        location=location,
+        replacement_cost_cents=180_000,
+        age_years=6,
+        condition_note="Worked well",
     )

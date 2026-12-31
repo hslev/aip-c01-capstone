@@ -11,6 +11,7 @@ import { ClaimReview } from "./claim-review";
 import { DuplicateHint } from "./duplicate-hint";
 import { failureText, WAKING_TEXT } from "./failure-text";
 import { ReviewedFieldsTable } from "./reviewed-fields-table";
+import { Settlement } from "./settlement";
 import { STATE_NAMES } from "./state-names";
 
 // The id comes from the address bar, so a malformed one is as wrong as an unknown one.
@@ -76,7 +77,13 @@ function ClaimContent({ claim, onReviewed }: { claim: ClaimDetail; onReviewed: O
       // A Review of another document starts from the beginning.
       return <ClaimReview key={claim.uploadId} claim={claim} onReviewed={onReviewed} />;
     case "reviewed":
-      return <ReviewedFieldsTable claim={claim} />;
+    case "settlement_proposed":
+      return (
+        <>
+          <Settlement claim={claim} />
+          <ReviewedFieldsTable claim={claim} />
+        </>
+      );
     case "opened":
     case "extracting":
       return <BeforeReview claim={claim} />;

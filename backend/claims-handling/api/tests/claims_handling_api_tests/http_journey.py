@@ -154,6 +154,44 @@ def review_by_hand(client: HttpClient, claim_id: str, *, failure: str) -> None:
     }
 
 
+def save_and_reload_a_sheet(client: HttpClient, claim_id: str) -> None:
+    """Fill in the settlement sheet of a Reviewed Claim, then find it as it was."""
+    path = f"/claims/{claim_id}/settlement"
+    facts = {
+        "full_replacement_cost_cents": 31_000_000,
+        "below_floor_limits": "no",
+        "coverage_a_limit_cents": 25_000_000,
+        "coverage_a_deductible_cents": 125_000,
+        "coverage_b_limit_cents": None,
+        "coverage_b_deductible_cents": None,
+        "building_type": "single_family",
+        "occupancy": "principal_residence",
+    }
+    flooring = {
+        "id": str(uuid.uuid4()),
+        "description": "Vinyl plank flooring, 620 sq ft",
+        "location": "living_area",
+        "replacement_cost_cents": 690_000,
+        "age_years": 4,
+        "condition_note": None,
+    }
+
+    empty = client.send(HTTPMethod.GET, path)
+    typed = {"revision": 0, "items": [flooring], "facts": facts}
+    saved = client.send(HTTPMethod.PUT, f"{path}/sheet", body=typed)
+    stale = client.send(HTTPMethod.PUT, f"{path}/sheet", body={**typed, "items": []})
+    reloaded = client.send(HTTPMethod.GET, path)
+
+    assert (empty.status, empty.json["sheet"]["revision"]) == (HTTPStatus.OK, 0)
+    assert saved.status == HTTPStatus.OK, saved.json
+    assert reloaded.json["sheet"] == {
+        "revision": 1,
+        "items": [flooring],
+        "facts": facts,
+    }
+    assert (stale.status, stale.json["type"]) == (HTTPStatus.CONFLICT, "Conflict")
+
+
 def attach_document(client: HttpClient, claim_id: str) -> dict[str, Any]:
     """Ask twice for one upload, as a browser whose first answer got lost."""
     path, key = f"/claims/{claim_id}/proof-of-loss", str(uuid.uuid4())

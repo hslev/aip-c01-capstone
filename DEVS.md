@@ -432,7 +432,7 @@ Triggers: every pull request that's ready for review, and every push to `main`. 
 | `Betterleaks (full history)` | Secret scan over every commit, not just the working tree | `mise run scan-secrets:history` |
 | `uv audit + bun audit` | Any known advisory in a lockfile fails | `mise run audit` |
 | `zizmor (online) + actions lockfile` | Workflow security audit with online checks; every action pinned in `actions.lock` | `mise run zizmor:online` (needs `GH_TOKEN`) |
-| `contract compat-check` | PRs only: breaking changes to the event schemas and the API's OpenAPI document, compared with the merge base | `mise run compat-check` |
+| `contract compat-check` | PRs only: breaking changes to the event schemas and the API's OpenAPI document, compared with the merge base. Reviewed additions to published lists are in [oasdiff-ignore.txt](backend/shared/contracts/oasdiff-ignore.txt) | `mise run compat-check` |
 
 ### [plan.yml](.github/workflows/plan.yml): the infra plan on PRs
 

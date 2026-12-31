@@ -70,6 +70,14 @@ _Avoid_: Workflow, pipeline, status flow
 The highest settlement amount an **Adjuster** may approve without a **Claims Supervisor**.
 _Avoid_: Approval limit, threshold
 
+**Damaged Item**:
+One thing the flood damaged, or one piece of repair work, that the **Adjuster** lists on a **Reviewed** **Claim** with its location and replacement cost.
+_Avoid_: Line item, loss item, asset
+
+**Settlement Facts**:
+What a **Settlement Recommendation** needs to know about the building and coverage that the **Review** doesn't hold, supplied by the **Adjuster**.
+_Avoid_: Building facts, extra fields
+
 **Settlement Recommendation**:
 A proposed payout for a **Claim**, itemised as covered, excluded or depreciated against the **Policy**, which an **Adjuster** accepts or edits.
 _Avoid_: Quote, estimate, offer

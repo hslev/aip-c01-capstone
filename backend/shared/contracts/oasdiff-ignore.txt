@@ -1,0 +1,12 @@
+# Additions to published lists that `mise run compat-check` lets through.
+# oasdiff calls a new value in a response breaking, because a client written against
+# the old list may not know it. Our only client is the web app, and it learned each
+# value below before anything sends it (#174). One line per route, property and value:
+# whatever isn't named here still fails.
+GET /claims added the new `settlement_proposed` enum value to the `claims/items/state` response property for the response status `200`
+POST /claims added the new `settlement_proposed` enum value to the `state` response property for the response status `201`
+GET /claims/{claim_id} added the new `settlement_proposed` enum value to the `state` response property for the response status `200`
+POST /claims/{claim_id}/review added the new `settlement_proposed` enum value to the `state` response property for the response status `200`
+GET /claims/{claim_id} added the new `signed_late` enum value to the `warnings/items/check` response property for the response status `200`
+GET /claims/{claim_id} added the new `unsigned` enum value to the `warnings/items/check` response property for the response status `200`
+GET /claims/{claim_id} added the new `undated` enum value to the `warnings/items/check` response property for the response status `200`

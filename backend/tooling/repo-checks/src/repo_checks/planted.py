@@ -12,6 +12,9 @@ A fixture is a directory under ``backend/tooling/repo-checks/planted/<name>/``:
   credentials).
 - ``files/``: files laid out at their repo-relative paths. They are copied over a
   scratch copy of the repo, so they may add new files or replace existing ones.
+- ``base/`` (optional): the files as they were before the change, for a gate that
+  compares with an earlier commit. They are committed before ``files/`` goes on top,
+  so ``HEAD`` is the commit to compare with.
 """
 
 import tomllib
@@ -36,6 +39,7 @@ class PlantedViolation:
     task: str
     rule: str
     files: Path
+    base: Path | None = None
     hook: str | None = None
     tier: str | None = None
     env: dict[str, str] = field(default_factory=dict)
@@ -45,7 +49,10 @@ class PlantedViolation:
 
         ``env`` adds variables on top of the fixture's own.
         """
-        with scratch_repo() as repo:
+        with scratch_repo(committed=self.base is not None) as repo:
+            if self.base is not None:
+                repo.overlay(self.base)
+                repo.commit("base")
             repo.overlay(self.files)
             return repo.run(self.task, env={**self.env, **(env or {})})
 
@@ -71,12 +78,14 @@ def all_planted_violations(*, tier: str | None = None) -> list[PlantedViolation]
 
 def _load(fixture_dir: Path) -> PlantedViolation:
     config = tomllib.loads((fixture_dir / "fixture.toml").read_text())
+    base = fixture_dir / "base"
     return PlantedViolation(
         name=fixture_dir.name,
         why=config["why"],
         task=config["task"],
         rule=config["rule"],
         files=fixture_dir / "files",
+        base=base if base.is_dir() else None,
         hook=config.get("hook"),
         tier=config.get("tier"),
         env=config.get("env", {}),

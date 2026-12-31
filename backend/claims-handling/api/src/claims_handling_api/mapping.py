@@ -1,17 +1,26 @@
 """Between the contract's models and the use cases' types."""
 
-from dataclasses import dataclass
+from dataclasses import dataclass, replace
 from typing import TYPE_CHECKING, Any
 
 from claims_handling.application import (
     REQUIRED_FIELDS,
     AdjusterId,
+    BelowFloorLimits,
+    BuildingType,
     ClaimId,
+    DamagedItem,
+    DamagedItemId,
     FieldDecision,
     FieldKey,
+    InvalidDamagedItemError,
+    ItemLocation,
+    Occupancy,
     OpenClaimByForm,
     OpenClaimByUpload,
     ReviewSubmission,
+    SettlementFacts,
+    SheetReplacement,
     UploadId,
 )
 from contracts.claims_handling.api import (
@@ -26,15 +35,24 @@ from contracts.claims_handling.api import (
     OpenClaimByUploadRequest,
     PageBox,
     ReviewedField,
+    Settlement,
 )
+from contracts.claims_handling.api import DamagedItem as DamagedItemAnswer
+from contracts.claims_handling.api import SettlementFacts as SettlementFactsAnswer
+from contracts.claims_handling.api import SettlementSheet as SettlementSheetAnswer
 
 if TYPE_CHECKING:
     from collections.abc import Mapping
     from uuid import UUID
 
-    from claims_handling.application import Claim, FieldValue
+    from claims_handling.application import Claim, FieldValue, SettlementSheet
     from claims_handling.application import ClaimDetail as KnownClaim
-    from contracts.claims_handling.api import SubmitReviewRequest
+    from contracts.claims_handling.api import (
+        DamagedItemRequest,
+        ReplaceSettlementSheetRequest,
+        SettlementFactsRequest,
+        SubmitReviewRequest,
+    )
 
 
 @dataclass(frozen=True, slots=True, kw_only=True)
@@ -95,6 +113,90 @@ def to_submission(
         ),
         upload_id=None if request.upload_id is None else UploadId(request.upload_id),
         is_duplicate_acknowledged=request.duplicate_acknowledged,
+    )
+
+
+def to_sheet_replacement(
+    request: ReplaceSettlementSheetRequest, *, caller: AdjusterId, claim_id: UUID
+) -> SheetReplacement:
+    """The command, with everything the sheet should say."""
+    return SheetReplacement(
+        caller=caller,
+        claim_id=ClaimId(claim_id),
+        seen_revision=request.revision,
+        items=tuple(
+            _to_item(item, position) for position, item in enumerate(request.items)
+        ),
+        facts=_to_facts(request.facts),
+    )
+
+
+def _to_item(item: DamagedItemRequest, position: int) -> DamagedItem:
+    try:
+        return DamagedItem(
+            id=DamagedItemId(item.id),
+            description=item.description,
+            location=ItemLocation(item.location),
+            replacement_cost_cents=item.replacement_cost_cents,
+            age_years=item.age_years,
+            condition_note=item.condition_note,
+        )
+    except InvalidDamagedItemError as error:
+        # An item doesn't know its place in the request, and the page needs it.
+        raise InvalidDamagedItemError(
+            problems=tuple(
+                replace(problem, field=f"items/{position}/{problem.field}")
+                for problem in error.problems
+            )
+        ) from error
+
+
+def _to_facts(facts: SettlementFactsRequest) -> SettlementFacts:
+    return SettlementFacts(
+        full_replacement_cost_cents=facts.full_replacement_cost_cents,
+        below_floor_limits=BelowFloorLimits(facts.below_floor_limits),
+        coverage_a_limit_cents=facts.coverage_a_limit_cents,
+        coverage_a_deductible_cents=facts.coverage_a_deductible_cents,
+        coverage_b_limit_cents=facts.coverage_b_limit_cents,
+        coverage_b_deductible_cents=facts.coverage_b_deductible_cents,
+        building_type=None
+        if facts.building_type is None
+        else BuildingType(facts.building_type),
+        occupancy=None if facts.occupancy is None else Occupancy(facts.occupancy),
+    )
+
+
+def to_settlement(sheet: SettlementSheet) -> Settlement:
+    """The answer about settling one Claim."""
+    facts = sheet.contents.facts
+    return Settlement(
+        sheet=SettlementSheetAnswer(
+            revision=sheet.revision,
+            items=[
+                DamagedItemAnswer(
+                    id=item.id,
+                    description=item.description,
+                    location=item.location.value,
+                    replacement_cost_cents=item.replacement_cost_cents,
+                    age_years=item.age_years,
+                    condition_note=item.condition_note,
+                )
+                for item in sheet.contents.items
+            ],
+            facts=SettlementFactsAnswer(
+                full_replacement_cost_cents=facts.full_replacement_cost_cents,
+                below_floor_limits=facts.below_floor_limits.value,
+                coverage_a_limit_cents=facts.coverage_a_limit_cents,
+                coverage_a_deductible_cents=facts.coverage_a_deductible_cents,
+                coverage_b_limit_cents=facts.coverage_b_limit_cents,
+                coverage_b_deductible_cents=facts.coverage_b_deductible_cents,
+                building_type=None
+                if facts.building_type is None
+                else facts.building_type.value,
+                occupancy=None if facts.occupancy is None else facts.occupancy.value,
+            ),
+        ),
+        warnings=[],
     )
 
 

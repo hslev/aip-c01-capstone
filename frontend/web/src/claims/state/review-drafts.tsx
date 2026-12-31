@@ -1,11 +1,4 @@
-import {
-  createContext,
-  type Dispatch,
-  type ReactNode,
-  useContext,
-  useEffect,
-  useReducer,
-} from "react";
+import { createContext, type Dispatch, type ReactNode, useContext, useReducer } from "react";
 
 import type {
   ClaimDetail,
@@ -15,6 +8,7 @@ import type {
   ReviewDecisions,
   ReviewSubmission,
 } from "../api/claims-api";
+import { useLeaveWarning } from "./leave-warning";
 
 // A Review as far as it has come. It belongs to the document it is about: once that is
 // replaced, in this tab or elsewhere, the draft counts for nothing.
@@ -67,19 +61,7 @@ export function ReviewDraftsProvider({ children }: { children: ReactNode }) {
   const [drafts] = store;
   const hasWork = [...drafts.values()].some(({ decisions }) => countDecisions(decisions) > 0);
 
-  // Closing or reloading the tab would lose them, so the browser asks first.
-  useEffect(() => {
-    if (!hasWork) {
-      return undefined;
-    }
-    const warn = (event: BeforeUnloadEvent) => {
-      event.preventDefault();
-    };
-    globalThis.addEventListener("beforeunload", warn);
-    return () => {
-      globalThis.removeEventListener("beforeunload", warn);
-    };
-  }, [hasWork]);
+  useLeaveWarning(hasWork);
 
   return <ReviewDraftsContext value={store}>{children}</ReviewDraftsContext>;
 }

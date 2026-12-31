@@ -132,6 +132,9 @@ Each rule below is an import-linter contract in the root `pyproject.toml`, named
 - **`event-changes-additive`** · Within a version, event schema changes are additive only (new optional fields).
   - *Why:* context stacks deploy independently, so a removed or narrowed field breaks a consumer silently.
   - *Enforced:* `//:compat-check` (oasdiff `--fail-on WARN` vs the merge-base), CI only
+- **`published-list-additions`** · A value added to a list that an API response already sends (a state, a warning) is named in `oasdiff-ignore.txt`, one line per route and property, and the page handles it before anything sends it.
+  - *Why:* a page that was opened before the deploy refuses an answer with a value it doesn't know.
+  - *Enforced:* `//:compat-check`, CI only · fixture `planted/compat-unlisted-enum-value`
 
 ## Review-only rules
 

@@ -22,7 +22,11 @@ type Region = Literal[
     "DC", "AS", "GU", "MP", "PR", "VI",
 ]  # fmt: skip
 
-type ClaimState = Literal["opened", "extracting", "awaiting_review", "reviewed"]
+# Nothing sends `settlement_proposed` yet. A client has to know a value before it can
+# be sent, because it refuses an answer with one it doesn't know.
+type ClaimState = Literal[
+    "opened", "extracting", "awaiting_review", "reviewed", "settlement_proposed"
+]
 
 # The error categories of ADR 0003. A failure with no meaning to the caller is
 # RFC 9457's own `about:blank`.
@@ -192,8 +196,14 @@ class ClaimWarning(BaseModel):
 
     model_config = ConfigDict(frozen=True, extra="ignore")
 
+    # Nothing sends the last three yet; see `ClaimState`.
     check: Literal[
-        "net_amount_mismatch", "claimed_above_coverage", "signed_before_loss"
+        "net_amount_mismatch",
+        "claimed_above_coverage",
+        "signed_before_loss",
+        "signed_late",
+        "unsigned",
+        "undated",
     ]
     fields: list[FieldKey]
 
@@ -281,6 +291,147 @@ class ClaimPage(BaseModel):
     next_cursor: str | None
 
 
+type ItemLocation = Literal[
+    "basement", "below_elevated_floor", "living_area", "detached_garage", "outside"
+]
+# The codes of the reviewed fields with the same names.
+type BuildingType = Literal[
+    "single_family",
+    "two_to_four_family",
+    "multi_family",
+    "condominium",
+    "non_residential",
+]
+type Occupancy = Literal[
+    "principal_residence",
+    "seasonal_residence",
+    "owner_commercial",
+    "owner_municipal",
+    "owner_unoccupied",
+    "tenant_occupied",
+]
+
+# Not blank. The domain also refuses the one character that the database can't store.
+type SheetText = Annotated[str, Field(max_length=300, pattern=r"\S")]
+# Up to $10 million. Strict, so that a fraction of a cent isn't rounded in silence.
+type ReplacementCost = Annotated[int, Field(strict=True, ge=1, le=1_000_000_000)]
+type StatedAmount = Annotated[int, Field(strict=True, ge=0, le=1_000_000_000)]
+
+
+class DamagedItemRequest(BaseModel):
+    """One thing the flood damaged, or one piece of repair work."""
+
+    model_config = ConfigDict(frozen=True, extra="forbid")
+
+    # Made by the client, and the same in every later save.
+    id: UUID
+    # With how many or how much there was.
+    description: SheetText
+    location: ItemLocation
+    # New, today, for everything the description names.
+    replacement_cost_cents: ReplacementCost
+    # Null when nobody knows.
+    age_years: Annotated[int, Field(strict=True, ge=0, le=150)] | None
+    # What it was like before the flood; null rather than blank.
+    condition_note: SheetText | None
+
+
+class SettlementFactsRequest(BaseModel):
+    """What the Adjuster adds to the Review about the building and its coverage.
+
+    Null means that nobody has said, never "no coverage" or $0. A fact that the Review
+    has a value for is refused with `already_reviewed`.
+    """
+
+    model_config = ConfigDict(frozen=True, extra="forbid")
+
+    full_replacement_cost_cents: ReplacementCost | None
+    # Whether it is an elevated building where the Policy limits what it covers below
+    # the lowest elevated floor.
+    below_floor_limits: Literal["yes", "no", "unknown"]
+    coverage_a_limit_cents: StatedAmount | None
+    coverage_a_deductible_cents: StatedAmount | None
+    coverage_b_limit_cents: StatedAmount | None
+    coverage_b_deductible_cents: StatedAmount | None
+    building_type: BuildingType | None
+    occupancy: Occupancy | None
+
+
+class ReplaceSettlementSheetRequest(BaseModel):
+    """The whole sheet as it should be from now on: whatever is left out is gone."""
+
+    model_config = ConfigDict(frozen=True, extra="forbid")
+
+    # The `revision` that was changed. A 409 says that another change came since.
+    # Sending what is stored already always succeeds.
+    revision: Annotated[int, Field(strict=True, ge=0)]
+    items: Annotated[list[DamagedItemRequest], Field(max_length=30)]
+    facts: SettlementFactsRequest
+
+
+class DamagedItem(BaseModel):
+    """One thing the flood damaged, as it is stored."""
+
+    model_config = ConfigDict(frozen=True, extra="ignore")
+
+    id: UUID
+    description: str
+    location: ItemLocation
+    replacement_cost_cents: int
+    age_years: int | None
+    condition_note: str | None
+
+
+class SettlementFacts(BaseModel):
+    """What the Adjuster added to the Review; null where nobody has said."""
+
+    model_config = ConfigDict(frozen=True, extra="ignore")
+
+    full_replacement_cost_cents: int | None
+    below_floor_limits: Literal["yes", "no", "unknown"]
+    coverage_a_limit_cents: int | None
+    coverage_a_deductible_cents: int | None
+    coverage_b_limit_cents: int | None
+    coverage_b_deductible_cents: int | None
+    building_type: BuildingType | None
+    occupancy: Occupancy | None
+
+
+class SettlementSheet(BaseModel):
+    """What a settlement is based on, beside the Review."""
+
+    model_config = ConfigDict(frozen=True, extra="ignore")
+
+    # 0 until the first change.
+    revision: int
+    items: list[DamagedItem]
+    facts: SettlementFacts
+
+
+class SettlementWarning(BaseModel):
+    """Something about the building or coverage to check. It blocks nothing."""
+
+    model_config = ConfigDict(frozen=True, extra="ignore")
+
+    # Nothing sends one yet; see `ClaimState`.
+    check: Literal[
+        "loss_avoidance_only",
+        "condominium_as_one_unit",
+        "underinsured",
+        "building_not_insured",
+        "payable_above_claimed",
+    ]
+
+
+class Settlement(BaseModel):
+    """Everything about settling one Claim."""
+
+    model_config = ConfigDict(frozen=True, extra="ignore")
+
+    sheet: SettlementSheet
+    warnings: list[SettlementWarning]
+
+
 class ProblemError(BaseModel):
     """One value to change: a JSON pointer into the request, and a stable code."""
 
@@ -305,6 +456,7 @@ class Problem(BaseModel):
 
 __all__ = [
     "AcceptFieldRequest",
+    "BuildingType",
     "ClaimDetail",
     "ClaimField",
     "ClaimPage",
@@ -312,10 +464,14 @@ __all__ = [
     "ClaimSummary",
     "ClaimWarning",
     "CorrectFieldRequest",
+    "DamagedItem",
+    "DamagedItemRequest",
     "DocumentLink",
     "FieldDecision",
     "FieldKey",
+    "ItemLocation",
     "LikelyDuplicate",
+    "Occupancy",
     "OpenClaimByFormRequest",
     "OpenClaimByUploadRequest",
     "OpenClaimRequest",
@@ -325,7 +481,13 @@ __all__ = [
     "ProblemError",
     "ProblemType",
     "Region",
+    "ReplaceSettlementSheetRequest",
     "ReviewedField",
+    "Settlement",
+    "SettlementFacts",
+    "SettlementFactsRequest",
+    "SettlementSheet",
+    "SettlementWarning",
     "SubmitReviewRequest",
     "UploadGrant",
 ]

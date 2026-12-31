@@ -1,0 +1,6 @@
+why = "A value added to a published list breaks its readers unless the ignore file names it"
+task = "//:compat-check"
+rule = "added the new `planted_state` enum value"
+
+[env]
+COMPAT_BASE = "HEAD"

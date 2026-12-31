@@ -8,6 +8,7 @@ import {
   claimId,
   type ClaimId,
   type ClaimsApi,
+  type ClaimState,
   type ClaimSummary,
   type FieldKey,
   type UploadGrant,
@@ -16,6 +17,7 @@ import {
 } from "./claims-api";
 import { boxOnLine, createFakeDocument } from "./fake-document";
 import { reviewFields } from "./fake-review";
+import { createFakeSettlements } from "./fake-settlement";
 
 const DEFAULT_PAGE_SIZE = 50;
 
@@ -101,8 +103,12 @@ export type FakeClaim = Omit<ClaimSummary, "id" | "likelyDuplicate"> &
     owner?: CallerId;
   };
 
+const UNREAD: ReadonlySet<ClaimState> = new Set(["opened", "extracting"]);
+// Where the API takes a document.
+const TAKES_DOCUMENT: ReadonlySet<ClaimState> = new Set(["opened", "awaiting_review"]);
+
 function detailOf({ id, ...claim }: Omit<FakeClaim, "owner">): ClaimDetail {
-  const isRead = claim.state === "awaiting_review" || claim.state === "reviewed";
+  const isRead = !UNREAD.has(claim.state);
   const document = { uploadId: uploadId(`upload-of-${id}`), fields: EXTRACTED_FIELDS };
   return {
     ...NOTHING_KNOWN,
@@ -210,7 +216,7 @@ function createUploadDesk(store: ReturnType<typeof createStore>) {
       return earlier;
     }
     const claim = store.find(id);
-    if (claim.state === "extracting" || claim.state === "reviewed") {
+    if (!TAKES_DOCUMENT.has(claim.state)) {
       throw new ApiError({ kind: "Conflict" });
     }
     const grant = { uploadId: newUploadId(), url: id, fields: {} };
@@ -250,6 +256,8 @@ const REFUSING_API: ClaimsApi = {
   getClaim: refuse,
   getDocument: refuse,
   submitReview: refuse,
+  getSettlement: refuse,
+  replaceSettlementSheet: refuse,
   onClaimsChanged: () => () => {},
 };
 
@@ -300,6 +308,7 @@ function createAnsweringApi({
       store.change(id, { state: "reviewed", reviewed });
       return Promise.resolve(toSummary(store.find(id)));
     },
+    ...createFakeSettlements(store.find),
     onClaimsChanged: documents.onDone,
   };
 }
