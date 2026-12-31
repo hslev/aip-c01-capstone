@@ -215,6 +215,20 @@ run "each_step_has_its_own_function_and_role" {
   }
 
   assert {
+    condition = toset(flatten([
+      for s in data.aws_iam_policy_document.start_extraction.statement : s.resources if s.sid == "StartExtractionJobs"
+      ])) == toset([
+      "arn:aws:bedrock:us-east-1:123456789012:data-automation-project/mock",
+      "arn:aws:bedrock:us-east-1:123456789012:data-automation-invocation/*",
+      "arn:aws:bedrock:us-east-1:123456789012:data-automation-profile/us.data-automation-v1",
+      "arn:aws:bedrock:us-east-2:123456789012:data-automation-profile/us.data-automation-v1",
+      "arn:aws:bedrock:us-west-1:123456789012:data-automation-profile/us.data-automation-v1",
+      "arn:aws:bedrock:us-west-2:123456789012:data-automation-profile/us.data-automation-v1",
+    ])
+    error_message = "Starting a job needs our project, the profile in each of its Regions and the job it makes, and nothing else."
+  }
+
+  assert {
     condition     = one(data.aws_iam_policy_document.check_extraction.statement).actions == toset(["bedrock:GetDataAutomationStatus"])
     error_message = "Checking a job may read its status and nothing else."
   }
