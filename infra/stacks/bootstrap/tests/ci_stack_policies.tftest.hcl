@@ -8,6 +8,9 @@ mock_provider "aws" {
   mock_data "aws_iam_policy_document" {
     defaults = { json = "{}" }
   }
+  mock_data "aws_bedrock_foundation_model_agreement_offers" {
+    defaults = { offers = [{ offer_id = "offer-mock", offer_token = "mock", term_details = [] }] }
+  }
   # Attributes the provider validates as ARNs need ARN-shaped mock values.
   mock_resource "aws_sns_topic" {
     defaults = { arn = "arn:aws:sns:us-east-1:123456789012:mock" }
