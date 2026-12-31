@@ -24,6 +24,19 @@ mock_provider "aws" {
   mock_resource "aws_bedrockagent_data_source" {
     defaults = { data_source_id = "MOCKDS0001" }
   }
+  mock_resource "aws_bedrockagentcore_policy_engine" {
+    defaults = {
+      policy_engine_arn = "arn:aws:bedrock-agentcore:us-east-1:123456789012:policy-engine/mock-a1b2c3d4e5"
+      policy_engine_id  = "mock-a1b2c3d4e5"
+    }
+  }
+  mock_resource "aws_bedrockagentcore_gateway" {
+    defaults = {
+      gateway_arn = "arn:aws:bedrock-agentcore:us-east-1:123456789012:gateway/mock-a1b2c3d4e5"
+      gateway_id  = "mock-a1b2c3d4e5"
+      gateway_url = "https://mock-a1b2c3d4e5.gateway.bedrock-agentcore.us-east-1.amazonaws.com/mcp"
+    }
+  }
   mock_resource "aws_dynamodb_table" {
     defaults = { arn = "arn:aws:dynamodb:us-east-1:123456789012:table/connections" }
   }

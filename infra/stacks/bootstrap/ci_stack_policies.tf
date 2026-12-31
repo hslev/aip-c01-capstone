@@ -61,6 +61,11 @@ locals {
   # Secrets Manager adds six characters to a secret's name.
   policy_index_secret_arn = "arn:aws:secretsmanager:${local.account_arn_part}:secret:${local.claims_handling_prefix}-policy-index-*"
 
+  # Their ids are the name and ten more characters. A policy engine's name has no hyphens;
+  # its policies are under its own ARN.
+  agent_gateway_arns = ["arn:aws:bedrock-agentcore:${local.account_arn_part}:gateway/${local.claims_handling_prefix}-agent-*"]
+  policy_engine_arns = ["arn:aws:bedrock-agentcore:${local.account_arn_part}:policy-engine/${replace(local.claims_handling_prefix, "-", "_")}_agent-*"]
+
   macie_identifier_arns = ["arn:aws:macie2:${local.account_arn_part}:custom-data-identifier/*"]
 
   # `tofu plan` reads every setting the provider knows, set or not.
@@ -263,7 +268,8 @@ locals {
       }
     }
 
-    # What the settlement agent is made of; so far, the Policy's search index (#172).
+    # What the settlement agent is made of; so far, the Policy's search index (#172) and
+    # the Gateway to its tools (#176).
     read-agent = {
       AgentBucketRead = {
         resources = [local.agent_bucket]
@@ -276,6 +282,16 @@ locals {
       PolicyIndexSecretRead = {
         resources = [local.policy_index_secret_arn]
         actions   = ["secretsmanager:DescribeSecret", "secretsmanager:GetResourcePolicy"]
+      }
+      AgentGatewayRead = {
+        resources = concat(local.agent_gateway_arns, local.policy_engine_arns)
+        actions = [
+          "bedrock-agentcore:GetGateway",
+          "bedrock-agentcore:GetGatewayTarget",
+          "bedrock-agentcore:GetPolicy",
+          "bedrock-agentcore:GetPolicyEngine",
+          "bedrock-agentcore:ListTagsForResource",
+        ]
       }
     }
   }
@@ -635,6 +651,50 @@ locals {
           test     = "StringEquals"
           variable = "iam:PassedToService"
           values   = ["bedrock.amazonaws.com"]
+        }]
+      }
+      AgentGatewayCreate = {
+        # Creating supports no resource-level permissions for either.
+        resources = ["*"]
+        actions   = ["bedrock-agentcore:CreateGateway", "bedrock-agentcore:CreatePolicyEngine"]
+      }
+      AgentGatewayManage = {
+        resources = local.agent_gateway_arns
+        actions = [
+          "bedrock-agentcore:CreateGatewayTarget",
+          "bedrock-agentcore:DeleteGateway",
+          "bedrock-agentcore:DeleteGatewayTarget",
+          "bedrock-agentcore:TagResource",
+          "bedrock-agentcore:UntagResource",
+          "bedrock-agentcore:UpdateGateway",
+          "bedrock-agentcore:UpdateGatewayTarget",
+        ]
+      }
+      CedarPoliciesManage = {
+        resources = local.policy_engine_arns
+        actions = [
+          "bedrock-agentcore:CreatePolicy",
+          "bedrock-agentcore:DeletePolicy",
+          "bedrock-agentcore:DeletePolicyEngine",
+          "bedrock-agentcore:TagResource",
+          "bedrock-agentcore:UntagResource",
+          "bedrock-agentcore:UpdatePolicy",
+          "bedrock-agentcore:UpdatePolicyEngine",
+        ]
+      }
+      # AWS checks a new Cedar policy against the Gateway by calling it as whoever makes the
+      # policy. That opens no tool: Cedar has no policy for the apply role.
+      CedarPoliciesCheck = {
+        resources = local.agent_gateway_arns
+        actions   = ["bedrock-agentcore:InvokeGateway", "bedrock-agentcore:ManageResourceScopedPolicy"]
+      }
+      PassAgentGatewayRole = {
+        resources = ["arn:aws:iam::${var.aws_account_id}:role/${local.claims_handling_prefix}-agent-gateway"]
+        actions   = ["iam:PassRole"]
+        conditions = [{
+          test     = "StringEquals"
+          variable = "iam:PassedToService"
+          values   = ["bedrock-agentcore.amazonaws.com"]
         }]
       }
     }

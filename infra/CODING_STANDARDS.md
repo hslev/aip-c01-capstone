@@ -82,9 +82,12 @@ The rules every change under `infra/` is held to. Rule format, IDs and the rules
 - **`deploy-in-order`** · `infra/scripts/deploy.sh` holds the one list of stacks in the order they read each other; CI plans all of them on a PR and applies all of them on `main`, then publishes the site. Each stack is planned only after the one before it is applied, and the first failure (a failed migration included) stops the rest.
   - *Why:* a stack planned early would be planned against values about to change, and new code must never meet an old schema.
   - *Enforced:* the script fails when its list isn't the folders in `stacks/`; repo-checks `test_deploy_script.py`
-- **`ci-roles-never-read-data`** · The plan and apply roles get no `rds-data` action, no secret value and no object of the intake bucket or the lake, and can't delete what `prevent_destroy` keeps. Nor may they call a model or start an agent. Migrations run in the migrator Lambda and the Policy's indexing in the ingestion Lambda; the apply role invokes both.
+- **`ci-roles-never-read-data`** · The plan and apply roles get no `rds-data` action, no secret value and no object of the intake bucket or the lake, and can't delete what `prevent_destroy` keeps. Nor may they call a model or start an agent. Migrations run in the migrator Lambda and the Policy's indexing in the ingestion Lambda; the apply role invokes both. The apply role may also call the agent's Gateway, only because AWS requires that of whoever writes its Cedar policies; Cedar permits it no tool.
   - *Why:* CI runs code from every merged change, so its roles must not be a way to policyholders' data, and an agent answers from what it may read.
   - *Enforced:* `bootstrap` `tofu test` `ci_stack_policies`
+- **`eval-roles-reach-no-claim`** · Only the roles that evals run under may be assumed by the CI test role and the SSO admin role, and none of them can reach a Claim.
+  - *Why:* evals run code from a branch; see `docs/contexts/claims-handling/adr/0004-the-settlement-agent-has-no-access-to-claims.md`.
+  - *Enforced:* review; `claims-handling` `tofu test` `agent_gateway` pins the agent's role
 - **`iam-gate-blind-spots`** · The gate can't see two kinds of policy, so review them: a policy whose JSON is unknown at plan time (it references a resource created in the same plan), and every `aws_lambda_permission` (upstream builds its Resource as an ARN with no partition, region or account, so the vendored config leaves it out).
   - *Why:* the tool skips unknown values silently; a passing gate says nothing about them.
   - *Enforced:* review

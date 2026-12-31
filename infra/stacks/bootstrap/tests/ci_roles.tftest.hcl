@@ -253,6 +253,8 @@ run "test_runner_can_invoke_and_touch_test_data_but_not_deploy" {
           "states:StopExecution",
           # Cloud tests sign in as test users (#111).
           "cognito-idp:AdminInitiateAuth",
+          # Evals and cloud tests work as the agent (#176); the roles are below.
+          "sts:AssumeRole",
         ], a)
         || (
           contains(["s3:PutObject", "s3:PutObjectTagging", "s3:DeleteObject"], a)
@@ -290,6 +292,16 @@ run "test_runner_can_invoke_and_touch_test_data_but_not_deploy" {
       for a in flatten([for s in data.aws_iam_policy_document.ci_test_runner.statement : s.actions]) : a if startswith(a, "xray:")
     ] == ["xray:GetTraceSummaries"]
     error_message = "The test-runner must be able to search for traces, and nothing else in X-Ray."
+  }
+
+  # Each trusts the test-runner too, and none can reach a Claim.
+  assert {
+    condition = toset(flatten([
+      for s in data.aws_iam_policy_document.ci_test_runner.statement : s.resources if contains(s.actions, "sts:AssumeRole")
+      ])) == toset([
+      "arn:aws:iam::123456789012:role/aip-c01-capstone-dev-claims-handling-agent",
+    ])
+    error_message = "The test-runner may become only the roles that evals run under."
   }
 
   assert {

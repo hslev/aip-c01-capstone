@@ -1,4 +1,4 @@
-"""The ``PolicySearch`` port behaves the same in memory and on a Knowledge Base."""
+"""``PolicySearch`` is the same in memory, on Bedrock and through the Gateway."""
 
 from abc import ABC, abstractmethod
 from typing import TYPE_CHECKING, override
@@ -7,6 +7,7 @@ import boto3
 import pytest
 
 from claims_handling.adapters import InMemoryPolicySearch
+from claims_handling.adapters.agent_gateway import GatewayPolicySearch
 from claims_handling.adapters.knowledge_base import (
     KnowledgeBasePolicySearch,
     Patience,
@@ -23,6 +24,12 @@ from claims_handling.application import (
 )
 from claims_handling.domain import passages_of
 
+from .agent_gateway_stand_in import (
+    TOOL_FAILED,
+    AgentGatewayStandIn,
+    Answer,
+    tool_result,
+)
 from .knowledge_base_stand_in import (
     ANY_ARN,
     KNOWLEDGE_BASE,
@@ -238,6 +245,48 @@ class TestKnowledgeBasePolicySearch(PolicySearchContract):
     def index(self, knowledge_base: KnowledgeBaseIndex) -> SearchIndex:
         """Every passage, behind Retrieve."""
         return knowledge_base
+
+
+class GatewayIndex(SearchIndex):
+    """The agent's adapter, with a stand-in for the Gateway and the Lambda behind it."""
+
+    def __init__(self, stand_in: AgentGatewayStandIn) -> None:
+        """Reach it by its address, as the agent does."""
+        self._stand_in = stand_in
+        self.search = GatewayPolicySearch(
+            session=boto3.session.Session(region_name="us-east-1"), url=stand_in.url
+        )
+
+    @override
+    def pause(self) -> None:
+        self._stand_in.search.waited_ms = 12_000
+
+    @override
+    def pause_for_good(self) -> None:
+        self._stand_in.answer = tool_result(TOOL_FAILED, is_error=True)
+
+    @override
+    def go_down(self) -> None:
+        self._stand_in.answer = Answer(status=429, body="{}")
+
+    @override
+    def refuse(self) -> None:
+        self._stand_in.answer = Answer(status=404, body="{}")
+
+
+class TestGatewayPolicySearch(PolicySearchContract):
+    """The search that the agent does."""
+
+    @override
+    @pytest.fixture
+    def index(
+        self,
+        moto: str,
+    ) -> Generator[SearchIndex]:
+        """Every passage, behind the Gateway; ``moto`` gives credentials."""
+        stand_in = AgentGatewayStandIn()
+        yield GatewayIndex(stand_in)
+        stand_in.stop()
 
 
 async def test_twenty_are_fetched_by_meaning_and_words_and_five_kept(

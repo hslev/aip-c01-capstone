@@ -1,9 +1,9 @@
 """Finding the passages of the Policy that answer a question."""
 
 from dataclasses import dataclass
-from typing import TYPE_CHECKING, Protocol
+from typing import TYPE_CHECKING, Literal, Protocol, override
 
-from claims_handling.domain import Unavailable, UpstreamFailed
+from claims_handling.domain import Forbidden, Unavailable, UpstreamFailed
 
 if TYPE_CHECKING:
     from claims_handling.domain import Passage, PolicyQuestion
@@ -15,6 +15,19 @@ class PolicySearchUnavailableError(Unavailable):
 
 class PolicySearchFailedError(UpstreamFailed):
     """The search refused the call or gave an answer we can't read."""
+
+
+@dataclass(kw_only=True)
+class PolicySearchDeniedError(Forbidden):
+    """The caller may not search the Policy; neither time nor other words help."""
+
+    # IAM stops whoever may not reach the search at all, Cedar whoever may reach it but
+    # not use this tool.
+    denied_by: Literal["cedar", "iam"]
+
+    @override
+    def __str__(self) -> str:
+        return f"{self.denied_by} denied the Policy search"
 
 
 @dataclass(frozen=True, slots=True, kw_only=True)
@@ -36,6 +49,7 @@ class PolicySearch(Protocol):
         A paused database is waited for, up to a minute.
 
         Raises:
+            PolicySearchDeniedError: this caller may not search.
             PolicySearchUnavailableError: no answer now, or the database never woke.
             PolicySearchFailedError: asking again won't help.
         """
