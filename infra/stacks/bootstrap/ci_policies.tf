@@ -506,6 +506,16 @@ data "aws_iam_policy_document" "ci_test_runner" {
     resources = ["arn:aws:s3:::${local.name_prefix}-claims-intake-*/redacted/*"]
   }
 
+  # A cloud test finds a request's trace by its claim_id (#170). Only what a search
+  # returns, never a whole trace.
+  statement {
+    sid     = "FindTraces"
+    effect  = "Allow"
+    actions = ["xray:GetTraceSummaries"]
+    # xray:GetTraceSummaries supports no resource-level permissions.
+    resources = ["*"]
+  }
+
   # The leaked-data sweeper lists test-runs/ only.
   statement {
     sid       = "TestDataList"

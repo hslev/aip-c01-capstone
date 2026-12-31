@@ -49,6 +49,11 @@ locals {
   edge_settings_kinds = ["origin-access-control", "origin-request-policy", "response-headers-policy"]
   edge_settings_arns  = [for kind in local.edge_settings_kinds : "${local.cloudfront_prefix}:${kind}/*"]
 
+  # Transaction Search (foundation's traces.tf). AWS picks the names of its log groups.
+  spans_log_group          = "arn:aws:logs:${local.account_arn_part}:log-group:aws/spans"
+  application_signals_role = "arn:aws:iam::${var.aws_account_id}:role/aws-service-role/application-signals.cloudwatch.amazonaws.com/AWSServiceRoleForCloudWatchApplicationSignals"
+  trace_log_groups         = [for group in ["aws/spans", "/aws/application-signals/data"] : "arn:aws:logs:${local.account_arn_part}:log-group:${group}:*"]
+
   macie_identifier_arns = ["arn:aws:macie2:${local.account_arn_part}:custom-data-identifier/*"]
 
   # `tofu plan` reads every setting the provider knows, set or not.
@@ -164,6 +169,15 @@ locals {
         # macie2:GetMacieSession supports no resource-level permissions.
         resources = ["*"]
         actions   = ["macie2:GetMacieSession"]
+      }
+      TransactionSearchRead = {
+        # None of these supports resource-level permissions.
+        resources = ["*"]
+        actions   = ["logs:DescribeResourcePolicies", "xray:GetIndexingRules", "xray:GetTraceSegmentDestination"]
+      }
+      SpansLogGroupRead = {
+        resources = [local.spans_log_group]
+        actions   = ["logs:ListTagsForResource"]
       }
     }
 
@@ -296,6 +310,16 @@ locals {
           values   = ["macie.amazonaws.com"]
         }]
       }
+      # So does turning Transaction Search on, which calls StartDiscovery.
+      ApplicationSignalsServiceRoleCreate = {
+        resources = [local.application_signals_role]
+        actions   = ["iam:CreateServiceLinkedRole"]
+        conditions = [{
+          test     = "StringEquals"
+          variable = "iam:AWSServiceName"
+          values   = ["application-signals.cloudwatch.amazonaws.com"]
+        }]
+      }
     }
 
     # No cognito-idp:DeleteUserPool: the users are in it.
@@ -346,6 +370,38 @@ locals {
         # macie2:EnableMacie supports no resource-level permissions.
         resources = ["*"]
         actions   = ["macie2:EnableMacie"]
+      }
+      # This and the next three, with ApplicationSignalsServiceRoleCreate, are the policy AWS
+      # documents for turning Transaction Search on ("Enable transaction search"). No
+      # logs:DeleteResourcePolicy: without that policy X-Ray can't write any trace.
+      TransactionSearchEnable = {
+        # None of these supports resource-level permissions, or not for a policy of the
+        # whole account.
+        resources = ["*"]
+        actions = [
+          "application-signals:StartDiscovery",
+          "logs:PutResourcePolicy",
+          "xray:UpdateIndexingRule",
+          "xray:UpdateTraceSegmentDestination",
+        ]
+      }
+      # Both for Application Signals, which StartDiscovery sets up.
+      ApplicationSignalsChannelCreate = {
+        resources = ["arn:aws:cloudtrail:${local.account_arn_part}:channel/aws-service-channel/application-signals/*"]
+        actions   = ["cloudtrail:CreateServiceLinkedChannel"]
+      }
+      ApplicationSignalsServiceRoleRead = {
+        resources = [local.application_signals_role]
+        actions   = ["iam:GetRole"]
+      }
+      # X-Ray makes the groups with the rights of whoever turns it on.
+      TraceLogGroupsCreate = {
+        resources = local.trace_log_groups
+        actions   = ["logs:CreateLogGroup", "logs:CreateLogStream", "logs:PutRetentionPolicy"]
+      }
+      SpansLogGroupTag = {
+        resources = [local.spans_log_group]
+        actions   = ["logs:TagResource", "logs:UntagResource"]
       }
     }
 

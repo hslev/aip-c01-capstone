@@ -204,6 +204,7 @@ run "ci_rights_are_narrow_where_the_service_allows_it" {
         ]
       ])),
       toset([
+        "application-signals:StartDiscovery",
         "bedrock:CreateBlueprint",
         "cloudfront:CreateDistribution",
         "cloudfront:CreateFunction",
@@ -213,6 +214,8 @@ run "ci_rights_are_narrow_where_the_service_allows_it" {
         "cloudfront:ListCachePolicies",
         "cognito-idp:CreateUserPool",
         "cognito-idp:DescribeUserPoolDomain",
+        "logs:DescribeResourcePolicies",
+        "logs:PutResourcePolicy",
         "macie2:DescribeBuckets",
         "macie2:EnableMacie",
         "macie2:GetAutomatedDiscoveryConfiguration",
@@ -225,6 +228,10 @@ run "ci_rights_are_narrow_where_the_service_allows_it" {
         "s3:ListAllMyBuckets",
         "ssm:DescribeParameters",
         "states:ValidateStateMachineDefinition",
+        "xray:GetIndexingRules",
+        "xray:GetTraceSegmentDestination",
+        "xray:UpdateIndexingRule",
+        "xray:UpdateTraceSegmentDestination",
       ]),
     )) == 0
     error_message = "A `*` resource is only for actions that support nothing narrower."
@@ -378,5 +385,81 @@ run "ci_can_set_macie_up_but_never_undo_a_pause" {
       ]
     ]))
     error_message = "Apply must be able to create Macie's own role, and only that one for Macie."
+  }
+}
+
+# Transaction Search (#170).
+run "ci_can_turn_transaction_search_on_and_read_no_trace" {
+  command = plan
+
+  # AWS documents these for whoever turns it on ("Enable transaction search").
+  assert {
+    condition = length(setsubtract(
+      [
+        "application-signals:StartDiscovery",
+        "logs:PutResourcePolicy",
+        "xray:UpdateIndexingRule",
+        "xray:UpdateTraceSegmentDestination",
+      ],
+      toset(flatten([for s in data.aws_iam_policy_document.ci_stack["manage-foundation"].statement : s.actions])),
+    )) == 0
+    error_message = "Apply must be able to turn Transaction Search on."
+  }
+
+  # X-Ray makes the log groups with the rights of whoever turns it on.
+  assert {
+    condition = alltrue([
+      for action in ["logs:CreateLogGroup", "logs:CreateLogStream", "logs:PutRetentionPolicy"] : toset(flatten([
+        for s in data.aws_iam_policy_document.ci_stack["manage-foundation"].statement : s.resources if contains(s.actions, action)
+        ])) == toset([
+        "arn:aws:logs:us-east-1:123456789012:log-group:aws/spans:*",
+        "arn:aws:logs:us-east-1:123456789012:log-group:/aws/application-signals/data:*",
+      ])
+    ])
+    error_message = "Foundation's rights on log groups must cover the two of Transaction Search, and no others."
+  }
+
+  assert {
+    condition = anytrue(flatten([
+      for doc in values(data.aws_iam_policy_document.ci_stack) : [
+        for s in doc.statement :
+        s.resources == toset(["arn:aws:iam::123456789012:role/aws-service-role/application-signals.cloudwatch.amazonaws.com/AWSServiceRoleForCloudWatchApplicationSignals"])
+        && one(s.condition).variable == "iam:AWSServiceName"
+        && one(s.condition).values == tolist(["application-signals.cloudwatch.amazonaws.com"])
+        if contains(s.actions, "iam:CreateServiceLinkedRole")
+      ]
+    ]))
+    error_message = "Apply must be able to create the service's own role, and only that one for it."
+  }
+
+  # No condition on either: iam:AWSServiceName isn't sent with iam:GetRole.
+  assert {
+    condition = alltrue([
+      for action, resource in {
+        "cloudtrail:CreateServiceLinkedChannel" = "arn:aws:cloudtrail:us-east-1:123456789012:channel/aws-service-channel/application-signals/*"
+        "iam:GetRole"                           = "arn:aws:iam::123456789012:role/aws-service-role/application-signals.cloudwatch.amazonaws.com/AWSServiceRoleForCloudWatchApplicationSignals"
+        } : [
+        for s in data.aws_iam_policy_document.ci_stack["manage-foundation"].statement : [tolist(s.resources), length(s.condition)] if contains(s.actions, action)
+      ] == [[tolist([resource]), 0]]
+    ])
+    error_message = "Apply must be able to open Application Signals' own CloudTrail channel and read its own role, and no others."
+  }
+
+  assert {
+    condition = length(setintersection(
+      toset([
+        "logs:DeleteLogGroup",
+        "logs:DeleteResourcePolicy",
+        "logs:FilterLogEvents",
+        "logs:GetLogEvents",
+        "logs:StartQuery",
+        "xray:BatchGetTraces",
+        "xray:GetTraceSummaries",
+      ]),
+      toset(flatten([
+        for name in ["read-platform", "manage-foundation"] : [for s in data.aws_iam_policy_document.ci_stack[name].statement : s.actions]
+      ])),
+    )) == 0
+    error_message = "A deploy must not read a trace, nor delete what stores them or lets X-Ray write them."
   }
 }
