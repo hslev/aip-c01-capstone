@@ -1,7 +1,7 @@
 [project]
 name = "claims-handling-pipeline"
 version = "0.1.0"
-description = "Claims Handling task Lambdas: the migrator, the steps of the document pipeline and the sweeper."
+description = "Claims Handling task Lambdas: the migrator, the steps of the document pipeline, the sweeper and the Policy search."
 requires-python = "==3.14.*"
 dependencies = [
     "capstone-platform[telemetry]",
@@ -20,6 +20,8 @@ check-extraction = "claims_handling_pipeline.check_extraction:handler"
 redact-document = "claims_handling_pipeline.redact_document:handler"
 record-extraction = "claims_handling_pipeline.record_extraction:handler"
 sweeper = "claims_handling_pipeline.sweeper:handler"
+search-policy = "claims_handling_pipeline.search_policy:handler"
+index-policy = "claims_handling_pipeline.index_policy:handler"
 
 [tool.uv.sources]
 capstone-platform = { workspace = true }

@@ -3,8 +3,8 @@
 # together may have only 10,240 characters. A new resource kind goes here twice:
 # read in ci-read-<stack>, change in ci-manage-<stack>.
 #
-# None of them reads or writes business data: no rds-data, no secret values, and no
-# object of the intake bucket or the lake. `bootstrap` `tofu test` holds that.
+# None of them reads or writes business data: no rds-data, no secret values, no object of
+# the intake bucket or the lake, and no call to a model or an agent. `bootstrap` `tofu test` holds that.
 # None can delete what `prevent_destroy` keeps either.
 
 locals {
@@ -53,6 +53,13 @@ locals {
   spans_log_group          = "arn:aws:logs:${local.account_arn_part}:log-group:aws/spans"
   application_signals_role = "arn:aws:iam::${var.aws_account_id}:role/aws-service-role/application-signals.cloudwatch.amazonaws.com/AWSServiceRoleForCloudWatchApplicationSignals"
   trace_log_groups         = [for group in ["aws/spans", "/aws/application-signals/data"] : "arn:aws:logs:${local.account_arn_part}:log-group:${group}:*"]
+
+  agent_bucket = "arn:aws:s3:::${local.claims_handling_prefix}-agent-${var.aws_account_id}"
+  # A Knowledge Base's id is random, so its name can't narrow this. Its data sources and
+  # ingestion jobs have no ARN of their own.
+  knowledge_base_arns = ["arn:aws:bedrock:${local.account_arn_part}:knowledge-base/*"]
+  # Secrets Manager adds six characters to a secret's name.
+  policy_index_secret_arn = "arn:aws:secretsmanager:${local.account_arn_part}:secret:${local.claims_handling_prefix}-policy-index-*"
 
   macie_identifier_arns = ["arn:aws:macie2:${local.account_arn_part}:custom-data-identifier/*"]
 
@@ -253,6 +260,22 @@ locals {
         # An identifier's id is random, so its name can't narrow this.
         resources = local.macie_identifier_arns
         actions   = ["macie2:GetCustomDataIdentifier", "macie2:ListTagsForResource"]
+      }
+    }
+
+    # What the settlement agent is made of; so far, the Policy's search index (#172).
+    read-agent = {
+      AgentBucketRead = {
+        resources = [local.agent_bucket]
+        actions   = local.bucket_settings_read
+      }
+      KnowledgeBasesRead = {
+        resources = local.knowledge_base_arns
+        actions   = ["bedrock:GetDataSource", "bedrock:GetKnowledgeBase", "bedrock:ListTagsForResource"]
+      }
+      PolicyIndexSecretRead = {
+        resources = [local.policy_index_secret_arn]
+        actions   = ["secretsmanager:DescribeSecret", "secretsmanager:GetResourcePolicy"]
       }
     }
   }
@@ -562,6 +585,57 @@ locals {
           "macie2:UpdateSensitivityInspectionTemplate",
           "s3:ListAllMyBuckets",
         ]
+      }
+    }
+
+    # No bedrock:StartIngestionJob: the ingestion function does that. It works with the
+    # Knowledge Base's role, so whoever may start one can have Bedrock read what that role can.
+    manage-agent = {
+      AgentBucketManage = {
+        resources = [local.agent_bucket]
+        actions   = local.bucket_settings_manage
+      }
+      KnowledgeBaseCreate = {
+        # bedrock:CreateKnowledgeBase supports no resource-level permissions.
+        resources = ["*"]
+        actions   = ["bedrock:CreateKnowledgeBase"]
+      }
+      KnowledgeBasesManage = {
+        resources = local.knowledge_base_arns
+        actions = [
+          "bedrock:CreateDataSource",
+          "bedrock:DeleteDataSource",
+          "bedrock:DeleteKnowledgeBase",
+          "bedrock:TagResource",
+          "bedrock:UntagResource",
+          "bedrock:UpdateDataSource",
+          "bedrock:UpdateKnowledgeBase",
+        ]
+      }
+      # Not its value: the migrator writes that. No secretsmanager:UpdateSecret, which
+      # could, so a new description needs the owner.
+      PolicyIndexSecretManage = {
+        resources = [local.policy_index_secret_arn]
+        actions = [
+          "secretsmanager:CreateSecret",
+          "secretsmanager:DeleteSecret",
+          "secretsmanager:TagResource",
+          "secretsmanager:UntagResource",
+        ]
+      }
+      # It runs during apply, when the passages changed.
+      PolicyIngestionInvoke = {
+        resources = [for suffix in ["", ":*"] : "arn:aws:lambda:${local.account_arn_part}:function:${local.claims_handling_prefix}-index-policy${suffix}"]
+        actions   = ["lambda:InvokeFunction"]
+      }
+      PassKnowledgeBaseRole = {
+        resources = ["arn:aws:iam::${var.aws_account_id}:role/${local.claims_handling_prefix}-knowledge-base"]
+        actions   = ["iam:PassRole"]
+        conditions = [{
+          test     = "StringEquals"
+          variable = "iam:PassedToService"
+          values   = ["bedrock.amazonaws.com"]
+        }]
       }
     }
 

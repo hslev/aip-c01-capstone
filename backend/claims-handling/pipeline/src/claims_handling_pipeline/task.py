@@ -1,7 +1,7 @@
-"""What every step of the state machine shares: wiring, logging, failing by category.
+"""What every function here shares: wiring, logging, failing by category.
 
-A step takes and returns ids and object keys only. The state machine's history keeps
-both for 90 days, so a field's value must never be in either.
+A step of the state machine takes and returns ids and object keys only. Its history
+keeps both for 90 days, so a field's value must never be in either.
 """
 
 import logging
@@ -23,17 +23,17 @@ from claims_handling.application import (
     UploadId,
     UpstreamFailed,
 )
-from claims_handling_pipeline.compose import compose
-from claims_handling_pipeline.settings import Settings
+from claims_handling_pipeline.compose import UseCases, compose, compose_policy_index
+from claims_handling_pipeline.settings import PolicyIndexSettings, Settings
 from claims_handling_pipeline.telemetry import SERVICE
 
 if TYPE_CHECKING:
     from collections.abc import Callable, Coroutine, Mapping
 
-    from claims_handling_pipeline.compose import UseCases
+    from claims_handling_pipeline.compose import PolicyIndex
 
 type Payload = Mapping[str, Any]
-type Step = Callable[[UseCases, Payload], Coroutine[Any, Any, dict[str, object]]]
+type Step[Wired] = Callable[[Wired, Payload], Coroutine[Any, Any, dict[str, object]]]
 
 _CATEGORIES = (
     InvalidInput,
@@ -59,15 +59,23 @@ def _build() -> tuple[UseCases, HandlerRunner]:
     return compose(settings), HandlerRunner(max_workers=settings.concurrency)
 
 
-class TaskHandler:
-    """The Lambda handler of one step."""
+def build_policy_index() -> tuple[PolicyIndex, HandlerRunner]:
+    """Wire the functions around the Policy's search index."""
+    settings = PolicyIndexSettings()
+    return compose_policy_index(settings), HandlerRunner(
+        max_workers=settings.concurrency
+    )
+
+
+class Handler[Wired]:
+    """The Lambda handler of one function."""
 
     def __init__(
         self,
         operation: str,
-        step: Step,
+        step: Step[Wired],
         *,
-        build: Callable[[], tuple[UseCases, HandlerRunner]] = _build,
+        build: Callable[[], tuple[Wired, HandlerRunner]],
     ) -> None:
         """Keep ``build``: the first run pays for it, inside the catch-all."""
         self._operation = operation
@@ -91,12 +99,24 @@ class TaskHandler:
         ids = {name: event[name] for name in ("claim_id", "upload_id") if name in event}
         fields = {"operation": self._operation, **ids}
         annotate(**ids)
-        result = self._shell.run(
-            lambda use_cases: self._step(use_cases, event), fields=fields
-        )
+        result = self._shell.run(lambda wired: self._step(wired, event), fields=fields)
         duration_ms = round((time.monotonic() - started) * 1000)
         _log.info("step finished", extra={**fields, "duration_ms": duration_ms})
         return result
+
+
+class TaskHandler(Handler[UseCases]):
+    """The Lambda handler of one step, wired like every other step."""
+
+    def __init__(
+        self,
+        operation: str,
+        step: Step[UseCases],
+        *,
+        build: Callable[[], tuple[UseCases, HandlerRunner]] = _build,
+    ) -> None:
+        """Take the step."""
+        super().__init__(operation, step, build=build)
 
 
 def upload_in(event: Payload) -> Upload:

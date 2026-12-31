@@ -461,6 +461,7 @@ Fix the cause, then use **Re-run failed jobs** on the run. Stacks that were alre
 - **"The role lacks a right."** The CI roles are defined in `bootstrap`, and a role can't use a right it doesn't have yet. Apply `bootstrap` by hand with SSO, then rerun: `MISE_ENV=dev mise run //infra:plan`, `//infra:validate-iam`, `//infra:apply`. A PR that needs new rights for its own plan has the same problem: apply `bootstrap` from its branch first.
 - **"…reads the parameters above, but no stack before it published them."** The producing stack doesn't write that key. Add it to its `contract.tf`.
 - **Applying `claims-handling` failed on the migration.** The error is in the migrator Lambda's log. Nothing newer than the schema is running, so fix the migration in a new PR.
+- **Applying `claims-handling` failed on `index_policy`.** The ingestion Lambda's log names each passage that isn't indexed. If it says a service was unavailable, rerun the job.
 - **The `cloud` tests failed.** The new version is already live. Fix forward, or revert the PR.
 
 ### [eval.yml](.github/workflows/eval.yml): Eval Runs

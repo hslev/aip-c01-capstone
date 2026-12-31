@@ -31,6 +31,11 @@ class PolicyTopic(StrEnum):
     LOSS_SETTLEMENT = "loss_settlement"
     GENERAL_TERMS = "general_terms"
 
+    @property
+    def searchable(self) -> bool:
+        """Whether a search may return its passages; the rest is filtered out."""
+        return self not in _NOT_SEARCHABLE
+
 
 _NOT_SEARCHABLE = frozenset({PolicyTopic.OTHER_COVERAGES, PolicyTopic.GENERAL_TERMS})
 
@@ -92,7 +97,7 @@ class Passage:
     @property
     def searchable(self) -> bool:
         """Whether a search may return it; the rest is indexed but filtered out."""
-        return self.topic not in _NOT_SEARCHABLE
+        return self.topic.searchable
 
 
 def _parent(clause_id: str) -> str:

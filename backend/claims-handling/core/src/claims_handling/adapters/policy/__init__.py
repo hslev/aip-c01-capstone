@@ -1,6 +1,7 @@
-"""The Policy, packed with the code as a generated file of clauses."""
+"""The Policy, packed with the code as two generated files: clauses and passages."""
 
 import json
+from dataclasses import dataclass
 from functools import cache
 from importlib.resources import files
 from typing import TYPE_CHECKING, Any
@@ -9,13 +10,27 @@ from claims_handling.application.ports import UnknownClauseError
 from claims_handling.domain import Clause, ClauseId, LaterParagraph
 
 if TYPE_CHECKING:
-    from collections.abc import Mapping
+    from collections.abc import Mapping, Sequence
+
+
+@dataclass(frozen=True, slots=True, kw_only=True)
+class PassageFile:
+    """One passage as the Knowledge Base takes it in."""
+
+    id: str
+    text: str
+    # What a search can filter on, and what comes back with the passage.
+    metadata: Mapping[str, str | bool | Sequence[str]]
+
+
+def _packed(name: str) -> Any:  # noqa: ANN401 -- a file we generate (expires 2027-12-31)
+    packed = files("claims_handling.adapters.policy").joinpath(name)
+    return json.loads(packed.read_text(encoding="utf-8"))
 
 
 @cache
 def _document() -> dict[str, Any]:
-    packed = files("claims_handling.adapters.policy").joinpath("clauses.json")
-    return json.loads(packed.read_text(encoding="utf-8"))
+    return _packed("clauses.json")
 
 
 @cache
@@ -40,6 +55,15 @@ def _by_id() -> Mapping[str, Clause]:
     return {clause.id: clause for clause in policy_clauses()}
 
 
+def passage_files() -> tuple[PassageFile, ...]:
+    """Every passage of the Policy, in print order.
+
+    From a file and not from ``passages_of``, because a deploy indexes them again when
+    that file changes.
+    """
+    return tuple(PassageFile(**entry) for entry in _packed("passages.json"))
+
+
 class PackedPolicyText:
     """``PolicyText`` from the packed file, read once per process."""
 
@@ -56,4 +80,4 @@ class PackedPolicyText:
             raise UnknownClauseError(clause_id=clause_id) from None
 
 
-__all__ = ["PackedPolicyText", "policy_clauses"]
+__all__ = ["PackedPolicyText", "PassageFile", "passage_files", "policy_clauses"]

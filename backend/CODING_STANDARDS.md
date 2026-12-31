@@ -96,7 +96,7 @@ Each rule below is an import-linter contract in the root `pyproject.toml`, named
 
 ## Database (Claims Handling)
 
-- **`migrations-signed`** · Atlas writes every migration from a `schema.sql` change (`mise run //backend/claims-handling/core:migration <name>`) and signs it in `atlas.sum`; nobody edits one by hand.
+- **`migrations-signed`** · Atlas writes every migration from a `schema.sql` change (`mise run //backend/claims-handling/core:migration <name>`) and signs it in `atlas.sum`; nobody edits one by hand. The exception is what free Atlas can't manage (extensions, roles, a schema besides `public`): write that by hand in a migration of its own, sign it, and check it with an `integration` test.
   - *Why:* an edited migration no longer matches what other databases already ran (`docs/contexts/claims-handling/adr/0001-hand-written-sql-over-the-data-api.md`).
   - *Enforced:* `migrations:validate` in `lint` and prek, and the migrator at deploy time · fixture `planted/migration-tampered`
 - **`schema-matches-migrations`** · `schema.sql` holds the whole schema, and the migrations add up to exactly it.
@@ -229,7 +229,7 @@ Rules no tool can check. `/code-review` holds every change to them.
 - **`use-case-shape`** · A use case is a frozen dataclass whose fields are its ports, with `async def __call__(cmd)`.
   - *Why:* tests build it directly from the fakes.
   - *Enforced:* review
-- **`one-settings-class`** · Each deployable has one `pydantic-settings` `Settings` class, read only in the entrypoint and passed to `compose`.
+- **`one-settings-class`** · Each deployable has one `pydantic-settings` `Settings` class, read only in the entrypoint and passed to `compose`. Functions of it that get a different environment, because they may reach less, have a class and a `compose_*` of their own.
   - *Why:* config is parsed and validated once, at the edge.
   - *Enforced:* review
 - **`protocol-ports`** · Ports are `typing.Protocol`, never ABCs; use PEP 695 `type` aliases and generics; type boto3 clients with `types-boto3`.

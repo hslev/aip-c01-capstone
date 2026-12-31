@@ -82,8 +82,8 @@ The rules every change under `infra/` is held to. Rule format, IDs and the rules
 - **`deploy-in-order`** · `infra/scripts/deploy.sh` holds the one list of stacks in the order they read each other; CI plans all of them on a PR and applies all of them on `main`, then publishes the site. Each stack is planned only after the one before it is applied, and the first failure (a failed migration included) stops the rest.
   - *Why:* a stack planned early would be planned against values about to change, and new code must never meet an old schema.
   - *Enforced:* the script fails when its list isn't the folders in `stacks/`; repo-checks `test_deploy_script.py`
-- **`ci-roles-never-read-data`** · The plan and apply roles get no `rds-data` action, no secret value and no object of the intake bucket or the lake, and can't delete what `prevent_destroy` keeps. Migrations run in the migrator Lambda, which the apply role invokes.
-  - *Why:* CI runs code from every merged change, so its roles must not be a way to policyholders' data.
+- **`ci-roles-never-read-data`** · The plan and apply roles get no `rds-data` action, no secret value and no object of the intake bucket or the lake, and can't delete what `prevent_destroy` keeps. Nor may they call a model or start an agent. Migrations run in the migrator Lambda and the Policy's indexing in the ingestion Lambda; the apply role invokes both.
+  - *Why:* CI runs code from every merged change, so its roles must not be a way to policyholders' data, and an agent answers from what it may read.
   - *Enforced:* `bootstrap` `tofu test` `ci_stack_policies`
 - **`iam-gate-blind-spots`** · The gate can't see two kinds of policy, so review them: a policy whose JSON is unknown at plan time (it references a resource created in the same plan), and every `aws_lambda_permission` (upstream builds its Resource as an ARN with no partition, region or account, so the vendored config leaves it out).
   - *Why:* the tool skips unknown values silently; a passing gate says nothing about them.
@@ -131,7 +131,7 @@ Rules no tool can check. `/code-review` holds every change to them.
 - **`passrole-passed-to-service`** · Every `iam:PassRole` is constrained by `iam:PassedToService`; no permission boundaries.
   - *Why:* `PassRole` is a privilege-escalation path.
   - *Enforced:* review
-- **`secrets-in-ssm`** · Secrets live in SSM `SecureString` (Secrets Manager only for the RDS-managed Aurora secret) and never in a `.tf` file, variable default or output.
+- **`secrets-in-ssm`** · Secrets live in SSM `SecureString` (Secrets Manager only for the two Aurora logins: the RDS-managed master secret, and the `policy_kb` login, which OpenTofu creates empty and the migrator fills) and never in a `.tf` file, variable default or output.
   - *Why:* state files and plans are readable, and SSM standard tier costs $0.
   - *Enforced:* review
 - **`aws-managed-keys`** · Encryption uses AWS-managed or AWS-owned keys unless a service or decision requires a customer-managed key. Current ones: the key of the two alarm topics (AWS Budgets and CloudWatch can't publish to a topic encrypted with `aws/sns`) and the state bucket's key.

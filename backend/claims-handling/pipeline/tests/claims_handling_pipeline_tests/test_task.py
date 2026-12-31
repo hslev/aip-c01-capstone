@@ -41,6 +41,7 @@ def build(
         "DATA_AUTOMATION_PROJECT_ARN",
         "DATA_AUTOMATION_PROFILE_ARN",
         "USER_POOL_ID",
+        "POLICY_INDEX_SECRET_ARN",
     ):
         monkeypatch.setenv(f"CLAIMS_HANDLING_{name}", "test")
     runner = HandlerRunner(max_workers=1)

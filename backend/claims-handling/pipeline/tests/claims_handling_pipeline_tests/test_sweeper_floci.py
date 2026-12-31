@@ -188,6 +188,7 @@ def test_only_the_evals_adjusters_old_claim_and_its_file_go(
         "DATABASE_NAME": aurora_database.name,
         "INTAKE_BUCKET": bucket,
         "USER_POOL_ID": user_pool,
+        "POLICY_INDEX_SECRET_ARN": "unused",
         "DATA_AUTOMATION_PROJECT_ARN": "unused",
         "DATA_AUTOMATION_PROFILE_ARN": "unused",
     }.items():
