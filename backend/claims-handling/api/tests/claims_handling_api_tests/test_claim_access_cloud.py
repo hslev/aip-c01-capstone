@@ -87,13 +87,14 @@ def test_an_analyst_is_refused_on_every_route(
     analyst: HttpClient, method: HTTPMethod, path: str
 ) -> None:
     """The routes come from the published contract, so a new one is tested at once."""
-    is_opening = method is HTTPMethod.POST
+    # API Gateway refuses a write without a body before our code sees the caller.
+    is_write = method is not HTTPMethod.GET
 
     answer = analyst.send(
         method,
         path.format(claim_id=uuid.uuid7()),
-        body=DETAILS if is_opening else None,
-        key=str(uuid.uuid4()) if is_opening else None,
+        body=DETAILS if is_write else None,
+        key=str(uuid.uuid4()) if is_write else None,
     )
 
     assert answer.status == HTTPStatus.FORBIDDEN, answer.json

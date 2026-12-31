@@ -10,6 +10,7 @@ Works residential flood Claims from submitted documents, through extraction and 
 - Database: change `adapters/postgres/schema.sql`, let Atlas write the migration, put each statement in a named query file; never edit an applied migration (`docs/contexts/claims-handling/adr/0001-*`).
 - The Proof of Loss pipeline: an upload to the intake bucket's `claims/` prefix starts `infra/stacks/claims-handling/state_machines/proof-of-loss.asl.json`, which calls one Lambda per step in `pipeline/`. State holds ids and object keys, never field values; a step raises only ADR 0003 categories, which the state machine's retriers name (`check-state-machines`).
 - The fields of a Proof of Loss are defined once, in the domain. The Bedrock Data Automation blueprint is generated from that: `mise run gen`, never by hand.
+- The Policy: `PolicyText` returns a Clause by its printed path. Its clauses are generated from the eCFR XML in `core/policy/` (`mise run gen`); unnumbered paragraphs are placed by hand in `adapters/policy/ecfr.py`, passage topics in `domain/policy_passage.py`.
 - No emulator has Bedrock Data Automation: tests put a stand-in behind its endpoint setting that writes the files in `core/tests/bda_recorded/`.
 - Every way of opening a Claim builds an `Opening`; its `OpeningKey` (opener + `Idempotency-Key`, hashed) is unique in `claims`, so `Claims.open` returns the same Claim to a repeat. The API's DynamoDB record only answers sooner.
 - Logs hold only allowlisted fields (`LOG_FIELDS` in `claims_handling.adapters`); messages are fixed templates without values.

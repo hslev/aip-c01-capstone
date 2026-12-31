@@ -83,7 +83,7 @@ A proposed payout for a **Claim**, itemised as covered, excluded or depreciated 
 _Avoid_: Quote, estimate, offer
 
 **Policy**:
-The Standard Flood Insurance Policy (Dwelling Form) whose coverage terms, exclusions and limits every **Claim** is judged against.
+The Standard Flood Insurance Policy (Dwelling Form) whose coverage terms, exclusions and limits every **Claim** is judged against. A **Claimant's** own limits and deductibles are facts of the **Claim**, not part of the **Policy**.
 _Avoid_: Contract, coverage document
 
 **Settled Claim**:
@@ -91,6 +91,10 @@ A **Claim** whose settlement has been approved; the only form in which a **Claim
 _Avoid_: Closed claim, paid claim
 
 ### Knowledge
+
+**Clause**:
+One numbered provision of the **Policy**, named by its printed path, such as III.A.8; what a **Settlement Recommendation** cites.
+_Avoid_: Section, paragraph, chunk
 
 **Claims Graph**:
 The entities named in **Claims** (**Claimant**, property, contractor, inspector, flood event) and how they link across **Claims**.
