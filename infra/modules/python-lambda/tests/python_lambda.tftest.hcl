@@ -74,11 +74,12 @@ run "function_role_is_its_own_and_carries_the_given_policy" {
   command = plan
 
   assert {
-    condition = anytrue([
+    condition = [
       for s in data.aws_iam_policy_document.assume.statement :
-      s.actions == toset(["sts:AssumeRole"])
-      && anytrue([for p in s.principals : p.type == "Service" && p.identifiers == toset(["lambda.amazonaws.com"])])
-    ])
+      { actions = s.actions, principals = [for p in s.principals : { type = p.type, identifiers = p.identifiers }] }
+      ] == [
+      { actions = toset(["sts:AssumeRole"]), principals = [{ type = "Service", identifiers = toset(["lambda.amazonaws.com"]) }] }
+    ]
     error_message = "Only Lambda may assume the function's role."
   }
 
@@ -91,6 +92,47 @@ run "function_role_is_its_own_and_carries_the_given_policy" {
     )
     error_message = "The function must run as its own role, which carries the caller's scoped policy."
   }
+}
+
+run "a_caller_can_name_roles_that_may_assume_the_functions_role" {
+  command = plan
+
+  variables {
+    assumable_by = [
+      "arn:aws:iam::123456789012:role/tester",
+      "arn:aws:iam::123456789012:role/aws-reserved/sso.amazonaws.com/*AWSReservedSSO_Admin_*",
+    ]
+  }
+
+  assert {
+    condition = [
+      for s in data.aws_iam_policy_document.assume.statement : {
+        principals = flatten([for p in s.principals : tolist(p.identifiers)])
+        conditions = [for c in s.condition : { test = c.test, variable = c.variable, values = tolist(c.values) }]
+      } if s.sid == "RunItsCodeElsewhere"
+      ] == [{
+        principals = ["arn:aws:iam::123456789012:root"]
+        conditions = [{
+          test     = "ArnLike"
+          variable = "aws:PrincipalArn"
+          values = tolist([
+            "arn:aws:iam::123456789012:role/tester",
+            "arn:aws:iam::123456789012:role/aws-reserved/sso.amazonaws.com/*AWSReservedSSO_Admin_*",
+          ])
+        }]
+    }]
+    error_message = "Besides Lambda, only the named roles may assume the function's role."
+  }
+}
+
+run "a_pattern_for_every_role_is_refused" {
+  command = plan
+
+  variables {
+    assumable_by = ["arn:aws:iam::123456789012:role/*"]
+  }
+
+  expect_failures = [var.assumable_by]
 }
 
 run "log_retention_stays_30_days_whatever_the_caller_asks" {

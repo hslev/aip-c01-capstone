@@ -1,7 +1,7 @@
 [project]
 name = "evals"
 version = "0.1.0"
-description = "Eval Runs: score the deployed document pipeline against the Golden Set (#118)."
+description = "Eval Runs: score the deployed document pipeline (#118) and the Policy search (#173) against the Golden Set."
 requires-python = "==3.14.*"
 dependencies = [
     "boto3",

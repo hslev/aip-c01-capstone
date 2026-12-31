@@ -1,0 +1,10 @@
+{
+  "questions": [
+    {
+      "id": "policy-01",
+      "question": "washing machine in the cellar",
+      "answer": "Covered as contents.",
+      "clauses": {"required": [["III.B.5.z"]]}
+    }
+  ]
+}

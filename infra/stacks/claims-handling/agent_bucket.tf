@@ -1,5 +1,6 @@
 # The agent bucket: what the settlement agent is made of, by the start of the key. So far
-# the Policy's passages, which the ingestion function writes. No Policyholder's data.
+# the Policy's passages, which the ingestion function writes, and what an Eval Run leaves
+# under test-runs/. No Policyholder's data.
 
 resource "aws_s3_bucket" "agent" {
   bucket = "${local.name_prefix}-agent-${var.aws_account_id}"
@@ -56,6 +57,21 @@ resource "aws_s3_bucket_lifecycle_configuration" "agent" {
     }
     noncurrent_version_expiration {
       noncurrent_days = 30
+    }
+  }
+
+  # An Eval Run's own folder keeps what matters.
+  rule {
+    id     = "eval-runs"
+    status = "Enabled"
+    filter {
+      prefix = local.eval_runs_prefix
+    }
+    expiration {
+      days = 30
+    }
+    noncurrent_version_expiration {
+      noncurrent_days = 1
     }
   }
 

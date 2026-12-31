@@ -24,6 +24,7 @@ from contracts.claims_handling.api import (
     OpenedClaim,
     Problem,
 )
+from evals.aws import PROJECT, parameter, reason
 from evals.collect import SiteBusyError, SiteError
 from evals.recording import Submission
 
@@ -38,7 +39,6 @@ if TYPE_CHECKING:
 # Where claims-handling's redaction step writes. Tooling can't import a context, so a
 # test compares this with the stack's own list.
 REDACTED_PREFIX = "redacted/"
-_PROJECT = "aip-c01-capstone"
 _USER = "evals-adjuster"
 # The token is good for an hour.
 _TOKEN_S = 1800
@@ -78,11 +78,15 @@ class DeployedSite:
             config=Config(read_timeout=_SWEEP_S, retries={"total_max_attempts": 1}),
         )
         self._environment = environment
-        self._api = f"{self._parameter('web/site-url')}/api"
-        upload_host = urlsplit(self._parameter("claims-handling/upload-origin"))
+        self._api = f"{parameter(self._ssm, environment, 'web/site-url')}/api"
+        upload_host = urlsplit(
+            parameter(self._ssm, environment, "claims-handling/upload-origin")
+        )
         self._bucket = (upload_host.hostname or "").partition(".")[0]
-        self._pool_id = self._parameter("foundation/user-pool-id")
-        self._client_id = self._parameter("foundation/machine-client-id")
+        self._pool_id = parameter(self._ssm, environment, "foundation/user-pool-id")
+        self._client_id = parameter(
+            self._ssm, environment, "foundation/machine-client-id"
+        )
         self._http = urllib3.PoolManager(
             maxsize=4, retries=False, timeout=urllib3.Timeout(total=40)
         )
@@ -92,14 +96,14 @@ class DeployedSite:
 
     def sweep(self) -> int:
         """Remove every Claim of the evals user, whatever its age."""
-        name = f"{_PROJECT}-{self._environment}-claims-handling-sweeper"
+        name = f"{PROJECT}-{self._environment}-claims-handling-sweeper"
         try:
             answer = self._lambda.invoke(
                 FunctionName=name, Payload=json.dumps({"owner": _USER})
             )
             content = answer["Payload"].read()
         except (BotoCoreError, ClientError) as error:
-            message = f"the sweeper couldn't be started: {_reason(error)}"
+            message = f"the sweeper couldn't be started: {reason(error)}"
             raise SiteError(message) from error
         if "FunctionError" in answer:
             message = "the sweeper failed; its log says why"
@@ -152,25 +156,18 @@ class DeployedSite:
             # S3 only says that an object doesn't exist to those who may list them.
             if error.response["Error"].get("Code") in {"NoSuchKey", "AccessDenied"}:
                 return None
-            message = f"the redacted copy can't be read: {_reason(error)}"
+            message = f"the redacted copy can't be read: {reason(error)}"
             raise SiteError(message) from error
         except BotoCoreError as error:
             raise _unreachable(error, "the bucket") from error
-
-    def _parameter(self, key: str) -> str:
-        name = f"/{_PROJECT}/{self._environment}/{key}"
-        try:
-            found = self._ssm.get_parameter(Name=name, WithDecryption=True)
-        except (BotoCoreError, ClientError) as error:
-            message = f"{name} can't be read: {_reason(error)}"
-            raise SiteError(message) from error
-        return found["Parameter"].get("Value", "")
 
     def _authorization(self) -> str:
         with self._signing_in:
             if time.monotonic() < self._token_until:
                 return self._token
-            password = self._parameter("evals/adjuster-password")
+            password = parameter(
+                self._ssm, self._environment, "evals/adjuster-password"
+            )
             try:
                 answer = self._cognito.admin_initiate_auth(
                     UserPoolId=self._pool_id,
@@ -179,7 +176,7 @@ class DeployedSite:
                     AuthParameters={"USERNAME": _USER, "PASSWORD": password},
                 )
             except (BotoCoreError, ClientError) as error:
-                message = f"{_USER} can't sign in: {_reason(error)}"
+                message = f"{_USER} can't sign in: {reason(error)}"
                 raise SiteError(message) from error
             self._token = answer.get("AuthenticationResult", {}).get("IdToken", "")
             self._token_until = time.monotonic() + _TOKEN_S
@@ -223,13 +220,6 @@ class DeployedSite:
         if answer.status in _BUSY:
             raise _unexpected(answer.status, "the API")
         return answer
-
-
-def _reason(error: BotoCoreError | ClientError) -> str:
-    # AWS's own text may name the account, and CI publishes the recordings.
-    if isinstance(error, ClientError):
-        return error.response["Error"].get("Code", "unknown")
-    return type(error).__name__
 
 
 def _unexpected(status: int, who: str) -> SiteError:

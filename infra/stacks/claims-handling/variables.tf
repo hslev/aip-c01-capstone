@@ -31,7 +31,7 @@ variable "region" {
 }
 
 variable "sso_permission_set_name" {
-  description = "IAM Identity Center permission set of the account owner; its AWSReservedSSO_<name>_* role may run evals as the agent."
+  description = "IAM Identity Center permission set of the account owner; its AWSReservedSSO_<name>_* role may run evals as the agent and as the Policy search."
   type        = string
 
   validation {

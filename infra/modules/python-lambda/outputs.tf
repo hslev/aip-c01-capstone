@@ -55,3 +55,8 @@ output "tracing_mode" {
   description = "X-Ray mode: Active when traced."
   value       = one(aws_lambda_function.this.tracing_config).mode
 }
+
+output "assumable_by" {
+  description = "Who else may assume the function's role; empty for nearly every function."
+  value       = var.assumable_by
+}

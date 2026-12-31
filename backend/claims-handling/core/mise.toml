@@ -55,6 +55,11 @@ description = "Gate: the Policy still says every figure and clause the settlemen
 # A task of its own so its planted fixture runs one test, not the whole tier.
 run = "uv run --frozen --all-packages pytest -m 'not (integration or cloud or eval)' --numprocesses=0 tests/claims_handling_tests/test_payout_rules.py"
 
+[tasks."policy-questions"]
+description = "Gate: the Policy has every clause that the Golden Set's questions need, and a search can find it (part of test)"
+# A task of its own so that evals' `check` runs it when only a question changes.
+run = "uv run --frozen --all-packages pytest -m 'not (integration or cloud or eval)' --numprocesses=0 tests/claims_handling_tests/test_policy_questions.py"
+
 [tasks.gen]
 description = "Write the BDA blueprint of the field definition to infra/stacks/claims-handling/blueprints/, and the Policy's clauses and passages to adapters/policy/"
 run = [

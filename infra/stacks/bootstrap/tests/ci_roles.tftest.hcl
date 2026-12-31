@@ -253,8 +253,12 @@ run "test_runner_can_invoke_and_touch_test_data_but_not_deploy" {
           "states:StopExecution",
           # Cloud tests sign in as test users (#111).
           "cognito-idp:AdminInitiateAuth",
-          # Evals and cloud tests work as the agent (#176); the roles are below.
+          # Evals and cloud tests work as the agent and as the Policy search, and have
+          # Bedrock judge a run (#173, #176); the next assertion holds what they reach.
           "sts:AssumeRole",
+          "bedrock:CreateEvaluationJob",
+          "bedrock:StopEvaluationJob",
+          "iam:PassRole",
         ], a)
         || (
           contains(["s3:PutObject", "s3:PutObjectTagging", "s3:DeleteObject"], a)
@@ -263,6 +267,36 @@ run "test_runner_can_invoke_and_touch_test_data_but_not_deploy" {
       ] if s.effect == "Allow"
     ]))
     error_message = "The test-runner may only read, invoke, and write or delete test-runs/ data."
+  }
+
+  # Each of these could reach far more than evals need. The two roles trust the
+  # test-runner too, and neither can reach a Claim.
+  assert {
+    condition = {
+      for s in data.aws_iam_policy_document.ci_test_runner.statement : s.sid => { actions = s.actions, resources = s.resources }
+      if length(setintersection(s.actions, ["sts:AssumeRole", "iam:PassRole"])) > 0 || anytrue([for a in s.actions : startswith(a, "bedrock:")])
+      } == {
+      BecomeEvalRoles = {
+        actions = toset(["sts:AssumeRole"])
+        resources = toset([
+          "arn:aws:iam::123456789012:role/aip-c01-capstone-dev-claims-handling-agent",
+          "arn:aws:iam::123456789012:role/aip-c01-capstone-dev-claims-handling-search-policy",
+        ])
+      }
+      StartJudge = {
+        actions   = toset(["bedrock:CreateEvaluationJob"])
+        resources = toset(["arn:aws:bedrock:us-east-1::foundation-model/amazon.nova-pro-v1:0"])
+      }
+      WatchJudge = {
+        actions   = toset(["bedrock:GetEvaluationJob", "bedrock:StopEvaluationJob"])
+        resources = toset(["arn:aws:bedrock:us-east-1:123456789012:evaluation-job/*"])
+      }
+      PassJudgeRole = {
+        actions   = toset(["iam:PassRole"])
+        resources = toset(["arn:aws:iam::123456789012:role/aip-c01-capstone-dev-claims-handling-evaluation"])
+      }
+    }
+    error_message = "The test-runner may become only the two roles that evals run under, and have Nova Pro judge a run."
   }
 
   # The review's cloud test finds its Claim's run in the list (#113).
@@ -292,16 +326,6 @@ run "test_runner_can_invoke_and_touch_test_data_but_not_deploy" {
       for a in flatten([for s in data.aws_iam_policy_document.ci_test_runner.statement : s.actions]) : a if startswith(a, "xray:")
     ] == ["xray:GetTraceSummaries"]
     error_message = "The test-runner must be able to search for traces, and nothing else in X-Ray."
-  }
-
-  # Each trusts the test-runner too, and none can reach a Claim.
-  assert {
-    condition = toset(flatten([
-      for s in data.aws_iam_policy_document.ci_test_runner.statement : s.resources if contains(s.actions, "sts:AssumeRole")
-      ])) == toset([
-      "arn:aws:iam::123456789012:role/aip-c01-capstone-dev-claims-handling-agent",
-    ])
-    error_message = "The test-runner may become only the roles that evals run under."
   }
 
   assert {

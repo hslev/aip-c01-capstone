@@ -1,0 +1,154 @@
+{
+  "questions": [
+    {
+      "id": "policy-01",
+      "question": "washing machine in the cellar",
+      "answer": "Covered as contents, if it was installed where it is used and connected to power.",
+      "clauses": {"required": [["III.B.5.b"]]}
+    },
+    {
+      "id": "policy-02",
+      "question": "sofa and TV in a finished basement",
+      "answer": "Not covered: of the contents in a basement, only portable or window air conditioners, clothes washers and dryers, food freezers and the food in them are.",
+      "clauses": {"required": [["III.B.5"]]}
+    },
+    {
+      "id": "policy-03",
+      "question": "wall-to-wall carpet laid over a hardwood floor",
+      "answer": "Covered as contents, not as part of the building, because the floor under it is finished.",
+      "clauses": {"required": [["III.B.4.c"]]}
+    },
+    {
+      "id": "policy-04",
+      "question": "is the homeowner's fridge part of the house or of the contents",
+      "answer": "Part of the building: refrigerators are insured under building coverage only.",
+      "clauses": {"required": [["III.A.7.s"]]}
+    },
+    {
+      "id": "policy-05",
+      "question": "painted plasterboard walls below ground",
+      "answer": "In a basement only the drywall itself and the labour to nail it up are covered, unfinished. Taping, finishing and paint aren't.",
+      "clauses": {"required": [["III.A.8.a.3"]]}
+    },
+    {
+      "id": "policy-06",
+      "question": "boiler and hot water tank in the cellar",
+      "answer": "Covered as part of the building, if installed where they work and connected to power.",
+      "clauses": {"required": [["III.A.8.a.8"]]}
+    },
+    {
+      "id": "policy-07",
+      "question": "kitchen cupboards screwed to the wall",
+      "answer": "Covered as part of the building, not as contents.",
+      "clauses": {"required": [["III.A.7.o"]]}
+    },
+    {
+      "id": "policy-08",
+      "question": "how much is paid for a garage that stands apart from the house",
+      "answer": "At most 10 percent of the building limit, and what is paid reduces that limit. Nothing if the garage is used for living, business or farming.",
+      "clauses": {"required": [["III.A.3"]]}
+    },
+    {
+      "id": "policy-09",
+      "question": "wedding ring and a gold watch",
+      "answer": "Covered as contents, under a limit of $2,500 a loss that is shared with the other special kinds of property.",
+      "clauses": {"required": [["III.B.8.c"]]}
+    },
+    {
+      "id": "policy-10",
+      "question": "laptop and printer for a business run from home",
+      "answer": "Covered as contents, under the $2,500 limit a loss for property used in a business.",
+      "clauses": {"required": [["III.B.8.e"]]}
+    },
+    {
+      "id": "policy-11",
+      "question": "banknotes kept in a desk drawer",
+      "answer": "Not covered: money and currency aren't insured.",
+      "clauses": {"required": [["IV.7"]]}
+    },
+    {
+      "id": "policy-12",
+      "question": "ride-on lawn mower for the garden",
+      "answer": "Not excluded, although it drives itself: it isn't licensed for public roads and mainly serves the insured home.",
+      "clauses": {"required": [["IV.5.a"]]}
+    },
+    {
+      "id": "policy-13",
+      "question": "heater and filter of the backyard pool",
+      "answer": "Not covered: swimming pools and their equipment are excluded, wherever they are.",
+      "clauses": {"required": [["IV.14"]]}
+    },
+    {
+      "id": "policy-14",
+      "question": "wooden fence around the yard",
+      "answer": "Not covered: fences are excluded.",
+      "clauses": {"required": [["IV.12"]]}
+    },
+    {
+      "id": "policy-15",
+      "question": "sewage tank buried behind the house",
+      "answer": "Not covered: underground structures such as septic tanks and systems are excluded.",
+      "clauses": {"required": [["IV.8"]]}
+    },
+    {
+      "id": "policy-16",
+      "question": "wooden terrace behind the back door",
+      "answer": "Not covered: decks, patios and other surfaces outside the building's outer walls are excluded.",
+      "clauses": {"required": [["IV.9"]]}
+    },
+    {
+      "id": "policy-17",
+      "question": "hotel bill while the house is being repaired",
+      "answer": "Not covered: only direct physical loss is paid for, not extra living costs.",
+      "clauses": {"required": [["V.A.5"]]}
+    },
+    {
+      "id": "policy-18",
+      "question": "dirty water came up through the floor drain",
+      "answer": "Not covered if water backed up through a sewer or drain, unless there is a flood in the area and it is the proximate cause of the backup.",
+      "clauses": {"required": [["V.D.5.a"]]}
+    },
+    {
+      "id": "policy-19",
+      "question": "one deductible or two when both the house and the furniture are damaged",
+      "answer": "Two: the building and the contents each have their own deductible.",
+      "clauses": {"required": [["VI.B"]]}
+    },
+    {
+      "id": "policy-20",
+      "question": "renter paid for new built-in shelves in the apartment",
+      "answer": "Covered under the tenant's contents coverage, up to 10 percent of the contents limit, which is reduced by what is paid.",
+      "clauses": {"required": [["III.B.6"]]}
+    },
+    {
+      "id": "policy-21",
+      "question": "sunken living room with its floor lower than the ground outside: which built-in things are paid for",
+      "answer": "A room whose floor is below ground on all sides is a basement, so only the listed items installed there, and clean-up, are covered.",
+      "clauses": {"required": [["II.C.5"], ["III.A.8", "III.A.8.a"]]}
+    },
+    {
+      "id": "policy-22",
+      "question": "meat in the deep freeze spoiled when the electricity went out",
+      "answer": "Food in a freezer is insured as contents, but a loss from a power failure is paid only if flood physically damaged power equipment at the insured home.",
+      "clauses": {"required": [["III.B.4.f", "III.B.5.c"], ["V.D.7"]]}
+    },
+    {
+      "id": "policy-23",
+      "question": "a hillside slid into the house, or was it a stream of mud",
+      "answer": "A stream of liquid mud over normally dry land counts as flood and is insured. A landslide is earth movement and isn't.",
+      "clauses": {"required": [["II.B.1.c", "II.C.20"], ["V.C", "V.C.2"]]}
+    },
+    {
+      "id": "policy-24",
+      "question": "heating oil tank: one stands in the cellar, one is buried in the yard",
+      "answer": "The tank in the basement and its fuel are covered as part of the building, if installed and connected. The buried one is excluded.",
+      "clauses": {"required": [["III.A.8.a.7"], ["IV.8", "IV.10"]]}
+    },
+    {
+      "id": "policy-25",
+      "question": "new for old on a house where the owner lives only part of the year",
+      "answer": "New for old needs a principal residence, where the owner or spouse lived at least 80 percent of the year before the loss (or of a shorter ownership). Any other home is settled at actual cash value.",
+      "clauses": {"required": [["II.C.25", "II.C.25.a"], ["VII.R.1.a", "VII.R.1.a.1", "VII.R.4.i"]]}
+    }
+  ]
+}

@@ -1,4 +1,7 @@
-"""``evals``: run the Golden Set through the deployed system, and score what came back.
+"""``evals``: run a suite against the deployed system, and score what came back.
+
+``smoke`` and ``full`` send the Golden Set's documents through it. ``policy-search``
+asks its Policy questions with this checkout's search code.
 
 Run it as ``mise run //backend/tooling/evals:run`` or ``:score``. A run needs the
 applied stacks, the evals user (``mise run //infra:users:evals-adjuster``), the
@@ -8,11 +11,12 @@ money; scoring a recorded run is free and needs none of these.
 
 import argparse
 import sys
+from dataclasses import dataclass, field
 from datetime import UTC, datetime
 from pathlib import Path
 from typing import TYPE_CHECKING
 
-from evals.collect import Collector, RealTimer, SiteError
+from evals.collect import Collector, RealTimer, RefusedError, SiteError
 from evals.deployed import DeployedSite
 from evals.gate import (
     BASELINE,
@@ -22,6 +26,10 @@ from evals.gate import (
     why_not_comparable,
 )
 from evals.golden_set import DocumentNotFetchedError, load_golden_set
+from evals.policy_search import gate as policy_search_gate
+from evals.policy_search.command import PolicySearchSuite
+from evals.policy_search.deployed import DeployedSearch
+from evals.policy_search.recording import SUITE, is_search_run
 from evals.recording import RunInfo, load_run
 from evals.report import report
 from evals.score import OtherGoldenSetError, score_run
@@ -31,6 +39,7 @@ if TYPE_CHECKING:
 
     from evals.collect import Site, Timer
     from evals.golden_set import GoldenCase, GoldenSet
+    from evals.policy_search.deployed import SearchSite
 
 RUNS = Path(__file__).parents[2] / "runs"
 
@@ -43,39 +52,43 @@ _EXTRACTION = 0.05
 _REDACTION = 0.003
 
 
-class RefusedError(Exception):
-    """The run would be useless or too dear, so nothing was uploaded."""
+@dataclass(frozen=True, slots=True, kw_only=True)
+class Setup:
+    """What the suites reach, and where they keep things. Tests bring their own."""
+
+    site: Callable[[str], Site] = DeployedSite
+    search_site: Callable[[str], SearchSite] = DeployedSearch
+    timer: Timer = field(default_factory=RealTimer)
+    runs: Path = RUNS
+    baseline: Path = BASELINE
+    search_baseline: Path = policy_search_gate.BASELINE
 
 
-def main(
-    argv: list[str] | None = None,
-    *,
-    site: Callable[[str], Site] = DeployedSite,
-    timer: Timer | None = None,
-    runs: Path = RUNS,
-    baseline: Path = BASELINE,
-) -> int:
+def main(argv: list[str] | None = None, setup: Setup | None = None) -> int:
     """Run one command: 0 passed, 1 failed the gate, 2 there is nothing to judge."""
     arguments = _arguments(argv)
+    setup = setup or Setup()
     try:
+        if _is_policy_search(arguments):
+            return _policy_search(setup, arguments)
         golden = load_golden_set()
         if arguments.command == "run":
             folder = _collect(
                 arguments.subset,
                 golden,
-                _choose(arguments, golden, baseline),
-                runs=runs,
+                _choose(arguments, golden, setup.baseline),
+                runs=setup.runs,
                 # Called after the cost was printed, as the first thing to ask AWS.
                 collector=lambda: Collector(
-                    site=site(arguments.environment),
-                    timer=timer or RealTimer(),
+                    site=setup.site(arguments.environment),
+                    timer=setup.timer,
                     tell=_tell,
                 ),
             )
         else:
             folder = arguments.folder
         return _judge(
-            golden, folder, baseline=baseline, is_new=arguments.update_baseline
+            golden, folder, baseline=setup.baseline, is_new=arguments.update_baseline
         )
     except (
         DocumentNotFetchedError,
@@ -92,7 +105,7 @@ def _arguments(argv: list[str] | None) -> argparse.Namespace:
     parser = argparse.ArgumentParser(prog="evals", description=__doc__)
     commands = parser.add_subparsers(dest="command", required=True)
     run = commands.add_parser("run", help="collect from the deployed system and score")
-    run.add_argument("subset", choices=("smoke", "full"))
+    run.add_argument("subset", choices=("smoke", "full", SUITE))
     run.add_argument(
         "--max-cases", type=int, help=f"upload only the first ones; at most {CEILING}"
     )
@@ -103,9 +116,34 @@ def _arguments(argv: list[str] | None) -> argparse.Namespace:
         command.add_argument(
             "--update-baseline",
             action="store_true",
-            help="make this full run the Baseline if nothing absolute fails",
+            help="make this full run the Baseline if it passes",
         )
     return parser.parse_args(argv)
+
+
+def _is_policy_search(arguments: argparse.Namespace) -> bool:
+    if arguments.command == "run":
+        return bool(arguments.subset == SUITE)
+    return is_search_run(arguments.folder)
+
+
+def _policy_search(setup: Setup, arguments: argparse.Namespace) -> int:
+    suite = PolicySearchSuite(
+        site=setup.search_site,
+        timer=setup.timer,
+        tell=_tell,
+        runs=setup.runs,
+        baseline=setup.search_baseline,
+    )
+    is_new = arguments.update_baseline
+    if arguments.command == "score":
+        is_passed = suite.score(arguments.folder, is_new_baseline=is_new)
+    elif arguments.max_cases is not None:
+        message = f"{SUITE} always asks every question, so it takes no --max-cases"
+        raise RefusedError(message)
+    else:
+        is_passed = suite.run(arguments.environment, is_new_baseline=is_new)
+    return _PASSED if is_passed else _FAILED
 
 
 def _tell(line: str) -> None:
