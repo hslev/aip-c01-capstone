@@ -1,0 +1,11 @@
+{
+  "edition": "planted",
+  "source": "planted.xml",
+  "clauses": [
+    {
+      "id": "III.B.8",
+      "headings": ["III. Property Insured", "B. Coverage B—Personal Property", "8. Special Limits"],
+      "text": "We will pay no more than $5,000 for any one loss to one or more of the following kinds of personal property:"
+    }
+  ]
+}

@@ -14,6 +14,10 @@ from claims_handling.domain.claim import (
     OpenedVia,
     UploadId,
 )
+from claims_handling.domain.claim_facts import (
+    ClaimFacts,
+    CoverageTerms,
+)
 from claims_handling.domain.claim_number import ClaimNumber, MalformedClaimNumberError
 from claims_handling.domain.errors import (
     ClaimsHandlingError,
@@ -43,8 +47,25 @@ from claims_handling.domain.field_definition import (
     FieldKey,
     FieldKind,
 )
+from claims_handling.domain.item_amount import (
+    Depreciation,
+    DepreciationRate,
+)
+from claims_handling.domain.item_judgment import (
+    Coverage,
+    InvalidItemJudgmentError,
+    ItemClass,
+    ItemCondition,
+    ItemJudgment,
+    ItemOutcome,
+    LimitGroup,
+    NeededFact,
+)
 from claims_handling.domain.likely_duplicate import LikelyDuplicate
 from claims_handling.domain.opening import Opening, OpeningKey
+from claims_handling.domain.payout_rule import (
+    PayoutRule,
+)
 from claims_handling.domain.policy_clause import Clause, ClauseId, LaterParagraph
 from claims_handling.domain.policy_number import (
     MalformedPolicyNumberError,
@@ -98,6 +119,16 @@ from claims_handling.domain.review import (
     review_fields,
     standing_value,
 )
+from claims_handling.domain.settlement_calculation import (
+    CoverageTotals,
+    DecidedBy,
+    InvalidSettlementCalculationError,
+    Reduction,
+    SettledItem,
+    SettlementCalculation,
+    SettlementWarning,
+    calculate_settlement,
+)
 from claims_handling.domain.settlement_sheet import (
     BLANK_FACTS,
     MAX_AGE_YEARS,
@@ -139,6 +170,7 @@ __all__ = [
     "BuildingType",
     "Choice",
     "Claim",
+    "ClaimFacts",
     "ClaimId",
     "ClaimNumber",
     "ClaimState",
@@ -146,11 +178,17 @@ __all__ = [
     "Clause",
     "ClauseId",
     "Conflict",
+    "Coverage",
+    "CoverageTerms",
+    "CoverageTotals",
     "CrossCheck",
     "CrossCheckWarning",
     "DamagedItem",
     "DamagedItemId",
+    "DecidedBy",
     "Decision",
+    "Depreciation",
+    "DepreciationRate",
     "EnteredValue",
     "ExtractedField",
     "Extraction",
@@ -170,15 +208,23 @@ __all__ = [
     "InvalidConfidenceError",
     "InvalidDamagedItemError",
     "InvalidInput",
+    "InvalidItemJudgmentError",
     "InvalidPiiSpanError",
+    "InvalidSettlementCalculationError",
     "InvalidSettlementFactsError",
     "InvalidSettlementSheetError",
+    "ItemClass",
+    "ItemCondition",
+    "ItemJudgment",
     "ItemLocation",
+    "ItemOutcome",
     "LaterParagraph",
     "LikelyDuplicate",
+    "LimitGroup",
     "LossDetails",
     "MalformedClaimNumberError",
     "MalformedPolicyNumberError",
+    "NeededFact",
     "NewClaim",
     "NotAPdfError",
     "NotAProofOfLossError",
@@ -192,6 +238,7 @@ __all__ = [
     "OpeningKey",
     "OverwrittenDocumentError",
     "Passage",
+    "PayoutRule",
     "PiiSpan",
     "PolicyNumber",
     "PolicyTopic",
@@ -199,12 +246,16 @@ __all__ = [
     "Receipt",
     "RedactedText",
     "Redaction",
+    "Reduction",
     "Region",
     "Replacement",
     "Review",
     "ReviewedField",
+    "SettledItem",
+    "SettlementCalculation",
     "SettlementFacts",
     "SettlementSheet",
+    "SettlementWarning",
     "SheetContents",
     "StaleSheetError",
     "TooManyPagesError",
@@ -218,6 +269,7 @@ __all__ = [
     "UpstreamError",
     "UpstreamFailed",
     "ValueOrigin",
+    "calculate_settlement",
     "check_reviewed",
     "cross_check",
     "failure_named",

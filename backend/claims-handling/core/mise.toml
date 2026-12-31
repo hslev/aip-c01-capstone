@@ -50,6 +50,11 @@ description = "Gate: Postgres can prepare every named query against the migrated
 # A task of its own so its planted fixture runs one test, not the whole tier.
 run = "uv run --frozen --all-packages pytest -m integration --numprocesses=0 tests/claims_handling_tests/test_named_queries_floci.py"
 
+[tasks."payout-rules"]
+description = "Gate: the Policy still says every figure and clause the settlement calculation uses (part of test)"
+# A task of its own so its planted fixture runs one test, not the whole tier.
+run = "uv run --frozen --all-packages pytest -m 'not (integration or cloud or eval)' --numprocesses=0 tests/claims_handling_tests/test_payout_rules.py"
+
 [tasks.gen]
 description = "Write the BDA blueprint of the field definition to infra/stacks/claims-handling/blueprints/, and the Policy's clauses to adapters/policy/clauses.json"
 run = [

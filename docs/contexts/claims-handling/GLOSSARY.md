@@ -74,6 +74,14 @@ _Avoid_: Approval limit, threshold
 One thing the flood damaged, or one piece of repair work, that the **Adjuster** lists on a **Reviewed** **Claim** with its location and replacement cost.
 _Avoid_: Line item, loss item, asset
 
+**Item Outcome**:
+The judgement on one **Damaged Item**: Covered, Not Covered, or Undetermined when a needed fact is missing or the **Policy** doesn't settle it.
+_Avoid_: Verdict, status, excluded
+
+**Item Class**:
+The kind of thing a **Damaged Item** is, which sets how fast it depreciates.
+_Avoid_: Category, item type
+
 **Settlement Facts**:
 What a **Settlement Recommendation** needs to know about the building and coverage that the **Review** doesn't hold, supplied by the **Adjuster**.
 _Avoid_: Building facts, extra fields

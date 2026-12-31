@@ -4,14 +4,19 @@ import uuid
 from dataclasses import replace
 from datetime import UTC, date, datetime
 from decimal import Decimal
-from typing import TYPE_CHECKING
+from typing import TYPE_CHECKING, TypedDict, Unpack
 
 from claims_handling.application import OpenClaimByForm, OpenClaimByUpload
 from claims_handling.domain import (
+    BLANK_FACTS,
     Adjuster,
     AdjusterId,
+    BuildingType,
     Claim,
+    ClaimFacts,
     ClaimId,
+    ClauseId,
+    Coverage,
     DamagedItem,
     DamagedItemId,
     Extraction,
@@ -19,9 +24,14 @@ from claims_handling.domain import (
     FailedExtraction,
     FieldDecision,
     FieldKey,
+    ItemClass,
+    ItemJudgment,
     ItemLocation,
+    ItemOutcome,
+    LimitGroup,
     LossDetails,
     NewClaim,
+    Occupancy,
     Opening,
     OpeningKey,
     PolicyNumber,
@@ -260,13 +270,62 @@ def damaged_item(
     item_id: UUID | None = None,
     description: str = "Refrigerator",
     location: ItemLocation = ItemLocation.LIVING_AREA,
+    replacement_cost_cents: int = 180_000,
+    age_years: int | None = 6,
 ) -> DamagedItem:
     """One Damaged Item, new unless given an id."""
     return DamagedItem(
         id=DamagedItemId(item_id or uuid.uuid4()),
         description=description,
         location=location,
-        replacement_cost_cents=180_000,
-        age_years=6,
+        replacement_cost_cents=replacement_cost_cents,
+        age_years=age_years,
         condition_note="Worked well",
     )
+
+
+def judgment(
+    item: DamagedItem,
+    *,
+    outcome: ItemOutcome = ItemOutcome.COVERED,
+    coverage: Coverage | None = Coverage.BUILDING,
+    item_class: ItemClass | None = ItemClass.STRUCTURE,
+    limit_group: LimitGroup = LimitGroup.NONE,
+) -> ItemJudgment:
+    """The agent's judgment of ``item``."""
+    return ItemJudgment(
+        item_id=item.id,
+        outcome=outcome,
+        coverage=coverage,
+        item_class=item_class,
+        limit_group=limit_group,
+        reason="It is part of the dwelling.",
+        clauses=(ClauseId("III.A.1"),),
+    )
+
+
+class FactChanges(TypedDict, total=False):
+    """Settlement Facts to change in ``claim_facts``."""
+
+    full_replacement_cost_cents: int | None
+    building_type: BuildingType | None
+    occupancy: Occupancy | None
+    coverage_a_limit_cents: int | None
+    coverage_a_deductible_cents: int | None
+    coverage_b_limit_cents: int | None
+    coverage_b_deductible_cents: int | None
+
+
+def claim_facts(**changes: Unpack[FactChanges]) -> ClaimFacts:
+    """What is known of a home that is paid at replacement cost, but for ``changes``."""
+    insured_home = replace(
+        BLANK_FACTS,
+        full_replacement_cost_cents=30_000_000,
+        building_type=BuildingType.SINGLE_FAMILY,
+        occupancy=Occupancy.PRINCIPAL_RESIDENCE,
+        coverage_a_limit_cents=25_000_000,
+        coverage_a_deductible_cents=200_000,
+        coverage_b_limit_cents=10_000_000,
+        coverage_b_deductible_cents=100_000,
+    )
+    return ClaimFacts.of(replace(insured_home, **changes), reviewed=())
