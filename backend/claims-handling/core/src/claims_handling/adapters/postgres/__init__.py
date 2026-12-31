@@ -5,6 +5,10 @@ from typing import TYPE_CHECKING
 
 from claims_handling.adapters.postgres.claims import PostgresClaims
 from claims_handling.adapters.postgres.connection import DatabaseAddress, connect
+from claims_handling.adapters.postgres.policy_index_login import (
+    connect_to_secrets,
+    set_policy_index_password,
+)
 from claims_handling.adapters.postgres.settlement_sheets import (
     PostgresSettlementSheets,
 )
@@ -25,4 +29,6 @@ __all__ = [
     "PostgresClaims",
     "PostgresSettlementSheets",
     "connect",
+    "connect_to_secrets",
+    "set_policy_index_password",
 ]

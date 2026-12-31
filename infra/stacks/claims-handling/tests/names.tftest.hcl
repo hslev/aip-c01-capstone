@@ -15,6 +15,15 @@ mock_provider "aws" {
       master_user_secret = [{ secret_arn = "arn:aws:secretsmanager:us-east-1:123456789012:secret:claims", kms_key_id = "mock", secret_status = "active" }]
     }
   }
+  mock_resource "aws_secretsmanager_secret" {
+    defaults = { arn = "arn:aws:secretsmanager:us-east-1:123456789012:secret:policy-index" }
+  }
+  mock_resource "aws_bedrockagent_knowledge_base" {
+    defaults = { arn = "arn:aws:bedrock:us-east-1:123456789012:knowledge-base/MOCKKB0001", id = "MOCKKB0001" }
+  }
+  mock_resource "aws_bedrockagent_data_source" {
+    defaults = { data_source_id = "MOCKDS0001" }
+  }
   mock_resource "aws_dynamodb_table" {
     defaults = { arn = "arn:aws:dynamodb:us-east-1:123456789012:table/idempotency" }
   }
@@ -93,6 +102,26 @@ run "ci_has_rights_for_these_names" {
   assert {
     condition     = module.migrator.function_name == "aip-c01-capstone-dev-claims-handling-migrator"
     error_message = "CI may invoke only the migrator of this name."
+  }
+
+  assert {
+    condition     = module.index_policy.function_name == "aip-c01-capstone-dev-claims-handling-index-policy"
+    error_message = "CI may invoke only the ingestion of this name."
+  }
+
+  assert {
+    condition     = aws_secretsmanager_secret.policy_index.name == "aip-c01-capstone-dev-claims-handling-policy-index"
+    error_message = "CI may manage only the secret of this name."
+  }
+
+  assert {
+    condition     = aws_s3_bucket.agent.bucket == "aip-c01-capstone-dev-claims-handling-agent-123456789012"
+    error_message = "CI may manage only the agent bucket of this name."
+  }
+
+  assert {
+    condition     = aws_iam_role.knowledge_base.name == "aip-c01-capstone-dev-claims-handling-knowledge-base"
+    error_message = "CI may give Bedrock only the role of this name."
   }
 
   assert {

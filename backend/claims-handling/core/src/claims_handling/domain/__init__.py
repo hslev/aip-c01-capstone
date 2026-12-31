@@ -77,6 +77,12 @@ from claims_handling.domain.policy_passage import (
     UnfiledClauseError,
     passages_of,
 )
+from claims_handling.domain.policy_question import (
+    InvalidPolicyQuestionError,
+    PolicyQuestion,
+    UnknownPolicyTopicError,
+    policy_topic_named,
+)
 from claims_handling.domain.proof_of_loss import (
     Extraction,
     FailedExtraction,
@@ -210,6 +216,7 @@ __all__ = [
     "InvalidInput",
     "InvalidItemJudgmentError",
     "InvalidPiiSpanError",
+    "InvalidPolicyQuestionError",
     "InvalidSettlementCalculationError",
     "InvalidSettlementFactsError",
     "InvalidSettlementSheetError",
@@ -241,6 +248,7 @@ __all__ = [
     "PayoutRule",
     "PiiSpan",
     "PolicyNumber",
+    "PolicyQuestion",
     "PolicyTopic",
     "Reading",
     "Receipt",
@@ -263,6 +271,7 @@ __all__ = [
     "Unavailable",
     "UnfiledClauseError",
     "UnknownDocumentKeyError",
+    "UnknownPolicyTopicError",
     "UnknownRegionError",
     "Upload",
     "UploadId",
@@ -278,6 +287,7 @@ __all__ = [
     "mask_pii",
     "normalise",
     "passages_of",
+    "policy_topic_named",
     "read_fields",
     "refuse_reviewed_facts",
     "review_fields",

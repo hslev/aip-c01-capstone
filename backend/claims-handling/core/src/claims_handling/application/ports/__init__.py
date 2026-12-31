@@ -52,6 +52,12 @@ from claims_handling.application.ports.pipeline_runs import (
     ReviewSignalUnavailableError,
 )
 from claims_handling.application.ports.policy import PolicyText, UnknownClauseError
+from claims_handling.application.ports.policy_search import (
+    PolicyFindings,
+    PolicySearch,
+    PolicySearchFailedError,
+    PolicySearchUnavailableError,
+)
 from claims_handling.application.ports.redaction import (
     ExtractedTexts,
     PiiDetector,
@@ -106,6 +112,10 @@ __all__ = [
     "PipelineRuns",
     "PipelineRunsFailedError",
     "PipelineRunsUnavailableError",
+    "PolicyFindings",
+    "PolicySearch",
+    "PolicySearchFailedError",
+    "PolicySearchUnavailableError",
     "PolicyText",
     "RedactedCopies",
     "ReviewSignalFailedError",

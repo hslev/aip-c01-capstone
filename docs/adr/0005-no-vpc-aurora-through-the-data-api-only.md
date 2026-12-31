@@ -15,7 +15,8 @@ The capstone runs under a $30/month AWS budget, with a kill switch at 100 % of a
 ## Decision
 
 - No VPC for Lambdas or agents.
-- Aurora has no public endpoint. It is reachable only through the Data API, authorised by IAM and the RDS-managed master secret (`manage_master_user_password`), which is the one secret we keep in Secrets Manager.
+- Aurora has no public endpoint. It is reachable only through the Data API, authorised by IAM and the RDS-managed master secret (`manage_master_user_password`).
+- Secrets Manager holds one more database login, for Bedrock: a user that can only reach the `policy_kb` schema, because the master login can read every Claim. The Policy's search and ingestion functions use it too, because both wake Aurora. The migrator makes its password; OpenTofu makes only the empty secret.
 - No code opens a direct PostgreSQL connection to Aurora. Repositories are Data API adapters.
 
 ## Considered Options
@@ -28,7 +29,7 @@ The capstone runs under a $30/month AWS budget, with a kill switch at 100 % of a
 
 - No fixed networking cost, and Aurora can auto-pause when idle, which the kill switch relies on.
 - Data API limits apply (result-size and request limits, no long-lived connections or session state), and socket-based drivers such as `psycopg` are off the table.
-- IAM replaces network isolation: least-privilege roles on `rds-data` and on the secret are the control that matters.
+- IAM replaces network isolation: least-privilege roles on `rds-data` and on the two secrets are the control that matters.
 
 ## Revisit when
 

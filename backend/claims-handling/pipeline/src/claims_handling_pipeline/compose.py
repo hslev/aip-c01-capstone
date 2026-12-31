@@ -1,4 +1,4 @@
-"""The one composition root: settings in, the wired use cases out."""
+"""The one place that wires: settings in, what the functions do out."""
 
 from dataclasses import dataclass
 from datetime import UTC, datetime
@@ -22,12 +22,23 @@ from claims_handling.adapters.comprehend import (
     ComprehendPiiDetector,
     connect_to_comprehend,
 )
+from claims_handling.adapters.knowledge_base import (
+    IndexTarget,
+    KnowledgeBasePolicyIndex,
+    KnowledgeBasePolicySearch,
+    Patience,
+    connect_to_ingestion,
+    connect_to_retrieval,
+)
+from claims_handling.adapters.policy import passage_files
 from claims_handling.adapters.postgres import (
     MIGRATIONS,
     QUERIES,
     DatabaseAddress,
     PostgresClaims,
     connect,
+    connect_to_secrets,
+    set_policy_index_password,
 )
 from claims_handling.adapters.s3 import (
     S3ClaimFiles,
@@ -57,7 +68,8 @@ if TYPE_CHECKING:
     from collections.abc import Awaitable, Callable, Coroutine
     from typing import Any
 
-    from claims_handling_pipeline.settings import Settings
+    from claims_handling.application import PolicySearch
+    from claims_handling_pipeline.settings import PolicyIndexSettings, Settings
 
 type Migration = Callable[[], Coroutine[Any, Any, list[str]]]
 
@@ -78,6 +90,14 @@ class UseCases:
     announce_state: AnnounceState
     sweep_test_claims: SweepTestClaims
     wake_database: Callable[[], Awaitable[None]]
+
+
+@dataclass(frozen=True, slots=True, kw_only=True)
+class PolicyIndex:
+    """What the functions around the Policy's search index do."""
+
+    search: PolicySearch
+    replace_passages: Callable[[], Awaitable[int]]
 
 
 def compose(settings: Settings) -> UseCases:
@@ -144,13 +164,51 @@ def compose(settings: Settings) -> UseCases:
     )
 
 
+def compose_policy_index(settings: PolicyIndexSettings) -> PolicyIndex:
+    """Build the search and the indexing, with no way to a Claim."""
+    session = boto3.session.Session(region_name=settings.region)
+    database = connect(
+        session,
+        DatabaseAddress(
+            cluster_arn=settings.database_cluster_arn,
+            secret_arn=settings.policy_index_secret_arn,
+            name=settings.database_name,
+        ),
+        concurrency=settings.concurrency,
+    )
+    index = KnowledgeBasePolicyIndex(
+        client=connect_to_ingestion(session),
+        s3=connect_to_s3(session),
+        database=database,
+        target=IndexTarget(
+            bucket=settings.agent_bucket,
+            knowledge_base_id=settings.knowledge_base_id,
+            data_source_id=settings.data_source_id,
+        ),
+        patience=Patience(timeout_s=settings.index_timeout_s, pause_s=5),
+    )
+    return PolicyIndex(
+        search=KnowledgeBasePolicySearch(
+            client=connect_to_retrieval(session),
+            database=database,
+            knowledge_base_id=settings.knowledge_base_id,
+            reranker_arn=settings.reranker_arn,
+            patience=Patience(timeout_s=settings.search_wake_timeout_s, pause_s=2),
+        ),
+        replace_passages=lambda: index.replace(passage_files()),
+    )
+
+
 def compose_migration(settings: Settings) -> Migration:
     """Build what the migrator needs, and no client that its role can't use.
 
-    What it returns applies the missing migrations and names their files.
+    What it returns applies the missing migrations, sets the password of the search
+    index's user, and names the files it applied.
     """
+    session = boto3.session.Session(region_name=settings.region)
+    secrets = connect_to_secrets(session)
     database = connect(
-        boto3.session.Session(region_name=settings.region),
+        session,
         _address(settings),
         concurrency=settings.concurrency,
         read_timeout_s=_MIGRATION_TIMEOUT_S,
@@ -159,9 +217,13 @@ def compose_migration(settings: Settings) -> Migration:
     async def migrate() -> list[str]:
         migrations = load_migrations(MIGRATIONS)
         await wait_until_awake(database, timeout_s=settings.wake_timeout_s)
-        return await apply_migrations(
+        applied = await apply_migrations(
             database, migrations, now=lambda: datetime.now(UTC)
         )
+        await set_policy_index_password(
+            database, secrets, secret_arn=settings.policy_index_secret_arn
+        )
+        return applied
 
     return migrate
 

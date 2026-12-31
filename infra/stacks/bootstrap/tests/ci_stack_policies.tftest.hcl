@@ -8,6 +8,9 @@ mock_provider "aws" {
   mock_data "aws_iam_policy_document" {
     defaults = { json = "{}" }
   }
+  mock_data "aws_bedrock_foundation_model_agreement_offers" {
+    defaults = { offers = [{ offer_id = "offer-mock", offer_token = "mock", term_details = [] }] }
+  }
   # Attributes the provider validates as ARNs need ARN-shaped mock values.
   mock_resource "aws_sns_topic" {
     defaults = { arn = "arn:aws:sns:us-east-1:123456789012:mock" }
@@ -167,7 +170,7 @@ run "ci_cannot_delete_what_must_survive" {
   }
 }
 
-run "ci_starts_the_migrator_and_no_other_function" {
+run "ci_starts_the_migrator_and_the_ingestion_and_no_other_function" {
   command = plan
 
   assert {
@@ -178,8 +181,10 @@ run "ci_starts_the_migrator_and_no_other_function" {
       ])) == toset([
       "arn:aws:lambda:us-east-1:123456789012:function:aip-c01-capstone-dev-claims-handling-migrator",
       "arn:aws:lambda:us-east-1:123456789012:function:aip-c01-capstone-dev-claims-handling-migrator:*",
+      "arn:aws:lambda:us-east-1:123456789012:function:aip-c01-capstone-dev-claims-handling-index-policy",
+      "arn:aws:lambda:us-east-1:123456789012:function:aip-c01-capstone-dev-claims-handling-index-policy:*",
     ])
-    error_message = "Apply must be able to run the migrator, and only that."
+    error_message = "Apply must be able to run the migrator and the Policy's ingestion, and only those."
   }
 }
 
@@ -206,6 +211,7 @@ run "ci_rights_are_narrow_where_the_service_allows_it" {
       toset([
         "application-signals:StartDiscovery",
         "bedrock:CreateBlueprint",
+        "bedrock:CreateKnowledgeBase",
         "cloudfront:CreateDistribution",
         "cloudfront:CreateFunction",
         "cloudfront:CreateOriginAccessControl",
@@ -242,8 +248,11 @@ run "ci_rights_are_narrow_where_the_service_allows_it" {
       for doc in values(data.aws_iam_policy_document.ci_stack) : [
         for s in doc.statement : anytrue([
           for c in s.condition :
-          c.variable == "iam:PassedToService"
-          && toset(c.values) == toset(["apigateway.amazonaws.com", "events.amazonaws.com", "states.amazonaws.com"])
+          c.variable == "iam:PassedToService" && (
+            toset(c.values) == toset(["apigateway.amazonaws.com", "events.amazonaws.com", "states.amazonaws.com"])
+            # Bedrock gets one role, by name (the same name is in claims-handling's tests).
+            || c.values == tolist(["bedrock.amazonaws.com"]) && s.resources == toset(["arn:aws:iam::123456789012:role/aip-c01-capstone-dev-claims-handling-knowledge-base"])
+          )
         ]) if contains(s.actions, "iam:PassRole")
       ]
     ]))
@@ -263,6 +272,73 @@ run "ci_rights_are_narrow_where_the_service_allows_it" {
       ]
     ]))
     error_message = "CI may attach its own policies only, and none of AWS's (#32)."
+  }
+}
+
+# The Policy's search index (#172). An agent or a model answers from what it may read, so
+# starting one is a way to that data.
+run "ci_calls_no_model_and_reads_no_secret" {
+  command = plan
+
+  assert {
+    condition = length(setintersection(
+      toset([
+        "bedrock:ApplyGuardrail",
+        "bedrock:Converse",
+        "bedrock:InvokeAgent",
+        "bedrock:InvokeInlineAgent",
+        "bedrock:InvokeModel",
+        "bedrock:InvokeModelWithResponseStream",
+        "bedrock:Rerank",
+        "bedrock:Retrieve",
+        "bedrock:RetrieveAndGenerate",
+        "bedrock:StartIngestionJob",
+        "bedrock:IngestKnowledgeBaseDocuments",
+        "bedrock-agentcore:InvokeAgentRuntime",
+        "bedrock-agentcore:InvokeGateway",
+        "secretsmanager:BatchGetSecretValue",
+        "secretsmanager:GetSecretValue",
+        # With these CI could choose the password, or open the secret to someone else.
+        "secretsmanager:PutResourcePolicy",
+        "secretsmanager:PutSecretValue",
+        "secretsmanager:UpdateSecret",
+      ]),
+      toset(flatten([
+        for doc in concat(
+          [data.aws_iam_policy_document.ci_plan, data.aws_iam_policy_document.ci_apply],
+          values(data.aws_iam_policy_document.ci_stack),
+        ) : [for s in doc.statement : s.actions]
+      ])),
+    )) == 0
+    error_message = "Neither deploy role may call a model, ask the Knowledge Base or touch a secret's value."
+  }
+}
+
+run "ci_can_build_the_policy_index_and_nothing_wider" {
+  command = plan
+
+  assert {
+    condition = { for s in data.aws_iam_policy_document.ci_stack["read-agent"].statement : s.sid => s.resources } == {
+      AgentBucketRead       = toset(["arn:aws:s3:::aip-c01-capstone-dev-claims-handling-agent-123456789012"])
+      KnowledgeBasesRead    = toset(["arn:aws:bedrock:us-east-1:123456789012:knowledge-base/*"])
+      PolicyIndexSecretRead = toset(["arn:aws:secretsmanager:us-east-1:123456789012:secret:aip-c01-capstone-dev-claims-handling-policy-index-*"])
+    }
+    error_message = "A plan may read the settings of the agent bucket, the Knowledge Base and the secret."
+  }
+
+  assert {
+    condition = { for s in data.aws_iam_policy_document.ci_stack["manage-agent"].statement : s.sid => s.resources } == {
+      AgentBucketManage       = toset(["arn:aws:s3:::aip-c01-capstone-dev-claims-handling-agent-123456789012"])
+      KnowledgeBaseCreate     = toset(["*"])
+      KnowledgeBasesManage    = toset(["arn:aws:bedrock:us-east-1:123456789012:knowledge-base/*"])
+      PolicyIndexSecretManage = toset(["arn:aws:secretsmanager:us-east-1:123456789012:secret:aip-c01-capstone-dev-claims-handling-policy-index-*"])
+      PolicyIngestionInvoke = toset([
+        "arn:aws:lambda:us-east-1:123456789012:function:aip-c01-capstone-dev-claims-handling-index-policy",
+        "arn:aws:lambda:us-east-1:123456789012:function:aip-c01-capstone-dev-claims-handling-index-policy:*",
+      ])
+      PassKnowledgeBaseRole = toset(["arn:aws:iam::123456789012:role/aip-c01-capstone-dev-claims-handling-knowledge-base"])
+    }
+    error_message = "Apply may manage what this slice deploys, by name wherever the service allows it."
   }
 }
 

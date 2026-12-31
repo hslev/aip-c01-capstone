@@ -242,6 +242,7 @@ def pipeline(
         "CLAIMS_HANDLING_DATA_AUTOMATION_PROJECT_ARN": "arn:project",
         "CLAIMS_HANDLING_DATA_AUTOMATION_PROFILE_ARN": "arn:profile",
         "CLAIMS_HANDLING_USER_POOL_ID": "unused",
+        "CLAIMS_HANDLING_POLICY_INDEX_SECRET_ARN": "unused",
         "AWS_ENDPOINT_URL_BEDROCK_DATA_AUTOMATION_RUNTIME": stand_in_url,
         "AWS_ENDPOINT_URL_COMPREHEND": stand_in_url,
     }

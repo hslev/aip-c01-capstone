@@ -49,7 +49,7 @@ dev = [
     { name = "testcontainers-floci", specifier = "==0.4.0" },
     { name = "tf-policy-validator", git = "https://github.com/awslabs/terraform-iam-policy-validator?rev=0872b5d4a9d1ecb8bc2207e64ff4dd2409a78352" },
     { name = "ty", specifier = "==1.4.0" },
-    { name = "types-boto3", extras = ["apigatewaymanagementapi", "athena", "bedrock-data-automation-runtime", "cognito-idp", "comprehend", "dynamodb", "events", "glue", "iam", "lambda", "macie2", "rds", "rds-data", "s3", "sqs", "ssm", "stepfunctions", "sts"], specifier = "==1.44.23" },
+    { name = "types-boto3", extras = ["apigatewaymanagementapi", "athena", "bedrock-agent", "bedrock-agent-runtime", "bedrock-data-automation-runtime", "cloudwatch", "cognito-idp", "comprehend", "dynamodb", "events", "glue", "iam", "lambda", "macie2", "rds", "rds-data", "s3", "secretsmanager", "sqs", "ssm", "stepfunctions", "sts"], specifier = "==1.44.23" },
     { name = "websockets", specifier = "==17.4" },
 ]
 
@@ -2412,8 +2412,17 @@ apigatewaymanagementapi = [
 athena = [
     { name = "types-boto3-athena" },
 ]
+bedrock-agent = [
+    { name = "types-boto3-bedrock-agent" },
+]
+bedrock-agent-runtime = [
+    { name = "types-boto3-bedrock-agent-runtime" },
+]
 bedrock-data-automation-runtime = [
     { name = "types-boto3-bedrock-data-automation-runtime" },
+]
+cloudwatch = [
+    { name = "types-boto3-cloudwatch" },
 ]
 cognito-idp = [
     { name = "types-boto3-cognito-idp" },
@@ -2448,6 +2457,9 @@ rds-data = [
 s3 = [
     { name = "types-boto3-s3" },
 ]
+secretsmanager = [
+    { name = "types-boto3-secretsmanager" },
+]
 sqs = [
     { name = "types-boto3-sqs" },
 ]
@@ -2480,12 +2492,39 @@ wheels = [
 ]
 
 [[package]]
+name = "types-boto3-bedrock-agent"
+version = "1.44.0"
+source = { registry = "https://pypi.org/simple" }
+sdist = { url = "https://files.pythonhosted.org/packages/1d/06/41486b890fadf1ffbe91207e998d4749ad484cc18c568679d5681c80ea36/types_boto3_bedrock_agent-1.44.0.tar.gz", hash = "sha256:b1b6ea9d2b949d249e5a8a48497f692a0bd743cb6cd672fe41c44c7b5dbc6985", size = 59588, upload-time = "2026-11-10T22:42:41.954Z" }
+wheels = [
+    { url = "https://files.pythonhosted.org/packages/1e/67/a53ed08b1b63d786cf9ef422a1f56ff0a227aeaa79890f1c53c9c56cbe68/types_boto3_bedrock_agent-1.44.0-py3-none-any.whl", hash = "sha256:5b86ccabfc066de0571eef8472e2658d43cfe8f73e0b2f50b3b27d91797e082f", size = 66940, upload-time = "2026-11-10T22:42:39.582Z" },
+]
+
+[[package]]
+name = "types-boto3-bedrock-agent-runtime"
+version = "1.44.0"
+source = { registry = "https://pypi.org/simple" }
+sdist = { url = "https://files.pythonhosted.org/packages/f3/57/a621f4118b42da1dcc0f142ae27fad946df3df60dbbecfbf5809a76bcd7b/types_boto3_bedrock_agent_runtime-1.44.0.tar.gz", hash = "sha256:6c9944368095b4d65e0c322a32479c0eacf2b1f281aeefc7c2a9a1ae3e92dc21", size = 47529, upload-time = "2026-11-10T22:42:44.415Z" }
+wheels = [
+    { url = "https://files.pythonhosted.org/packages/28/00/142369440f03248337d00f48941ec9d938ebaab108b27f8f8f19c8d7dc02/types_boto3_bedrock_agent_runtime-1.44.0-py3-none-any.whl", hash = "sha256:eb378d5762e129404c060bdf3ec9d1017a07f0311f5e026382eaad7ea574c483", size = 56984, upload-time = "2026-11-10T22:42:42.497Z" },
+]
+
+[[package]]
 name = "types-boto3-bedrock-data-automation-runtime"
 version = "1.44.0"
 source = { registry = "https://pypi.org/simple" }
 sdist = { url = "https://files.pythonhosted.org/packages/76/1d/be2ba83de1e99c1457317a72f670b17eb8a011b145092ac4d3c2802e0aed/types_boto3_bedrock_data_automation_runtime-1.44.0.tar.gz", hash = "sha256:b140ece793dd90b9af284ae5200e390cd6346392555a3235bc6ab32ae8419525", size = 16651, upload-time = "2026-11-10T22:42:48.712Z" }
 wheels = [
     { url = "https://files.pythonhosted.org/packages/f2/78/f02ee1dd3b6712ae5b15099dea55186ecc0611672023b48d9857ccc4491c/types_boto3_bedrock_data_automation_runtime-1.44.0-py3-none-any.whl", hash = "sha256:87442787b89c92e645508a304beaf993a9f8bd2046ed7f8b822324d8168968b4", size = 21130, upload-time = "2026-11-10T22:42:47.393Z" },
+]
+
+[[package]]
+name = "types-boto3-cloudwatch"
+version = "1.44.13"
+source = { registry = "https://pypi.org/simple" }
+sdist = { url = "https://files.pythonhosted.org/packages/3e/0a/dfd878ae96f0126dacc4df0c44fc2b18a983658d1290d2f1b7ca31f69e47/types_boto3_cloudwatch-1.44.13.tar.gz", hash = "sha256:bbbc99a306cce83f61db4059d7db76637d85425b2ceecea3d2932786d942e408", size = 42815, upload-time = "2026-11-28T01:37:42.123Z" }
+wheels = [
+    { url = "https://files.pythonhosted.org/packages/4a/9a/e58cd163759adde6def9bb8d58903014fd710dfba979262c3c8185bfb732/types_boto3_cloudwatch-1.44.13-py3-none-any.whl", hash = "sha256:60644a5f12242c5f1aad92f25c2594a01d8a633faaea20cf46006aff6774b5fe", size = 52374, upload-time = "2026-11-28T01:37:39.956Z" },
 ]
 
 [[package]]
@@ -2585,6 +2624,15 @@ source = { registry = "https://pypi.org/simple" }
 sdist = { url = "https://files.pythonhosted.org/packages/f0/1e/8450978ea83f4bfc49fc5e0f9d15945956ad50f973e19cc8a64edc26f591/types_boto3_s3-1.44.6.tar.gz", hash = "sha256:f47f262e0de6559ea65f7bc160cb8963b9b7378f9be5f8ae2c107e99b851f5bf", size = 79678, upload-time = "2026-11-19T01:14:36.334Z" }
 wheels = [
     { url = "https://files.pythonhosted.org/packages/28/cf/cd42cd2adacd9fd1eef83bbcfb111205ae068157cb8da02e8474bbef7d34/types_boto3_s3-1.44.6-py3-none-any.whl", hash = "sha256:f2025cd9191b43c17d6c7926eb28bfc50c301772c5588d306b63d906515b76c3", size = 87050, upload-time = "2026-11-19T01:14:33.86Z" },
+]
+
+[[package]]
+name = "types-boto3-secretsmanager"
+version = "1.44.2"
+source = { registry = "https://pypi.org/simple" }
+sdist = { url = "https://files.pythonhosted.org/packages/76/8f/e72ad73262ac1923eb3b2eb24f9cb0d3f9547a97df0334d5ab6bb37b3b0c/types_boto3_secretsmanager-1.44.2.tar.gz", hash = "sha256:f7591a30d5c6b0b483fdd900c63d1767cd7f9b29f05505be9943de15200152ad", size = 20991, upload-time = "2026-11-13T01:28:02.975Z" }
+wheels = [
+    { url = "https://files.pythonhosted.org/packages/c6/c9/bf461fbb0107615d3c94315275efc4f8024908ba5040d243e6355af07de3/types_boto3_secretsmanager-1.44.2-py3-none-any.whl", hash = "sha256:73c27533aa292ff1a240be4274abd1fccc7b1dff056ed1f833f8a552736810d4", size = 28964, upload-time = "2026-11-13T01:27:59.678Z" },
 ]
 
 [[package]]

@@ -16,6 +16,7 @@ from claims_handling.adapters.in_memory.pipeline_runs import (
     InMemoryPipelineRuns,
     InMemoryReviewSignals,
 )
+from claims_handling.adapters.in_memory.policy_search import InMemoryPolicySearch
 from claims_handling.adapters.in_memory.settlement_sheets import (
     InMemorySettlementSheets,
 )
@@ -27,6 +28,7 @@ __all__ = [
     "InMemoryDocumentLinks",
     "InMemoryMetrics",
     "InMemoryPipelineRuns",
+    "InMemoryPolicySearch",
     "InMemoryReviewSignals",
     "InMemorySettlementSheets",
     "InMemorySockets",

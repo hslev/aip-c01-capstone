@@ -4,6 +4,7 @@ fmt = {}
 lint = {}
 typecheck = {}
 test = {}
+"test:cloud" = {}
 "test:integration" = { depends = ["//:floci:pull", ":build:floci"] }
 build = {}
 check = {}

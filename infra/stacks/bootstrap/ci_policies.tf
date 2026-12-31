@@ -119,6 +119,11 @@ locals {
       resources = [local.function_log_group_arn]
       actions   = ["logs:ListTagsForResource"]
     }
+    ModelAgreementsRead = {
+      # Neither action supports resource-level permissions.
+      resources = ["*"]
+      actions   = ["bedrock:GetFoundationModelAvailability", "bedrock:ListFoundationModelAgreementOffers"]
+    }
     CostGuardDenyPolicyRead = {
       resources = [local.cost_guard_deny_policy_arn]
       actions   = ["iam:GetPolicy", "iam:GetPolicyVersion", "iam:ListPolicyTags", "iam:ListPolicyVersions"]

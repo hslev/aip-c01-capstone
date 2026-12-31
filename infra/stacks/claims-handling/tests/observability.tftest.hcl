@@ -15,6 +15,15 @@ mock_provider "aws" {
       master_user_secret = [{ secret_arn = "arn:aws:secretsmanager:us-east-1:123456789012:secret:claims", kms_key_id = "mock", secret_status = "active" }]
     }
   }
+  mock_resource "aws_secretsmanager_secret" {
+    defaults = { arn = "arn:aws:secretsmanager:us-east-1:123456789012:secret:policy-index" }
+  }
+  mock_resource "aws_bedrockagent_knowledge_base" {
+    defaults = { arn = "arn:aws:bedrock:us-east-1:123456789012:knowledge-base/MOCKKB0001", id = "MOCKKB0001" }
+  }
+  mock_resource "aws_bedrockagent_data_source" {
+    defaults = { data_source_id = "MOCKDS0001" }
+  }
   mock_resource "aws_dynamodb_table" {
     defaults = { arn = "arn:aws:dynamodb:us-east-1:123456789012:table/idempotency" }
   }
@@ -152,7 +161,7 @@ run "every_function_and_the_state_machine_are_traced" {
 
   assert {
     condition = alltrue([
-      for mode in concat([module.api.tracing_mode, module.migrator.tracing_mode, module.sweeper.tracing_mode], [for step in module.step : step.tracing_mode], [for function in module.live : function.tracing_mode]) :
+      for mode in concat([module.api.tracing_mode, module.migrator.tracing_mode, module.sweeper.tracing_mode, module.search_policy.tracing_mode, module.index_policy.tracing_mode], [for step in module.step : step.tracing_mode], [for function in module.live : function.tracing_mode]) :
       mode == "Active"
     ])
     error_message = "Only cost-guard may opt out of tracing."

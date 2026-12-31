@@ -15,6 +15,15 @@ mock_provider "aws" {
       master_user_secret = [{ secret_arn = "arn:aws:secretsmanager:us-east-1:123456789012:secret:claims", kms_key_id = "mock", secret_status = "active" }]
     }
   }
+  mock_resource "aws_secretsmanager_secret" {
+    defaults = { arn = "arn:aws:secretsmanager:us-east-1:123456789012:secret:policy-index" }
+  }
+  mock_resource "aws_bedrockagent_knowledge_base" {
+    defaults = { arn = "arn:aws:bedrock:us-east-1:123456789012:knowledge-base/MOCKKB0001", id = "MOCKKB0001" }
+  }
+  mock_resource "aws_bedrockagent_data_source" {
+    defaults = { data_source_id = "MOCKDS0001" }
+  }
   mock_resource "aws_dynamodb_table" {
     defaults = { arn = "arn:aws:dynamodb:us-east-1:123456789012:table/idempotency" }
   }
@@ -374,6 +383,7 @@ run "every_function_of_the_deployable_starts" {
         "CLAIMS_HANDLING_DATA_AUTOMATION_PROFILE_ARN",
         "CLAIMS_HANDLING_PAGE_LIMIT",
         "CLAIMS_HANDLING_USER_POOL_ID",
+        "CLAIMS_HANDLING_POLICY_INDEX_SECRET_ARN",
       ], keys(environment))) == 0
     ])
     error_message = "The migrator, the sweeper and every step must get every pipeline setting."
