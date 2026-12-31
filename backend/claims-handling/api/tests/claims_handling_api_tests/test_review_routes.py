@@ -205,6 +205,7 @@ def test_the_detail_warns_of_fields_that_do_not_add_up(api: Api) -> None:
         {
             "date_of_loss": Reading(raw="04/29/2026", confidence=None),
             "date_signed": Reading(raw="04/28/2026", confidence=None),
+            "signature_present": Reading(raw="true", confidence=None),
         },
     )
 

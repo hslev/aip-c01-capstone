@@ -137,7 +137,7 @@ export const ClaimWarning = zod
     ]),
     fields: zod.array(FieldKey),
   })
-  .describe("Fields that don't fit together. A hint for the Adjuster; it blocks nothing.");
+  .describe("What is wrong with these fields. A hint for the Adjuster; it blocks nothing.");
 
 export type ClaimWarning = zod.input<typeof ClaimWarning>;
 export type ClaimWarningOutput = zod.output<typeof ClaimWarning>;

@@ -28,8 +28,9 @@ from claims_handling.adapters.postgres import (
     connect,
 )
 from claims_handling.application import ExtractionFailure
+from claims_handling.domain import Reading
 
-from .extraction import let_extraction_fail
+from .extraction import let_extraction_fail, let_extraction_finish
 from .http_journey import (
     HttpClient,
     attach_document,
@@ -216,6 +217,50 @@ def test_an_adjuster_reviews_a_claim_by_hand_and_fills_in_its_sheet(
 
     review_by_hand(dana, opened.json["claim_id"], failure="not_a_pdf")
     save_and_reload_a_sheet(dana, opened.json["claim_id"])
+
+
+def test_a_flawed_sworn_statement_is_warned_of_before_and_after_the_review(
+    base_url: str, pool: _Pool, claims: PostgresClaims
+) -> None:
+    """Never stored, so both answers come from the fields as Postgres gives them."""
+    dana = HttpClient(base_url=base_url, token=pool.sign_in_as("dana", role="adjuster"))
+    sound = {
+        "policy_number": "TX87654321",
+        "policyholder_name": "Marisol Vance",
+        "property_state": "TX",
+        "date_of_loss": "04/29/2026",
+        "net_amount_claimed": "$60,790.55",
+        "signature_present": "true",
+        "date_signed": "06/28/2026",
+    }
+    late = {"check": "signed_late", "fields": ["date_signed", "date_of_loss"]}
+    unsigned = {"check": "unsigned", "fields": ["signature_present"]}
+    undated = {"check": "undated", "fields": ["date_signed"]}
+
+    for flaw, expected in (
+        ({}, []),
+        ({"date_signed": "07/12/2026"}, [late]),
+        ({"signature_present": "false"}, [unsigned]),
+        ({"date_signed": ""}, [undated]),
+    ):
+        opened = dana.open_claim(key=str(uuid.uuid4()), body={"opened_by": "upload"})
+        let_extraction_finish(
+            claims,
+            opened.json,
+            {
+                key: Reading(raw=raw, confidence=None)
+                for key, raw in {**sound, **flaw}.items()
+            },
+        )
+        claim_id = opened.json["claim_id"]
+
+        before = dana.send(HTTPMethod.GET, f"/claims/{claim_id}").json
+        submitted = submit_review(dana, claim_id, {})
+        after = dana.send(HTTPMethod.GET, f"/claims/{claim_id}").json
+
+        assert submitted.status == HTTPStatus.OK, submitted.json
+        assert (before["state"], after["state"]) == ("awaiting_review", "reviewed")
+        assert before["warnings"] == after["warnings"] == expected
 
 
 def test_an_adjuster_replaces_a_document_until_the_review(

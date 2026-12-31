@@ -1,6 +1,6 @@
 import type { PageArea } from "@/shared/pdf";
 
-import type { ClaimDetail, ClaimField, FieldKey } from "../api/claims-api";
+import type { ClaimDetail, ClaimField, ClaimWarning, FieldKey } from "../api/claims-api";
 import { FIELD_KEYS } from "../api/claims-api";
 
 export { FIELD_KEYS } from "../api/claims-api";
@@ -16,6 +16,7 @@ export type AttentionReason =
   | "required"
   | "low_confidence"
   | "contradiction"
+  | "sworn_statement"
   | "differs_from_form";
 
 // One field of a Claim as its Review shows it.
@@ -51,6 +52,14 @@ function typedAgainst(read: ClaimField | undefined, typed: ClaimField | undefine
   return said === null || said === entered ? null : entered;
 }
 
+// These say what is wrong with the sworn statement; every other warning is about values
+// that contradict each other.
+const SWORN_STATEMENT: ReadonlySet<ClaimWarning["check"]> = new Set([
+  "signed_late",
+  "unsigned",
+  "undated",
+]);
+
 function toRow(claim: ClaimDetail, field: FieldKey): ReviewRow {
   const read = valueFrom(claim, field, "extraction");
   const typed = valueFrom(claim, field, "form");
@@ -60,11 +69,15 @@ function toRow(claim: ClaimDetail, field: FieldKey): ReviewRow {
   const confidence = read?.confidence ?? null;
   const isRequired = claim.requiredFields.includes(field);
   const typedInstead = typedAgainst(read, typed);
+  const checks = claim.warnings
+    .filter(({ fields }) => fields.includes(field))
+    .map(({ check }) => check);
   const reasons: readonly (readonly [AttentionReason, boolean])[] = [
     ["unparsable", typeof read?.raw === "string" && read.normalised === null],
     ["required", isRequired && value === null],
     ["low_confidence", confidence !== null && confidence < LOW_CONFIDENCE],
-    ["contradiction", claim.warnings.some(({ fields }) => fields.includes(field))],
+    ["contradiction", checks.some((check) => !SWORN_STATEMENT.has(check))],
+    ["sworn_statement", checks.some((check) => SWORN_STATEMENT.has(check))],
     ["differs_from_form", typedInstead !== null],
   ];
   return {

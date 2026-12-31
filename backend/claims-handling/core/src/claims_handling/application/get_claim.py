@@ -7,6 +7,7 @@ from claims_handling.application.ports import ClaimNotFoundError
 from claims_handling.domain import (
     ClaimState,
     Upload,
+    check_reviewed,
     cross_check,
 )
 
@@ -89,12 +90,12 @@ class GetClaimDetail:
         claim = await GetClaim(claims=self.claims)(cmd)
         fields = await self.claims.field_values(claim.id)
         is_reviewed = claim.state is ClaimState.REVIEWED
+        reviewed = await self.claims.reviewed_fields(claim.id) if is_reviewed else ()
         return ClaimDetail(
             claim=claim,
             fields=fields,
-            reviewed=await self.claims.reviewed_fields(claim.id) if is_reviewed else (),
-            # They guide a Review; one that is over took them into account.
-            warnings=() if is_reviewed else cross_check(fields),
+            reviewed=reviewed,
+            warnings=check_reviewed(reviewed) if is_reviewed else cross_check(fields),
             failure=claim.extraction_failure,
             document=await self._document_of(claim),
         )

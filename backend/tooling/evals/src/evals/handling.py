@@ -13,6 +13,7 @@ _EXPECTED_WARNING: dict[DefectKind, str] = {
     "net_mismatch": "net_amount_mismatch",
     "over_coverage": "claimed_above_coverage",
     "signed_before_loss": "signed_before_loss",
+    "unsigned": "unsigned",
 }
 
 

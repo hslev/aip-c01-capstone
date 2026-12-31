@@ -267,7 +267,10 @@ async def test_another_adjusters_claim_does_not_exist_here(system: _System) -> N
 async def test_the_detail_shows_what_a_review_needs(system: _System) -> None:
     """The document's own address, and what doesn't add up."""
     claim = await system.awaiting_review(
-        net_amount_claimed="$5.00", **{"coverage_a.amount_claimed": "$4.00"}
+        net_amount_claimed="$5.00",
+        signature_present="true",
+        date_signed="05/02/2026",
+        **{"coverage_a.amount_claimed": "$4.00"},
     )
 
     detail = await system.detail(claim)
@@ -281,6 +284,81 @@ async def test_the_detail_shows_what_a_review_needs(system: _System) -> None:
     assert (detail.reviewed, detail.failure) == ((), None)
     await system.submit(_submission(claim))
     assert (await system.detail(claim)).warnings == ()
+
+
+@pytest.mark.parametrize(
+    ("read", "expected"),
+    [
+        (
+            {"signature_present": "true", "date_signed": "07/12/2026"},
+            [(CrossCheck.SIGNED_LATE, ["date_signed", "date_of_loss"])],
+        ),
+        (
+            {"signature_present": "false", "date_signed": "05/02/2026"},
+            [(CrossCheck.UNSIGNED, ["signature_present"])],
+        ),
+        (
+            {"signature_present": "true"},
+            [(CrossCheck.UNDATED, ["date_signed"])],
+        ),
+        # Day 60 is still in time, and nothing says so.
+        ({"signature_present": "true", "date_signed": "06/28/2026"}, []),
+        (
+            {"signature_present": "true", "date_signed": "06/29/2026"},
+            [(CrossCheck.SIGNED_LATE, ["date_signed", "date_of_loss"])],
+        ),
+        (
+            {},
+            [
+                (CrossCheck.UNSIGNED, ["signature_present"]),
+                (CrossCheck.UNDATED, ["date_signed"]),
+            ],
+        ),
+    ],
+)
+async def test_a_flawed_sworn_statement_is_pointed_out_before_and_after_the_review(
+    system: _System, read: dict[str, str], expected: list[tuple[CrossCheck, list[str]]]
+) -> None:
+    """The Adjuster needs it again beside the settlement, and it blocks neither."""
+    claim = await system.awaiting_review(None, date_of_loss="04/29/2026", **read)
+
+    before = await system.detail(claim)
+    # Accepts what was read of the sworn statement.
+    await system.submit(_submission(claim))
+    after = await system.detail(claim)
+
+    assert after.claim.state is ClaimState.REVIEWED
+    for detail in (before, after):
+        assert [(w.check, list(w.fields)) for w in detail.warnings] == expected
+
+
+async def test_after_the_review_the_sworn_statement_is_what_the_adjuster_said(
+    system: _System,
+) -> None:
+    """A misread signature or date would otherwise be warned of for ever."""
+    claim = await system.awaiting_review(
+        date_of_loss="04/29/2026", signature_present="false", date_signed="07/12/2026"
+    )
+
+    await system.submit(
+        _submission(claim, signature_present="true", date_signed="05/13/2026")
+    )
+
+    assert (await system.detail(claim)).warnings == ()
+
+
+async def test_a_sworn_statement_nobody_could_read_is_judged_after_the_review(
+    system: _System,
+) -> None:
+    """Before it, "no signature found" would say that somebody had looked."""
+    claim = await system.awaiting_review(ExtractionFailure.TOO_MANY_PAGES)
+
+    before = (await system.detail(claim)).warnings
+    await system.submit(_submission(claim))
+    after = (await system.detail(claim)).warnings
+
+    assert before == ()
+    assert [w.check for w in after] == [CrossCheck.UNSIGNED, CrossCheck.UNDATED]
 
 
 async def test_a_document_that_has_not_arrived_has_no_link(system: _System) -> None:
