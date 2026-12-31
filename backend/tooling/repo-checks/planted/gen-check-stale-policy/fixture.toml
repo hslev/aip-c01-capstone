@@ -1,0 +1,3 @@
+why = "A special limit in the packed Policy isn't what the law's own text says"
+task = "//:gen-check"
+rule = "gen-check: generated files are out of date"

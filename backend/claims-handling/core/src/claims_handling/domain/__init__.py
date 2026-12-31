@@ -45,9 +45,16 @@ from claims_handling.domain.field_definition import (
 )
 from claims_handling.domain.likely_duplicate import LikelyDuplicate
 from claims_handling.domain.opening import Opening, OpeningKey
+from claims_handling.domain.policy_clause import Clause, ClauseId, LaterParagraph
 from claims_handling.domain.policy_number import (
     MalformedPolicyNumberError,
     PolicyNumber,
+)
+from claims_handling.domain.policy_passage import (
+    Passage,
+    PolicyTopic,
+    UnfiledClauseError,
+    passages_of,
 )
 from claims_handling.domain.proof_of_loss import (
     Extraction,
@@ -135,6 +142,8 @@ __all__ = [
     "ClaimNumber",
     "ClaimState",
     "ClaimsHandlingError",
+    "Clause",
+    "ClauseId",
     "Conflict",
     "CrossCheck",
     "CrossCheckWarning",
@@ -164,6 +173,7 @@ __all__ = [
     "InvalidSettlementFactsError",
     "InvalidSettlementSheetError",
     "ItemLocation",
+    "LaterParagraph",
     "LikelyDuplicate",
     "LossDetails",
     "MalformedClaimNumberError",
@@ -180,8 +190,10 @@ __all__ = [
     "Opening",
     "OpeningKey",
     "OverwrittenDocumentError",
+    "Passage",
     "PiiSpan",
     "PolicyNumber",
+    "PolicyTopic",
     "Reading",
     "Receipt",
     "RedactedText",
@@ -197,6 +209,7 @@ __all__ = [
     "TooManyPagesError",
     "UnacknowledgedDuplicateError",
     "Unavailable",
+    "UnfiledClauseError",
     "UnknownDocumentKeyError",
     "UnknownRegionError",
     "Upload",
@@ -210,6 +223,7 @@ __all__ = [
     "is_pdf",
     "mask_pii",
     "normalise",
+    "passages_of",
     "read_fields",
     "refuse_reviewed_facts",
     "review_fields",
