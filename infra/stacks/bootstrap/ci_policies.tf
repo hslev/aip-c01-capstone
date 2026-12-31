@@ -464,6 +464,15 @@ data "aws_iam_policy_document" "ci_test_runner" {
     resources = [local.project_function_arns]
   }
 
+  # Evals and cloud tests work as the settlement agent (#176). Its role trusts this one,
+  # and can't reach a Claim.
+  statement {
+    sid       = "BecomeAgent"
+    effect    = "Allow"
+    actions   = ["sts:AssumeRole"]
+    resources = ["arn:aws:iam::${var.aws_account_id}:role/${local.name_prefix}-claims-handling-agent"]
+  }
+
   statement {
     sid       = "StartStateMachines"
     effect    = "Allow"

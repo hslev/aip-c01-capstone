@@ -55,6 +55,7 @@ from claims_handling.application.ports.policy import PolicyText, UnknownClauseEr
 from claims_handling.application.ports.policy_search import (
     PolicyFindings,
     PolicySearch,
+    PolicySearchDeniedError,
     PolicySearchFailedError,
     PolicySearchUnavailableError,
 )
@@ -114,6 +115,7 @@ __all__ = [
     "PipelineRunsUnavailableError",
     "PolicyFindings",
     "PolicySearch",
+    "PolicySearchDeniedError",
     "PolicySearchFailedError",
     "PolicySearchUnavailableError",
     "PolicyText",

@@ -212,6 +212,8 @@ run "ci_rights_are_narrow_where_the_service_allows_it" {
         "application-signals:StartDiscovery",
         "bedrock:CreateBlueprint",
         "bedrock:CreateKnowledgeBase",
+        "bedrock-agentcore:CreateGateway",
+        "bedrock-agentcore:CreatePolicyEngine",
         "cloudfront:CreateDistribution",
         "cloudfront:CreateFunction",
         "cloudfront:CreateOriginAccessControl",
@@ -252,6 +254,8 @@ run "ci_rights_are_narrow_where_the_service_allows_it" {
             toset(c.values) == toset(["apigateway.amazonaws.com", "events.amazonaws.com", "states.amazonaws.com"])
             # Bedrock gets one role, by name (the same name is in claims-handling's tests).
             || c.values == tolist(["bedrock.amazonaws.com"]) && s.resources == toset(["arn:aws:iam::123456789012:role/aip-c01-capstone-dev-claims-handling-knowledge-base"])
+            # And so does AgentCore.
+            || c.values == tolist(["bedrock-agentcore.amazonaws.com"]) && s.resources == toset(["arn:aws:iam::123456789012:role/aip-c01-capstone-dev-claims-handling-agent-gateway"])
           )
         ]) if contains(s.actions, "iam:PassRole")
       ]
@@ -295,7 +299,6 @@ run "ci_calls_no_model_and_reads_no_secret" {
         "bedrock:StartIngestionJob",
         "bedrock:IngestKnowledgeBaseDocuments",
         "bedrock-agentcore:InvokeAgentRuntime",
-        "bedrock-agentcore:InvokeGateway",
         "secretsmanager:BatchGetSecretValue",
         "secretsmanager:GetSecretValue",
         # With these CI could choose the password, or open the secret to someone else.
@@ -312,9 +315,28 @@ run "ci_calls_no_model_and_reads_no_secret" {
     )) == 0
     error_message = "Neither deploy role may call a model, ask the Knowledge Base or touch a secret's value."
   }
+
+  # AWS checks a new Cedar policy by calling the Gateway as whoever makes it, so apply
+  # needs this right. It opens no tool: Cedar has no policy for the apply role.
+  assert {
+    condition = flatten([
+      for name, doc in data.aws_iam_policy_document.ci_stack : [
+        for s in doc.statement : { policy = name, sid = s.sid } if contains(s.actions, "bedrock-agentcore:InvokeGateway")
+      ]
+    ]) == [{ policy = "manage-agent", sid = "CedarPoliciesCheck" }]
+    error_message = "Only apply may call the agent's Gateway, and only to have a policy checked."
+  }
+
+  # ManageAdminPolicy would allow a Cedar policy for every Gateway at once.
+  assert {
+    condition = !contains(flatten([
+      for doc in values(data.aws_iam_policy_document.ci_stack) : [for s in doc.statement : s.actions]
+    ]), "bedrock-agentcore:ManageAdminPolicy")
+    error_message = "Apply may write Cedar policies for a named Gateway only."
+  }
 }
 
-run "ci_can_build_the_policy_index_and_nothing_wider" {
+run "ci_can_build_the_agents_parts_and_nothing_wider" {
   command = plan
 
   assert {
@@ -322,8 +344,9 @@ run "ci_can_build_the_policy_index_and_nothing_wider" {
       AgentBucketRead       = toset(["arn:aws:s3:::aip-c01-capstone-dev-claims-handling-agent-123456789012"])
       KnowledgeBasesRead    = toset(["arn:aws:bedrock:us-east-1:123456789012:knowledge-base/*"])
       PolicyIndexSecretRead = toset(["arn:aws:secretsmanager:us-east-1:123456789012:secret:aip-c01-capstone-dev-claims-handling-policy-index-*"])
+      AgentGatewayRead      = toset(["arn:aws:bedrock-agentcore:us-east-1:123456789012:gateway/aip-c01-capstone-dev-claims-handling-agent-*", "arn:aws:bedrock-agentcore:us-east-1:123456789012:policy-engine/aip_c01_capstone_dev_claims_handling_agent-*"])
     }
-    error_message = "A plan may read the settings of the agent bucket, the Knowledge Base and the secret."
+    error_message = "A plan may read the settings of the agent bucket, the Knowledge Base, the secret and the agent's Gateway."
   }
 
   assert {
@@ -337,6 +360,11 @@ run "ci_can_build_the_policy_index_and_nothing_wider" {
         "arn:aws:lambda:us-east-1:123456789012:function:aip-c01-capstone-dev-claims-handling-index-policy:*",
       ])
       PassKnowledgeBaseRole = toset(["arn:aws:iam::123456789012:role/aip-c01-capstone-dev-claims-handling-knowledge-base"])
+      AgentGatewayCreate    = toset(["*"])
+      AgentGatewayManage    = toset(["arn:aws:bedrock-agentcore:us-east-1:123456789012:gateway/aip-c01-capstone-dev-claims-handling-agent-*"])
+      CedarPoliciesManage   = toset(["arn:aws:bedrock-agentcore:us-east-1:123456789012:policy-engine/aip_c01_capstone_dev_claims_handling_agent-*"])
+      CedarPoliciesCheck    = toset(["arn:aws:bedrock-agentcore:us-east-1:123456789012:gateway/aip-c01-capstone-dev-claims-handling-agent-*"])
+      PassAgentGatewayRole  = toset(["arn:aws:iam::123456789012:role/aip-c01-capstone-dev-claims-handling-agent-gateway"])
     }
     error_message = "Apply may manage what this slice deploys, by name wherever the service allows it."
   }

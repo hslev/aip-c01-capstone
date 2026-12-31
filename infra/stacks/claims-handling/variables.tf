@@ -30,6 +30,16 @@ variable "region" {
   default     = "us-east-1"
 }
 
+variable "sso_permission_set_name" {
+  description = "IAM Identity Center permission set of the account owner; its AWSReservedSSO_<name>_* role may run evals as the agent."
+  type        = string
+
+  validation {
+    condition     = can(regex("^[A-Za-z0-9+=,.@-]{1,32}$", var.sso_permission_set_name))
+    error_message = "sso_permission_set_name must be a permission set name (1-32 chars, no wildcards)."
+  }
+}
+
 variable "page_limit" {
   description = "Most pages a Proof of Loss may have before the pipeline refuses to pay for reading it."
   type        = number

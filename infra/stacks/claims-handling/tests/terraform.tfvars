@@ -7,3 +7,5 @@ region         = "us-east-1"
 pipeline_zip = "tests/fixtures/lambda.zip"
 api_zip      = "tests/fixtures/lambda.zip"
 live_zip     = "tests/fixtures/lambda.zip"
+# The permission set of the owner's SSO role; a real one has a random suffix.
+sso_permission_set_name = "AdministratorAccess"
