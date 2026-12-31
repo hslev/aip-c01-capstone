@@ -49,7 +49,7 @@ dev = [
     { name = "testcontainers-floci", specifier = "==0.4.0" },
     { name = "tf-policy-validator", git = "https://github.com/awslabs/terraform-iam-policy-validator?rev=0872b5d4a9d1ecb8bc2207e64ff4dd2409a78352" },
     { name = "ty", specifier = "==1.4.0" },
-    { name = "types-boto3", extras = ["apigatewaymanagementapi", "athena", "bedrock-agent", "bedrock-agent-runtime", "bedrock-data-automation-runtime", "cloudwatch", "cognito-idp", "comprehend", "dynamodb", "events", "glue", "iam", "lambda", "macie2", "rds", "rds-data", "s3", "secretsmanager", "sqs", "ssm", "stepfunctions", "sts"], specifier = "==1.44.23" },
+    { name = "types-boto3", extras = ["apigatewaymanagementapi", "athena", "bedrock", "bedrock-agent", "bedrock-agent-runtime", "bedrock-data-automation-runtime", "cloudwatch", "cognito-idp", "comprehend", "dynamodb", "events", "glue", "iam", "lambda", "macie2", "rds", "rds-data", "s3", "secretsmanager", "sqs", "ssm", "stepfunctions", "sts"], specifier = "==1.44.23" },
     { name = "websockets", specifier = "==17.4" },
 ]
 
@@ -2412,6 +2412,9 @@ apigatewaymanagementapi = [
 athena = [
     { name = "types-boto3-athena" },
 ]
+bedrock = [
+    { name = "types-boto3-bedrock" },
+]
 bedrock-agent = [
     { name = "types-boto3-bedrock-agent" },
 ]
@@ -2489,6 +2492,15 @@ source = { registry = "https://pypi.org/simple" }
 sdist = { url = "https://files.pythonhosted.org/packages/7b/3a/a8534eddcb9d53f8af84ccf307982dc255bb458176e35a7da6e2144fdcae/types_boto3_athena-1.44.23.tar.gz", hash = "sha256:02da4b6f7d614261c47f9c7a9e3ea9ebf2e914bf59958140248b12ac51220efc", size = 40080, upload-time = "2026-12-11T09:44:24.695Z" }
 wheels = [
     { url = "https://files.pythonhosted.org/packages/c7/29/551852831b19e09f3cc5129d6f49953e50a15f6828dd8cd1593ce6b9ad9c/types_boto3_athena-1.44.23-py3-none-any.whl", hash = "sha256:3c9a2622af570d1af3e77fe6f368c41e4c58debb7c7a5c27554497691e683ed9", size = 44834, upload-time = "2026-12-11T09:44:21.731Z" },
+]
+
+[[package]]
+name = "types-boto3-bedrock"
+version = "1.44.8"
+source = { registry = "https://pypi.org/simple" }
+sdist = { url = "https://files.pythonhosted.org/packages/e4/0f/eea083bcdae2e44547aee17acd69ea7c4d64228dfdb7ebef1a8193c17099/types_boto3_bedrock-1.44.8.tar.gz", hash = "sha256:880ac85b220e8f7c8ba73d2efe02ad1bc610c398386f5de57074bde349e503eb", size = 75015, upload-time = "2026-11-20T22:21:09.69Z" }
+wheels = [
+    { url = "https://files.pythonhosted.org/packages/8c/ff/c1935161297229da873c096f232a39e2e73aade4a29098f5b86f78ae1c27/types_boto3_bedrock-1.44.8-py3-none-any.whl", hash = "sha256:ff76d7c6dd8e4411dfc34d753f309631b7e3b61012ab470ef320cb6e31603a4b", size = 81551, upload-time = "2026-11-20T22:21:08.09Z" },
 ]
 
 [[package]]

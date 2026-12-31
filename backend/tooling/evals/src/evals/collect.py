@@ -30,6 +30,10 @@ _CASE_S = 600
 _RUN_S = 2700
 
 
+class RefusedError(Exception):
+    """The run would be useless or too dear, so nothing was asked of AWS."""
+
+
 class SiteError(Exception):
     """The deployed system answered something no case can go on from."""
 

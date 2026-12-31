@@ -464,13 +464,17 @@ data "aws_iam_policy_document" "ci_test_runner" {
     resources = [local.project_function_arns]
   }
 
-  # Evals and cloud tests work as the settlement agent (#176). Its role trusts this one,
-  # and can't reach a Claim.
+  # Evals and cloud tests work as the settlement agent (#176), and run a branch's search
+  # code as the deployed search function (#173). Both roles trust this one, and neither
+  # can reach a Claim.
   statement {
-    sid       = "BecomeAgent"
-    effect    = "Allow"
-    actions   = ["sts:AssumeRole"]
-    resources = ["arn:aws:iam::${var.aws_account_id}:role/${local.name_prefix}-claims-handling-agent"]
+    sid     = "BecomeEvalRoles"
+    effect  = "Allow"
+    actions = ["sts:AssumeRole"]
+    resources = [
+      "arn:aws:iam::${var.aws_account_id}:role/${local.name_prefix}-claims-handling-agent",
+      "arn:aws:iam::${var.aws_account_id}:role/${local.name_prefix}-claims-handling-search-policy",
+    ]
   }
 
   statement {
@@ -528,6 +532,35 @@ data "aws_iam_policy_document" "ci_test_runner" {
     actions = ["xray:GetTraceSummaries"]
     # xray:GetTraceSummaries supports no resource-level permissions.
     resources = ["*"]
+  }
+
+  # Bedrock judges what the Policy search suite found (#173). It may call Nova Pro, and nothing dearer.
+  statement {
+    sid       = "StartJudge"
+    effect    = "Allow"
+    actions   = ["bedrock:CreateEvaluationJob"]
+    resources = ["arn:aws:bedrock:${var.region}::foundation-model/amazon.nova-pro-v1:0"]
+  }
+
+  # Its jobs' ids are random.
+  statement {
+    sid       = "WatchJudge"
+    effect    = "Allow"
+    actions   = ["bedrock:GetEvaluationJob", "bedrock:StopEvaluationJob"]
+    resources = ["arn:aws:bedrock:${local.account_arn_part}:evaluation-job/*"]
+  }
+
+  statement {
+    sid       = "PassJudgeRole"
+    effect    = "Allow"
+    actions   = ["iam:PassRole"]
+    resources = ["arn:aws:iam::${var.aws_account_id}:role/${local.name_prefix}-claims-handling-evaluation"]
+
+    condition {
+      test     = "StringEquals"
+      variable = "iam:PassedToService"
+      values   = ["bedrock.amazonaws.com"]
+    }
   }
 
   # The leaked-data sweeper lists test-runs/ only.

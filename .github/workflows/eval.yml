@@ -1,11 +1,14 @@
-# Eval Runs against the deployed dev stack (#118): by hand, smoke or full, or a
-# smoke run for the `run-evals` label on a pull request. Never on every push or on
-# a schedule: each run pays Bedrock Data Automation for every document.
+# Eval Runs against the deployed dev stack: by hand, one suite at a time, or a smoke run
+# for the `run-evals` label on a pull request. Never on every push or on a schedule:
+# each run costs money.
+#
+# `smoke` and `full` are the Proof of Loss suite (#118), which pays Bedrock Data
+# Automation for every document. `policy-search` (#173) has a job and a queue of its own.
 #
 # A labelled pull request scores what `main` deployed, not its own pipeline code.
 # Only the scorer, the Golden Set and the Baseline are the branch's.
 #
-# It waits while apply.yml's cloud tests run, and they wait for it: both sign in as
+# The Proof of Loss suite waits while apply.yml's cloud tests run, and they wait for it: both sign in as
 # `evals-adjuster`, and a run first deletes every Claim that user has. Runs started
 # on a laptop don't wait for anything.
 name: eval
@@ -14,12 +17,12 @@ on:
   workflow_dispatch:
     inputs:
       subset:
-        description: "smoke: 9 documents, about $0.48. full: 36, about $1.91"
+        description: "smoke: 9 documents, about $0.48. full: 36, about $1.91. policy-search: 25 questions, about $0.23"
         type: choice
-        options: [smoke, full]
+        options: [smoke, full, policy-search]
         default: smoke
       update_baseline:
-        description: "Full only: write a new Baseline into the artifact, to commit in a PR"
+        description: "Not for smoke: write a new Baseline into the artifact, to commit in a PR"
         type: boolean
         default: false
   pull_request:
@@ -36,7 +39,7 @@ jobs:
     name: Eval Run against dev
     # A fork's or Dependabot's pull request can't assume the role.
     if: >-
-      github.event_name == 'workflow_dispatch'
+      (github.event_name == 'workflow_dispatch' && inputs.subset != 'policy-search')
       || (
         github.event.label.name == 'run-evals'
         && !github.event.pull_request.draft
@@ -104,5 +107,63 @@ jobs:
           path: |
             backend/tooling/evals/runs/
             backend/tooling/evals/golden/proof-of-loss/baseline.json
+          if-no-files-found: ignore
+          retention-days: 30
+
+  policy-search:
+    name: Policy search suite against dev
+    # By hand only. It runs the search code of the branch it is started on, under the
+    # deployed search function's role.
+    if: github.event_name == 'workflow_dispatch' && inputs.subset == 'policy-search'
+    # Its own queue: it opens no Claim, so it and the other suite can't disturb each other.
+    concurrency:
+      group: evals-policy-search
+      cancel-in-progress: false
+      queue: max
+    runs-on: ubuntu-latest
+    # Half an hour of it is for the judge. The role's session lasts an hour.
+    timeout-minutes: 60
+    environment: dev-test
+    permissions:
+      contents: read
+      id-token: write
+    steps:
+      - uses: actions/checkout@v7.0.1
+        with:
+          persist-credentials: false
+      - uses: jdx/mise-action@v5.6.2
+        with:
+          version: ${{ env.MISE_VERSION }}
+          install_args: python uv
+      - name: Assume the test-runner role (OIDC)
+        uses: aws-actions/configure-aws-credentials@v6.3.3
+        with:
+          role-to-assume: ${{ vars.AWS_ROLE_ARN }}
+          aws-region: us-east-1
+          mask-aws-account-id: true
+      - name: Search, score and wait for the judge
+        env:
+          UPDATE_BASELINE: ${{ inputs.update_baseline }}
+        run: |
+          arguments=(policy-search)
+          if [[ "$UPDATE_BASELINE" == true ]]; then arguments+=(--update-baseline); fi
+          mise run //backend/tooling/evals:run "${arguments[@]}"
+      - name: Show the score
+        # Also after a failed gate, which is when it matters.
+        if: ${{ !cancelled() }}
+        run: |
+          shopt -s nullglob
+          for summary in backend/tooling/evals/runs/*/summary.md; do
+            cat "$summary" >> "$GITHUB_STEP_SUMMARY"
+          done
+      - name: Keep the recordings, the score and a new Baseline
+        # Also after a timeout: they are paid for, and `score` can fetch a late judge.
+        if: ${{ always() }}
+        uses: actions/upload-artifact@v7.0.2
+        with:
+          name: eval-run-policy-search
+          path: |
+            backend/tooling/evals/runs/
+            backend/tooling/evals/golden/settlement/policy-search-baseline.json
           if-no-files-found: ignore
           retention-days: 30

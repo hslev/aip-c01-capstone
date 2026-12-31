@@ -46,7 +46,7 @@ Each rule below is an import-linter contract in the root `pyproject.toml`, named
   - *Why:* entrypoints call use cases, so domain changes don't ripple into handlers (`docs/adr/0001-repo-structure-by-language-with-context-deployables.md`).
   - *Enforced:* import-linter · fixture `planted/import-linter-deployable-imports-domain`
 - **`tooling-isolated`** · Tooling (`evals`, `claimgen`, `cost_guard`, `staff_users`, `macie_checks`, `persona_tokens`) never imports a context or deployable, and contexts and deployables never import tooling; "Tooling packages are independent"; `claimgen` never imports `contracts`.
-  - *Why:* evals measure what is deployed (black-box), and claimgen's Source Record stays its own model.
+  - *Why:* evals never share code with what they measure: they call the deployed system, or start a deployable's own command as a separate process; and claimgen's Source Record stays its own model.
   - *Enforced:* import-linter · fixture `planted/import-linter-tooling-imports-context`
 - **`claimgen-fields`** · claimgen's list of field paths (`FIELD_PATHS`) and the generated blueprint name the same fields; add or rename a field in both, then run claimgen's `generate`.
   - *Why:* claimgen keeps its own list so that Claims Handling isn't scored with its own answers; a field in only one list is extracted and never scored, or the reverse.
@@ -57,6 +57,9 @@ Each rule below is an import-linter contract in the root `pyproject.toml`, named
 - **`payout-rules-cited`** · Every payout rule the settlement calculation applies is a `PayoutRule`: its clause, and words of that clause that contain the figure the code uses.
   - *Why:* a mistyped figure, or a new edition of the Policy, would pay a wrong amount and still cite a clause.
   - *Enforced:* `test_payout_rules.py` in `test` · fixture `planted/payout-rule-stale-figure`
+- **`policy-questions-cited`** · Every Policy question in the Golden Set names clauses that exist in the Policy and that a search can find.
+  - *Why:* a mistyped clause id would count as a miss of the search in every Eval Run.
+  - *Enforced:* `test_policy_questions.py` in `test`, and `policy-questions` in evals' `check` · fixture `planted/policy-question-unknown-clause`
 - **`import-linter-no-baseline`** · No baseline: `ignore_imports` starts empty, each entry carries an inline comment saying why, and `unmatched_ignore_imports_alerting = "error"` fails stale entries.
   - *Why:* exceptions stay visible and die with the code that needed them.
   - *Enforced:* import-linter (no fixture: see `gates-without-fixtures`)
@@ -345,4 +348,4 @@ Rules no tool can check. `/code-review` holds every change to them.
   - *Enforced:* review
 - **`eval-case-cap`** · Every eval run has a case cap.
   - *Why:* evals call real models, so a run's cost must be known up front.
-  - *Enforced:* `evals run` refuses more than 40 documents; tested in `test_cli.py`
+  - *Enforced:* `evals run` refuses more than 40 documents or 40 Policy questions; tested in `test_cli.py` and `test_policy_search.py`

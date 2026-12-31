@@ -56,3 +56,14 @@ variable "tracing" {
   type        = bool
   default     = true
 }
+
+variable "assumable_by" {
+  description = "ARNs of the IAM roles, or patterns of them, that may assume the function's role besides Lambda: evals run a checkout's code with it. Only for a role that can't reach a Claim."
+  type        = list(string)
+  default     = []
+
+  validation {
+    condition     = alltrue([for arn in var.assumable_by : can(regex("^arn:aws:iam::[0-9]{12}:role/[^*]", arn))])
+    error_message = "assumable_by takes role ARNs that name the account and don't start with a wildcard."
+  }
+}

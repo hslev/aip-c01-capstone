@@ -42,6 +42,7 @@ module "search_policy" {
   }
   policy_json           = data.aws_iam_policy_document.search_policy.json
   environment_variables = local.policy_index_environment
+  assumable_by          = local.eval_role_arns
 
   # It waits up to 60 s for a paused cluster, and then the search itself runs. The
   # memory is for the tracing layer.

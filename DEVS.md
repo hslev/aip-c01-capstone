@@ -399,7 +399,9 @@ Run `generate` after changing a template, a defect or a field, look at the pages
 
 ### Eval Runs
 
-An Eval Run uploads the golden documents to the deployed dev stack as `evals-adjuster`, waits until each is read, submits a Review that corrects every field to the truth, and records the answers. Then it scores the recordings offline: accuracy by field and by layout and noise, whether each defect was noticed, and whether a redacted copy still shows a personal detail.
+There are two suites, each with a Baseline of its own: the Proof of Loss suite, described first, and the [Policy search suite](#the-policy-search-suite).
+
+A run of the Proof of Loss suite uploads the golden documents to the deployed dev stack as `evals-adjuster`, waits until each is read, submits a Review that corrects every field to the truth, and records the answers. Then it scores the recordings offline: accuracy by field and by layout and noise, whether each defect was noticed, and whether a redacted copy still shows a personal detail.
 
 ```sh
 mise run //backend/tooling/evals:run smoke                    # 9 documents, about $0.48
@@ -416,6 +418,23 @@ mise run //backend/tooling/evals:score runs/<run id>          # score a recorded
 Every run fails if a document doesn't finish within 10 minutes, or the run within 45 (what is left then counts as timed out, and the run still gets its score), a labelled value is still in a redacted copy, a defect is handled wrongly, or a Review gets another answer than it should. A full run also fails if it falls too far below the **Baseline**, `golden/proof-of-loss/baseline.json`: the gated accuracy by more than 2 points, any field by more than 2 documents, or with more false warnings. Handwriting under heavy noise is reported, but not part of the gated accuracy. The rules are in [gate.py](backend/tooling/evals/src/evals/gate.py).
 
 **While there is no Baseline**, `run full` refuses to start, because it could only fail. A smoke run works: it says that it was compared with nothing. The same holds after the Golden Set changed, because the Baseline names the manifest it was scored on. Start a full run with `--update-baseline`; if none of the first four rules fails, it writes the file. Commit it in a PR of its own, with the run's summary in the description, so that somebody looks at the numbers that later runs are held to.
+
+### The Policy search suite
+
+It asks the 25 questions in [golden/settlement/policy-questions.json](backend/tooling/evals/golden/settlement/policy-questions.json) and checks that every clause an answer needs is among the first five passages. It always asks all of them. The questions have their own manifest, so changing one leaves the Proof of Loss Baseline valid.
+
+```sh
+mise run //backend/tooling/evals:run policy-search                     # about $0.23; compared with the Baseline
+mise run //backend/tooling/evals:run policy-search --update-baseline   # a run that becomes the Baseline
+mise run //backend/tooling/evals:score runs/<run id>                   # score it again; fetches a judge's late result
+```
+
+- **What it scores:** the search code of your checkout, on the index that is deployed. It starts the pipeline's own command, `python -m claims_handling_pipeline.search_policy_command` (JSON in, JSON out), as a separate process under the deployed search function's role. New passages count only after a deploy has indexed them.
+- **What it needs:** the applied `bootstrap` and `claims-handling` stacks, and SSO credentials with `AWS_PROFILE` set. It signs in as nobody and opens no Claim, so it can run beside anything else. After the first deploy, `mise run //backend/tooling/evals:test:cloud` checks with one search that the role and the settings fit.
+- **When it fails:** if more than one question fewer than in the Baseline got all its clauses, or if a search failed. The rules are in [gate.py](backend/tooling/evals/src/evals/policy_search/gate.py).
+- **The judge** is a Bedrock evaluation job with Nova Pro. It gives two averages, ContextRelevance and ContextCoverage, which are reported and never fail a run. The verdict is there first; then the run waits up to 30 minutes for the job. Ctrl-C stops the job. If the job takes longer, `:score` fetches the result later.
+
+**While there is no Baseline**, `run policy-search` refuses to start, and scoring a recorded run fails, both saying so. `--update-baseline` writes `golden/settlement/policy-search-baseline.json` if the run passes. It compares the run with the old Baseline first, unless there is none or the questions have changed.
 
 ## Pipelines
 
@@ -466,11 +485,13 @@ Fix the cause, then use **Re-run failed jobs** on the run. Stacks that were alre
 
 ### [eval.yml](.github/workflows/eval.yml): Eval Runs
 
-Triggers: by hand (Actions > eval > Run workflow, with `smoke` or `full`), and the label `run-evals` on a pull request, which starts a smoke run. Never a push or a schedule, because each run costs money. **Blocks merge:** no.
+Triggers: by hand (Actions > eval > Run workflow, with `smoke`, `full` or `policy-search`), and the label `run-evals` on a pull request, which starts a smoke run. Never a push or a schedule, because each run costs money. **Blocks merge:** no.
 
 **A labelled PR scores what is deployed from `main`, not the PR's own pipeline code.** The PR's part is the scorer, the Golden Set and the Baseline. So a change to the pipeline is scored after its merge: wait for `apply` to finish, its `cloud` tests included, then start a run by hand. To run again on the same PR, take the label off and put it back on.
 
-One run goes on at a time, and never beside `apply`'s `cloud` tests: they share the concurrency group `evals-adjuster`. Whatever comes later waits, in the order it came. GitHub's default would keep only the newest waiting job and cancel the one before it, so both jobs set `queue: max`, which lets up to 100 wait. Nothing that runs is cancelled. It runs in the `dev-test` environment with the test-runner role. The job summary shows the score, and the recordings are kept as an artifact for 30 days: download it, unpack it and use `:score` to score it again. For a new Baseline, tick `update_baseline` with `full`, and commit the `baseline.json` from the artifact. Drafts and PRs from forks or Dependabot run nothing.
+`policy-search` is a job of its own, by hand only. Unlike the others it scores the search code of the branch you start it on. Its queue is the concurrency group `evals-policy-search`, so it waits only for other runs of the same suite. For its new Baseline, tick `update_baseline` and commit `policy-search-baseline.json` from the artifact.
+
+Of the Proof of Loss suite, one run goes on at a time, and never beside `apply`'s `cloud` tests: they share the concurrency group `evals-adjuster`. Whatever comes later waits, in the order it came. GitHub's default would keep only the newest waiting job and cancel the one before it, so both jobs set `queue: max`, which lets up to 100 wait. Nothing that runs is cancelled. It runs in the `dev-test` environment with the test-runner role. The job summary shows the score, and the recordings are kept as an artifact for 30 days: download it, unpack it and use `:score` to score it again. For a new Baseline, tick `update_baseline` with `full`, and commit the `baseline.json` from the artifact. Drafts and PRs from forks or Dependabot run nothing.
 
 ### [weekly-scan.yml](.github/workflows/weekly-scan.yml): the weekly backstop
 

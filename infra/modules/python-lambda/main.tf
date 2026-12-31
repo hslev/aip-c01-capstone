@@ -44,6 +44,28 @@ data "aws_iam_policy_document" "assume" {
       identifiers = ["lambda.amazonaws.com"]
     }
   }
+
+  # IAM takes no pattern as a principal, so the account is named and the condition
+  # picks the roles. Each of them also needs the right to assume this one.
+  dynamic "statement" {
+    for_each = length(var.assumable_by) == 0 ? [] : [var.assumable_by]
+
+    content {
+      sid     = "RunItsCodeElsewhere"
+      effect  = "Allow"
+      actions = ["sts:AssumeRole"]
+
+      principals {
+        type        = "AWS"
+        identifiers = distinct([for arn in statement.value : join(":", [join(":", slice(split(":", arn), 0, 5)), "root"])])
+      }
+      condition {
+        test     = "ArnLike"
+        variable = "aws:PrincipalArn"
+        values   = statement.value
+      }
+    }
+  }
 }
 
 resource "aws_iam_role" "this" {

@@ -85,9 +85,9 @@ The rules every change under `infra/` is held to. Rule format, IDs and the rules
 - **`ci-roles-never-read-data`** · The plan and apply roles get no `rds-data` action, no secret value and no object of the intake bucket or the lake, and can't delete what `prevent_destroy` keeps. Nor may they call a model or start an agent. Migrations run in the migrator Lambda and the Policy's indexing in the ingestion Lambda; the apply role invokes both. The apply role may also call the agent's Gateway, only because AWS requires that of whoever writes its Cedar policies; Cedar permits it no tool.
   - *Why:* CI runs code from every merged change, so its roles must not be a way to policyholders' data, and an agent answers from what it may read.
   - *Enforced:* `bootstrap` `tofu test` `ci_stack_policies`
-- **`eval-roles-reach-no-claim`** · Only the roles that evals run under may be assumed by the CI test role and the SSO admin role, and none of them can reach a Claim.
+- **`eval-roles-reach-no-claim`** · Only the agent's and the search Lambda's roles, which evals run under, may be assumed by the CI test role and the SSO admin role. Neither can reach a Claim, and no other outside caller may assume them.
   - *Why:* evals run code from a branch; see `docs/contexts/claims-handling/adr/0004-the-settlement-agent-has-no-access-to-claims.md`.
-  - *Enforced:* review; `claims-handling` `tofu test` `agent_gateway` pins the agent's role
+  - *Enforced:* review; `tofu test`: `claims-handling` `agent_gateway` and `evals`, and `python-lambda`, pin who may assume the two roles, and `bootstrap` `ci_roles` which roles the CI test role may assume
 - **`iam-gate-blind-spots`** · The gate can't see two kinds of policy, so review them: a policy whose JSON is unknown at plan time (it references a resource created in the same plan), and every `aws_lambda_permission` (upstream builds its Resource as an ARN with no partition, region or account, so the vendored config leaves it out).
   - *Why:* the tool skips unknown values silently; a passing gate says nothing about them.
   - *Enforced:* review

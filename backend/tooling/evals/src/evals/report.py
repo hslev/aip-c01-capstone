@@ -20,10 +20,10 @@ def report(score: Score, verdict: Verdict) -> str:
     sections = [
         f"# Eval Run {score.run_id}: {'passed' if verdict.is_passed else 'FAILED'}",
         f"{len(score.cases)} documents ({kind} run).",
-        _bullets("## Why it failed", verdict.failures),
-        _bullets("## Notes", (*verdict.notes, *_notes(score))),
+        bullets("## Why it failed", verdict.failures),
+        bullets("## Notes", (*verdict.notes, *_notes(score))),
         "## Accuracy",
-        _table(
+        table(
             ("Fields", "Right", "Accuracy"),
             (
                 ("all", *_cells(score.overall)),
@@ -33,7 +33,7 @@ def report(score: Score, verdict: Verdict) -> str:
         _by_outcome("Layout/noise", score.cells, score.cell_outcomes),
         _by_outcome("Field", score.fields, score.field_outcomes),
         "## Handling",
-        _table(
+        table(
             ("Check", "Passed"),
             (
                 *(
@@ -49,7 +49,7 @@ def report(score: Score, verdict: Verdict) -> str:
         f"False warnings on clean documents: {score.false_warnings}.",
         "## Needs attention",
         "Reported only, to tune the 80 % threshold.",
-        _table(
+        table(
             ("Fields", "Flagged", "Share"),
             (
                 ("read wrongly", *_cells(score.flag_recall)),
@@ -78,7 +78,7 @@ def _by_outcome[Name: str](
     tallies: Mapping[Name, Tally],
     outcomes: Mapping[Name, Mapping[Outcome, int]],
 ) -> str:
-    return _table(
+    return table(
         (title, "Right", "Accuracy", *Outcome),
         (
             (
@@ -96,10 +96,12 @@ def _cells(tally: Tally) -> tuple[str, str]:
     return f"{tally.right} of {tally.total}", share
 
 
-def _bullets(title: str, lines: tuple[str, ...]) -> str:
+def bullets(title: str, lines: tuple[str, ...]) -> str:
+    """A titled list, or nothing when there is nothing to list."""
     return "\n".join([title, "", *(f"- {line}" for line in lines)]) if lines else ""
 
 
-def _table(head: tuple[str, ...], rows: Iterable[tuple[str, ...]]) -> str:
+def table(head: tuple[str, ...], rows: Iterable[tuple[str, ...]]) -> str:
+    """A Markdown table."""
     lines = (head, ("---",) * len(head), *rows)
     return "\n".join(f"| {' | '.join(line)} |" for line in lines)

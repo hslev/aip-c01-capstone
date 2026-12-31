@@ -40,10 +40,12 @@ class _Command:
         self.site = FakeSite()
         return cli.main(
             [*argv],
-            site=lambda _: self.site,
-            timer=FakeTimer(),
-            runs=self.runs,
-            baseline=self.baseline,
+            cli.Setup(
+                site=lambda _: self.site,
+                timer=FakeTimer(),
+                runs=self.runs,
+                baseline=self.baseline,
+            ),
         )
 
     def recorded(self) -> list[Path]:
