@@ -192,11 +192,10 @@ class ReviewedField(BaseModel):
 
 
 class ClaimWarning(BaseModel):
-    """Fields that don't fit together. A hint for the Adjuster; it blocks nothing."""
+    """What is wrong with these fields. A hint for the Adjuster; it blocks nothing."""
 
     model_config = ConfigDict(frozen=True, extra="ignore")
 
-    # Nothing sends the last three yet; see `ClaimState`.
     check: Literal[
         "net_amount_mismatch",
         "claimed_above_coverage",

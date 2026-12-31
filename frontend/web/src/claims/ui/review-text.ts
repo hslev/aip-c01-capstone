@@ -7,6 +7,7 @@ export const REASON_TEXT: Record<AttentionReason, string> = {
   required: "Required, but blank",
   low_confidence: "Low confidence",
   contradiction: "Doesn't fit another field",
+  sworn_statement: "See the warning above",
   differs_from_form: "Differs from what was typed",
 };
 
@@ -19,13 +20,16 @@ export const EXTRACTION_FAILURE_TEXT: Record<ExtractionFailure, string> = {
 
 const DAY_MS = 24 * 60 * 60 * 1000;
 
-// What the Review settled on, or what the document says until there is one.
+// What the Review settled on. Until there is one: what the document says, or what was
+// typed where it says nothing readable, as the API has it.
 function valueOf({ reviewed, fields }: ClaimDetail, field: FieldKey): string | null {
   const settled = reviewed.find((value) => value.field === field);
-  return settled === undefined
-    ? (fields.find((read) => read.field === field && read.origin === "extraction")?.normalised ??
-        null)
-    : settled.value;
+  if (settled !== undefined) {
+    return settled.value;
+  }
+  const from = (origin: "extraction" | "form") =>
+    fields.find((value) => value.field === field && value.origin === origin)?.normalised;
+  return from("extraction") ?? from("form") ?? null;
 }
 
 function signedAfter(claim: ClaimDetail): string {

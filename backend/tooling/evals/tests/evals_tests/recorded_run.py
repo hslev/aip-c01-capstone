@@ -34,6 +34,7 @@ _WARNINGS: dict[str, ClaimWarning] = {
     "pol-018": ClaimWarning(
         check="claimed_above_coverage", fields=["coverage_a.amount_claimed"]
     ),
+    "pol-025": ClaimWarning(check="unsigned", fields=["signature_present"]),
 }
 _REFUSED: dict[str, tuple[str, ...]] = {
     "pol-004": (

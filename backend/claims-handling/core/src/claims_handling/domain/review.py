@@ -1,6 +1,7 @@
 """Review: the Adjuster's word on every field, and the checks that guide it."""
 
 from dataclasses import dataclass
+from datetime import date, timedelta
 from decimal import Decimal
 from enum import StrEnum
 from typing import TYPE_CHECKING, override
@@ -11,7 +12,7 @@ from claims_handling.domain.extracted_field import normalise
 from claims_handling.domain.field_definition import FIELD_DEFINITIONS, FieldKey
 
 if TYPE_CHECKING:
-    from collections.abc import Iterable
+    from collections.abc import Iterable, Mapping
     from datetime import datetime
 
     from claims_handling.domain.claim import ClaimId, FieldValue, UploadId
@@ -212,16 +213,19 @@ def standing_value(key: FieldKey, values: Iterable[FieldValue]) -> FieldValue | 
 
 
 class CrossCheck(StrEnum):
-    """A way in which the values of a Claim can contradict each other."""
+    """What the values of a Claim can be warned about."""
 
     NET_AMOUNT_MISMATCH = "net_amount_mismatch"
     CLAIMED_ABOVE_COVERAGE = "claimed_above_coverage"
     SIGNED_BEFORE_LOSS = "signed_before_loss"
+    SIGNED_LATE = "signed_late"
+    UNSIGNED = "unsigned"
+    UNDATED = "undated"
 
 
 @dataclass(frozen=True, slots=True, kw_only=True)
 class CrossCheckWarning:
-    """A contradiction, and the fields to look at. It guides; it never blocks."""
+    """What is wrong, and the fields to look at. It guides; it never blocks."""
 
     check: CrossCheck
     fields: tuple[FieldKey, ...]
@@ -233,8 +237,20 @@ _COVERAGES = (
 )
 
 
+# How long after the loss the Policy lets a Claimant send the sworn statement. FEMA
+# extends it for some events, and signing isn't sending: the date can show that it is
+# late, never that it is on time.
+_SWORN_WITHIN = timedelta(days=60)
+
+_SWORN_FIELDS = (
+    FieldKey.SIGNATURE_PRESENT,
+    FieldKey.DATE_SIGNED,
+    FieldKey.DATE_OF_LOSS,
+)
+
+
 def cross_check(values: Iterable[FieldValue]) -> tuple[CrossCheckWarning, ...]:
-    """Every contradiction between the standing values.
+    """Every contradiction between the standing values, and a flawed sworn statement.
 
     A value that is missing contradicts nothing. Computed whenever somebody looks and
     never stored, so it can't go stale.
@@ -268,6 +284,49 @@ def cross_check(values: Iterable[FieldValue]) -> tuple[CrossCheckWarning, ...]:
                 check=CrossCheck.SIGNED_BEFORE_LOSS,
                 fields=(FieldKey.DATE_SIGNED, FieldKey.DATE_OF_LOSS),
             )
+        )
+    # Until a document was read, nobody has looked for a signature or its date.
+    if any(v.key is FieldKey.SIGNATURE_PRESENT for v in known):
+        standing = [standing_value(key, known) for key in _SWORN_FIELDS]
+        found += _check_sworn_statement(
+            {value.key: value.normalised for value in standing if value is not None}
+        )
+    return tuple(found)
+
+
+def check_reviewed(fields: Iterable[ReviewedField]) -> tuple[CrossCheckWarning, ...]:
+    """What still matters after the Review: a flawed sworn statement.
+
+    The contradictions guided the Review, which took them into account.
+    """
+    return _check_sworn_statement({field.key: field.value for field in fields})
+
+
+def _check_sworn_statement(
+    values: Mapping[FieldKey, str | None],
+) -> tuple[CrossCheckWarning, ...]:
+    found: list[CrossCheckWarning] = []
+    signed, lost = values.get(FieldKey.DATE_SIGNED), values.get(FieldKey.DATE_OF_LOSS)
+    if (
+        signed is not None
+        and lost is not None
+        and date.fromisoformat(signed) - date.fromisoformat(lost) > _SWORN_WITHIN
+    ):
+        found.append(
+            CrossCheckWarning(
+                check=CrossCheck.SIGNED_LATE,
+                fields=(FieldKey.DATE_SIGNED, FieldKey.DATE_OF_LOSS),
+            )
+        )
+    if values.get(FieldKey.SIGNATURE_PRESENT) != "true":
+        found.append(
+            CrossCheckWarning(
+                check=CrossCheck.UNSIGNED, fields=(FieldKey.SIGNATURE_PRESENT,)
+            )
+        )
+    if signed is None:
+        found.append(
+            CrossCheckWarning(check=CrossCheck.UNDATED, fields=(FieldKey.DATE_SIGNED,))
         )
     return tuple(found)
 

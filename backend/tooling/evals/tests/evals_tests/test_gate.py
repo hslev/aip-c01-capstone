@@ -163,6 +163,7 @@ _NET_MISMATCH = ClaimWarning(check="net_amount_mismatch", fields=[])
         (with_field("pol-025", "signature_present", "true"), "signature"),
         (with_detail("pol-005", warnings=[]), "not exactly net_amount_mismatch"),
         (with_detail("pol-014", warnings=[]), "not exactly signed_before_loss"),
+        (with_detail("pol-025", warnings=[]), "not exactly unsigned"),
         (
             with_detail("pol-018", warnings=[_NET_MISMATCH]),
             "not exactly claimed_above_coverage",

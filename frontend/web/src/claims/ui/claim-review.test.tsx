@@ -114,6 +114,45 @@ test("a low confidence, a required blank and a contradiction need attention", as
   expect(screen.getByText(/isn't the sum/u)).toBeDefined();
 });
 
+// The page counts the days itself. The date of loss may be one that somebody typed: the
+// API falls back on it too.
+test("a flawed sworn statement is said in words, and its fields need a look", async () => {
+  await openReview({
+    ...CLAIM,
+    fields: [
+      { ...CERTAIN, field: "date_of_loss", raw: "smudged", normalised: null },
+      {
+        field: "date_of_loss",
+        origin: "form",
+        raw: "2026-08-06",
+        normalised: "2026-08-06",
+        confidence: null,
+        boxes: [],
+      },
+      { ...CERTAIN, field: "signature_present", raw: "false", normalised: "false" },
+      { ...CERTAIN, field: "date_signed", raw: "10/19/2026", normalised: "2026-10-19" },
+    ],
+    warnings: [
+      { check: "signed_late", fields: ["date_signed", "date_of_loss"] },
+      { check: "unsigned", fields: ["signature_present"] },
+      { check: "undated", fields: ["date_signed"] },
+    ],
+  });
+
+  const said = screen.getAllByRole("listitem").map(({ textContent }) => textContent);
+  // The breadcrumbs are list items too.
+  expect(said.slice(-3)).toEqual([
+    "Signed 74 days after the loss. The Policy allows 60 unless FEMA extended the deadline.",
+    "No signature found. The Policy requires a signed, sworn statement.",
+    "No signing date, so the 60-day deadline can't be checked.",
+  ]);
+  const signature = screen.getByRole("row", { name: /^Signature present/u });
+  expect(within(signature).getByText("See the warning above")).toBeDefined();
+  expect(within(signature).queryByText(/doesn't fit/iu)).toBeNull();
+  // They guide; they don't stop the Review.
+  expect(screen.getByRole("button", { name: "Submit review" })).toHaveProperty("disabled", false);
+});
+
 test("the unflagged fields are accepted at once, and the button goes when none is left", async () => {
   await openReview();
   expect(screen.getByText(/^0 of 21 reviewed/u)).toBeDefined();

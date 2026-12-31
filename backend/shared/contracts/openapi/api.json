@@ -336,7 +336,7 @@
         "type": "object"
       },
       "ClaimWarning": {
-        "description": "Fields that don't fit together. A hint for the Adjuster; it blocks nothing.",
+        "description": "What is wrong with these fields. A hint for the Adjuster; it blocks nothing.",
         "properties": {
           "check": {
             "enum": [
