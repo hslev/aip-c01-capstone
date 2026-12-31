@@ -5,11 +5,13 @@ import uuid
 from typing import TYPE_CHECKING
 
 import pytest
+from botocore.exceptions import ClientError
 
 from capstone_platform import HandlerRunner
 from claims_handling.application import (
     ClaimsUnavailableError,
     DocumentNotFoundError,
+    ExtractorFailedError,
     UploadId,
 )
 from claims_handling_pipeline.compose import UseCases, compose
@@ -75,6 +77,59 @@ def test_a_step_fails_as_its_category_with_the_leaf_as_cause(
     line = json.loads(logs.getvalue().splitlines()[-1])
     assert (line["error_category"], line["operation"]) == (category, "some_step")
     assert line["upload_id"] == EVENT["upload_id"]
+    assert "planted" not in logs.getvalue()
+
+
+PROJECT = "arn:aws:bedrock:us-east-1:000000000000:data-automation-project/p-1"
+DOCUMENT = "arn:aws:s3:::intake/claims/planted.pdf"
+
+
+def _not_authorized(resource: str) -> str:
+    return (
+        "User: arn:aws:sts::000000000000:assumed-role/step/planted is not authorized"
+        f" to perform: some:Action on resource: {resource} because no identity-based"
+        " policy allows the some:Action action"
+    )
+
+
+@pytest.mark.parametrize(
+    ("message", "denied"),
+    [
+        (_not_authorized(PROJECT), {"aws_denied_resource": PROJECT}),
+        (_not_authorized(DOCUMENT), {}),
+        ("planted: this account may not do that", {}),
+    ],
+)
+def test_a_refused_aws_call_is_logged_with_what_aws_support_asks_for(
+    build: Callable[[], tuple[UseCases, HandlerRunner]],
+    logs: io.StringIO,
+    message: str,
+    denied: dict[str, str],
+) -> None:
+    """A missing permission and a blocked account share one code; the ARN differs.
+
+    AWS's own words stay out: they are free text, and an S3 ARN holds an object's key.
+    """
+    refused = ClientError(
+        {
+            "Error": {"Code": "AccessDeniedException", "Message": message},
+            "ResponseMetadata": {"RequestId": "r-1", "HTTPStatusCode": 400},
+        },  # ty: ignore[invalid-argument-type] -- a real response has more metadata nobody reads (expires 2027-12-31)
+        "AnyOperation",
+    )
+
+    async def step(_use_cases: UseCases, _event: Payload) -> dict[str, object]:
+        raise ExtractorFailedError(dependency="bedrock") from refused
+
+    with pytest.raises(Exception, match="ExtractorFailedError"):
+        TaskHandler("some_step", step, build=build)(EVENT, None)
+
+    line = json.loads(logs.getvalue().splitlines()[-1])
+    assert {name: line[name] for name in line if name.startswith("aws_")} == {
+        "aws_error_code": "AccessDeniedException",
+        "aws_request_id": "r-1",
+        **denied,
+    }
     assert "planted" not in logs.getvalue()
 
 
