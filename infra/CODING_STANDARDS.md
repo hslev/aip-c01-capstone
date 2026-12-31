@@ -106,8 +106,8 @@ The rules every change under `infra/` is held to. Rule format, IDs and the rules
 
 ## Cost
 
-- **`spending-cap`** · The `bootstrap` stack keeps a monthly AWS Budget ($30) that emails at 50 % and 80 % actual and 100 % forecast, a Cost Anomaly Detection subscription by service, and at 100 % actual triggers `cost-guard`, which denies every project role except the deploy roles and itself, and then pauses Macie. No other role may change the Macie session, and `aws_macie2_account` ignores changes to `status`, so an apply never undoes a pause.
-  - *Why:* a learning account has no other spend control, and budget data lags by hours, so the cap acts on its own.
+- **`spending-cap`** · The `bootstrap` stack keeps a monthly AWS Budget ($30), counting usage before credits and refunds, that emails at 50 % and 80 % actual and 100 % forecast, a Cost Anomaly Detection subscription by service, and at 100 % actual triggers `cost-guard`, which denies every project role except the deploy roles and itself, and then pauses Macie. No other role may change the Macie session, and `aws_macie2_account` ignores changes to `status`, so an apply never undoes a pause.
+  - *Why:* a learning account has no other spend control, and budget data lags by hours, so the cap acts on its own; credits that cover the bill would otherwise hide the spend from it.
   - *Enforced:* `bootstrap` `tofu test` `spending_cap`
 
 ## Review-only rules

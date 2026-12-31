@@ -19,6 +19,13 @@ resource "aws_budgets_budget" "monthly" {
   limit_unit   = "USD"
   time_unit    = "MONTHLY"
 
+  # Usage before credits: AWS subtracts credits and refunds by default, so a
+  # month they cover would read $0 and never alert or fire the kill switch.
+  cost_types {
+    include_credit = false
+    include_refund = false
+  }
+
   dynamic "notification" {
     for_each = local.budget_email_alerts
 

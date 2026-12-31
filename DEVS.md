@@ -268,7 +268,7 @@ Open Claim pages hear of each step over a WebSocket at `/ws` on the site's own o
 
 A document that can't be read is no failed run. Its Claim reaches Awaiting Review with blank fields and the reason, and the Adjuster types in what the paper says. The run then waits, like any other, until the Review is submitted, however long that takes. A run that does fail is one that couldn't even store that: an alarm tells you, see the next section.
 
-The account runs under a $30/month budget. When actual spend reaches 100 %, the cost-guard Lambda attaches a deny-all policy to every project role, and then pauses Macie, which no project role runs. The only way back is the manual `MISE_ENV=dev mise run //infra:cost-guard:reset`, which also turns Macie back on. If pausing Macie fails, the roles stay denied, the Lambda reports an error and AWS runs it again.
+The account runs under a $30/month budget. It counts usage before credits and refunds, so it can fill up while AWS credits still pay the bill. When actual spend reaches 100 %, the cost-guard Lambda attaches a deny-all policy to every project role, and then pauses Macie, which no project role runs. The only way back is the manual `MISE_ENV=dev mise run //infra:cost-guard:reset`, which also turns Macie back on. If pausing Macie fails, the roles stay denied, the Lambda reports an error and AWS runs it again.
 
 #### Macie
 
