@@ -16,6 +16,17 @@ export const AcceptFieldRequest = zod
 export type AcceptFieldRequest = zod.input<typeof AcceptFieldRequest>;
 export type AcceptFieldRequestOutput = zod.output<typeof AcceptFieldRequest>;
 
+export const BuildingType = zod.enum([
+  "single_family",
+  "two_to_four_family",
+  "multi_family",
+  "condominium",
+  "non_residential",
+]);
+
+export type BuildingType = zod.input<typeof BuildingType>;
+export type BuildingTypeOutput = zod.output<typeof BuildingType>;
+
 export const DocumentLink = zod
   .object({
     expires_at: zod.iso.datetime({ offset: true }),
@@ -103,14 +114,27 @@ export const ReviewedField = zod
 export type ReviewedField = zod.input<typeof ReviewedField>;
 export type ReviewedFieldOutput = zod.output<typeof ReviewedField>;
 
-export const ClaimState = zod.enum(["opened", "extracting", "awaiting_review", "reviewed"]);
+export const ClaimState = zod.enum([
+  "opened",
+  "extracting",
+  "awaiting_review",
+  "reviewed",
+  "settlement_proposed",
+]);
 
 export type ClaimState = zod.input<typeof ClaimState>;
 export type ClaimStateOutput = zod.output<typeof ClaimState>;
 
 export const ClaimWarning = zod
   .object({
-    check: zod.enum(["net_amount_mismatch", "claimed_above_coverage", "signed_before_loss"]),
+    check: zod.enum([
+      "net_amount_mismatch",
+      "claimed_above_coverage",
+      "signed_before_loss",
+      "signed_late",
+      "unsigned",
+      "undated",
+    ]),
     fields: zod.array(FieldKey),
   })
   .describe("Fields that don't fit together. A hint for the Adjuster; it blocks nothing.");
@@ -181,10 +205,84 @@ export const CorrectFieldRequest = zod
 export type CorrectFieldRequest = zod.input<typeof CorrectFieldRequest>;
 export type CorrectFieldRequestOutput = zod.output<typeof CorrectFieldRequest>;
 
+export const ItemLocation = zod.enum([
+  "basement",
+  "below_elevated_floor",
+  "living_area",
+  "detached_garage",
+  "outside",
+]);
+
+export type ItemLocation = zod.input<typeof ItemLocation>;
+export type ItemLocationOutput = zod.output<typeof ItemLocation>;
+
+export const DamagedItem = zod
+  .object({
+    age_years: zod.union([zod.int(), zod.null()]),
+    condition_note: zod.union([zod.string(), zod.null()]),
+    description: zod.string(),
+    id: zod.uuid(),
+    location: ItemLocation,
+    replacement_cost_cents: zod.int(),
+  })
+  .describe("One thing the flood damaged, as it is stored.");
+
+export type DamagedItem = zod.input<typeof DamagedItem>;
+export type DamagedItemOutput = zod.output<typeof DamagedItem>;
+
+export const SheetTextMax = 300;
+
+export const SheetTextRegExp = new RegExp("\\S");
+
+export const SheetText = zod.string().max(SheetTextMax).regex(SheetTextRegExp);
+
+export type SheetText = zod.input<typeof SheetText>;
+export type SheetTextOutput = zod.output<typeof SheetText>;
+
+export const ReplacementCostMin = 1;
+export const ReplacementCostMax = 1000000000;
+
+export const ReplacementCost = zod.int().min(ReplacementCostMin).max(ReplacementCostMax);
+
+export type ReplacementCost = zod.input<typeof ReplacementCost>;
+export type ReplacementCostOutput = zod.output<typeof ReplacementCost>;
+
+export const damagedItemRequestAgeYearsOneMin = 0;
+export const damagedItemRequestAgeYearsOneMax = 150;
+
+export const DamagedItemRequest = zod
+  .object({
+    age_years: zod.union([
+      zod.int().min(damagedItemRequestAgeYearsOneMin).max(damagedItemRequestAgeYearsOneMax),
+      zod.null(),
+    ]),
+    condition_note: zod.union([SheetText, zod.null()]),
+    description: SheetText,
+    id: zod.uuid(),
+    location: ItemLocation,
+    replacement_cost_cents: ReplacementCost,
+  })
+  .describe("One thing the flood damaged, or one piece of repair work.");
+
+export type DamagedItemRequest = zod.input<typeof DamagedItemRequest>;
+export type DamagedItemRequestOutput = zod.output<typeof DamagedItemRequest>;
+
 export const FieldDecision = zod.union([AcceptFieldRequest, CorrectFieldRequest]);
 
 export type FieldDecision = zod.input<typeof FieldDecision>;
 export type FieldDecisionOutput = zod.output<typeof FieldDecision>;
+
+export const Occupancy = zod.enum([
+  "principal_residence",
+  "seasonal_residence",
+  "owner_commercial",
+  "owner_municipal",
+  "owner_unoccupied",
+  "tenant_occupied",
+]);
+
+export type Occupancy = zod.input<typeof Occupancy>;
+export type OccupancyOutput = zod.output<typeof Occupancy>;
 
 export const Region = zod.enum([
   "AL",
@@ -351,6 +449,99 @@ export const Problem = zod
 export type Problem = zod.input<typeof Problem>;
 export type ProblemOutput = zod.output<typeof Problem>;
 
+export const StatedAmountMin = 0;
+export const StatedAmountMax = 1000000000;
+
+export const StatedAmount = zod.int().min(StatedAmountMin).max(StatedAmountMax);
+
+export type StatedAmount = zod.input<typeof StatedAmount>;
+export type StatedAmountOutput = zod.output<typeof StatedAmount>;
+
+export const SettlementFactsRequest = zod
+  .object({
+    below_floor_limits: zod.enum(["yes", "no", "unknown"]),
+    building_type: zod.union([BuildingType, zod.null()]),
+    coverage_a_deductible_cents: zod.union([StatedAmount, zod.null()]),
+    coverage_a_limit_cents: zod.union([StatedAmount, zod.null()]),
+    coverage_b_deductible_cents: zod.union([StatedAmount, zod.null()]),
+    coverage_b_limit_cents: zod.union([StatedAmount, zod.null()]),
+    full_replacement_cost_cents: zod.union([ReplacementCost, zod.null()]),
+    occupancy: zod.union([Occupancy, zod.null()]),
+  })
+  .describe(
+    'What the Adjuster adds to the Review about the building and its coverage.\n\nNull means that nobody has said, never "no coverage" or $0. A fact that the Review\nhas a value for is refused with `already_reviewed`.',
+  );
+
+export type SettlementFactsRequest = zod.input<typeof SettlementFactsRequest>;
+export type SettlementFactsRequestOutput = zod.output<typeof SettlementFactsRequest>;
+
+export const replaceSettlementSheetRequestItemsMax = 30;
+
+export const replaceSettlementSheetRequestRevisionMin = 0;
+
+export const ReplaceSettlementSheetRequest = zod
+  .object({
+    facts: SettlementFactsRequest,
+    items: zod.array(DamagedItemRequest).max(replaceSettlementSheetRequestItemsMax),
+    revision: zod.int().min(replaceSettlementSheetRequestRevisionMin),
+  })
+  .describe("The whole sheet as it should be from now on: whatever is left out is gone.");
+
+export type ReplaceSettlementSheetRequest = zod.input<typeof ReplaceSettlementSheetRequest>;
+export type ReplaceSettlementSheetRequestOutput = zod.output<typeof ReplaceSettlementSheetRequest>;
+
+export const SettlementFacts = zod
+  .object({
+    below_floor_limits: zod.enum(["yes", "no", "unknown"]),
+    building_type: zod.union([BuildingType, zod.null()]),
+    coverage_a_deductible_cents: zod.union([zod.int(), zod.null()]),
+    coverage_a_limit_cents: zod.union([zod.int(), zod.null()]),
+    coverage_b_deductible_cents: zod.union([zod.int(), zod.null()]),
+    coverage_b_limit_cents: zod.union([zod.int(), zod.null()]),
+    full_replacement_cost_cents: zod.union([zod.int(), zod.null()]),
+    occupancy: zod.union([Occupancy, zod.null()]),
+  })
+  .describe("What the Adjuster added to the Review; null where nobody has said.");
+
+export type SettlementFacts = zod.input<typeof SettlementFacts>;
+export type SettlementFactsOutput = zod.output<typeof SettlementFacts>;
+
+export const SettlementSheet = zod
+  .object({
+    facts: SettlementFacts,
+    items: zod.array(DamagedItem),
+    revision: zod.int(),
+  })
+  .describe("What a settlement is based on, beside the Review.");
+
+export type SettlementSheet = zod.input<typeof SettlementSheet>;
+export type SettlementSheetOutput = zod.output<typeof SettlementSheet>;
+
+export const SettlementWarning = zod
+  .object({
+    check: zod.enum([
+      "loss_avoidance_only",
+      "condominium_as_one_unit",
+      "underinsured",
+      "building_not_insured",
+      "payable_above_claimed",
+    ]),
+  })
+  .describe("Something about the building or coverage to check. It blocks nothing.");
+
+export type SettlementWarning = zod.input<typeof SettlementWarning>;
+export type SettlementWarningOutput = zod.output<typeof SettlementWarning>;
+
+export const Settlement = zod
+  .object({
+    sheet: SettlementSheet,
+    warnings: zod.array(SettlementWarning),
+  })
+  .describe("Everything about settling one Claim.");
+
+export type Settlement = zod.input<typeof Settlement>;
+export type SettlementOutput = zod.output<typeof Settlement>;
+
 export const submitReviewRequestDuplicateAcknowledgedDefault = false;
 
 export const SubmitReviewRequest = zod
@@ -446,3 +637,24 @@ export const SubmitReviewParams = zod.object({
 export const SubmitReviewBody = SubmitReviewRequest;
 
 export const SubmitReviewResponse = ClaimSummary;
+
+/**
+ * @summary The settlement sheet of one of the caller's own Claims
+ */
+export const GetSettlementParams = zod.object({
+  claim_id: zod.uuid(),
+});
+
+export const GetSettlementResponse = Settlement;
+
+/**
+ * Allowed in `reviewed` only. It needs the revision last seen.
+ * @summary Replace the settlement sheet of a Reviewed Claim
+ */
+export const ReplaceSettlementSheetParams = zod.object({
+  claim_id: zod.uuid(),
+});
+
+export const ReplaceSettlementSheetBody = ReplaceSettlementSheetRequest;
+
+export const ReplaceSettlementSheetResponse = Settlement;

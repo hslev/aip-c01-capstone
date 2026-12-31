@@ -6,4 +6,5 @@ export const STATE_NAMES: Record<ClaimState, string> = {
   extracting: "Extracting",
   awaiting_review: "Awaiting Review",
   reviewed: "Reviewed",
+  settlement_proposed: "Settlement Proposed",
 };

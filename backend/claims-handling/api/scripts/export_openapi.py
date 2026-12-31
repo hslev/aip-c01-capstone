@@ -19,6 +19,7 @@ from claims_handling.adapters import (
     InMemoryDocumentLinks,
     InMemoryMetrics,
     InMemoryReviewSignals,
+    InMemorySettlementSheets,
     SystemClock,
     Uuid7Ids,
 )
@@ -27,9 +28,11 @@ from claims_handling.application import (
     AttachProofOfLoss,
     GetClaim,
     GetClaimDetail,
+    GetSettlementSheet,
     GrantUpload,
     ListClaims,
     OpenClaim,
+    ReplaceSettlementSheet,
     SubmitReview,
 )
 from claims_handling_api.app import UseCases, create_app
@@ -43,6 +46,7 @@ _TARGET = (
 def main() -> None:
     """Build the routes over fakes, which generating never calls, and dump them."""
     claims = InMemoryClaims()
+    sheets = InMemorySettlementSheets(claims)
     # Named here, so generating never looks for real credentials.
     session = boto3.session.Session(
         region_name="us-east-1",
@@ -75,6 +79,10 @@ def main() -> None:
                 metrics=InMemoryMetrics(),
                 clock=SystemClock(),
                 ids=Uuid7Ids(),
+            ),
+            get_settlement_sheet=GetSettlementSheet(claims=claims, sheets=sheets),
+            replace_settlement_sheet=ReplaceSettlementSheet(
+                claims=claims, sheets=sheets, clock=SystemClock()
             ),
         ),
         create_once=CreateOnce(

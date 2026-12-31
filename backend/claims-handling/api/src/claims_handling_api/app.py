@@ -24,6 +24,8 @@ from claims_handling_api.mapping import (
     summary_of,
     to_command,
     to_detail,
+    to_settlement,
+    to_sheet_replacement,
     to_submission,
 )
 from claims_handling_api.problems import PROBLEM_JSON, category_of, problem_for
@@ -34,6 +36,8 @@ from contracts.claims_handling.api import (
     OpenClaimRequest,
     OpenedClaim,
     Problem,
+    ReplaceSettlementSheetRequest,
+    Settlement,
     SubmitReviewRequest,
     UploadGrant,
 )
@@ -48,9 +52,11 @@ if TYPE_CHECKING:
         ClaimsHandlingError,
         GetClaim,
         GetClaimDetail,
+        GetSettlementSheet,
         GrantUpload,
         ListClaims,
         OpenClaim,
+        ReplaceSettlementSheet,
         SubmitReview,
     )
     from claims_handling_api.create_once import CreateOnce
@@ -84,6 +90,8 @@ class UseCases:
     list_claims: ListClaims
     submit_review: SubmitReview
     attach_proof_of_loss: AttachProofOfLoss
+    get_settlement_sheet: GetSettlementSheet
+    replace_settlement_sheet: ReplaceSettlementSheet
 
 
 def create_app(
@@ -99,9 +107,7 @@ def create_app(
     app.not_found(problem_for)
 
     def caller() -> Caller:
-        return Caller.from_claims(
-            app.current_event.request_context.authorizer.claims or {}
-        )
+        return _caller(app)
 
     @app.post(
         "/claims",
@@ -258,7 +264,54 @@ def create_app(
             use_cases.get_claim(ClaimRequest(caller=me.id, claim_id=ClaimId(claim_id)))
         )
 
+    _add_settlement_routes(app, use_cases=use_cases, runner=runner)
     return app
+
+
+def _add_settlement_routes(
+    app: APIGatewayRestResolver, *, use_cases: UseCases, runner: HandlerRunner
+) -> None:
+    @app.get(
+        "/claims/<claim_id>/settlement",
+        operation_id="getSettlement",
+        summary="The settlement sheet of one of the caller's own Claims",
+        responses=_responses(ok=Settlement, problems=[404, 422]),
+    )
+    def get_settlement(claim_id: Annotated[UUID, Path()]) -> Settlement:
+        annotate(claim_id=claim_id)
+        return to_settlement(
+            runner.run(
+                use_cases.get_settlement_sheet(
+                    ClaimRequest(caller=_caller(app).id, claim_id=ClaimId(claim_id))
+                )
+            )
+        )
+
+    @app.put(
+        "/claims/<claim_id>/settlement/sheet",
+        operation_id="replaceSettlementSheet",
+        summary="Replace the settlement sheet of a Reviewed Claim",
+        description="Allowed in `reviewed` only. It needs the revision last seen.",
+        responses=_responses(ok=Settlement, problems=[404, 409, 413, 422]),
+    )
+    def replace_settlement_sheet(
+        claim_id: Annotated[UUID, Path()],
+        request: Annotated[ReplaceSettlementSheetRequest, Body()],
+    ) -> Settlement:
+        annotate(claim_id=claim_id)
+        return to_settlement(
+            runner.run(
+                use_cases.replace_settlement_sheet(
+                    to_sheet_replacement(
+                        request, caller=_caller(app).id, claim_id=claim_id
+                    )
+                )
+            )
+        )
+
+
+def _caller(app: APIGatewayRestResolver) -> Caller:
+    return Caller.from_claims(app.current_event.request_context.authorizer.claims or {})
 
 
 def _current_grant(
@@ -303,7 +356,7 @@ def _report(claim_id: ClaimId, *failures: ClaimsHandlingError | None) -> None:
 def _responses(
     *,
     problems: list[int],
-    ok: type[ClaimPage | ClaimDetail | ClaimSummary] | None = None,
+    ok: type[ClaimPage | ClaimDetail | ClaimSummary | Settlement] | None = None,
     created: type[OpenedClaim | UploadGrant] | None = None,
 ) -> dict[int, OpenAPIResponse]:
     success: dict[int, OpenAPIResponse] = {

@@ -58,6 +58,7 @@ from claims_handling.application.ports.redaction import (
     PiiDetectorUnavailableError,
     RedactedCopies,
 )
+from claims_handling.application.ports.settlement_sheets import SettlementSheets
 from claims_handling.application.ports.staff import (
     StaffUsers,
     StaffUsersFailedError,
@@ -108,6 +109,7 @@ __all__ = [
     "ReviewSignalFailedError",
     "ReviewSignalUnavailableError",
     "ReviewSignals",
+    "SettlementSheets",
     "SocketMetrics",
     "Sockets",
     "SocketsFailedError",

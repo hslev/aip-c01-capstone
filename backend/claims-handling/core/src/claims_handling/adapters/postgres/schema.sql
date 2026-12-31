@@ -142,3 +142,18 @@ CREATE TABLE review_decisions (
     CONSTRAINT review_decisions_claim_id_fkey
     FOREIGN KEY (claim_id) REFERENCES claims (id) ON DELETE CASCADE
 );
+
+-- What the flood damaged, and the facts the Review left out, as the Adjuster last
+-- saved them. Documents, because they are only read whole (Claims Handling ADR 0002);
+-- the application checks what is in them.
+CREATE TABLE settlement_sheets (
+    claim_id uuid PRIMARY KEY,
+    -- Counts the changes, so that a change based on an older sheet is refused.
+    revision integer NOT NULL,
+    items jsonb NOT NULL,
+    facts jsonb NOT NULL,
+    changed_at timestamptz NOT NULL,
+    CONSTRAINT settlement_sheets_revision_check CHECK (revision >= 1),
+    CONSTRAINT settlement_sheets_claim_id_fkey
+    FOREIGN KEY (claim_id) REFERENCES claims (id) ON DELETE CASCADE
+);

@@ -5,7 +5,8 @@
         "opened",
         "extracting",
         "awaiting_review",
-        "reviewed"
+        "reviewed",
+        "settlement_proposed"
       ],
       "type": "string"
     }

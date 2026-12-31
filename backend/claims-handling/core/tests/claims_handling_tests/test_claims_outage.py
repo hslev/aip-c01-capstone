@@ -7,9 +7,13 @@ from botocore.exceptions import ClientError
 
 from capstone_platform.data_api import DataApi
 from capstone_platform.named_queries import load_queries
-from claims_handling.adapters.postgres import QUERIES, PostgresClaims
+from claims_handling.adapters.postgres import (
+    QUERIES,
+    PostgresClaims,
+    PostgresSettlementSheets,
+)
 from claims_handling.application import ClaimId, Unavailable, UpstreamFailed
-from claims_handling.domain import ClaimNumber, Replacement
+from claims_handling.domain import BLANK_FACTS, ClaimNumber, Replacement, SheetContents
 
 from .builders import (
     ADJUSTER,
@@ -55,16 +59,16 @@ async def test_a_database_failure_says_whether_to_ask_again(
     code: str, category: type[Exception]
 ) -> None:
     """A cluster waking from 0 ACU is worth a retry; a refused statement is not."""
-    claims = PostgresClaims(
-        database=DataApi(
-            client=_FailingRdsData(code),  # ty: ignore[invalid-argument-type] -- only the calls it makes (expires 2027-12-31)
-            cluster_arn="c",
-            secret_arn="s",  # noqa: S106 -- no secret (expires 2027-12-31)
-            database="d",
-            limit=asyncio.Semaphore(1),
-        ),
-        queries=load_queries(QUERIES),
+    database = DataApi(
+        client=_FailingRdsData(code),  # ty: ignore[invalid-argument-type] -- only the calls it makes (expires 2027-12-31)
+        cluster_arn="c",
+        secret_arn="s",  # noqa: S106 -- no secret (expires 2027-12-31)
+        database="d",
+        limit=asyncio.Semaphore(1),
     )
+    queries = load_queries(QUERIES)
+    claims = PostgresClaims(database=database, queries=queries)
+    sheets = PostgresSettlementSheets(database=database, queries=queries)
 
     claim = new_claim_by_upload()
     upload = upload_of(claim.numbered(ClaimNumber(year=2026, sequence=1)))
@@ -83,6 +87,13 @@ async def test_a_database_failure_says_whether_to_ask_again(
         claims.reviewed_fields(claim.id),
         claims.opened_before(NOON, adjuster=ADJUSTER),
         claims.remove(claim.id, adjuster=ADJUSTER, opened_before=NOON),
+        sheets.get(claim.id),
+        sheets.replace(
+            claim.id,
+            SheetContents(items=(), facts=BLANK_FACTS),
+            seen_revision=0,
+            at=NOON,
+        ),
     ):
         with pytest.raises(category) as caught:
             await call

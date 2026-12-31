@@ -14,6 +14,8 @@ export type FakeClaimsServer = {
   readonly downloads: Request[];
   // The bodies of the Reviews.
   readonly reviews: unknown[];
+  // The bodies of every saved settlement sheet.
+  readonly sheets: unknown[];
   // From now on the Claim has its fields (`isExtracting`).
   readonly finishExtraction: () => void;
 };
@@ -151,6 +153,38 @@ async function serveClaim(
   });
 }
 
+const EMPTY_SETTLEMENT = {
+  sheet: {
+    revision: 0,
+    items: [],
+    facts: {
+      full_replacement_cost_cents: null,
+      below_floor_limits: "unknown",
+      coverage_a_limit_cents: null,
+      coverage_a_deductible_cents: null,
+      coverage_b_limit_cents: null,
+      coverage_b_deductible_cents: null,
+      building_type: null,
+      occupancy: null,
+    },
+  },
+  warnings: [],
+};
+
+// Its settlement: a sheet that takes whatever it is sent.
+async function serveSettlement(page: Page, seen: FakeClaimsServer): Promise<void> {
+  let settlement = EMPTY_SETTLEMENT;
+  await page.route(`**/api/claims/${CLAIM_ID}/settlement`, (route) =>
+    route.fulfill({ headers: ALLOW_PAGE, json: settlement }),
+  );
+  await page.route(`**/api/claims/${CLAIM_ID}/settlement/sheet`, (route) => {
+    const sheet: typeof EMPTY_SETTLEMENT.sheet = route.request().postDataJSON();
+    seen.sheets.push(sheet);
+    settlement = { ...settlement, sheet: { ...sheet, revision: sheet.revision + 1 } };
+    return route.fulfill({ headers: ALLOW_PAGE, json: settlement });
+  });
+}
+
 function startServer({
   isExtracting,
   likelyDuplicate,
@@ -169,6 +203,7 @@ function startServer({
     uploads: [],
     downloads: [],
     reviews: [],
+    sheets: [],
     finishExtraction: () => {
       currentClaim.json = read;
     },
@@ -218,5 +253,6 @@ export async function serveFakeClaims(
   });
   await serveUploads(page, server);
   await serveClaim(page, server);
+  await serveSettlement(page, seen);
   return seen;
 }

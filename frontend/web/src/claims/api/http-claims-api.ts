@@ -5,6 +5,7 @@ import {
   ClaimPage as ClaimPageSchema,
   ClaimSummary as ClaimSummarySchema,
   OpenedClaim as OpenedClaimSchema,
+  Settlement as SettlementSchema,
   UploadGrant as UploadGrantSchema,
 } from "@capstone/api-client";
 import type { z } from "zod";
@@ -149,6 +150,24 @@ function reviewMethods(
   };
 }
 
+function settlementPath(id: ClaimId): string {
+  return `/claims/${encodeURIComponent(id)}/settlement`;
+}
+
+// The settlement needs no translation: see settlement.ts.
+function settlementMethods(
+  http: HttpClient,
+): Pick<ClaimsApi, "getSettlement" | "replaceSettlementSheet"> {
+  return {
+    getSettlement: async (id) => http.request(settlementPath(id), SettlementSchema),
+    replaceSettlementSheet: async (id, { revision, items, facts }) =>
+      http.request(`${settlementPath(id)}/sheet`, SettlementSchema, {
+        method: "PUT",
+        body: { revision, items, facts },
+      }),
+  };
+}
+
 // Straight to the bucket, not through the API.
 function uploadWith(postFormFn: typeof postForm): ClaimsApi["uploadDocument"] {
   return async ({ url, fields }, document, onProgress) => {
@@ -203,6 +222,7 @@ export function createHttpClaimsApi({
     },
     uploadDocument: uploadWith(postFormFn),
     ...reviewMethods(http, { fetchFn, openPdfFn }),
+    ...settlementMethods(http),
     onClaimsChanged: (onNews) =>
       listenForChanges(onNews, { url: liveUrl, idToken: options.idToken }),
   };

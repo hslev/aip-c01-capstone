@@ -1,4 +1,4 @@
-import type { ClaimWarning, ExtractionFailure, FieldKey } from "../hooks/use-claim";
+import type { ClaimDetail, ClaimWarning, ExtractionFailure, FieldKey } from "../hooks/use-claim";
 import type { AttentionReason } from "../hooks/use-review";
 import { POLICY_NUMBER_HELP } from "./field-names";
 
@@ -17,7 +17,25 @@ export const EXTRACTION_FAILURE_TEXT: Record<ExtractionFailure, string> = {
   failed: "Something went wrong while the document was being read.",
 };
 
-export function warningText({ check, fields }: ClaimWarning): string {
+const DAY_MS = 24 * 60 * 60 * 1000;
+
+// What the Review settled on, or what the document says until there is one.
+function valueOf({ reviewed, fields }: ClaimDetail, field: FieldKey): string | null {
+  const settled = reviewed.find((value) => value.field === field);
+  return settled === undefined
+    ? (fields.find((read) => read.field === field && read.origin === "extraction")?.normalised ??
+        null)
+    : settled.value;
+}
+
+function signedAfter(claim: ClaimDetail): string {
+  const signed = Date.parse(valueOf(claim, "date_signed") ?? "");
+  const lost = Date.parse(valueOf(claim, "date_of_loss") ?? "");
+  const days = (signed - lost) / DAY_MS;
+  return Number.isNaN(days) ? "more than 60 days" : `${days} days`;
+}
+
+export function warningText({ check, fields }: ClaimWarning, claim: ClaimDetail): string {
   switch (check) {
     case "net_amount_mismatch":
       return "The net amount claimed isn't the sum of the amounts claimed for building and contents.";
@@ -27,6 +45,12 @@ export function warningText({ check, fields }: ClaimWarning): string {
         : "The amount claimed for the contents is above its coverage.";
     case "signed_before_loss":
       return "The form was signed before the date of loss.";
+    case "signed_late":
+      return `Signed ${signedAfter(claim)} after the loss. The Policy allows 60 unless FEMA extended the deadline.`;
+    case "unsigned":
+      return "No signature found. The Policy requires a signed, sworn statement.";
+    case "undated":
+      return "No signing date, so the 60-day deadline can't be checked.";
     default:
       return check satisfies never;
   }

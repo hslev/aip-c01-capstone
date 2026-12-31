@@ -13,6 +13,7 @@ from claims_handling.adapters.postgres import (
     QUERIES,
     DatabaseAddress,
     PostgresClaims,
+    PostgresSettlementSheets,
     connect,
 )
 from claims_handling.adapters.s3 import S3DocumentLinks, S3UploadGrants, connect_to_s3
@@ -24,9 +25,11 @@ from claims_handling.application import (
     AttachProofOfLoss,
     GetClaim,
     GetClaimDetail,
+    GetSettlementSheet,
     GrantUpload,
     ListClaims,
     OpenClaim,
+    ReplaceSettlementSheet,
     SubmitReview,
 )
 from claims_handling_api.app import UseCases, create_app
@@ -42,18 +45,18 @@ if TYPE_CHECKING:
 def compose(settings: Settings) -> APIGatewayRestResolver:
     """Build every client and use case once per cold start."""
     session = boto3.session.Session(region_name=settings.region)
-    claims = PostgresClaims(
-        database=connect(
-            session,
-            DatabaseAddress(
-                cluster_arn=settings.database_cluster_arn,
-                secret_arn=settings.database_secret_arn,
-                name=settings.database_name,
-            ),
-            concurrency=settings.concurrency,
+    database = connect(
+        session,
+        DatabaseAddress(
+            cluster_arn=settings.database_cluster_arn,
+            secret_arn=settings.database_secret_arn,
+            name=settings.database_name,
         ),
-        queries=load_queries(QUERIES),
+        concurrency=settings.concurrency,
     )
+    queries = load_queries(QUERIES)
+    claims = PostgresClaims(database=database, queries=queries)
+    sheets = PostgresSettlementSheets(database=database, queries=queries)
     idempotency_table = DynamoDBPersistenceLayer(
         table_name=settings.idempotency_table,
         boto3_client=connect_to_dynamodb(session),
@@ -87,6 +90,10 @@ def compose(settings: Settings) -> APIGatewayRestResolver:
                 metrics=counters,
                 clock=clock,
                 ids=Uuid7Ids(),
+            ),
+            get_settlement_sheet=GetSettlementSheet(claims=claims, sheets=sheets),
+            replace_settlement_sheet=ReplaceSettlementSheet(
+                claims=claims, sheets=sheets, clock=clock
             ),
         ),
         create_once=CreateOnce(store=idempotency_table),

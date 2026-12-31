@@ -5,6 +5,9 @@ from typing import TYPE_CHECKING
 
 from claims_handling.adapters.postgres.claims import PostgresClaims
 from claims_handling.adapters.postgres.connection import DatabaseAddress, connect
+from claims_handling.adapters.postgres.settlement_sheets import (
+    PostgresSettlementSheets,
+)
 
 if TYPE_CHECKING:
     from importlib.resources.abc import Traversable
@@ -15,4 +18,11 @@ _PACKAGE = files("claims_handling.adapters.postgres")
 MIGRATIONS: Traversable = _PACKAGE.joinpath("migrations")
 QUERIES: Traversable = _PACKAGE.joinpath("queries")
 
-__all__ = ["MIGRATIONS", "QUERIES", "DatabaseAddress", "PostgresClaims", "connect"]
+__all__ = [
+    "MIGRATIONS",
+    "QUERIES",
+    "DatabaseAddress",
+    "PostgresClaims",
+    "PostgresSettlementSheets",
+    "connect",
+]

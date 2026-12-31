@@ -17,15 +17,13 @@ import { DuplicateHint } from "./duplicate-hint";
 import { failureText, WAKING_TEXT } from "./failure-text";
 import { EXTRACTION_FAILURE_TEXT, warningText } from "./review-text";
 import { ReviewTable } from "./review-table";
+import { Warnings } from "./warnings";
 
 type Filter = "attention" | "all";
 
 // Why there is nothing to accept, what is missing, and what doesn't fit together.
-function Hints({
-  claim: { extractionFailure, hasRedactionFailed, warnings },
-}: {
-  claim: ClaimDetail;
-}) {
+function Hints({ claim }: { claim: ClaimDetail }) {
+  const { extractionFailure, hasRedactionFailed, warnings } = claim;
   return (
     <>
       {extractionFailure !== null && (
@@ -40,13 +38,7 @@ function Hints({
           be masked. The fields below aren't affected, and you can submit the Review.
         </p>
       )}
-      {warnings.length > 0 && (
-        <ul aria-label="Check these" className="flex flex-col gap-1 rounded-md border p-3 text-sm">
-          {warnings.map((warning) => (
-            <li key={`${warning.check} ${warning.fields.join(" ")}`}>{warningText(warning)}</li>
-          ))}
-        </ul>
-      )}
+      <Warnings texts={warnings.map((warning) => warningText(warning, claim))} />
     </>
   );
 }

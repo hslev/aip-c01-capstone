@@ -427,6 +427,7 @@ description = "oasdiff: fail on breaking contract changes vs the merge-base (CI;
 # only files present on both sides, so a new version file or deleting a retired
 # one passes. --fail-on WARN: a removed property is only WARN.
 # COMPAT_BASE overrides the base ref (e.g. `COMPAT_BASE=main`).
+# oasdiff-ignore.txt names each reviewed addition to a list that is already published.
 run = '''
 set -eu
 base="$(git merge-base HEAD "${COMPAT_BASE:-origin/main}")"
@@ -442,7 +443,8 @@ for head in backend/shared/contracts/schemas/*.json backend/shared/contracts/ope
   echo "compat-check: $head"
   git show "$base:$head" > "$tmp/base.schema.json"
   case "$head" in */openapi/*)
-    oasdiff breaking "$tmp/base.schema.json" "$head" --fail-on WARN || status=1
+    oasdiff breaking "$tmp/base.schema.json" "$head" --fail-on WARN \
+      --err-ignore backend/shared/contracts/oasdiff-ignore.txt || status=1
     continue ;;
   esac
   # Event schemas become request bodies so oasdiff checks them at all.

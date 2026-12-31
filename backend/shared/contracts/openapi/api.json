@@ -17,6 +17,16 @@
         "title": "AcceptFieldRequest",
         "type": "object"
       },
+      "BuildingType": {
+        "enum": [
+          "single_family",
+          "two_to_four_family",
+          "multi_family",
+          "condominium",
+          "non_residential"
+        ],
+        "type": "string"
+      },
       "ClaimDetail": {
         "description": "A Claim with every field known so far, in the order of the form.",
         "properties": {
@@ -258,7 +268,8 @@
           "opened",
           "extracting",
           "awaiting_review",
-          "reviewed"
+          "reviewed",
+          "settlement_proposed"
         ],
         "type": "string"
       },
@@ -331,7 +342,10 @@
             "enum": [
               "net_amount_mismatch",
               "claimed_above_coverage",
-              "signed_before_loss"
+              "signed_before_loss",
+              "signed_late",
+              "unsigned",
+              "undated"
             ],
             "title": "Check",
             "type": "string"
@@ -371,6 +385,112 @@
           "value"
         ],
         "title": "CorrectFieldRequest",
+        "type": "object"
+      },
+      "DamagedItem": {
+        "description": "One thing the flood damaged, as it is stored.",
+        "properties": {
+          "age_years": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Age Years"
+          },
+          "condition_note": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Condition Note"
+          },
+          "description": {
+            "title": "Description",
+            "type": "string"
+          },
+          "id": {
+            "format": "uuid",
+            "title": "Id",
+            "type": "string"
+          },
+          "location": {
+            "$ref": "#/components/schemas/ItemLocation"
+          },
+          "replacement_cost_cents": {
+            "title": "Replacement Cost Cents",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "id",
+          "description",
+          "location",
+          "replacement_cost_cents",
+          "age_years",
+          "condition_note"
+        ],
+        "title": "DamagedItem",
+        "type": "object"
+      },
+      "DamagedItemRequest": {
+        "additionalProperties": false,
+        "description": "One thing the flood damaged, or one piece of repair work.",
+        "properties": {
+          "age_years": {
+            "anyOf": [
+              {
+                "maximum": 150.0,
+                "minimum": 0.0,
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Age Years"
+          },
+          "condition_note": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/SheetText"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "description": {
+            "$ref": "#/components/schemas/SheetText"
+          },
+          "id": {
+            "format": "uuid",
+            "title": "Id",
+            "type": "string"
+          },
+          "location": {
+            "$ref": "#/components/schemas/ItemLocation"
+          },
+          "replacement_cost_cents": {
+            "$ref": "#/components/schemas/ReplacementCost"
+          }
+        },
+        "required": [
+          "id",
+          "description",
+          "location",
+          "replacement_cost_cents",
+          "age_years",
+          "condition_note"
+        ],
+        "title": "DamagedItemRequest",
         "type": "object"
       },
       "DocumentLink": {
@@ -436,6 +556,16 @@
         ],
         "type": "string"
       },
+      "ItemLocation": {
+        "enum": [
+          "basement",
+          "below_elevated_floor",
+          "living_area",
+          "detached_garage",
+          "outside"
+        ],
+        "type": "string"
+      },
       "LikelyDuplicate": {
         "description": "Another Claim with the same policy number and date of loss.\n\nIt may be another Adjuster's, so this is all there is to see of it.",
         "properties": {
@@ -454,6 +584,17 @@
         ],
         "title": "LikelyDuplicate",
         "type": "object"
+      },
+      "Occupancy": {
+        "enum": [
+          "principal_residence",
+          "seasonal_residence",
+          "owner_commercial",
+          "owner_municipal",
+          "owner_unoccupied",
+          "tenant_occupied"
+        ],
+        "type": "string"
       },
       "OpenClaimByFormRequest": {
         "additionalProperties": false,
@@ -756,6 +897,40 @@
         ],
         "type": "string"
       },
+      "ReplaceSettlementSheetRequest": {
+        "additionalProperties": false,
+        "description": "The whole sheet as it should be from now on: whatever is left out is gone.",
+        "properties": {
+          "facts": {
+            "$ref": "#/components/schemas/SettlementFactsRequest"
+          },
+          "items": {
+            "items": {
+              "$ref": "#/components/schemas/DamagedItemRequest"
+            },
+            "maxItems": 30,
+            "title": "Items",
+            "type": "array"
+          },
+          "revision": {
+            "minimum": 0.0,
+            "title": "Revision",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "revision",
+          "items",
+          "facts"
+        ],
+        "title": "ReplaceSettlementSheetRequest",
+        "type": "object"
+      },
+      "ReplacementCost": {
+        "maximum": 1000000000.0,
+        "minimum": 1.0,
+        "type": "integer"
+      },
       "ReviewedField": {
         "description": "What the Adjuster's Review says about one field.",
         "properties": {
@@ -789,6 +964,282 @@
         ],
         "title": "ReviewedField",
         "type": "object"
+      },
+      "Settlement": {
+        "description": "Everything about settling one Claim.",
+        "properties": {
+          "sheet": {
+            "$ref": "#/components/schemas/SettlementSheet"
+          },
+          "warnings": {
+            "items": {
+              "$ref": "#/components/schemas/SettlementWarning"
+            },
+            "title": "Warnings",
+            "type": "array"
+          }
+        },
+        "required": [
+          "sheet",
+          "warnings"
+        ],
+        "title": "Settlement",
+        "type": "object"
+      },
+      "SettlementFacts": {
+        "description": "What the Adjuster added to the Review; null where nobody has said.",
+        "properties": {
+          "below_floor_limits": {
+            "enum": [
+              "yes",
+              "no",
+              "unknown"
+            ],
+            "title": "Below Floor Limits",
+            "type": "string"
+          },
+          "building_type": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/BuildingType"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "coverage_a_deductible_cents": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Coverage A Deductible Cents"
+          },
+          "coverage_a_limit_cents": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Coverage A Limit Cents"
+          },
+          "coverage_b_deductible_cents": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Coverage B Deductible Cents"
+          },
+          "coverage_b_limit_cents": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Coverage B Limit Cents"
+          },
+          "full_replacement_cost_cents": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Full Replacement Cost Cents"
+          },
+          "occupancy": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/Occupancy"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          }
+        },
+        "required": [
+          "full_replacement_cost_cents",
+          "below_floor_limits",
+          "coverage_a_limit_cents",
+          "coverage_a_deductible_cents",
+          "coverage_b_limit_cents",
+          "coverage_b_deductible_cents",
+          "building_type",
+          "occupancy"
+        ],
+        "title": "SettlementFacts",
+        "type": "object"
+      },
+      "SettlementFactsRequest": {
+        "additionalProperties": false,
+        "description": "What the Adjuster adds to the Review about the building and its coverage.\n\nNull means that nobody has said, never \"no coverage\" or $0. A fact that the Review\nhas a value for is refused with `already_reviewed`.",
+        "properties": {
+          "below_floor_limits": {
+            "enum": [
+              "yes",
+              "no",
+              "unknown"
+            ],
+            "title": "Below Floor Limits",
+            "type": "string"
+          },
+          "building_type": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/BuildingType"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "coverage_a_deductible_cents": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/StatedAmount"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "coverage_a_limit_cents": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/StatedAmount"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "coverage_b_deductible_cents": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/StatedAmount"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "coverage_b_limit_cents": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/StatedAmount"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "full_replacement_cost_cents": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/ReplacementCost"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "occupancy": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/Occupancy"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          }
+        },
+        "required": [
+          "full_replacement_cost_cents",
+          "below_floor_limits",
+          "coverage_a_limit_cents",
+          "coverage_a_deductible_cents",
+          "coverage_b_limit_cents",
+          "coverage_b_deductible_cents",
+          "building_type",
+          "occupancy"
+        ],
+        "title": "SettlementFactsRequest",
+        "type": "object"
+      },
+      "SettlementSheet": {
+        "description": "What a settlement is based on, beside the Review.",
+        "properties": {
+          "facts": {
+            "$ref": "#/components/schemas/SettlementFacts"
+          },
+          "items": {
+            "items": {
+              "$ref": "#/components/schemas/DamagedItem"
+            },
+            "title": "Items",
+            "type": "array"
+          },
+          "revision": {
+            "title": "Revision",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "revision",
+          "items",
+          "facts"
+        ],
+        "title": "SettlementSheet",
+        "type": "object"
+      },
+      "SettlementWarning": {
+        "description": "Something about the building or coverage to check. It blocks nothing.",
+        "properties": {
+          "check": {
+            "enum": [
+              "loss_avoidance_only",
+              "condominium_as_one_unit",
+              "underinsured",
+              "building_not_insured",
+              "payable_above_claimed"
+            ],
+            "title": "Check",
+            "type": "string"
+          }
+        },
+        "required": [
+          "check"
+        ],
+        "title": "SettlementWarning",
+        "type": "object"
+      },
+      "SheetText": {
+        "maxLength": 300,
+        "pattern": "\\S",
+        "type": "string"
+      },
+      "StatedAmount": {
+        "maximum": 1000000000.0,
+        "minimum": 0.0,
+        "type": "integer"
       },
       "SubmitReviewRequest": {
         "additionalProperties": false,
@@ -1405,6 +1856,217 @@
           }
         },
         "summary": "Submit the Review of a Claim that awaits it"
+      }
+    },
+    "/claims/{claim_id}/settlement": {
+      "get": {
+        "operationId": "getSettlement",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "claim_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Claim Id",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Settlement"
+                }
+              }
+            },
+            "description": "OK"
+          },
+          "403": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "Forbidden"
+          },
+          "404": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "Not Found"
+          },
+          "422": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "Unprocessable Content"
+          },
+          "500": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "Internal Server Error"
+          },
+          "502": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "Bad Gateway"
+          },
+          "503": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "Service Unavailable"
+          }
+        },
+        "summary": "The settlement sheet of one of the caller's own Claims"
+      }
+    },
+    "/claims/{claim_id}/settlement/sheet": {
+      "put": {
+        "description": "Allowed in `reviewed` only. It needs the revision last seen.",
+        "operationId": "replaceSettlementSheet",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "claim_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Claim Id",
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/ReplaceSettlementSheetRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Settlement"
+                }
+              }
+            },
+            "description": "OK"
+          },
+          "403": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "Forbidden"
+          },
+          "404": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "Not Found"
+          },
+          "409": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "Conflict"
+          },
+          "413": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "Content Too Large"
+          },
+          "422": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "Unprocessable Content"
+          },
+          "500": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "Internal Server Error"
+          },
+          "502": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "Bad Gateway"
+          },
+          "503": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "Service Unavailable"
+          }
+        },
+        "summary": "Replace the settlement sheet of a Reviewed Claim"
       }
     }
   },

@@ -6,7 +6,13 @@
  */
 import * as zod from "zod";
 
-export const ClaimState = zod.enum(["opened", "extracting", "awaiting_review", "reviewed"]);
+export const ClaimState = zod.enum([
+  "opened",
+  "extracting",
+  "awaiting_review",
+  "reviewed",
+  "settlement_proposed",
+]);
 
 export type ClaimState = zod.input<typeof ClaimState>;
 export type ClaimStateOutput = zod.output<typeof ClaimState>;

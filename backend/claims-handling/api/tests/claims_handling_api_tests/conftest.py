@@ -15,6 +15,7 @@ from claims_handling.adapters import (
     InMemoryDocumentLinks,
     InMemoryMetrics,
     InMemoryReviewSignals,
+    InMemorySettlementSheets,
     SystemClock,
     Uuid7Ids,
 )
@@ -23,9 +24,11 @@ from claims_handling.application import (
     AttachProofOfLoss,
     GetClaim,
     GetClaimDetail,
+    GetSettlementSheet,
     GrantUpload,
     ListClaims,
     OpenClaim,
+    ReplaceSettlementSheet,
     SubmitReview,
 )
 from claims_handling_api.app import UseCases, create_app
@@ -62,6 +65,7 @@ def api(moto: str) -> Generator[Api]:
         BillingMode="PAY_PER_REQUEST",
     )
     claims, signals = InMemoryClaims(), InMemoryReviewSignals()
+    sheets = InMemorySettlementSheets(claims)
     metrics = InMemoryMetrics()
     runner = HandlerRunner(max_workers=1)
     app = create_app(
@@ -90,6 +94,10 @@ def api(moto: str) -> Generator[Api]:
                 metrics=metrics,
                 clock=SystemClock(),
                 ids=Uuid7Ids(),
+            ),
+            get_settlement_sheet=GetSettlementSheet(claims=claims, sheets=sheets),
+            replace_settlement_sheet=ReplaceSettlementSheet(
+                claims=claims, sheets=sheets, clock=SystemClock()
             ),
         ),
         create_once=CreateOnce(

@@ -35,6 +35,7 @@ from .http_journey import (
     open_by_upload,
     refuses_a_request_without_a_token,
     review_by_hand,
+    save_and_reload_a_sheet,
     send_document,
     submit_review,
 )
@@ -159,12 +160,15 @@ def test_an_uploaded_proof_of_loss_is_read_as_its_source_record_says_and_reviewe
     assert _run_ends(claim_id) == "SUCCEEDED"
 
 
-def test_a_file_nobody_can_read_is_reviewed_by_hand(client: HttpClient) -> None:
+def test_a_file_nobody_can_read_is_reviewed_by_hand_and_gets_a_sheet(
+    client: HttpClient,
+) -> None:
     """Costs no extraction: the check before it refuses the file."""
     claim_id = open_by_upload(client, b"not a pdf")
     _wait_until_extracted(client, claim_id)
 
     review_by_hand(client, claim_id, failure="not_a_pdf")
+    save_and_reload_a_sheet(client, claim_id)
 
     assert _run_ends(claim_id) == "SUCCEEDED"
 
