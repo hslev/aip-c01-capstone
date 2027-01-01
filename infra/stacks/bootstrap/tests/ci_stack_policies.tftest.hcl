@@ -365,6 +365,7 @@ run "ci_can_build_the_agents_parts_and_nothing_wider" {
       AgentGatewayTagNew = toset([
         "arn:aws:bedrock-agentcore:us-east-1:123456789012:gateway/$${*}",
         "arn:aws:bedrock-agentcore:us-east-1:123456789012:policy-engine/$${*}",
+        "arn:aws:bedrock-agentcore:us-east-1:123456789012:workload-identity-directory/default",
         "arn:aws:bedrock-agentcore:us-east-1:123456789012:workload-identity-directory/default/workload-identity/aip-c01-capstone-dev-claims-handling-agent-*",
       ])
       AgentGatewayIdentityCreate = toset([

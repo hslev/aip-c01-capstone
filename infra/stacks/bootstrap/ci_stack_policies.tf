@@ -661,11 +661,13 @@ locals {
       # A create with tags is checked before there is an id, against an ARN that ends in the
       # character *. IAM reads $${*} as just that character, so this matches nothing that exists.
       # The Gateway gives its tags to its identity (below), which has its name from the start.
+      # AWS checks that tagging on the identity's directory too.
       AgentGatewayTagNew = {
         resources = [
           for path in [
             "gateway/$${*}",
             "policy-engine/$${*}",
+            "workload-identity-directory/default",
             "workload-identity-directory/default/workload-identity/${local.claims_handling_prefix}-agent-*",
           ] : "arn:aws:bedrock-agentcore:${local.account_arn_part}:${path}"
         ]
