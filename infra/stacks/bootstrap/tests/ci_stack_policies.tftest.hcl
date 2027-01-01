@@ -399,6 +399,36 @@ run "ci_can_build_the_agents_parts_and_nothing_wider" {
     ] == ["AgentGatewayManage"]
     error_message = "Apply may synchronize the targets of the agent's Gateway only."
   }
+
+  # Every call that the AWS provider (6.75.0) makes for a Gateway, a target, a policy
+  # engine or a policy, on the two kinds of ARN. Creating the first and third is above.
+  # A delete of a Gateway lists its targets first. The source is internal/service/bedrockagentcore.
+  assert {
+    condition = {
+      for kind in ["gateway", "policy-engine"] : kind => toset(flatten([
+        for name in ["read-agent", "manage-agent"] : [
+          for s in data.aws_iam_policy_document.ci_stack[name].statement : s.actions
+          if contains(["AgentGatewayRead", kind == "gateway" ? "AgentGatewayManage" : "CedarPoliciesManage"], s.sid)
+        ]
+      ]))
+      } == {
+      for kind, writes in {
+        gateway = [
+          "CreateGatewayTarget", "DeleteGateway", "DeleteGatewayTarget", "ListGatewayTargets",
+          "SynchronizeGatewayTargets", "TagResource", "UntagResource", "UpdateGateway", "UpdateGatewayTarget",
+        ]
+        policy-engine = [
+          "CreatePolicy", "DeletePolicy", "DeletePolicyEngine", "TagResource", "UntagResource",
+          "UpdatePolicy", "UpdatePolicyEngine",
+        ]
+      } :
+      kind => toset([
+        for action in concat(writes, ["GetGateway", "GetGatewayTarget", "GetPolicy", "GetPolicyEngine", "ListTagsForResource"]) :
+        "bedrock-agentcore:${action}"
+      ])
+    }
+    error_message = "Apply needs each call that the provider makes for the agent's Gateway and its policy engine, and no more."
+  }
 }
 
 # Cloud tests sign in as the test users with their passwords.
