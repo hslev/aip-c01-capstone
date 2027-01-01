@@ -660,9 +660,16 @@ locals {
       }
       # A create with tags is checked before there is an id, against an ARN that ends in the
       # character *. IAM reads $${*} as just that character, so this matches nothing that exists.
+      # The Gateway gives its tags to its identity (below), which has its name from the start.
       AgentGatewayTagNew = {
-        resources = [for kind in ["gateway", "policy-engine"] : "arn:aws:bedrock-agentcore:${local.account_arn_part}:${kind}/$${*}"]
-        actions   = ["bedrock-agentcore:TagResource"]
+        resources = [
+          for path in [
+            "gateway/$${*}",
+            "policy-engine/$${*}",
+            "workload-identity-directory/default/workload-identity/${local.claims_handling_prefix}-agent-*",
+          ] : "arn:aws:bedrock-agentcore:${local.account_arn_part}:${path}"
+        ]
+        actions = ["bedrock-agentcore:TagResource"]
         conditions = [{
           test     = "StringEquals"
           variable = "aws:RequestTag/Project"
@@ -684,6 +691,7 @@ locals {
           "bedrock-agentcore:CreateGatewayTarget",
           "bedrock-agentcore:DeleteGateway",
           "bedrock-agentcore:DeleteGatewayTarget",
+          "bedrock-agentcore:SynchronizeGatewayTargets",
           "bedrock-agentcore:TagResource",
           "bedrock-agentcore:UntagResource",
           "bedrock-agentcore:UpdateGateway",
