@@ -361,12 +361,33 @@ run "ci_can_build_the_agents_parts_and_nothing_wider" {
       ])
       PassKnowledgeBaseRole = toset(["arn:aws:iam::123456789012:role/aip-c01-capstone-dev-claims-handling-knowledge-base"])
       AgentGatewayCreate    = toset(["*"])
-      AgentGatewayManage    = toset(["arn:aws:bedrock-agentcore:us-east-1:123456789012:gateway/aip-c01-capstone-dev-claims-handling-agent-*"])
-      CedarPoliciesManage   = toset(["arn:aws:bedrock-agentcore:us-east-1:123456789012:policy-engine/aip_c01_capstone_dev_claims_handling_agent-*"])
-      CedarPoliciesCheck    = toset(["arn:aws:bedrock-agentcore:us-east-1:123456789012:gateway/aip-c01-capstone-dev-claims-handling-agent-*"])
-      PassAgentGatewayRole  = toset(["arn:aws:iam::123456789012:role/aip-c01-capstone-dev-claims-handling-agent-gateway"])
+      # Not a wildcard: IAM reads $${*} as the character *.
+      AgentGatewayTagNew = toset([
+        "arn:aws:bedrock-agentcore:us-east-1:123456789012:gateway/$${*}",
+        "arn:aws:bedrock-agentcore:us-east-1:123456789012:policy-engine/$${*}",
+      ])
+      AgentGatewayIdentityCreate = toset([
+        "arn:aws:bedrock-agentcore:us-east-1:123456789012:workload-identity-directory/default",
+        "arn:aws:bedrock-agentcore:us-east-1:123456789012:workload-identity-directory/default/workload-identity/aip-c01-capstone-dev-claims-handling-agent-*",
+      ])
+      AgentGatewayManage   = toset(["arn:aws:bedrock-agentcore:us-east-1:123456789012:gateway/aip-c01-capstone-dev-claims-handling-agent-*"])
+      CedarPoliciesManage  = toset(["arn:aws:bedrock-agentcore:us-east-1:123456789012:policy-engine/aip_c01_capstone_dev_claims_handling_agent-*"])
+      CedarPoliciesCheck   = toset(["arn:aws:bedrock-agentcore:us-east-1:123456789012:gateway/aip-c01-capstone-dev-claims-handling-agent-*"])
+      PassAgentGatewayRole = toset(["arn:aws:iam::123456789012:role/aip-c01-capstone-dev-claims-handling-agent-gateway"])
     }
     error_message = "Apply may manage what this slice deploys, by name wherever the service allows it."
+  }
+
+  assert {
+    condition = one([
+      for s in data.aws_iam_policy_document.ci_stack["manage-agent"].statement : (
+        toset(s.actions) == toset(["bedrock-agentcore:TagResource"])
+        && one(s.condition).test == "StringEquals"
+        && one(s.condition).variable == "aws:RequestTag/Project"
+        && toset(one(s.condition).values) == toset(["aip-c01-capstone"])
+      ) if s.sid == "AgentGatewayTagNew"
+    ])
+    error_message = "What has no id yet may only be tagged, and only as this project's."
   }
 }
 

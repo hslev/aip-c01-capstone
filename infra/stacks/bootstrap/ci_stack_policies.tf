@@ -658,6 +658,26 @@ locals {
         resources = ["*"]
         actions   = ["bedrock-agentcore:CreateGateway", "bedrock-agentcore:CreatePolicyEngine"]
       }
+      # A create with tags is checked before there is an id, against an ARN that ends in the
+      # character *. IAM reads $${*} as just that character, so this matches nothing that exists.
+      AgentGatewayTagNew = {
+        resources = [for kind in ["gateway", "policy-engine"] : "arn:aws:bedrock-agentcore:${local.account_arn_part}:${kind}/$${*}"]
+        actions   = ["bedrock-agentcore:TagResource"]
+        conditions = [{
+          test     = "StringEquals"
+          variable = "aws:RequestTag/Project"
+          values   = [var.project]
+        }]
+      }
+      # A new Gateway makes its own identity, named after its id, with the caller's rights.
+      # AWS checks both resources.
+      AgentGatewayIdentityCreate = {
+        resources = [
+          for suffix in ["", "/workload-identity/${local.claims_handling_prefix}-agent-*"] :
+          "arn:aws:bedrock-agentcore:${local.account_arn_part}:workload-identity-directory/default${suffix}"
+        ]
+        actions = ["bedrock-agentcore:CreateWorkloadIdentity"]
+      }
       AgentGatewayManage = {
         resources = local.agent_gateway_arns
         actions = [
