@@ -365,6 +365,7 @@ run "ci_can_build_the_agents_parts_and_nothing_wider" {
       AgentGatewayTagNew = toset([
         "arn:aws:bedrock-agentcore:us-east-1:123456789012:gateway/$${*}",
         "arn:aws:bedrock-agentcore:us-east-1:123456789012:policy-engine/$${*}",
+        "arn:aws:bedrock-agentcore:us-east-1:123456789012:workload-identity-directory/default/workload-identity/aip-c01-capstone-dev-claims-handling-agent-*",
       ])
       AgentGatewayIdentityCreate = toset([
         "arn:aws:bedrock-agentcore:us-east-1:123456789012:workload-identity-directory/default",
@@ -387,7 +388,16 @@ run "ci_can_build_the_agents_parts_and_nothing_wider" {
         && toset(one(s.condition).values) == toset(["aip-c01-capstone"])
       ) if s.sid == "AgentGatewayTagNew"
     ])
-    error_message = "What has no id yet may only be tagged, and only as this project's."
+    error_message = "What is being made may only be tagged, and only as this project's."
+  }
+
+  # AWS lists it as needed to give a Gateway a target.
+  assert {
+    condition = [
+      for s in data.aws_iam_policy_document.ci_stack["manage-agent"].statement : s.sid
+      if contains(s.actions, "bedrock-agentcore:SynchronizeGatewayTargets")
+    ] == ["AgentGatewayManage"]
+    error_message = "Apply may synchronize the targets of the agent's Gateway only."
   }
 }
 
