@@ -691,6 +691,7 @@ locals {
           "bedrock-agentcore:CreateGatewayTarget",
           "bedrock-agentcore:DeleteGateway",
           "bedrock-agentcore:DeleteGatewayTarget",
+          "bedrock-agentcore:ListGatewayTargets", # the provider lists the targets before it deletes a Gateway
           "bedrock-agentcore:SynchronizeGatewayTargets",
           "bedrock-agentcore:TagResource",
           "bedrock-agentcore:UntagResource",
